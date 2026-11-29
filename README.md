@@ -65,7 +65,11 @@ src/
   enemy.js        AI wroga, bastion, wywiad, kontry
   cards.js        talia (ulepszenia ze sztabu) + otwarcia
   sim.js          rdzeń: obrażenia, spawn, fala, krok update(dt), linia
-  render.js       render świata na Pixi + kamera (pan/pinch)
+  render.js       render świata na Pixi + kamera (pan/pinch); trzy piętra sceny
+  paint.js        GRAFIKA Z KODU: budynki, jednostki, bastion, ruda, tekstury światła
+  ground.js       TEREN Z KODU: grunt liczony per piksel + drzewa, leje, zapory
+  light.js        mapa światła (noc, okna, łuna), poświaty, winieta, ziarno
+  vfx.js          wybuchy, dym, ogień, osmalenia, płonące wraki
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
   input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
   meta.js         warianty pola (modyfikatory) + eskalacja między runami
@@ -75,12 +79,13 @@ src/
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        proceduralne boom/siren + rejestr własnych próbek
-  assets.js       manifest tekstur (opt-in) + loader
-assets/           tu wrzucasz PNG/dźwięki (patrz assets/README.md)
+  assets.js       manifest plików PNG (ścieżka dla grafika, pod ?png=1) + loader
+assets/           PNG/dźwięki od grafika (patrz assets/README.md) — gra ich nie wymaga
 ```
 
 Zależności idą w jedną stronę:
 `config → state → (economy · sectors · buildings · enemy · cards · sim · meta) → render · hud · input → game`.
+Obraz ma własny łańcuszek obok: `paint → ground · light → vfx → render`.
 Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 
 ## Warianty runu, eskalacja i raport (meta.js)
@@ -244,11 +249,55 @@ Drogi są **od siebie oddalone** (300 px między osiami) i mogą być **różnej
 Skupienie armii na jednej drodze przestawia też kamerę na tę drogę. Przy kształcie
 `'1'` droga jest jedna i cały mechanizm jest niewidoczny.
 
-## Dodawanie grafiki i dźwięku
+## Grafika rysowana przez kod
 
-- **Grafika:** wrzuć PNG do `assets/…`, dopisz wpis w `MANIFEST` w `src/assets.js`.
-  Brak pliku = gra rysuje proceduralny glif (jak dotąd). Jednostki rysuj zwrócone
-  w prawo — wersja wroga jest odbijana automatycznie.
+**Gra nie wczytuje ani jednego obrazka.** Budynki, jednostki, twierdza wroga, ruda
+i cały teren powstają w kodzie przy starcie, na płótnie Canvas 2D. Wzór to klasyczne
+RTS-y (C&C, Red Alert): skośny rzut z góry, pikselowa bryła z ciemnym obrysem, mocny
+kolor strony, złote pola rudy. Arkusze z generatora obrazów (`assets/`) wyszły średnio
+— nierówne, z widocznym kaflem — a rysunek z kodu jest spójny z definicji i zmienia
+się jedną linijką.
+
+Jak to jest zrobione:
+
+- **Sprite'y** (`src/paint.js`) — kształt rysowany wektorowo w nadpróbkowaniu, zmniejszany,
+  z utwardzoną alfą, skwantowanym kolorem i obrysem jednego teksela. Z gładkiego rysunku
+  wychodzi pikselowy sprite. Każdy budynek to kilka-kilkanaście linijek z klocków
+  `box` / `cyl` / `win` / `stripe`; pas na dachu ma kolor z tabeli `B`, więc typ dalej
+  czyta się po kolorze. Jednostki mają klatki chodu, strzału i śmierci, osobno dla
+  obu stron (kolor jest w palecie, nie w zabarwieniu).
+- **Teren** (`src/ground.js`) — każdy piksel gruntu liczony z odległości od najbliższego
+  traktu i od osi pola, zaburzonych szumem: ubita ziemia z koleinami → trawa → zarośla →
+  las albo skała. Na to idą pojedyncze drzewa, głazy, leje, jeże przeciwpancerne
+  i wraki (gęściej im bliżej bastionu). Malowany raz na misję.
+- **Światło** (`src/light.js`) — grafika jest malowana „w dzień", a noc robi mapa
+  światła mnożona przez obraz świata. Okna świecą, **dopóki jest prąd** (przeciążony
+  budynek mruga na czerwono), ruda rzuca złoty blask proporcjonalny do zasobności,
+  nad bastionem wisi czerwona łuna, a pożary na jego basztach rosną z uszkodzeniami.
+- **Efekty** (`src/vfx.js`) — symulacja zgłasza tylko, że coś wybuchło (`S.booms`);
+  błysk, kulę ognia, dym, ślad na ziemi i płonący wrak robi z tego render. Żadnego
+  wpływu na wynik walki.
+
+Scena ma trzy piętra: **oświetlane** (teren, bryły, jednostki, dym), **świecące**
+(okna, smugi, ogień — addytywnie) i **informację** (paski zdrowia, etykiety, siatka,
+linie rozkazów). Informacja nie gaśnie razem z nocą.
+
+Flagi w adresie strony:
+
+| | |
+|---|---|
+| `?fx=0` | bez mapy światła, winiety i ziarna — słaby sprzęt |
+| `?grain=0` | bez ziarna (samo się też wyłącza, gdy gra nie trzyma 35 klatek) |
+| `?png=1` | wczytaj pliki z `assets/` wpisane w `MANIFEST`; plik wygrywa z rysunkiem z kodu |
+
+**Nowy budynek** = wpis w tabeli `B` (config) i funkcja w `BLD` (paint.js). **Nowa
+jednostka** = wpis w `U` i wiersz w `UNIT`. Jednostki rysuj zwrócone w prawo — wersję
+wroga render odbija lustrem.
+
+## Pliki od grafika i dźwięk
+
+- **Grafika z pliku:** wrzuć PNG do `assets/…`, dopisz wpis w `MANIFEST` w `src/assets.js`
+  i otwórz grę z `?png=1`. Bez flagi pliki nie są wczytywane.
 - **Dźwięk:** w `src/audio.js` użyj `registerSfx('boom', 'assets/sfx/boom.wav')`.
   Bez rejestracji gra brzmi proceduralnie.
 

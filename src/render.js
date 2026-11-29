@@ -268,7 +268,7 @@ function buildGroundTiles(){
 const GROUND_M = 150;                 // zapas dookoła świata, gasnący w czerń
 function dropLayer(layer){ layer.removeChildren().forEach(c => c.destroy({ texture:true, textureSource:true })); }
 function canvasSprite(canvas, x, y, layer){
-  const sp = new PIXI.Sprite(new PIXI.Texture({ source: texSource(canvas, false) })); sp.x = x; sp.y = y; layer.addChild(sp); return sp;
+  const sp = new PIXI.Sprite(new PIXI.Texture({ source: texSource(canvas, true) })); sp.x = x; sp.y = y; layer.addChild(sp); return sp;
 }
 function buildGround(){
   if (hasTiles('ziemia')){ procKey = plazaKey = ''; return buildGroundTiles(); }

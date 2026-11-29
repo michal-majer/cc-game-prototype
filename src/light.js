@@ -23,7 +23,7 @@ export const FX = { light: Q.get('fx') !== '0', grain: Q.get('fx') !== '0' && Q.
 const DIV = 3, MAX_L = 260, MAX_H = 420;
 let app, rt, scene, amb, lroot, lightSpr, vig, grain, haloRoot;
 const lp = [], hp = [];
-let ln = 0, hn = 0, ambient = 0x8c96ac, gt = 0;
+let ln = 0, hn = 0, ambient = 0x8c96ac, gt = 0, slow = 0;
 const view = { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 };
 
 export function initLight(a){
@@ -82,6 +82,11 @@ export function endLights(worldRoot, dt){
   lightSpr.width = sw; lightSpr.height = sh;
   vig.width = w; vig.height = h;
   if (FX.grain){
+    /* Ziarno to całe dodatkowe przejście po ekranie. Na słabym sprzęcie kosztuje
+       klatki, a wygląd zmienia najmniej ze wszystkiego — więc jeśli gra przez
+       trzy sekundy nie trzyma 35 klatek, ziarno znika i już nie wraca.        */
+    slow = dt > 1/35 ? slow + dt : Math.max(0, slow - dt*2);
+    if (slow > 3){ FX.grain = false; grain.visible = false; return; }
     grain.width = sw; grain.height = sh;
     gt += dt; if (gt > 0.05){ gt = 0; grain.tilePosition.set((Math.random()*128) | 0, (Math.random()*128) | 0); }
   }

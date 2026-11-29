@@ -92,6 +92,14 @@ html,body{ margin:0; padding:0; height:100%; background:var(--bg); overflow:hidd
 .tile.lock{ background:#101618; opacity:.7; }
 .tile.poor{ opacity:.75; }
 .tile .ico{ position:absolute; right:7px; top:5px; font-size:18px; }
+/* miniatura budynku rysowana przez kod (paint.js): znak wodny w rogu kafla, pod tekstem */
+.tile .pic{ position:absolute; right:3px; top:3px; width:46px; height:46px; pointer-events:none;
+  background:right top/contain no-repeat; image-rendering:pixelated; opacity:.8; }
+.tile.lock .pic{ opacity:.18; filter:grayscale(1); }
+.tile.poor .pic{ opacity:.45; }
+.tile.haspic .ico{ display:none; }
+.tile.haspic .nm, .tile.haspic .cost, .tile.haspic .desc{ position:relative; text-shadow:0 1px 2px #0b0f10, 0 0 4px #0b0f10; }
+.tile.haspic .fp{ display:none; }
 .tile .nm{ font-weight:700; font-size:11px; }
 .tile .fp{ position:absolute; right:7px; bottom:24px; font-size:8px; color:var(--dim); }
 .tile .cost{ font-weight:700; font-size:11px; margin-top:auto; }

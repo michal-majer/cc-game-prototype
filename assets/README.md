@@ -1,8 +1,14 @@
 # Assety — grafika i dźwięk
 
-Gra działa bez żadnych plików w tym folderze — rysuje wtedy proceduralne glify
-i płaskie wypełnienia. Wrzucając pliki, podmieniasz je pojedynczo. **Brakująca
-grafika nigdy nie blokuje rozgrywki** — to jest zasada, nie przypadek.
+Gra działa bez żadnych plików w tym folderze: **całą grafikę rysuje kod**
+(`src/paint.js`, `src/ground.js` — patrz „Grafika rysowana przez kod" w głównym
+README). Pliki stąd są ścieżką dla grafika i wczytują się **tylko pod `?png=1`**
+w adresie strony; plik wpisany w `MANIFEST` wygrywa wtedy z rysunkiem z kodu,
+pojedynczo — budynek po budynku, jednostka po jednostce. **Brakująca grafika
+nigdy nie blokuje rozgrywki** — to jest zasada, nie przypadek.
+
+Arkusze, które tu dziś leżą (kafle, ozdoby, bryły, żołnierz), pochodzą z generatora
+obrazów i wyszły średnio; zostały jako materiał porównawczy.
 
 ---
 
