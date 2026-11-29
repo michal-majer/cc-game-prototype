@@ -10,6 +10,7 @@ export const S = {
   // pole / obiekty
   grid:null, buildings:[], hq:null, bastion:null,
   units:[], fx:[], corpses:[], tracers:[], projs:[], harv:[],
+  booms:[],                 // wybuchy zgłoszone renderowi (tylko obraz: błysk, dym, ślad)
   // ekonomia / czas
   money:0, wave:0, timer:0, frontX:0,
   // prezentacja / faza

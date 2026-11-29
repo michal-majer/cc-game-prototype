@@ -64,7 +64,7 @@ function buildField(m, carry){
   }
   S.oreStart=Math.max(1, oreTotal());
 
-  S.buildings=[]; S.units=[]; S.fx=[]; S.corpses=[]; S.deaths=[]; S.tracers=[]; S.projs=[]; S.harv=[];
+  S.buildings=[]; S.units=[]; S.fx=[]; S.corpses=[]; S.deaths=[]; S.tracers=[]; S.projs=[]; S.harv=[]; S.booms=[];
   clearViews();
 
   // doktryna: kampania podaje ją po NAZWIE (migawka też — mina nr 2 z §10)

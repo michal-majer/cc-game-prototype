@@ -248,8 +248,16 @@ async function loadDecor(){
   }
 }
 
-// Wczytaj tylko to, co jawnie wpisano w MANIFEST. Brak wpisu = glif proceduralny.
+/* GRAFIKĘ DOMYŚLNIE RYSUJE KOD (paint.js, ground.js) — pliki z assets/ nie są
+   wczytywane. Arkusze PNG zostają jako ścieżka dla grafika: `?png=1` w adresie
+   strony wczytuje wszystko, co wpisano w MANIFEST / TILESETS / DECORSET, i taki
+   plik wygrywa wtedy z rysunkiem z kodu (budynek po budynku, jednostka po
+   jednostce). Bez flagi gra nie robi ani jednego żądania o obrazek.          */
+const USE_PNG = new URLSearchParams(location.search).get('png') === '1';
+
+// Wczytaj tylko to, co jawnie wpisano w MANIFEST. Brak wpisu = rysunek z kodu.
 export async function loadAssets() {
+  if (!USE_PNG) return [];
   for (const n of Object.keys(MANIFEST)) {
     try {
       if (SHEETS[n]) await loadSheet(n, MANIFEST[n], SHEETS[n]);

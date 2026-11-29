@@ -27,7 +27,7 @@ function doUpgrade(b){
   if (S.money<cost){ say('BRAK ŚRODKÓW — '+cost+' kr.','warn'); toast('BRAK ŚRODKÓW — '+cost+' kr.'); return; }
   S.money-=cost; b.lvl++;
   say('ULEPSZONO — '+B[b.type].name+' '+'I'.repeat(b.lvl),'good');
-  b.flash=1; explode(b.x,b.y,10,B[b.type].col); boom(0.1); recalcPower();
+  b.flash=1; explode(b.x,b.y,10,B[b.type].col,'puff'); boom(0.1); recalcPower();
 }
 
 function worldTap(px,py){
@@ -58,7 +58,7 @@ function worldTap(px,py){
     S.money-=cost;
     moveBuilding(b,c,r);
     say('PRZENIESIONO — '+B[b.type].name+' · −'+cost+' kr.','good');
-    explode(b.x,b.y,12,B[b.type].col); boom(0.12);
+    explode(b.x,b.y,12,B[b.type].col,'puff'); boom(0.12);
     S.moveSel=null;
     return;
   }
@@ -68,7 +68,7 @@ function worldTap(px,py){
       const salv=Math.floor(Math.min(g.ore, SALV_CAP)*BAL.CLEAR_SALV);   // zaoranie płaci max z SALV_CAP — bez farmy z odrośniętych żył
       S.money+=salv; if (S.stat) S.stat.inc.zlom+=salv; g.ore=0; g.seam=false;
       say(salv>0?'ŻYŁA ZAORANA — ODZYSK '+salv+' kr.':'ŻYŁA ZAORANA — NIE ODROŚNIE','warn');
-      explode(BASE_X+(c+0.5)*CELL, BASE_Y+(r+0.5)*CELL, 18, CO.ore); boom(0.2); S.shake=Math.max(S.shake,4);
+      explode(BASE_X+(c+0.5)*CELL, BASE_Y+(r+0.5)*CELL, 18, CO.ore,'puff'); boom(0.2); S.shake=Math.max(S.shake,4);
       return;
     }
     const b=g.b; if (!b) return;
@@ -79,7 +79,7 @@ function worldTap(px,py){
     say((underC?'ANULOWANO BUDOWĘ — ':'ROZEBRANO — ')+B[b.type].name+' · +'+back+' kr.','good');
     if (b._view){ b._view.destroy({children:true}); b._view=null; }
     clearCells(b); S.buildings.splice(S.buildings.indexOf(b),1);
-    explode(b.x,b.y,16,CO.dim); boom(0.14); S.shake=Math.max(S.shake,3); recalcPower();
+    explode(b.x,b.y,16,CO.dim,'puff'); boom(0.14); S.shake=Math.max(S.shake,3); recalcPower();
     return;
   }
   if (S.sel==='REPAIR'){
@@ -91,7 +91,7 @@ function worldTap(px,py){
     if (S.money<cost){ say('BRAK ŚRODKÓW — '+cost+' kr.','warn'); toast('BRAK ŚRODKÓW — '+cost+' kr.'); return; }
     S.money-=cost; b.hp=b.maxHp; b.flash=1;
     say('NAPRAWIONO — '+B[b.type].name+' · −'+cost+' kr.','good');
-    explode(b.x,b.y,12,CO.ok); boom(0.12);
+    explode(b.x,b.y,12,CO.ok,'puff'); boom(0.12);
     return;
   }
   if (!S.sel){

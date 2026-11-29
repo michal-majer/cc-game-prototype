@@ -1,23 +1,38 @@
 /* =========================================================================
    FRONT — render świata na PixiJS + kamera (przewijanie / pinch-zoom).
-   Pole rysuje Pixi; HUD jest w DOM (hud.js). Jednostki/budynki/bastion to
-   osobne obiekty sceny — gotowe do podmiany na sprite'y (assets.js).
+   Pole rysuje Pixi; HUD jest w DOM (hud.js).
+
+   Grafikę RYSUJE KOD (paint.js, ground.js) — budynki, jednostki, bastion,
+   teren — a noc, okna i pożary robi mapa światła (light.js) z efektami
+   (vfx.js). Plik PNG wpisany w assets.js dalej wygrywa z rysunkiem z kodu.
+
+   Scena ma trzy piętra, bo nie wszystko wolno przyciemniać:
+     worldRoot  — to, co OŚWIETLANE: teren, budynki, jednostki, dym
+     (mapa światła mnożona przez piętro wyżej)
+     glowRoot   — to, co ŚWIECI: okna, smugi, ogień, iskry (addytywnie)
+     overRoot   — INFORMACJA: paski zdrowia, etykiety, siatka, linie rozkazów
+   Informacja nie może gasnąć razem z nocą — pasek zdrowia w cieniu byłby
+   nieczytelny dokładnie wtedy, kiedy jest potrzebny.
    ========================================================================= */
 
 import * as PIXI from '../vendor/pixi.min.mjs';
 import {
-  CO, U, B, BASE_X, BASE_Y, CELL, COLS, ROWS, BASE_R, LANE_Y, LANE_HALF, BAS_X,
-  STANCES, CAP_R, TERR_MAX, ORE_SIP, BAL, HEX, clamp, ringOf, cellAt,
-  lanesAt, laneCY, corridorHalf, shapeId, fieldX1, LANE_HALF as LH,
+  CO, U, B, BASE_X, BASE_Y, CELL, COLS, ROWS, BASE_R, LANE_Y, BAS_X,
+  STANCES, CAP_R, ORE_SIP, BAL, clamp, ringOf, cellAt, GRID_MAX_COLS, GRID_MAX_ROWS,
+  corridorHalf, shapeId, fieldX1,
   roadY, roadHalf, roadCount, roadName, splitX, mergeX, fieldHalf, sectKind, ROAD_GAP, ROAD_W,
   FRONT_MAX
 } from './config.js';
 import { S, SECT, lineX } from './state.js';
-import { buildTex, unitTex, unitSheet, tex, tileTex, markTex, hasTiles, decorTex, hasDecor } from './assets.js';
+import { buildTex, unitSheet, tex, tileTex, markTex, hasTiles, decorTex, hasDecor } from './assets.js';
 import { shellMark } from './sim.js';
 import { radarLvl, canUp, maxLvl, fits, canMove, fitsMoved, moveCost } from './buildings.js';
 import { eTerrCtrl } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
+import { hash2, vnoise, buildingArt, unitArt, bastionArt, outpostArt, oreArt, harvTex, texSource, TD } from './paint.js';
+import { paintGround, paintPlaza } from './ground.js';
+import { FX, initLight, beginLights, endLights, light, halo, spark } from './light.js';
+import { initVfx, clearVfx, vfxStep, vfxDraw, puff, burn, fireAt } from './vfx.js';
 
 export const app = new PIXI.Application();
 // Prostokąt świata — LICZONY PER MISJA (measureWorld), nie stała. Mapa jest
@@ -28,106 +43,63 @@ export const cam = { zoom:1, min:0.2, max:3, panX:0, panY:0,
                      // '' = wolne przewijanie (ustawia się samo po chwyceniu pola)
                      follow:'front', _init:false };
 
-const SREF = 12, GB = SREF*3.6;
-const TEAM_P = 0xa3c9ff, TEAM_E = 0xff6f5c;   // zabarwienie sprite'ów jednostek: gracz niebieski / wróg czerwony
-const glyphTex = {};
-let worldRoot, groundLayer, gWorld, worldText, buildLayer, harvG, bastionLayer, deathLayer, unitLayer, gOver, ghostG;
-let groundKey = '';
+const TEAM_P = 0xa3c9ff, TEAM_E = 0xff6f5c;   // zabarwienie arkuszy Z PLIKU (rysunek z kodu ma barwy w palecie)
+let worldRoot, glowRoot, overRoot;
+// oświetlane
+let groundLayer, plazaLayer, gGround, decalLayer, buildLayer, harvLayer, bastionLayer, deathLayer, unitLayer, smokeLayer;
+// świecące (addytywne)
+let emisLayer, fireLayer, gGlow;
+// informacja (bez światła)
+let gWorld, worldText, buildUi, gUnit, gOver, ghostG;
+let groundKey = '', procKey = '', plazaKey = '';
 let bastionView=null;
 const now = () => performance.now();
+const add = (parent, child) => { parent.addChild(child); return child; };
 
 export async function initPixi(){
-  await app.init({ background: CO.bg, antialias:false, resizeTo:window,
+  await app.init({ background: '#06080a', antialias:false, resizeTo:window,
                    resolution: Math.min(2, window.devicePixelRatio||1), autoDensity:true });
   document.getElementById('stage').appendChild(app.canvas);
+  const L = initLight(app);
 
-  worldRoot = new PIXI.Container();  app.stage.addChild(worldRoot);
-  groundLayer=new PIXI.Container();  worldRoot.addChild(groundLayer);   // kafle terenu pod wszystkim
-  gWorld    = new PIXI.Graphics();   worldRoot.addChild(gWorld);
-  worldText = new PIXI.Container();  worldRoot.addChild(worldText);
-  buildLayer= new PIXI.Container();  worldRoot.addChild(buildLayer);
-  harvG     = new PIXI.Graphics();   worldRoot.addChild(harvG);   // harvestery nad budynkami
-  bastionLayer=new PIXI.Container(); worldRoot.addChild(bastionLayer);
-  deathLayer= new PIXI.Container();  worldRoot.addChild(deathLayer);   // ginące ciała pod żywymi
-  unitLayer = new PIXI.Container();  worldRoot.addChild(unitLayer);
-  gOver     = new PIXI.Graphics();   worldRoot.addChild(gOver);
-  ghostG    = new PIXI.Graphics();   worldRoot.addChild(ghostG);
+  worldRoot   = add(app.stage, new PIXI.Container());
+  groundLayer = add(worldRoot, new PIXI.Container());   // teren pod wszystkim
+  plazaLayer  = add(worldRoot, new PIXI.Container());   // betonowy plac bazy
+  gGround     = add(worldRoot, new PIXI.Graphics());    // ruda, ślady po poległych
+  decalLayer  = add(worldRoot, new PIXI.Container());   // osmalenia po wybuchach
+  buildLayer  = add(worldRoot, new PIXI.Container());   buildLayer.sortableChildren = true;
+  harvLayer   = add(worldRoot, new PIXI.Container());   // harvestery nad budynkami
+  bastionLayer= add(worldRoot, new PIXI.Container());
+  deathLayer  = add(worldRoot, new PIXI.Container());   // ginące ciała pod żywymi
+  unitLayer   = add(worldRoot, new PIXI.Container());   unitLayer.sortableChildren = true;
+  smokeLayer  = add(worldRoot, new PIXI.Container());   // dym NAD jednostkami, oświetlany pożarem
 
-  buildGlyphs();
+  if (FX.light) app.stage.addChild(L.lightSpr);         // mapa światła × świat
+
+  glowRoot  = add(app.stage, new PIXI.Container());
+  emisLayer = add(glowRoot, new PIXI.Container());      // okna i lampy budynków
+  glowRoot.addChild(L.haloRoot);                        // poświaty i iskry
+  fireLayer = add(glowRoot, new PIXI.Container());      // języki ognia
+  gGlow     = add(glowRoot, new PIXI.Graphics());       gGlow.blendMode = 'add';   // smugi, pociski, odpryski
+
+  overRoot  = add(app.stage, new PIXI.Container());
+  gWorld    = add(overRoot, new PIXI.Graphics());
+  worldText = add(overRoot, new PIXI.Container());
+  buildUi   = add(overRoot, new PIXI.Container());
+  gUnit     = add(overRoot, new PIXI.Graphics());       // paski zdrowia i kontakty radarowe
+  gOver     = add(overRoot, new PIXI.Graphics());
+  ghostG    = add(overRoot, new PIXI.Graphics());
+
+  if (FX.grain) app.stage.addChild(L.grain);
+
+  initVfx({ smoke: smokeLayer, fire: fireLayer, decal: decalLayer });
   resizeCam();
   window.addEventListener('resize', resizeCam);
 }
 
-// --- glify jednostek jako tekstury (jasny=biały, ciemny=szary → tint per strona)
-function drawGlyph(g, type, s){
-  const L=0xffffff, D=0x9a9a9a;
-  const rect=(x,y,w,h,c)=>{ g.rect(x,y,w,h); g.fill(c); };
-  switch(type){
-    case 'inf':
-      rect(-s*0.5,-s*0.5,s,s*1.5,L); rect(-s*0.35,-s*1.15,s*0.7,s*0.65,L);
-      rect(s*0.3,-s*0.25,s*0.7,s*0.22,D); break;
-    case 'rkt':
-      rect(-s*0.5,-s*0.4,s,s*1.4,L); rect(-s*0.35,-s*1.05,s*0.7,s*0.65,L);
-      { const c=new PIXI.Graphics(); c.rect(-s*0.25,-s*2.1,s*0.5,s*2.1).fill(D); c.rect(-s*0.45,-s*2.3,s*0.9,s*0.4).fill(L);
-        c.rotation=-0.55; c.x=0; c.y=-s*0.3; g.addChild(c); } break;
-    case 'tank':
-      rect(-s,-s*0.95,s*2,s*0.3,D); rect(-s,s*0.65,s*2,s*0.3,D);
-      rect(-s*0.95,-s*0.7,s*1.9,s*1.4,L); rect(-s*0.45,-s*0.45,s*0.9,s*0.9,D);
-      rect(s*0.35,-s*0.14,s*1.1,s*0.28,D); break;
-    case 'lazik':
-      g.circle(-s*0.55,s*0.55,s*0.34).fill(D); g.circle(s*0.55,s*0.55,s*0.34).fill(D);
-      rect(-s*0.9,-s*0.25,s*1.8,s*0.75,L); rect(-s*0.35,-s*0.7,s*0.8,s*0.5,L);
-      rect(s*0.2,-s*0.85,s*0.7,s*0.16,D); break;
-    case 'arty':
-      rect(-s*0.9,s*0.35,s*1.8,s*0.35,D); rect(-s*0.75,-s*0.15,s*1.5,s*0.7,L);
-      { const c=new PIXI.Graphics(); c.rect(0,-s*0.16,s*2.9,s*0.32).fill(D); c.rotation=-0.75; c.y=-s*0.1; g.addChild(c);} break;
-    case 'kolos':
-      rect(-s,-s*1.0,s*2,s*0.34,D); rect(-s,s*0.66,s*2,s*0.34,D);
-      rect(-s*0.95,-s*0.75,s*1.9,s*1.5,L); rect(-s*0.5,-s*0.5,s,s,D);
-      rect(s*0.4,-s*0.42,s*1.15,s*0.2,D); rect(s*0.4,s*0.22,s*1.15,s*0.2,D); break;
-  }
-}
-function buildGlyphs(){
-  for (const type of Object.keys(U)){
-    const c=new PIXI.Container();
-    const g=new PIXI.Graphics(); c.addChild(g);
-    drawGlyph(g, type, SREF);
-    glyphTex[type]=app.renderer.generateTexture({ target:c, frame:new PIXI.Rectangle(-GB,-GB,GB*2,GB*2) });
-    c.destroy({children:true});
-  }
-}
-
-/* ------------------------------ KAFLE TERENU -----------------------------
-   Budowane RAZ na misję (klucz: misja + kształt + siatka + obwiednia świata),
-   nie co klatkę — to kilka tysięcy sprite'ów. Wariant kafla dobiera
-   assets.tileTex po pozycji, więc pole wygląda tak samo po powrocie z menu.
-
-   MAPA, NIE PAS W CZERNI. Wcześniej kaflowany był wyłącznie korytarz, a wszystko
-   poza nim zostawało gołym tłem — pole czytało się jako korytarz zawieszony
-   w pustce. Teraz kafluje się CAŁA obwiednia świata (WV), a korytarz jest w niej
-   traktem z ubitej ziemi. Pobocze plami się kępami lasu, skał i zarośli, żeby
-   nie było tapetą z jednej trawy.
-
-   Bez pliku z kaflami hasTiles() jest false i wszystko zostaje po staremu:
-   płaskie wypełnienie z gWorld. Grafika NIE jest warunkiem grywalności.     */
-
-// Deterministyczny szum po pozycji — to samo ziarno co w assets.tileTex, żeby
-// pole nie migotało między klatkami i wyglądało tak samo po powrocie z menu.
-function hash2(a, b){
-  let n = (Math.imul(a|0, 73856093) ^ Math.imul(b|0, 19349663)) >>> 0;
-  n ^= n >>> 13; n = Math.imul(n, 1274126177) >>> 0;
-  return (n ^ (n >>> 16)) >>> 0;
-}
-/* Szum z interpolacją — wartości losowane są w węzłach rzadkiej kraty i wygładzane
-   między nimi. Samo `hash(gx>>2, gy>>2)` dawało kępy w postaci KWADRATÓW 4×4
-   z twardą krawędzią: na polu widać było szachownicę lasu i trawy, a nie las.  */
-function vnoise(x, y){
-  const xi = Math.floor(x), yi = Math.floor(y), xf = x-xi, yf = y-yi;
-  const u = xf*xf*(3-2*xf), v = yf*yf*(3-2*yf);        // wygładzenie brzegów komórki
-  const g = (a,b) => (hash2(a,b) % 1024) / 1024;
-  const a = g(xi,yi), b = g(xi+1,yi), c = g(xi,yi+1), d = g(xi+1,yi+1);
-  return (a*(1-u)+b*u)*(1-v) + (c*(1-u)+d*u)*v;
-}
+/* ------------------------------ KAFLE Z PLIKU ----------------------------
+   Ścieżka dla arkusza od grafika (TILESETS w assets.js). Domyślnie nieużywana:
+   bez pliku teren maluje kod (ground.js), patrz buildGround niżej.           */
 /* Jak daleko od NAJBLIŻSZEGO traktu, w jego własnych połówkach szerokości:
    0 = oś, 1 = krawędź przejezdnego pola, dalej pobocze. Liczone po drogach,
    więc przy rozwidleniu każda ma własne otoczenie, a nie jedno wspólne.      */
@@ -182,7 +154,7 @@ function groundSet(gx, gy, T){
   return vnoise(gx/5.0 + 91, gy/5.0 + 57) > 0.58 ? 'kamien' : 'las';
 }
 
-function buildGround(){
+function buildGroundTiles(){
   const key = (S.mission?S.mission.id:'-')+'|'+shapeId()+'|'+COLS+'x'+ROWS+'|'+fieldEnd()
             + '|' + Math.round(WV.x)+','+Math.round(WV.y)+','+Math.round(WV.w)+','+Math.round(WV.h)
             + '|' + Math.round(BASE_X)+','+Math.round(BASE_Y);   // siatka kotwiczy się do korytarza, więc jej pozycja też jest zmienna
@@ -288,6 +260,40 @@ function buildGround(){
     put(tileTex('skala', c+900, r+900), BASE_X + c*T, BASE_Y + r*T, false);
 }
 
+
+/* ------------------------------ TEREN Z KODU -----------------------------
+   Budowany RAZ na misję (klucz: misja + kształt + obwiednia świata), nie co
+   klatkę. Plac bazy ma własny klucz, bo siatka rośnie w trakcie kampanii —
+   wtedy przemalowujemy mały plac, a nie całą mapę.                          */
+const GROUND_M = 150;                 // zapas dookoła świata, gasnący w czerń
+function dropLayer(layer){ layer.removeChildren().forEach(c => c.destroy({ texture:true, textureSource:true })); }
+function canvasSprite(canvas, x, y, layer){
+  const sp = new PIXI.Sprite(new PIXI.Texture({ source: texSource(canvas, false) })); sp.x = x; sp.y = y; layer.addChild(sp); return sp;
+}
+function buildGround(){
+  if (hasTiles('ziemia')){ procKey = plazaKey = ''; return buildGroundTiles(); }
+  const key = (S.mission?S.mission.id:'-')+'|'+shapeId()+'|'+fieldEnd()
+            + '|' + Math.round(WV.x)+','+Math.round(WV.y)+','+Math.round(WV.w)+','+Math.round(WV.h);
+  if (key !== procKey){
+    procKey = key; groundKey = '';
+    dropLayer(groundLayer);
+    const t0 = now();
+    // plac liczony na NAJWIĘKSZĄ siatkę: okolica bazy zostaje czysta, zanim baza urośnie
+    const yard = { x: BASE_R - GRID_MAX_COLS*CELL, y: LANE_Y - GRID_MAX_ROWS*CELL/2, w: GRID_MAX_COLS*CELL, h: GRID_MAX_ROWS*CELL };
+    const chunks = paintGround({ x:WV.x, y:WV.y, w:WV.w, h:WV.h, margin:GROUND_M, trackT, outerT,
+                                 startX:BASE_R, endX:fieldEnd(), yard });
+    for (const ch of chunks) canvasSprite(ch.canvas, ch.x, ch.y, groundLayer);
+    if (location.search.includes('debug')) console.log('[teren] '+chunks.length+' płócien, '+Math.round(now()-t0)+' ms');
+  }
+  const pkey = COLS+'x'+ROWS+'|'+Math.round(BASE_X)+','+Math.round(BASE_Y);
+  if (pkey !== plazaKey){
+    plazaKey = pkey;
+    dropLayer(plazaLayer);
+    const p = paintPlaza(COLS, ROWS);
+    canvasSprite(p.canvas, BASE_X - p.pad, BASE_Y - p.pad, plazaLayer);
+  }
+}
+
 /* ================================= KAMERA ================================
    Mapa jest DUŻO WIĘKSZA OD EKRANU i przewijana. To zmienia rolę kamery:
    dawniej dobierała zoom tak, by ZMIEŚCIĆ CAŁE POLE — co przy polu 3 200 px
@@ -335,7 +341,9 @@ function measureWorld(){
      osobno, więc finał misji dalej pokazuje całe pole.                       */
   const plan = wavePlan();
   const pusto = plan && plan.length === 0 && !S.outro;   // w odjeździe świat wraca pełny
-  const kraniec = pusto ? BASE_R + 140 : fieldEnd();
+  // Za bastionem jest ZAPLECZE: twierdza ma czworobok murów i kominy, a nie
+  // samą fasadę na krawędzi mapy — kamera musi mieć gdzie za nią zajrzeć.
+  const kraniec = pusto ? BASE_R + 140 : fieldEnd() + 200;
   WV.w = Math.max(400, kraniec - WV.x);
   WV.h = Math.max(200, bot - top);
 }
@@ -456,11 +464,10 @@ export function panTo(wx, wy){
   clampCam();
 }
 function applyCam(){
-  worldRoot.scale.set(cam.zoom);
   let sx=0, sy=0;
   if (S.shake>0){ sx=(Math.random()-0.5)*S.shake; sy=(Math.random()-0.5)*S.shake; }
-  worldRoot.x = cam.panX + sx;
-  worldRoot.y = cam.panY + sy;
+  // trzy piętra sceny jadą razem: świat, świecenie i informacja
+  for (const r of [worldRoot, glowRoot, overRoot]){ r.scale.set(cam.zoom); r.x = cam.panX + sx; r.y = cam.panY + sy; }
 }
 export function screenToWorld(px,py){
   return { x:(px - worldRoot.x)/cam.zoom, y:(py - worldRoot.y)/cam.zoom };
@@ -492,8 +499,32 @@ function dashV(g,x,y0,y1,color,alpha){
 // Cel siedzi NA SWOJEJ DRODZE — pozycja policzona raz w campaign.applyRoadObjectives.
 const secY = q => (q.y != null ? q.y : LANE_Y);
 const secH = q => roadHalf(q.x);
+/* Pasmo wzdłuż DOWOLNEJ osi: górna krawędź w prawo, dolna w lewo. Jeden helper
+   obsługuje gardło, każdą drogę osobno i lej — dzięki temu kształt pola jest
+   WIDAĆ (gracz czyta przepustowość z terenu, nie z komunikatu), a rozwidlenie
+   i zbieg biorą się same z tego, że roadY na końcach wraca do wspólnej osi.  */
+function bandPoly(x0, x1, step, yFn, hFn){
+  const top=[], bot=[];
+  const put=x=>{ const y=yFn(x), h=hFn(x); top.push(x,y-h); bot.push(x,y+h); };
+  for (let x=x0; x<x1; x+=step) put(x);
+  put(x1);
+  const out=top.slice();
+  for (let i=bot.length-2;i>=0;i-=2) out.push(bot[i], bot[i+1]);
+  return out;
+}
+const AXIS = () => LANE_Y;
+/* Światła sceny, które nie należą do żadnego obiektu: chłodna poświata nad
+   bazą (żeby dało się budować) i flary nad linią styku (żeby dało się patrzeć
+   na walkę). Reszta — okna, ruda, bastion, pożary — przychodzi z obiektów.   */
+function sceneLights(){
+  light(BASE_X + COLS*CELL/2, BASE_Y + ROWS*CELL/2, 440, 0x5a6c92, 0.9);
+  if (S.wave > 0 && !S.bastion.dead)
+    light(S.frontX, LANE_Y, 360, 0x8c7c68, 0.6, Math.max(200, fieldHalf()*1.15));
+}
+
 function drawWorld(){
   const g=gWorld; g.clear();
+  const gg=gGround; gg.clear();
   wtBegin();
   const fh=fieldHalf(), ly=LANE_Y-fh, lh=fh*2;
 
@@ -504,11 +535,23 @@ function drawWorld(){
     const cy = secY(q), hh = secH(q);
     const K = sectKind(q.kind);
     const col = q.own===1 ? CO.warn : q.own===-1 ? CO.red : null;
-    if (col){ g.rect(q.x-CAP_R, cy-hh, CAP_R*2, hh*2).fill({color:col, alpha:0.13}); }
-    else { g.rect(q.x-CAP_R, cy-hh+0.5, CAP_R*2, hh*2-1).stroke({width:1,color:K.col, alpha:0.35}); }
+    if (col){ g.rect(q.x-CAP_R, cy-hh, CAP_R*2, hh*2).fill({color:col, alpha:0.10}); }
+    else { g.rect(q.x-CAP_R, cy-hh+0.5, CAP_R*2, hh*2-1).stroke({width:1,color:K.col, alpha:0.30}); }
+    // cel świeci barwą właściciela — z daleka widać, czyj jest
+    light(q.x, cy, 96, q.own===1 ? 0xe8b23a : q.own===-1 ? 0xd8301e : 0x8c98a8, q.own ? 0.6 : 0.35);
   }
-  if (!S.bastion.dead && S.bastion.target) g.rect(BAS_X-40,ly,80,lh).fill({color:CO.red, alpha:0.17});
-  if (!S.bastion.dead) g.rect(S.frontX-1,LANE_Y-corridorHalf(S.frontX),2,corridorHalf(S.frontX)*2).fill({color:'#ffffff', alpha:0.5});
+  if (!S.bastion.dead && S.bastion.target) g.rect(BAS_X-40,ly,80,lh).fill({color:CO.red, alpha:0.08});
+  /* LINIA FRONTU — czerwona, świecąca, z tabliczką. Na dużej mapie to ona mówi,
+     gdzie się teraz bije; cienka biała kreska ginęła w terenie.               */
+  if (!S.bastion.dead){
+    const fx=S.frontX, ch=corridorHalf(fx), y0=LANE_Y-ch;
+    gGlow.rect(fx-1, y0, 2, ch*2).fill({color:0xff4a3a, alpha:0.9});
+    halo(fx, LANE_Y, 10, 0xff3a2a, 0.5, ch*1.05);
+    light(fx, LANE_Y, 50, 0xff5a40, 0.4, ch*1.1);
+    g.roundRect(fx-20, y0-16, 40, 12, 2).fill({color:'#0b0f10', alpha:0.85});
+    g.roundRect(fx-19.5, y0-15.5, 39, 11, 2).stroke({width:1, color:CO.red, alpha:0.9});
+    wt('FRONT', fx, y0-10, 8, '#ffd9d2', {bold:true});
+  }
 
   const MS_W=30, MS_H=34;
   for (const q of SECT){
@@ -524,19 +567,19 @@ function drawWorld(){
     const yName = lane ? qy-MS_H/2-16 : qy-secH(q)-16;
     const yBar  = lane ? qy-MS_H/2-11 : qy-secH(q)-12;
     const yInfo = lane ? qy+MS_H/2+15 : qy-secH(q)-26;
-    g.roundRect(mx,my,MS_W,MS_H,3).fill('#11171a');
+    g.roundRect(mx,my,MS_W,MS_H,3).fill({color:'#0d1215', alpha:0.9});
     g.roundRect(mx,my,MS_W,MS_H,3).fill({color:col, alpha:q.own?0.30:0.10});
     g.roundRect(mx+0.5,my+0.5,MS_W-1,MS_H-1,3).stroke({width:q.own?2:1,color:col});
     g.rect(mx+3,my+3,MS_W-6,3).fill(col);
     wt(K.ico, q.x, qy, 14, q.own?col:K.col, {bold:true});
-    wt(q.n, q.x, yName, 9, q.own?col:CO.dim, {bold:true});
+    wt(q.n, q.x, yName, 9, q.own?col:'#9fb0b5', {bold:true});
     const bw=64, bx=q.x-bw/2, by=yBar;
     g.rect(bx,by,bw,5).fill('#0b0f10');
     const f=Math.abs(q.cap)/100*(bw/2);
     if (q.cap>=0) g.rect(q.x,by,f,5).fill(CO.warn); else g.rect(q.x-f,by,f,5).fill(CO.red);
     g.rect(q.x,by,1,5).fill(CO.gridHi);
     // ZYSK tego celu widać zawsze — to on jest powodem, żeby wybrać tę drogę
-    wt(K.desc, q.x, yInfo, 8, q.own===1?CO.warn:K.col, {bold:q.own===1, alpha:q.own===1?1:0.8});
+    wt(K.desc, q.x, yInfo, 8, q.own===1?CO.warn:K.col, {bold:q.own===1, alpha:q.own===1?1:0.9});
   }
 
   const ec=eTerrCtrl();
@@ -561,82 +604,59 @@ function drawWorld(){
     wt('LINIA — '+STANCES[S.si].n, LX, ly-4, 8, CO.ok);
   }
 
-  for (const c of S.corpses) g.rect(c.x-c.s/2,c.y-c.s/2,c.s,c.s*0.6).fill({color:c.c, alpha:0.5});
+  // ślady po poległych: ciemne plamy NA ziemi (oświetlane jak teren)
+  for (const c of S.corpses) gg.rect(c.x-c.s/2,c.y-c.s/2,c.s,c.s*0.6).fill({color:'#120f0d', alpha:0.5});
 
-  drawBaseGrid(g);
+  drawBaseGrid(g, gg);
   wtEnd();
 }
-/* Pasmo wzdłuż DOWOLNEJ osi: górna krawędź w prawo, dolna w lewo. Jeden helper
-   obsługuje gardło, każdą drogę osobno i lej — dzięki temu kształt pola jest
-   WIDAĆ (gracz czyta przepustowość z terenu, nie z komunikatu), a rozwidlenie
-   i zbieg biorą się same z tego, że roadY na końcach wraca do wspólnej osi.  */
-function bandPoly(x0, x1, step, yFn, hFn){
-  const top=[], bot=[];
-  const put=x=>{ const y=yFn(x), h=hFn(x); top.push(x,y-h); bot.push(x,y+h); };
-  for (let x=x0; x<x1; x+=step) put(x);
-  put(x1);
-  const out=top.slice();
-  for (let i=bot.length-2;i>=0;i-=2) out.push(bot[i], bot[i+1]);
-  return out;
-}
-const AXIS = () => LANE_Y;
-/* Wypełnienie pasa jest POD kaflami w sensie kolejności rysowania, ale gWorld
-   leży NAD groundLayer — więc dopóki malowaliśmy je nieprzezroczyście, kafle
-   terenu były całkowicie zakryte i TILESETS nie dawał nic widocznego. Z kaflami
-   zostaje sama obwódka: grunt niesie teraz grafika, a krawędź dalej mówi, gdzie
-   kończy się przejezdne pole. Bez kafli — wypełnienie jak dotąd.              */
-function drawBand(g, poly, fill){
-  if (!hasTiles('ziemia')) g.poly(poly).fill(fill);
-  g.poly(poly).stroke({width:2, color:CO.laneEdge});
-}
+/* Krawędź przejezdnego pola. Grunt niesie teraz malowany teren, ale kształt
+   pola ma być WIDAĆ (gracz czyta przepustowość z terenu, nie z komunikatu),
+   więc zostaje cienki, przygaszony obrys każdej drogi.                       */
+function drawBand(g, poly){ g.poly(poly).stroke({width:1.5, color:CO.laneEdge, alpha:0.42}); }
 /* Pole to GARDŁO → osobne DROGI → LEJ. Drogi rysują się jako niezależne trakty
    z pustką między nimi, bo takie mają być: walka na górnej nie ma przelewać się
    na dolną, inaczej „rozdziel siły" nic nie znaczy.                           */
 function drawCorridor(g){
   const END=fieldEnd(), x0=splitX(), x1=Math.min(mergeX(), END);
-  const fh=fieldHalf();
-  // Pobocze przyciemniane jest tylko BEZ kafli. Ten prostokąt obejmuje też
-  // korytarz, więc z kaflami zjadałby 55% ich jasności; kontrast korytarz/pobocze
-  // niesie wtedy sama grafika — teren jest teksturą, pobocze gołym tłem.
-  if (!hasTiles('ziemia'))
-    g.rect(BASE_R, LANE_Y-fh, END-BASE_R, fh*2).fill({color:'#0b0f11', alpha:0.55});  // pobocze
   if (!isFinite(x0) || roadCount()<2){
-    drawBand(g, bandPoly(BASE_R, END, 26, AXIS, corridorHalf), '#212a2c');
+    drawBand(g, bandPoly(BASE_R, END, 26, AXIS, corridorHalf));
     return;
   }
-  drawBand(g, bandPoly(BASE_R, x0, 22, AXIS, corridorHalf), '#212a2c');            // gardło
+  drawBand(g, bandPoly(BASE_R, x0, 22, AXIS, corridorHalf));                        // gardło
   for (let i=0;i<roadCount();i++)                                                  // drogi
-    drawBand(g, bandPoly(x0, x1, 18, x=>roadY(i,x), roadHalf), '#212a2c');
+    drawBand(g, bandPoly(x0, x1, 18, x=>roadY(i,x), roadHalf));
   if (x1 < END)
-    drawBand(g, bandPoly(x1, END, 22, AXIS, corridorHalf), '#212a2c');             // lej
+    drawBand(g, bandPoly(x1, END, 22, AXIS, corridorHalf));                         // lej
   // nazwa drogi u jej wlotu — rozkaz „całość na GÓRNĄ" musi mieć odpowiednik w polu
   for (let i=0;i<roadCount();i++){
     const lx = x0 + (x1-x0)*0.10;
-    wt(roadName(i), lx, roadY(i, lx) - roadHalf(lx) - 12, 11, '#6e8085', {bold:true});
+    wt(roadName(i), lx, roadY(i, lx) - roadHalf(lx) - 12, 11, '#9fb0b5', {bold:true, alpha:0.8});
   }
 }
-function drawBaseGrid(g){
+function drawBaseGrid(g, gg){
+  // Siatka jest przygaszona, dopóki nic nie trzymasz — plac ma własne płyty.
+  // Z narzędziem w ręku świeci mocniej, bo wtedy pytasz właśnie o kratki.
+  const ga = (S.state==='play' && S.sel) ? 0.38 : 0.10;
+  const pulse = 0.85 + 0.15*Math.sin(now()/520);
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){
     const x=BASE_X+c*CELL, y=BASE_Y+r*CELL, cell=S.grid[r][c];
-    // Z kaflami tylko przydymienie, nie krycie — płyta betonowa ma własną ramkę,
-    // więc kratka budowy dalej się czyta, a grafika nie znika pod CO.grid.
-    g.rect(x+1,y+1,CELL-2,CELL-2).fill(hasTiles('ziemia') ? {color:CO.grid, alpha:0.20} : CO.grid);
+    g.rect(x+0.5,y+0.5,CELL-1,CELL-1).stroke({width:1,color:CO.gridHi, alpha:ga});
     if (cell.seam && !cell.b){
       const f=cell.ore/BAL.ORE_MAX;
-      /* Żyła z kaflem rudy zamiast żółtego prostokąta. Bryły niesie grafika,
-         a ZASOBNOŚĆ dalej czyta się z jasności: wyczerpana kratka przygasa pod
-         welonem w kolorze tła. Bez kafla — wypełnienie i kropki jak dotąd.   */
-      const oreT = markTex('ruda');
-      if (oreT){
-        g.texture(oreT, 0xffffff, x+3, y+3, CELL-6, CELL-6);
-        if (f<1) g.rect(x+3,y+3,CELL-6,CELL-6).fill({color:CO.bg, alpha:0.28*(1-f)});
+      /* Żyła to złote kryształy. ZASOBNOŚĆ czyta się z blasku: pełna świeci
+         i rzuca światło na plac, wyczerpana szarzeje i gaśnie.               */
+      const png = markTex('ruda');
+      if (png){
+        gg.texture(png, 0xffffff, x+3, y+3, CELL-6, CELL-6);
+        if (f<1) gg.rect(x+3,y+3,CELL-6,CELL-6).fill({color:CO.bg, alpha:0.28*(1-f)});
       } else {
-        g.rect(x+4,y+4,CELL-8,CELL-8).fill({color:CO.oreDark, alpha:0.20+0.80*f});
-        if (cell.ore>0){
-          const n=Math.max(1,Math.ceil(6*f));
-          for (let i=0;i<n;i++) g.rect(x+9+((i*17+r*7+c*5)%(CELL-22)), y+9+((i*23+c*11+r*3)%(CELL-22)),5,5).fill(CO.ore);
-        }
+        const o = oreArt(hash2(c*7+1, r*13+5));
+        const v = Math.round(105 + 150*f), e = Math.round(150*f*pulse);
+        gg.texture(o.tex, (v<<16)|(v<<8)|Math.round(v*(0.7+0.3*f)), x+3, y+3, CELL-6, CELL-6);
+        if (e > 6) gGlow.texture(o.emis, (e<<16)|(e<<8)|e, x+3, y+3, CELL-6, CELL-6);
       }
+      light(x+CELL/2, y+CELL/2+2, 48, 0xffc850, 0.6*f);
       if (cell.pull){
         const net = cell.ore - (cell.prevOre==null?cell.ore:cell.prevOre);   // odrost − wydobycie w tej klatce
         if (f>=0.97)        wt('▲ PEŁNA',        x+CELL/2, y+CELL-6, 6, CO.ok);   // odrost utrzymuje żyłę na maksie
@@ -650,168 +670,193 @@ function drawBaseGrid(g){
       }
     }
   }
-  g.rect(BASE_X-0.5,BASE_Y-0.5,COLS*CELL+1,ROWS*CELL+1).stroke({width:1,color:CO.gridHi});
+  g.rect(BASE_X-0.5,BASE_Y-0.5,COLS*CELL+1,ROWS*CELL+1).stroke({width:1,color:CO.gridHi, alpha:0.55});
 }
 
-/* -------------------------------- budynki -------------------------------- */
+/* -------------------------------- budynki --------------------------------
+   Budynek to trzy rzeczy na trzech piętrach sceny: bryła (oświetlana),
+   okna (świecą, dopóki jest prąd) i nakładka z etykietą i paskami. Symulacja
+   zna tylko `b._view` i woła na nim destroy() — dlatego widok sprząta po
+   sobie także okna i nakładkę.                                              */
 function ensureBuildingView(b){
   if (b._view) return b._view;
-  const d=B[b.type];
-  const v=new PIXI.Container(); v.x=0; v.y=0;
-  v.g=new PIXI.Graphics(); v.addChild(v.g);
-  const t=buildTex(b.type);
-  if (t){ v.spr=new PIXI.Sprite(t); v.spr.anchor.set(0.5); v.addChild(v.spr); }
-  v.ico=new PIXI.Text({text:d.ico, style:{fontFamily:'monospace',fontSize:d.fp[0]>1?24:18,fontWeight:'700',fill:'#000'}});
-  v.ico.anchor.set(0.5); v.addChild(v.ico);
-  v.lab=new PIXI.Text({text:d.short, style:{fontFamily:'monospace',fontSize:8,fontWeight:'700',fill:'#000'}});
-  v.lab.anchor.set(0.5,1); v.addChild(v.lab);
+  const d=B[b.type], png=buildTex(b.type), art = png ? null : buildingArt(b.type);
+  const v=new PIXI.Container();
+  v.art=art;
+  v.spr=new PIXI.Sprite(png || art.tex); v.addChild(v.spr);
+  if (art){
+    v.spr.scale.set(art.sc);
+    v.em=new PIXI.Sprite(art.emis); v.em.scale.set(art.sc); v.em.blendMode='add'; emisLayer.addChild(v.em);
+  } else v.spr.anchor.set(0.5);
+  v.ui=new PIXI.Container(); buildUi.addChild(v.ui);
+  v.g=new PIXI.Graphics(); v.ui.addChild(v.g);
+  v.lab=new PIXI.Text({text:d.short, style:{fontFamily:'monospace',fontSize:8,fontWeight:'700',fill:'#c8d4d6'}});
+  v.lab.anchor.set(0.5,1); v.ui.addChild(v.lab);
+  const base=v.destroy.bind(v);
+  v.destroy=(o)=>{ if (v.em) v.em.destroy(); v.ui.destroy({children:true}); base(o); };
   buildLayer.addChild(v); b._view=v; return v;
 }
-function drawBuildings(){
+function drawBuildings(dt){
+  const t=now();
   for (const b of S.buildings){
-    const v=ensureBuildingView(b), d=B[b.type];
+    const v=ensureBuildingView(b), d=B[b.type], a=v.art;
     const [w,h]=d.fp, R={x:BASE_X+b.c*CELL, y:BASE_Y+b.r*CELL, w:w*CELL, h:h*CELL};
-    const pulse = b.brown && (now()%600<300);
+    const pulse = b.brown && (t%600<300);
     const building = (b.build||0)>0;
-    const body = b.flash>0 ? '#ffffff' : building ? '#28323a' : (b.powered ? d.col : (pulse?'#5c2a2a':'#3d2222'));
-    v.g.clear();
-    if (v.spr){
+    const on = b.powered && !building;
+    v.zIndex = R.y + R.h;                               // bryły zasłaniają się rzędami
+    if (a){ v.spr.x=R.x-a.ox; v.spr.y=R.y-a.oy; v.em.x=v.spr.x; v.em.y=v.spr.y; }
+    else {
       v.spr.x=R.x+R.w/2; v.spr.y=R.y+R.h/2;
-      const sc=Math.min((R.w-6)/v.spr.texture.width,(R.h-6)/v.spr.texture.height);
-      v.spr.scale.set(sc);
-      v.spr.tint = b.flash>0?0xffffff:(building?0x4a5a66:(b.powered?0xffffff:0x884444));
-      v.spr.alpha = building?0.45:1;
-    } else {
-      v.g.rect(R.x+3,R.y+3,R.w-6,R.h-6).fill(body);
+      v.spr.scale.set(Math.min((R.w-6)/v.spr.texture.width,(R.h-6)/v.spr.texture.height));
     }
-    v.g.rect(R.x+3,R.y+R.h-17,R.w-6,14).fill({color:'#000000', alpha:0.32});
-    v.ico.visible=!v.spr; v.ico.x=R.x+R.w/2; v.ico.y=R.y+R.h/2-6;
-    v.ico.style.fill = b.powered?'rgba(0,0,0,.6)':'rgba(255,255,255,.25)';
-    let label=d.short, lcol=b.brown?CO.red:'rgba(0,0,0,.6)';
+    v.spr.tint = building ? 0x55667a : (b.powered ? 0xffffff : (pulse ? 0xc08080 : 0x8a7474));
+    v.spr.alpha = building ? 0.6 : 1;
+    if (b.flash>0){ halo(b.x, b.y, Math.max(R.w,R.h)*0.75, 0xffffff, b.flash*0.55); b.flash-=0.06; }
+    if (a){
+      /* OKNA ŚWIECĄ, DOPÓKI JEST PRĄD. Przeciążenie widać z drugiego końca
+         mapy: baza gaśnie, a okna przeciążonego budynku mrugają na czerwono. */
+      v.em.visible = on || (b.brown && !building);
+      v.em.tint = b.brown ? 0xff4a3a : 0xffffff;
+      v.em.alpha = b.brown ? (pulse ? 0.7 : 0.08) : 0.9 + 0.1*Math.sin(t/340 + b.id*1.7);
+      if (on){
+        for (const [lx,ly,lr,lc,la] of a.lights) light(R.x+lx, R.y+ly, lr*1.25, lc, la);
+        if (a.lights[0]) halo(R.x+a.lights[0][0], R.y+a.lights[0][1]-4, a.lights[0][2]*0.5, a.lights[0][3], 0.16);   // łuna u wejścia
+        for (const [sx,sy] of a.smoke) if (Math.random() < dt*1.5)
+          puff(R.x+sx, R.y+sy, {r0:3, r1:11, life:2.6, a:0.26, tint:0xaab2ba, vy:-15});
+        if (a.dish){                                   // omiatająca wiązka radaru
+          const ang=(t/900 + b.id) % 6.2832, cx=R.x+a.dish[0], cy=R.y+a.dish[1];
+          gGlow.moveTo(cx,cy).arc(cx,cy,26,ang,ang+0.55).lineTo(cx,cy).fill({color:0x4de8f0, alpha:0.16});
+        }
+      } else if (b.brown && pulse) light(b.x, b.y, 60, 0xff3020, 0.5);
+    }
+    // uszkodzenia: dym poniżej 60% wytrzymałości, pożar poniżej 30%
+    const hf = b.hp/b.maxHp;
+    if (!building && hf < 0.6){
+      if (Math.random() < dt*(3.2 - hf*4)) puff(b.x + (Math.random()-0.5)*R.w*0.5, b.y - 6, {r0:4, r1:15, life:2.2, a:0.5});
+      if (hf < 0.3) fireAt(b.x + (b.id%3-1)*8, b.y - 4, 5, dt);
+    }
+
+    // --- nakładka: etykieta, poziomy, paski ---
+    v.g.clear();
+    let label=d.short, lcol='#aebbc0';
     if (building){ label='W BUDOWIE '+Math.ceil(b.build)+'s'; lcol=CO.warn; }
-    else if (b.brown) label='PRZECIĄŻENIE';
+    else if (b.brown){ label='PRZECIĄŻENIE'; lcol=CO.red; }
     else if (b.type==='hq' && b.lvl>1){ label='SZTAB +'+Math.round((b.lvl-1)*BAL.HQ_STEP*100)+'%'; }
     else if (b.type==='refinery'){
       let seams=0; for (const [cc,rr] of ringOf(b.type,b.c,b.r)) if (S.grid[rr][cc].seam) seams++;
-      if (seams===0){ label='BEZ ZŁOŻA'; lcol=(now()%700<350)?CO.warn:'#6b5320'; }
+      if (seams===0){ label='BEZ ZŁOŻA'; lcol=(t%700<350)?CO.warn:'#8a6f2a'; }
     }
-    v.lab.text=label; v.lab.style.fill=lcol; v.lab.x=R.x+R.w/2; v.lab.y=R.y+R.h-4;
+    if (v.lab.text!==label) v.lab.text=label;
+    if (v._lcol!==lcol){ v._lcol=lcol; v.lab.style.fill=lcol; }
+    v.lab.x=R.x+R.w/2; v.lab.y=R.y+R.h-2;
+    const lw=Math.min(R.w-4, label.length*5.2+8);
+    v.g.rect(R.x+R.w/2-lw/2, R.y+R.h-12, lw, 11).fill({color:'#06090b', alpha:0.62});
     if (b.type!=='hq' && (b.lvl>1 || canUp(b))){
-      for (let i=0;i<maxLvl();i++)
-        v.g.rect(R.x+R.w-10-i*6, R.y+6, 4,4).fill(i<b.lvl?(b.powered?'rgba(0,0,0,.75)':CO.warn):'rgba(255,255,255,.13)');
+      for (let i=0;i<maxLvl();i++){
+        v.g.rect(R.x+R.w-9-i*6, R.y+4, 5, 5).fill({color:'#06090b', alpha:0.7});
+        v.g.rect(R.x+R.w-8-i*6, R.y+5, 3, 3).fill(i<b.lvl ? CO.warn : '#3a454a');
+      }
     }
     if (b.hp<b.maxHp){
-      v.g.rect(R.x+5,R.y+2,R.w-10,3).fill('#000000');
-      v.g.rect(R.x+5,R.y+2,(R.w-10)*Math.max(0,b.hp/b.maxHp),3).fill(CO.ok);
+      v.g.rect(R.x+5,R.y+1,R.w-10,4).fill('#000000');
+      v.g.rect(R.x+6,R.y+2,(R.w-12)*Math.max(0,hf),2).fill(hf>0.5?CO.ok : hf>0.25?CO.warn : CO.red);
     }
     if (building){                                   // pasek postępu budowy (środek kafla)
       const p = b.buildMax>0 ? 1-b.build/b.buildMax : 1;
       v.g.rect(R.x+5, R.y+R.h/2-3, R.w-10, 5).fill('#000000');
       v.g.rect(R.x+5, R.y+R.h/2-3, (R.w-10)*p, 5).fill(CO.warn);
     }
-    if (b.flash>0) b.flash-=0.06;
   }
 }
 
-/* -------------------------------- bastion -------------------------------- */
-// Emblemat wroga: biały klin przecinający poziomą belkę, w czerwonym kole.
-// (wymyślony — zero symboli totalitarnych, patrz spec cz. III §11)
-function drawEmblem(g, cx, cy){
-  g.circle(cx, cy, 16).fill('#7a2323');
-  g.circle(cx, cy, 16).stroke({width:1.5, color:'#4a1414'});
-  g.rect(cx-13, cy-2.5, 26, 5).fill('#f0eee6');                 // belka
-  g.poly([cx-9,cy-9, cx+4,cy, cx-9,cy+9]).fill('#f0eee6');      // klin
+/* -------------------------------- bastion --------------------------------
+   Twierdza zamyka lej i świeci na czerwono na pół pola. Im bardziej rozbita,
+   tym więcej pożarów na basztach — pasek zdrowia mówi ile, ogień mówi że.   */
+function dropBastion(){
+  if (!bastionView) return;
+  if (bastionView.em) bastionView.em.destroy();
+  bastionView.ui.destroy({children:true}); bastionView.destroy({children:true});
+  bastionView=null;
 }
-function drawBastion(){
-  if (!bastionView){
-    bastionView=new PIXI.Container(); bastionLayer.addChild(bastionView);
-    bastionView.g=new PIXI.Graphics(); bastionView.addChild(bastionView.g);
-    const bt=tex('bastion');
-    if (bt){ bastionView.spr=new PIXI.Sprite(bt); bastionView.spr.anchor.set(0.5);
-             bastionView.spr.x=S.bastion.x; bastionView.spr.y=S.bastion.y;
-             bastionView.spr.scale.set(200/Math.max(bastionView.spr.texture.height,1));
-             bastionView.addChild(bastionView.spr); }
-    bastionView.hp=new PIXI.Text({text:'', style:{fontFamily:'monospace',fontSize:9,fill:CO.dim}});
-    bastionView.hp.anchor.set(0.5); bastionView.addChild(bastionView.hp);
-    bastionView.eff=new PIXI.Text({text:'', style:{fontFamily:'monospace',fontSize:9,fontWeight:'700',fill:CO.dim}});
-    bastionView.eff.anchor.set(0.5); bastionView.addChild(bastionView.eff);
-  }
-  const b=S.bastion, g=bastionView.g; g.clear();
+function drawBastion(dt){
+  const b=S.bastion, plan=wavePlan();
   /* MISJA BEZ FAL NIE MA PRZYCZÓŁKA. Misja 1 to sama rozbudowa bazy — nikt
-     stamtąd nie wyjdzie, więc czerwony słup z napisem „ICH PRZYCZÓŁEK" na
-     końcu korytarza zapowiada przeciwnika, którego w tej misji nie ma. */
-  const plan = wavePlan();
-  if (plan && plan.length === 0 && !b.target){
-    bastionView.hp.visible=false; bastionView.eff.text='';
-    if (bastionView.spr) bastionView.spr.visible=false;
-    return;
+     stamtąd nie wyjdzie, więc zapowiadanie przeciwnika, którego w tej misji
+     nie ma, byłoby kłamstwem.                                               */
+  const kind = (plan && plan.length===0 && !b.target) ? '' : (b.target ? 'bastion' : 'outpost');
+  const half = Math.max(60, corridorHalf(b.x));
+  const png = kind==='bastion' ? tex('bastion') : null;
+  const key = kind + (kind==='bastion' ? Math.max(130, Math.round(half/8)*8) : '') + (png?'png':'');
+  if (!bastionView || bastionView.key!==key){
+    dropBastion();
+    const v=bastionView=new PIXI.Container(); v.key=key; bastionLayer.addChild(v);
+    v.art = !kind || png ? null : (kind==='bastion' ? bastionArt(half) : outpostArt());
+    if (png){ v.spr=new PIXI.Sprite(png); v.spr.anchor.set(0.5); v.spr.scale.set(200/Math.max(png.height,1)); v.addChild(v.spr); }
+    else if (v.art){
+      v.spr=new PIXI.Sprite(v.art.tex); v.spr.scale.set(v.art.sc); v.addChild(v.spr);
+      v.em=new PIXI.Sprite(v.art.emis); v.em.scale.set(v.art.sc); v.em.blendMode='add'; emisLayer.addChild(v.em);
+    }
+    v.ui=new PIXI.Container(); overRoot.addChildAt(v.ui, overRoot.getChildIndex(gUnit));
+    v.g=new PIXI.Graphics(); v.ui.addChild(v.g);
+    v.hp=new PIXI.Text({text:'', style:{fontFamily:'monospace',fontSize:9,fill:'#c8d4d6'}}); v.hp.anchor.set(0.5); v.ui.addChild(v.hp);
+    v.eff=new PIXI.Text({text:'', style:{fontFamily:'monospace',fontSize:9,fontWeight:'700',fill:CO.dim}}); v.eff.anchor.set(0.5); v.ui.addChild(v.eff);
   }
+  const v=bastionView, a=v.art, g=v.g; g.clear();
+  v.hp.visible=false; v.eff.text='';
+  if (!kind) return;
+  const ox = a ? b.x - a.cx : b.x, oy = a ? b.y - a.cy : b.y;
+  if (a){ v.spr.x=ox; v.spr.y=oy; v.em.x=ox; v.em.y=oy; } else if (v.spr){ v.spr.x=b.x; v.spr.y=b.y; }
+  const top = b.y - (a ? a.cy : 100);
   if (b.dead){
-    g.rect(b.x-26,b.y-90,52,180).fill('#1a2620');
-    g.rect(b.x-26.5,b.y-90.5,53,181).stroke({width:1,color:CO.crtDim});
-    bastionView.hp.visible=false;
-    if (bastionView.spr) bastionView.spr.visible=false;
-    bastionView.eff.text='ZDOBYTY'; bastionView.eff.style.fill=CO.ok; bastionView.eff.x=b.x; bastionView.eff.y=b.y;
+    if (v.spr) v.spr.tint=0x4a4442;
+    if (v.em) v.em.visible=false;
+    if (a) for (const [fx,fy] of a.fires) fireAt(ox+fx, oy+fy, 7, dt);
+    v.eff.text='ZDOBYTY'; v.eff.style.fill=CO.ok; v.eff.x=b.x; v.eff.y=top-8;
     return;
   }
-  // Misje 1–5: to nie bastion, tylko MINI-BAZA — punkt, z którego startują fale.
-  // Rysujemy ją mniejszą i bez paska HP, żeby gracz nie szukał celu, którego nie ma.
+  if (v.spr) v.spr.tint=0xffffff;
+  if (a){
+    v.em.visible=true; v.em.alpha=0.85+0.15*Math.sin(now()/260);
+    for (const [lx,ly,lr,lc,la] of a.lights) light(ox+lx, oy+ly, lr, lc, la);
+    for (const [sx,sy] of a.smoke) if (Math.random() < dt*2.2) puff(ox+sx, oy+sy, {r0:5, r1:20, life:3.4, a:0.4, vy:-20});
+  }
+  light(b.x+40, b.y, 640, 0xb02016, 0.6, Math.max(340, half*2.4));       // czerwona łuna nad ich stroną pola
+  if (b.flash>0) halo(b.x, b.y, 90, 0xffffff, Math.min(1,b.flash)*0.5, half);
+  // Misje 1–5: to nie bastion, tylko PRZYCZÓŁEK — punkt, z którego startują fale.
+  // Bez paska HP, żeby gracz nie szukał celu, którego nie ma.
   if (!b.target){
-    const h=corridorHalf(b.x);
-    if (bastionView.spr) bastionView.spr.visible=false;
-    g.rect(b.x-16,b.y-h*0.55,32,h*1.1).fill(CO.redD);
-    g.rect(b.x-11,b.y-h*0.5,22,h).fill(CO.red);
-    g.rect(b.x-16,b.y-h*0.55-9,32,6).fill(CO.redD);
-    bastionView.hp.visible=false;
-    bastionView.eff.text='ICH PRZYCZÓŁEK'; bastionView.eff.style.fill=CO.red;
-    bastionView.eff.x=b.x-52; bastionView.eff.y=b.y-h*0.55-20;
+    v.eff.text='ICH PRZYCZÓŁEK'; v.eff.style.fill=CO.red; v.eff.x=b.x; v.eff.y=top-4;
     return;
   }
-  if (bastionView.spr){
-    bastionView.spr.visible=true; bastionView.spr.tint=0xffffff;
-  } else {
-    const bh=Math.max(60, corridorHalf(b.x));     // bastion wypełnia LEJ, nie wystaje poza pole
-    g.rect(b.x-30,b.y-bh,60,bh*2).fill(CO.redD);
-    g.rect(b.x-24,b.y-bh+6,48,bh*2-12).fill(b.flash>0?'#ffffff':CO.red);
-    drawEmblem(g, b.x, b.y);
+  const hf=Math.max(0,b.hp/b.maxHp);
+  if (a){                                               // pożary rosną z uszkodzeniami
+    const n=a.fires.length;
+    for (let i=0;i<n;i++) if (1-hf > (i+0.6)/(n+0.6)) fireAt(ox+a.fires[i][0], oy+a.fires[i][1], 6, dt);
   }
-  g.rect(b.x-30,b.y-112,60,7).fill('#000000');
-  g.rect(b.x-30,b.y-112,60*Math.max(0,b.hp/b.maxHp),7).fill(CO.red);
-  bastionView.hp.visible=true; bastionView.hp.text=Math.max(0,Math.ceil(b.hp))+' / '+b.maxHp;
-  bastionView.hp.x=b.x; bastionView.hp.y=b.y-119;
+  g.rect(b.x-41,top-9,82,9).fill('#000000');
+  g.rect(b.x-40,top-8,80*hf,7).fill(CO.red);
+  v.hp.visible=true; v.hp.text=Math.max(0,Math.ceil(b.hp))+' / '+b.maxHp;
+  v.hp.x=b.x; v.hp.y=top-16;
   const eff=Math.round(bEff()*100);
-  bastionView.eff.text='ICH PRODUKCJA '+eff+'%'; bastionView.eff.style.fill=eff<100?CO.ok:CO.dim;
-  bastionView.eff.x=b.x; bastionView.eff.y=b.y-129;
+  v.eff.text='ICH PRODUKCJA '+eff+'%'; v.eff.style.fill=eff<100?CO.ok:'#9fb0b5';
+  v.eff.x=b.x; v.eff.y=top-27;
   if (S.raidPay>0.5){ S.raidShow=Math.min(90, S.raidShow+S.raidPay); S.raidPay=0; }
   S.raidShow*=0.965;
 }
 
-/* ------------------------------- jednostki ------------------------------- */
+/* ------------------------------- jednostki -------------------------------
+   Widok jednostki to JEDEN sprite z arkuszem klatek — z kodu (unitArt) albo
+   z pliku (unitSheet), animowany tą samą ścieżką. Paski zdrowia i kontakty
+   radarowe rysują się zbiorczo w gUnit: jedna grafika na całą armię.        */
 function ensureUnitView(u){
   if (u._view) return u._view;
-  const d=U[u.type];
-  const v=new PIXI.Container();
-  const sh = unitSheet(u.type);                 // arkusz klatek (animacja) albo null
-  const t = (sh ? sh.clips[Object.keys(sh.clips)[0]][0] : unitTex(u.type)) || glyphTex[u.type];
-  v.spr=new PIXI.Sprite(t);
-  let sc;
-  if (sh){
-    v.sheet=sh; v.spr.anchor.set(sh.anchor[0], sh.anchor[1]);
-    v._clip=null; v._fi=0; v._ft=0; v._done=false;   // stan animacji
-    sc=(d.sz*2.9)/Math.max(sh.fw,1);              // klatka arkusza -> ~sz*2.9 px
-  } else {
-    v.spr.anchor.set(0.5);
-    sc=(unitTex(u.type) ? (d.sz*2.6)/Math.max(v.spr.texture.width,1) : d.sz/SREF);
-  }
-  v._sc=sc; v.addChild(v.spr);
-  if (sh){ v.muz=new PIXI.Graphics(); v.muz.blendMode='add'; v.addChild(v.muz); }  // błysk wystrzału (glow)
-  v.fog=new PIXI.Graphics();
-  const s=d.sz;
-  v.fog.rect(-s*0.85,-s*0.85,s*1.7,s*1.7).fill('#8a4040');
-  v.fog.rect(-s*0.85,-s*0.85,s*1.7,s*0.35).fill('#5c2a2a');
-  v.addChild(v.fog);
-  if (s>=6){ v.q=new PIXI.Text({text:'?',style:{fontFamily:'monospace',fontSize:Math.round(s*1.1),fontWeight:'700',fill:'rgba(0,0,0,.45)'}}); v.q.anchor.set(0.5); v.fog.addChild(v.q); }
-  v.hp=new PIXI.Graphics(); v.addChild(v.hp);
+  const png = unitSheet(u.type), sh = png || unitArt(u.type, u.side);
+  const v=new PIXI.Sprite(sh.clips[Object.keys(sh.clips)[0]][0]);
+  v.sheet=sh; v.anchor.set(sh.anchor[0], sh.anchor[1]);
+  v._sc = sh.proc ? sh.sc : (U[u.type].sz*2.9)/Math.max(sh.fw,1);
+  v._clip=null; v._fi=0; v._ft=0; v._done=false;
+  if (!sh.proc) v.tint = u.side==='p' ? TEAM_P : TEAM_E;
   unitLayer.addChild(v); u._view=v; return v;
 }
 // dobór klipu animacji po stanie jednostki: strzela > idzie > stoi
@@ -835,49 +880,40 @@ function animSheet(v, u, dt){
       }
     }
   }
-  v.spr.texture = clip[v._fi];
+  v.texture = clip[v._fi];
 }
 function drawUnits(dt){
-  const rl=radarLvl();
+  const rl=radarLvl(), g=gUnit; g.clear();
+  const blip = 0.55 + 0.35*Math.sin(now()/160);
   for (const u of S.units){
-    const v=ensureUnitView(u), d=U[u.type], s=d.sz, p=u.side==='p';
-    const vis   = p || u.nearT>0 || rl>=1;   // radar I: widać ich kształty (kwadraty/prostokąty) na całym polu
+    const v=ensureUnitView(u), s=U[u.type].sz, p=u.side==='p';
+    const vis   = p || u.nearT>0 || rl>=1;   // radar I: widać ich kształty na całym polu
     const known = p || (u.seenT>0);          // rozpoznanie typu: w zwarciu (każdy poziom) lub wszędzie (radar II)
-    v.visible=vis; if (!vis) continue;
-    v.x=u.x; v.y=u.y;
-    v.spr.visible=known; v.fog.visible=!known;
-    if (v.muz) v.muz.clear();
-    if (known){
-      v.spr.scale.set(v._sc * (p?1:-1), v._sc);
-      if (v.sheet){
-        animSheet(v, u, dt);
-        // zabarwienie na stronę: gracz niebieski / wróg czerwony (trafiony = biały błysk)
-        v.spr.tint = u.flash>0 ? 0xffffff : (p ? TEAM_P : TEAM_E);
-        if (u.muzT>0) drawMuzzle(v.muz, u.muzT, p, s);   // błysk z lufy tuż po strzale
-      } else {
-        v.spr.tint = u.flash>0 ? 0xffffff : HEX(p?CO.blue:CO.red);
-      }
+    v.visible = vis && known;
+    if (!vis) continue;
+    if (!known){
+      // KONTAKT RADAROWY: wiesz, że coś tam jest i jak duże — nie wiesz co.
+      const k=s*0.95;
+      g.poly([u.x,u.y-k, u.x+k,u.y, u.x,u.y+k, u.x-k,u.y]).fill({color:CO.red, alpha:0.22*blip})
+       .stroke({width:1, color:CO.red, alpha:blip});
+      continue;
     }
-    v.hp.clear();
-    if (known){                                   // pasek zdrowia nad głową — zawsze widoczny (jak w referencji)
-      const f=Math.max(0, u.hp/u.maxHp), bw=Math.max(s*2.4, 9), bx=-bw/2, by=-s-8;
-      v.hp.rect(bx-0.6,by-0.6,bw+1.2,3.2).fill({color:'#0b0f10', alpha:0.85});
-      v.hp.rect(bx,by,bw*f,2).fill(f>0.5?CO.ok : f>0.25?CO.warn : CO.red);
+    const dir=p?1:-1;
+    v.x=u.x; v.y=u.y; v.zIndex=u.y;
+    v.scale.set(v._sc*dir, v._sc);
+    animSheet(v, u, dt);
+    if (u.muzT>0){                             // błysk z lufy: iskra + światło na ziemi
+      const a=Math.min(1,u.muzT/0.16), m=v.sheet.muz || [s*1.25, 0];
+      const mx=u.x+dir*m[0], my=u.y+m[1];
+      spark(mx, my, (5+s*1.5)*(0.7+0.5*a), 0xffd98a, a);
+      light(mx, my, 30+s*5, 0xffc878, 0.8*a);
     }
-    if (u.flash>0) u.flash-=0.06;
+    if (u.flash>0){ halo(u.x, u.y-s*0.4, s*2.4+3, 0xffffff, u.flash*0.5); u.flash-=0.06; }
+    // pasek zdrowia nad głową — zawsze widoczny
+    const f=Math.max(0, u.hp/u.maxHp), bw=Math.max(s*2.4, 9), bx=u.x-bw/2, by=u.y-s*1.6-8;
+    g.rect(bx-0.6,by-0.6,bw+1.2,3.2).fill({color:'#0b0f10', alpha:0.85});
+    g.rect(bx,by,bw*f,2).fill(f>0.5?CO.ok : f>0.25?CO.warn : CO.red);
   }
-}
-
-// błysk wystrzału: chunky żółta gwiazda z białym rdzeniem (jak w referencji) — addytywnie
-// Błysk NA WYLOCIE LUFY: czysta 4-ramienna iskra (sparkle) z poświatą i białym
-// rdzeniem, jak w referencji. Ramię poziome dłuższe (wzdłuż strzału). cx≈przód sylwetki.
-function drawMuzzle(g, muzT, p, s){
-  const a=Math.min(1, muzT/0.16), dir=p?1:-1;
-  const cx=dir*s*1.25, cy=-s*0.05, R=s*(0.55+0.28*a);      // drobny, zwarty błysk
-  g.poly([cx-dir*R*1.0,cy, cx,cy-R*0.26, cx+dir*R*1.5,cy, cx,cy+R*0.26]).fill({color:0xffcb3a, alpha:0.95*a}); // ramię poziome (do przodu)
-  g.poly([cx,cy-R*0.85, cx+R*0.24,cy, cx,cy+R*0.85, cx-R*0.24,cy]).fill({color:0xffcb3a, alpha:0.9*a});        // ramię pionowe
-  g.circle(cx,cy,R*0.5).fill({color:0xffe680, alpha:0.98*a});                        // gorący rdzeń
-  g.circle(cx,cy,R*0.26).fill({color:0xffffff, alpha:a});                            // biały środek
 }
 
 /* ------------------------------ animacja śmierci ------------------------- */
@@ -885,23 +921,25 @@ function drawMuzzle(g, muzT, p, s){
 // Zasilane z S.deaths (sim tylko zgłasza zgon — bez zmian w kolizjach/celowaniu).
 const deathFx=[];
 function spawnDeath(rec){
-  const sh=unitSheet(rec.type), clip=sh && sh.clips.die;
+  const sh=unitSheet(rec.type) || unitArt(rec.type, rec.p?'p':'e'), clip=sh && sh.clips.die;
   if (!clip) return;
-  const spr=new PIXI.Sprite(clip[0]); spr.anchor.set(0.5, 1);          // dół-środek: ciało na ziemi
-  const sc=(U[rec.type].sz*3.0)/Math.max(clip[0].height,1);
-  spr.scale.set(sc*(rec.p?1:-1), sc);
-  spr.x=rec.x; spr.y=rec.y + U[rec.type].sz;
-  spr.tint = rec.p?TEAM_P:TEAM_E;
-  deathLayer.addChild(spr);
-  deathFx.push({spr, clip, fi:0, ft:0, t:0});
-  if (deathFx.length>60){ const old=deathFx.shift(); old.spr.destroy(); }   // limit ciał na polu
-  // obłoczek kurzu w miejscu upadku (kilka ciemnych drobin)
-  const s=U[rec.type].sz;
-  for (let k=0;k<6;k++){
-    const ang=Math.PI + (k/5-0.5)*2.2, sp=18+((k*37)%22);
-    S.fx.push({x:rec.x, y:rec.y+s*0.5, vx:Math.cos(ang)*sp, vy:-Math.abs(Math.sin(ang))*sp*0.6,
-               life:0.35, c:k%3?'#4a4038':'#6b2b26', r:1.8+((k*13)%3)});
+  const s=U[rec.type].sz, spr=new PIXI.Sprite(clip[0]);
+  if (sh.proc){
+    spr.anchor.set(sh.anchor[0], sh.anchor[1]); spr.scale.set(sh.sc*(rec.p?1:-1), sh.sc);
+    spr.x=rec.x; spr.y=rec.y;
+  } else {
+    spr.anchor.set(0.5, 1);                                   // dół-środek: ciało na ziemi
+    const sc=(s*3.0)/Math.max(clip[0].height,1);
+    spr.scale.set(sc*(rec.p?1:-1), sc); spr.x=rec.x; spr.y=rec.y+s;
+    spr.tint = rec.p?TEAM_P:TEAM_E;
   }
+  deathLayer.addChild(spr);
+  // wrak pojazdu zostaje na polu dłużej i przez chwilę płonie
+  const wreck = !!sh.proc && !sh.foot;
+  if (wreck) burn(rec.x, rec.y-2, 4+Math.random()*5, 2.5+s*0.35);
+  deathFx.push({spr, clip, fi:0, ft:0, t:0, keep: wreck ? 9 : 1.4});
+  if (deathFx.length>70){ const old=deathFx.shift(); old.spr.destroy(); }   // limit ciał na polu
+  if (!wreck) for (let k=0;k<3;k++) puff(rec.x+(k-1)*3, rec.y+s*0.6, {r0:2, r1:6, life:0.6, a:0.3, tint:0x6a5e50, vx:(k-1)*10, vy:-5});
 }
 function drawDeaths(dt){
   if (S.deaths && S.deaths.length){ for (const r of S.deaths) spawnDeath(r); S.deaths.length=0; }
@@ -912,14 +950,15 @@ function drawDeaths(dt){
       while (f.ft>=step && f.fi<clip.length-1){ f.ft-=step; f.fi++; }
       f.spr.texture=clip[f.fi];
     }
-    const hold=(clip.length-1)/fps + 1.4;              // trup LEŻY dłużej (jak na polu bitwy), potem zanika
-    if (f.t>hold) f.spr.alpha=Math.max(0, 1-(f.t-hold)/0.7);
-    if (f.t>hold+0.7){ f.spr.destroy(); deathFx.splice(i,1); }
+    const hold=(clip.length-1)/fps + f.keep;           // trup LEŻY chwilę (jak na polu bitwy), potem zanika
+    if (f.t>hold) f.spr.alpha=Math.max(0, 1-(f.t-hold)/0.9);
+    if (f.t>hold+0.9){ f.spr.destroy(); deathFx.splice(i,1); }
   }
 }
 
-/* ----------------------------- tracery + fx + ghost ---------------------- */
-function drawOver(){
+/* ----------------------------- smugi + pociski + odpryski ---------------- */
+const hexN = c => typeof c==='number' ? c : parseInt(String(c).replace('#',''),16);
+function drawOver(dt){
   const g=gOver; g.clear();
   // ZAPOWIEDŹ OSTRZAŁU — bez niej to podatek losowy, z nią decyzja:
   // ewakuować tor (przerzut rozkazem) czy przyjąć i odbudować.
@@ -931,22 +970,32 @@ function drawOver(){
     g.circle(sm.x, sm.y, sm.r*(1-Math.min(1,sm.t/3))).stroke({width:1, color:CO.warn, alpha:0.8});
     g.moveTo(sm.x-sm.r,sm.y).lineTo(sm.x+sm.r,sm.y)
      .moveTo(sm.x,sm.y-sm.r).lineTo(sm.x,sm.y+sm.r).stroke({width:1,color:CO.red,alpha:pulse});
+    light(sm.x, sm.y, sm.r*2.2, 0xff3020, 0.35+pulse*0.5);
   }
+  // SMUGI: barwna otoczka w kolorze strony, biały rdzeń. Addytywnie, więc
+  // gęsty ogień sam z siebie rozjaśnia miejsce walki.
+  const q=gGlow;
   for (const t of S.tracers){
-    g.moveTo(t.x1,t.y1).lineTo(t.x2,t.y2).stroke({width:t.w||1, color:t.c, alpha:Math.min(1,t.t/0.07)});
+    const a=Math.min(1,t.t/0.07), w=t.w||1;
+    q.moveTo(t.x1,t.y1).lineTo(t.x2,t.y2).stroke({width:w+2.4, color:t.c, alpha:0.38*a});
+    q.moveTo(t.x1,t.y1).lineTo(t.x2,t.y2).stroke({width:w*0.9, color:0xfff4d8, alpha:0.95*a});
+    spark(t.x2, t.y2, 4+w*2, 0xffe0a0, 0.8*a);
   }
   for (const p of S.projs){
     const shell = !!U[p.src].spl;
     const col = p.side==='p' ? CO.blue : CO.red;
     const dx=p.tx-p.x, dy=p.ty-p.y, L=Math.hypot(dx,dy)||1;
-    g.moveTo(p.x-dx/L*9, p.y-dy/L*9).lineTo(p.x,p.y)
-     .stroke({width: shell?2.4:1.8, color:col, alpha:0.55});
-    g.circle(p.x, p.y, shell?3:2.2).fill({color: shell?CO.warn:col});
+    q.moveTo(p.x-dx/L*14, p.y-dy/L*14).lineTo(p.x,p.y).stroke({width: shell?3:2.2, color:0xff9a3a, alpha:0.7});
+    q.circle(p.x, p.y, shell?3:2.2).fill({color: shell?0xfff0b0:hexN(col)});
+    halo(p.x, p.y, shell?11:8, shell?0xffb050:hexN(col), 0.7);
+    light(p.x, p.y, shell?44:30, 0xffb060, 0.5);
+    if (Math.random() < dt*26) puff(p.x-dx/L*6, p.y-dy/L*6, {r0:1.5, r1:5, life:0.55, a:0.28, tint:0x8f8a84, vx:0, vy:-3});
   }
   for (const p of S.fx){
-    g.rect(p.x-p.r/2,p.y-p.r/2,p.r,p.r).fill({color:p.c, alpha:Math.max(0,p.life*2)});
+    q.rect(p.x-p.r/2,p.y-p.r/2,p.r,p.r).fill({color:p.c, alpha:Math.min(1,Math.max(0,p.life*2.4))});
   }
 }
+/* --------------------------------- podgląd budowy ------------------------ */
 function drawGhost(){
   const g=ghostG; g.clear();
   if (S.state!=='play') return;
@@ -1020,34 +1069,46 @@ export function clearViews(){
   if (buildLayer) buildLayer.removeChildren().forEach(c=>c.destroy({children:true}));
   if (deathLayer) deathLayer.removeChildren().forEach(c=>c.destroy({children:true}));
   deathFx.length=0;
+  clearVfx();
+}
+
+// harvestery: mała wywrotka widziana z góry; bursztynowa skrzynia = objuczony rudą
+const harvPool=[];
+function drawHarvesters(){
+  let n=0;
+  for (const h of S.harv){
+    let sp=harvPool[n];
+    if (!sp){ sp=new PIXI.Sprite(harvTex(false)); sp.anchor.set(0.5); sp.scale.set(1/TD); harvLayer.addChild(sp); harvPool.push(sp); }
+    const loaded = h.state==='toBase' || h.state==='dumping';
+    const a=h.ang||0, ca=Math.cos(a), sa=Math.sin(a);
+    sp.texture=harvTex(loaded); sp.visible=true; sp.x=h.x; sp.y=h.y; sp.rotation=a;
+    light(h.x+ca*10, h.y+sa*10, 22, 0xfff0c8, 0.55);                                    // reflektor
+    if (h.state==='mining' && (now()%320<160)) spark(h.x+ca*7, h.y+sa*7, 5, 0xffc850, 0.9);   // iskry kopania
+    n++;
+  }
+  for (let i=n;i<harvPool.length;i++) harvPool[i].visible=false;
 }
 
 // jedna klatka renderu świata
-// harvestery: mały pojazd-strzałka; bursztynowy = objuczony rudą, stalowy = pusty
-function drawHarvesters(){
-  const g=harvG; g.clear();
-  for (const h of S.harv){
-    const loaded = h.state==='toBase' || h.state==='dumping';
-    const a=h.ang||0, ca=Math.cos(a), sa=Math.sin(a);
-    const P=[[6,0],[-5,-4],[-2,0],[-5,4]].map(([px,py])=>[h.x+px*ca-py*sa, h.y+px*sa+py*ca]);
-    g.poly(P.flat()).fill(loaded ? CO.ore : '#8fb7cf');
-    g.poly(P.flat()).stroke({width:1, color:'#0b0f11', alpha:0.7});
-    if (loaded) g.circle(h.x-ca*2, h.y-sa*2, 2).fill('#ffe4a0');           // ładunek
-    else if (h.state==='mining' && (now()%320<160)) g.circle(h.x+ca*6, h.y+sa*6, 1.7).fill(CO.warn);  // iskry kopania
-  }
-}
 let _animLast = now();
 export function renderFrame(){
-  const t=now(), adt=Math.min(0.05,(t-_animLast)/1000); _animLast=t;  // dt do animacji sprite'ów (czas realny)
+  const t=now(), adt=Math.min(0.05,(t-_animLast)/1000); _animLast=t;  // dt do animacji i efektów (czas realny)
   updateCam(adt);
   applyCam();
   buildGround();
+  const vp=viewport();
+  beginLights(vp.x-80, vp.y-140, vp.w+160, vp.h+320);
+  gGlow.clear();
+  sceneLights();
   drawWorld();
-  drawBuildings();
+  drawBuildings(adt);
   drawHarvesters();
-  drawBastion();
+  drawBastion(adt);
   drawDeaths(adt);
   drawUnits(adt);
-  drawOver();
+  drawOver(adt);
+  vfxStep(adt);
+  vfxDraw();
   drawGhost();
+  endLights(worldRoot, adt);
 }
