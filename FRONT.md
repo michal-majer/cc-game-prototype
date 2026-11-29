@@ -330,8 +330,11 @@ wiesz, co nadchodzi. W misji obronnej byłby ikoną.
 *Nowe kratki to nie ozdoba* — pierwszy realny zlew na kredyty i odpowiedź na „siatka
 pełna, 1 700 kredytów bez zastosowania".
 
-**Cel nie zalicza się przed 3. falą** (`goal.after`). Bez tego misja kończyła się
-w 1:21 na drugiej fali — czyli zanim gracz w ogóle zobaczył, po co był radar.
+**Cel nie zalicza się przed 5. falą** (`goal.after`). Bez bramki misja kończyła się
+w 1:21 na drugiej fali — czyli zanim gracz w ogóle zobaczył, po co był radar; z bramką
+na trzeciej fali kończyła się w 1:39, wciąż przed pierwszym szpicem (fala 4). Od piątej
+cel zalicza się dopiero po szpicu, w oddechu, który plan fal sam nazywa „jedynym
+momentem, żeby wejść na cel" (pomiar 29.11.2026: 16/16, 2:33).
 
 ### Misja 4 — ROZWIDLENIE
 
@@ -639,6 +642,80 @@ M3 waha się między 1/3 a 2/3 między seriami i to jest **spodziewane**: misja 
 wyścigiem z zegarem, a nie progiem siły, więc rozstrzyga się o kilkanaście
 procent przejęcia. Pomiar pokazał bota na 87% w piątej fali i zmiecionego
 w szóstej — stąd szósta fala jest dziś oddechem, a nie drugim szpicem.
+
+### Pomiar 29.11.2026 — po zmianie tempa walki
+
+Tabela wyżej jest sprzed `TTK_MUL = 1.6` (commit „Tempo walki", który sam zaznaczył:
+„NIEZMIERZONE dla misji 2"). Wolniejsze zabijanie robi dwie rzeczy naraz: fale
+**nakładają się** (przy 28 w planie misji 4 na polu stało 45–50 wrogów) i działa bazy
+zdejmują mniej na podejściu, bo marsz został tak szybki jak był.
+
+Mierzone `tools/bot-test.js` w nowym kształcie: symulacja liczona wprost (bez czekania
+na klatki), kampania prawdziwą ścieżką, **niezależne przejścia** zamiast powtórek
+z jednego punktu kontrolnego.
+
+| | przed | po | czas | co się zmieniło |
+|---|---|---|---|---|
+| M1 | 10/10 | 10/10 | 1:03 | — |
+| M2 | zła obrona **0/15**, dobra 3/3 | zła 5/5 (sztab 11–76 %), dobra 5/5 | 4:36 | finał 26+6 → **20+5** |
+| M3 | 12/19, wygrane w **1:39**, szczyt 7 wrogów | 16/16, szczyt 16 na 17 | 2:33 | `after` 3 → **5** |
+| M4 | **0/13** — kampania tu stawała | 14/16 | 4:38 | plan bez zmian |
+| M5 | (bot nie dochodził) | 10/10 | 4:43 | — |
+| M6 | (bot nie dochodził) | 10/10 | 3:49–5:53 | — |
+
+**1. Kolejność budowy waży więcej niż plan fal.** Misja 2, ten sam plan, trzy sposoby
+gry: dwie rafinerie i cztery baraki → 0/11; gniazda przy sztabie → 0/4; gniazda
+przy froncie → 3/3 ze sztabem na 100 %. Stary bot do tego nigdy nie odkładał na
+technikę (gniazdo za 180 zawsze było w zasięgu), więc w misjach polowych grał
+czterema barakami. To on dawał „dolną granicę" — tyle że granicę gracza, który
+nie buduje nic poza piechotą.
+
+**2. Klif w finale dwójki.** Szósta fala dochodziła do bazy razem z niedobitkami
+piątej. O wyniku decydowało ustawienie gniazd, a rozstrzygało się to w ostatnich
+trzydziestu sekundach — dokładnie to, przed czym ostrzega komentarz przy planie
+(„dokładanie do FINAŁU nie robi wyzwania, tylko klif"). Finał 20+5 zostawia złą
+obronę w gruzach, ale żywą.
+
+**3. Trudność kampanii wisi na przenoszonej bazie.** To jest najważniejszy wynik
+i nie widać go, mierząc misje osobno. Ten sam plan misji 4:
+
+| baza na wejściu | wynik |
+|---|---|
+| po starym finale dwójki (5 budynków) | **0/13** |
+| po nowym finale (9–10 budynków) | 6/8 |
+| to samo, trójka trwa do piątej fali (18 budynków) | 14/16 |
+
+Odchudzenie fal czwórki do 75 % dawało 15/26 przy słabej bazie i 8/8 przy mocnej —
+leczyło jeden przypadek kosztem drugiego, więc plan został. Wynik jest przy tym
+**dwumodalny**: wygrana to czyste przejęcie dwóch dróg i koniec na ósmej fali bez
+strat, porażka to utrata armii na szpicu w piątej i sztab w gruzach. Środka nie ma.
+
+**4. Misje 5 i 6 są za łatwe dla rozbudowanej bazy — i masą fal się tego nie naprawi.**
+Bot wchodzi w piątkę z 22 budynkami po ulepszeniach i wystawia 50–67 jednostek
+na 9–14 wroga. Piątka kończy się na bramce `after: 9` bez strat; finał trwa
+3:49–5:53 przy celu 12–18 minut (i progu „poniżej 5 = misja zepsuta").
+
+| masa fal M5 i M6 | M5 | M6 |
+|---|---|---|
+| ×1,0 | 10/10, bez strat | 10/10, 3:49–5:53 |
+| ×1,5 | 4/5 (porażka = sztab pada) | 4/5, 6:36–8:57; raz **pat**: 25 min bez rozstrzygnięcia |
+| ×2,0 | 1/5 | 1/1 (reszta nie doszła) |
+| ×2,5 | 0/5 | — |
+
+Na słabszej bazie (sprzed poprawek dwójki i trójki) ten sam próg leżał o krok niżej:
+×1,25–1,4 dawało 7/7 bez strat, ×1,5 już 1/3, ×2,0 — 0/4. Czyli to nie zbocze, tylko
+klif, i każda baza ma go w innym miejscu. Powód jest ten sam
+co w punkcie 3: siła wroga jest zapisana w planie (§4.2 — skaluje się numerem misji,
+nie bazą gracza), a siła gracza rośnie przez całą kampanię. Dla słabej bazy plan
+jest ścianą, dla mocnej nie istnieje. **Zostawione bez zmian, bo to decyzja
+projektowa, nie liczba:**
+
+- podnieść masę piątki i szóstki o ~50 % (piątka wraca wtedy w okolice 4/5, finał do
+  7–9 minut) i przyjąć, że słaba baza ma ciężej, a finał potrafi stanąć w pacie, albo
+- ograniczyć to, co się przenosi (np. poziomy budynków zerują się między misjami;
+  dziś „armia ginie", a to, co ją produkuje — nie), albo
+- skalować plan wroga siłą bazy na wejściu (wbrew §4.2, ale to jedyne, co trafia
+  w obie grupy graczy naraz).
 
 ### Trzy rzeczy, których nie da się zgadnąć, pisząc plan fal
 

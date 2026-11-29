@@ -107,18 +107,35 @@ z bastionu, złom, karty) plus sumę wydatków — to jest podstawa do balansu e
 
 ## Bot testowy (balans)
 
-`tools/bot-test.js` rozgrywa kilka partii w przeglądarce bez okna i wypisuje raport
-końca każdej: doktryna, warianty, fala, czas gry, ile bastionu zniszczone. Służy do
+`tools/bot-test.js` rozgrywa partie w przeglądarce bez okna i wypisuje wynik każdej:
+fala, czas gry, najniższy stan sztabu, stracone obiekty, szczyt sił obu stron. Służy do
 sprawdzenia po zmianie balansu, czy partia ma koniec i czy da się ją wygrać.
 
 ```bash
-python3 -m http.server 8123 &
-npm i playwright
-RUNS=4 STYL=natarcie node tools/bot-test.js       # gra dowolna
-RUNS=2 MISJA=m2 node tools/bot-test.js           # misja kampanii
+npm i playwright                                 # raz
+node tools/bot-test.js                           # 4 partie gry dowolnej
+RUNS=5 MISJA=m2 node tools/bot-test.js           # jedna misja od zera, pięć razy
+KAMPANIA=1 RUNS=1 node tools/bot-test.js         # m1→m6 z PRZENIESIONĄ bazą
 ```
 
-Bot gra słabo (nie kituje, nie naprawia) — pokazuje dolną granicę, nie grę człowieka.
+**Bez serwera HTTP** — skrypt sam podaje pliki gry przeglądarce. **Symulacja liczy się
+wprost**, nie w tempie klatek (ten sam krok 0,05 s co w grze), więc dziesięciominutowa
+misja to kilka sekund, a cała kampania — pół minuty. Wszystkie zmienne (`STYL`, `BUDOWA`,
+`PATCH`, `MASA`, `TRACE`…) są opisane w nagłówku pliku.
+
+Dwie rzeczy, które wyszły dopiero przy pomiarze 29.11.2026:
+
+- **Kolejność budowy waży więcej niż plan fal.** Stary porządek bota nigdy nie odkładał
+  na radar ani fabrykę (gniazdo za 180 zawsze było w zasięgu) i przez całą misję grał
+  czterema barakami piechoty. `BUDOWA=auto` gra więc misje bez suwaka profilem obronnym
+  (gniazda przy froncie), a resztę idąc po drzewku techniki; `BUDOWA=stary` zostaje,
+  żeby zmierzyć gracza, który nie przeczytał odprawy.
+- **Mierz kampanię, nie misję.** Baza przechodzi dalej, więc wynik misji N zależy od
+  tego, z czym gracz wyszedł z N−1. Ten sam plan misji 4 dawał 0/13 po starym finale
+  dwójki i 6/8 po nowym. Pięć powtórek z jednego punktu kontrolnego to jedna próbka —
+  niezależne przejścia całej kampanii (`KAMPANIA=1 RUNS=1`, kilka razy) to dopiero pomiar.
+
+Bot nie kituje, nie naprawia i nie przesuwa budynków — pokazuje dolną granicę, nie grę człowieka.
 Pomiar z 13.09.2026 (gra dowolna): 8 partii, 0 zwycięstw, bastion 0–3%.
 Pomiar z 15.09.2026 (misja 6): porażka, fala 39–42, 18–19 min, bastion 0%, a armia
 stoi 643 px od bastionu od 8. fali — wróg skaluje się szybciej (269 jednostek na
@@ -185,6 +202,26 @@ Krzywe są **kalibrowane botem**, nie na wyczucie:
 | M4 | 3/5 | 5:51 | 64% | 11 |
 | M5 | 2/5 | 6:25 | 81–93% | 14 |
 | M6 | **0/2 — nieprzechodnia** | 38:00 | 100% | 0 |
+
+**Ta tabela jest sprzed zmiany tempa walki** (`TTK_MUL` 1.6: wolniejsze zabijanie
+nakłada fale na siebie i osłabia działa bazy) i była mierzona innym botem. Stan
+z 29.11.2026, dziesięć niezależnych kampanii z przeniesioną bazą, bot idący po drzewku:
+
+| | przed poprawką | po poprawce | czas | uwagi |
+|---|---|---|---|---|
+| M1 | 10/10 | 10/10 | 1:03 | |
+| M2 | zła obrona 0/15 · dobra 3/3 | zła 5/5 (sztab 11–76%) · dobra 5/5 | 4:36 | finał 26+6 → 20+5 |
+| M3 | 12/19, wygrane w 1:39 przed pierwszym szpicem | 16/16 | 2:33 | cel zalicza się od fali 5, nie 3 |
+| M4 | 0/13 — kampania tu stawała | 14/16 | 4:38 | fale bez zmian — wynik robi baza z M2 i M3 |
+| M5 | (bot nie dochodził) | 10/10 | 4:43 | **spacerek**: 55 jednostek na 10 wroga |
+| M6 | (bot nie dochodził) | 10/10 | **3:49–5:53** | **za krótko**: cel to 12–18 min |
+
+Dwie zmiany w danych: lżejszy finał misji 2 (klif w ostatnich trzydziestu sekundach)
+i późniejsza bramka celu w misji 3. **Misje 5 i 6 zostały nietknięte i są za łatwe dla
+rozbudowanej bazy** — a masą fal łatwo to przestrzelić: przy ×1,5 bot wygrywa piątkę
+4/5 i finał w 7–9 minut (raz pat na 25), przy ×2,0 piątkę 1/5, przy ×2,5 nigdy; słabsza
+baza ma ten próg niżej. To decyzja projektowa, nie liczba do podkręcenia (szczegóły:
+`FRONT.md` §3b, „Pomiar 29.11.2026").
 
 Bot to dolna granica — nie kituje, nie rozgrywa suwaka, nie przesuwa budynków.
 Wyzwanie robi **rytm (szpice i oddechy), nie masa**: przy potrójnej liczbie

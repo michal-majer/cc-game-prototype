@@ -205,14 +205,34 @@ export const MISSIONS = {
        przestała cokolwiek znaczyć, a cała kalibracja poszła od zera.
 
        Stan: 5/5, sztab schodzi do 54%, osiem straconych obiektów, 4:49.
-       Bot to dolna granica — przeżyjesz, ale wyjdziesz z tego w strzępach.   */
+       Bot to dolna granica — przeżyjesz, ale wyjdziesz z tego w strzępach.
+
+       POMIAR 29.11.2026 (po TTK_MUL=1.6, tools/bot-test.js): ta krzywa miała
+       jednak KLIF W FINALE, przed którym ostrzega punkt pierwszy. O wyniku
+       decydowało nie to, co gracz zbudował, tylko GDZIE postawił gniazda:
+         · 2 rafinerie + 4 baraki + 1 gniazdo (stary bot)    → 0/11, sztab pada na 6. fali
+         · gniazda i baraki na przemian, gniazda PRZY SZTABIE → 0/4, to samo
+         · to samo, gniazda PRZY FRONCIE                      → 3/3, sztab 100%
+       Wolniejsze zabijanie znaczy, że szósta fala dochodzi do bazy razem
+       z niedobitkami piątej (40 na polu przy 26+6 w planie). Finał 26+6 → 20+5:
+         · stary bot            → 4/4, sztab 14–34%, 16 straconych obiektów
+         · gniazda przy sztabie → 4/4, sztab 64–98%
+         · gniazda przy froncie → 3/3, sztab 100%, 7 straconych
+       Zła obrona dalej zostawia bazę w gruzach, ale nie kończy misji w ostatnich
+       trzydziestu sekundach. Szpic w czwartej fali (środek krzywej) bez zmian.
+
+       UWAGA NA DALSZE MISJE: to, z czym gracz stąd wychodzi, przenosi się dalej.
+       Przy starym finale bot wchodził w trójkę z pięcioma budynkami i czwórkę
+       przegrywał 0/13; przy nowym wchodzi z dziewięcioma i wygrywa ją 6/8
+       (a po dłuższej trójce 14/16).
+       Kto rusza finał dwójki, mierzy potem CAŁĄ kampanię, nie tę jedną misję. */
     waves:[
       { t:45, inf:3 },                    // TRZECH. Jedno gniazdo naprawdę to załatwia
       { t:40, inf:4 },                    // ...i o to chodzi: masz czas na rafinerię i barak
       { t:36, inf:9,  lazik:2 },          // PIERWSZE POJAZDY. Gniazdo KM ledwo je drapie
       { t:32, inf:17, lazik:4 },          // ▲ SZPIC — tu zwykle pada pierwszy budynek
       { t:42, inf:8 },                    // ▼ oddech: odbuduj, napraw, dostaw barak
-      { t:30, inf:26, lazik:6 },          // ▲ szturm końcowy — wszystko, co im zostało
+      { t:30, inf:20, lazik:5 },          // ▲ szturm końcowy — wszystko, co im zostało
     ],
     unlock:['power','refinery','barracks','bunker'],
     feats:feats({ sell:true, repair:true, move:true }),
@@ -287,10 +307,17 @@ export const MISSIONS = {
     // jest misją nieprzechodnią, nie trudną.
     roads:[{ n:'TRAKT', y:0, bow:0,
              sect:[{ kind:'sztab', n:'PRZEDPOLE', f:0.25 }] }],
-    // `after:3` — nie da się wygrać, zanim radar i suwak zdążą cokolwiek znaczyć.
+    // `after` — nie da się wygrać, zanim radar i suwak zdążą cokolwiek znaczyć.
     // Bez tego misja kończyła się w 1:21 na drugiej fali, czyli zanim gracz
     // w ogóle zobaczył, po co był wywiad.
-    goal:{ kind:'sectors', target:1, after:3, before:7 },
+    /* 3 → 5 (pomiar 29.11.2026, kampania z przeniesioną bazą, 8 przebiegów):
+       przy `after:3` bot kończył misję w 1:39 na trzeciej fali, ze szczytem
+       SIEDMIU wrogów na polu — czyli przed pierwszym szpicem (fala 4), o którym
+       jest ten plan. Od piątej fali cel zalicza się dopiero PO szpicu: 16/16,
+       2:33, szesnastu wrogów na siedemnastu Twoich, sztab nietknięty. To też
+       zgadza się z planem fal, który oddech po czwartej nazywa „jedynym
+       momentem, żeby wejść na cel". Okno zostaje na trzy fale (5–7).          */
+    goal:{ kind:'sectors', target:1, after:5, before:7 },
     enemy:{ doc:'CZERWONA FALA', spawnF:0.97, bastion:0 },
     par:{ sec:240, loss:25 },
   },
@@ -352,7 +379,18 @@ export const MISSIONS = {
          szczyt 28 jedn. · 3/5 · sztab  64% · 11 straconych obiektów   ← TA
        Cienka nie jest łatwiejszą wersją misji, tylko żadną: bot wygrywa
        dokładnie na fali 8, czyli bramka `after` kończy rzecz, zanim cokolwiek
-       zdąży się wydarzyć. Przy tej wróg dochodzi do bazy w 2 przebiegach na 5. */
+       zdąży się wydarzyć. Przy tej wróg dochodzi do bazy w 2 przebiegach na 5.
+
+       POMIAR 29.11.2026 (po TTK_MUL=1.6, bot idący po drzewku techniki): masa
+       ZOSTAJE, bo wynik tej misji zależy od bazy przeniesionej z dwójki i trójki
+       bardziej niż od planu. Ten sam plan, dwie bazy na wejściu:
+         · baza po starym finale dwójki (5 budynków)  → 0/13, sztab pada na 9.–13. fali
+         · baza po nowym finale (9–10 budynków)       → 6/8
+         · to samo, a trójka trwa do piątej fali (18 budynków) → 14/16
+       Odchudzenie fal do 75% dawało 15/26 przy słabej bazie i 8/8 przy mocnej —
+       czyli leczyło jeden przypadek kosztem drugiego. Wynik jest DWUMODALNY:
+       wygrana to czyste przejęcie dwóch dróg i koniec na ósmej fali bez strat,
+       porażka to utrata armii na szpicu w piątej i sztab w gruzach.           */
     waves:[
       { t:46, inf:4 },                            // po jednym na drogę — rozpoznanie
       { t:38, inf:5 },
