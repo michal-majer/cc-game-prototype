@@ -62,7 +62,7 @@ export const worldDone = w => w.missions.every(id => loadProgress().done[id]);
 /* --------------------------- MISJA BIEŻĄCA ------------------------------- */
 export const MIS = () => S.mission || SKIRMISH;
 export const feat = k => { const f = MIS().feats || {}; return f[k]; };
-export const isCampaign = () => !!(S.mission && S.mission.id !== 'skirmish');
+export const isCampaign = () => !!(S.mission && !S.mission.skirmish);
 // Pasek budowy: lista `unlock` misji JEST drzewkiem techniki kampanii.
 // `req` z tabeli B działa tylko MIĘDZY budynkami obecnymi na tej liście —
 // inaczej gniazdo w misji 2 byłoby zablokowane przez wyrzutnię, której

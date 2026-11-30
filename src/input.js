@@ -7,7 +7,7 @@ import { B, CELL, BASE_X, BASE_Y, ROWS, COLS, CO, SELL_BACK, REPAIR_FRAC, SALV_C
 import { S, say } from './state.js';
 import { boom, resumeAudio, setMuted, isMuted } from './audio.js';
 import { explode } from './effects.js';
-import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt } from './render.js';
+import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt, edge } from './render.js';
 import { fits, unlocked, canUp, upCost, mkBuilding, recalcPower, clearCells,
          canMove, moveCost, moveBuilding, investedIn, fitsMoved } from './buildings.js';
 import { setStance, toggleStance, setArmyLane } from './sim.js';
@@ -113,8 +113,28 @@ function worldTap(px,py){
   }
 }
 
+/* Przewijanie krawędzią — tylko MYSZ (palec przy brzegu to nie zamiar
+   przewijania). Słuchamy na oknie, bo HUD leży nad canvasem. Nad przyciskiem
+   ani nad panelem HUD (pasek budowy, suwak, górny pasek) nie przewijamy. Kursor poza oknem albo
+   utrata fokusu zatrzymuje kamerę.                                          */
+const EDGE_PX = 18;
+function initEdgeScroll(){
+  const stop = () => { edge.dir = 0; edge.k = 0; };
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || e.buttons){ stop(); return; }
+    if (e.target.closest && e.target.closest('button, .hud, #menu:not(.hidden)')){ stop(); return; }
+    const w = innerWidth, x = e.clientX;
+    if (x <= EDGE_PX){ edge.dir = -1; edge.k = 1 - Math.max(0, x)/EDGE_PX; }
+    else if (x >= w - 1 - EDGE_PX){ edge.dir = 1; edge.k = 1 - Math.max(0, w - 1 - x)/EDGE_PX; }
+    else stop();
+  });
+  document.addEventListener('mouseleave', stop);
+  addEventListener('blur', stop);
+}
+
 // pole: pan / pinch / tap
 function initPointer(){
+  initEdgeScroll();
   const el=app.canvas;
   const pts=new Map();
   let mode='', startX=0, startY=0, moved=false, pinchD=0, pinchZoom=1;
@@ -197,11 +217,12 @@ function initButtons(){
       return;
     }
     if (e.code==='Escape'){
-      if (!S.sel && !S.upSel && S.state==='play'){ showMenu(); return; }
+      // Esc tylko odznacza. Wyjście do menu stawiało w tle pokaz i kasowało
+      // partię bez pytania — w grze bez kampanii nie ma do czego wracać.
       S.sel=null; S.upSel=null;
     }
     if (e.code==='Space'){ e.preventDefault();
-      if (S.state==='menu') return;
+      if (S.state==='menu'){ resumeAudio(); newRun(); return; }
       if (S.state!=='play'){ if (!isCampaign()) newRun(); return; }
       if (!S.ready){ S.ready=true; syncOverlays(); return; }
       toggleStance(); return; }

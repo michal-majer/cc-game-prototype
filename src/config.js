@@ -560,7 +560,12 @@ export const U = {
   // zasięgu farmił stojących. Skala ×1.5 zachowuje WSZYSTKIE luki (a więc kontry),
   // a walka czyta się jak strzelanina. Artyleria (175) BEZ zmian — osobna liga,
   // zależą od niej stanice (NACISK: „arty dosięga bastionu”).
-  inf:  {name:'Piechota',    hp:60,  dmg:9,  range:39,  spd:26, rate:0.75, sz:4,  strong:['rkt'], ab:{id:'granat', name:'GRANAT', cd:11, tell:0.5, desc:'co 11 s rzuca granat — odłamki ranią do trzech celów'}},
+  // DRUGI RAZ ×1.4 (2026-11-30): inf 39→55, rkt 84→118, czołg 54→76, łazik 45→63,
+  // kolos 66→92. Przy starych liczbach walka wciąż szła „łeb w łeb", a podchodzący
+  // tłum zbijał się w kupę. Proporcje (kontry, outrange rakiet) bez zmian; arty
+  // (175, minR 60) dalej osobna liga. ENGAGE_BAND i CONTACT poszły razem z nimi.
+  // UWAGA: komentarze niżej podają liczby SPRZED tej zmiany.
+  inf:  {name:'Piechota',    hp:60,  dmg:9,  range:55,  spd:26, rate:0.75, sz:4,  strong:['rkt'], ab:{id:'granat', name:'GRANAT', cd:11, tell:0.5, desc:'co 11 s rzuca granat — odłamki ranią do trzech celów'}},
   // dmg 15→12: DPS był za wysoki. Rakietowiec i tak przebija pancerz (ap) oraz
   // dostaje ×2 do pancernych (strong+COUNTER), więc bazowe 15 czyniło go zbyt
   // uniwersalnym młotem. 12 = ~10 DPS bazowo, ~21 vs pancerni — dalej specjalista.
@@ -579,8 +584,8 @@ export const U = {
   //   oddać cios. 84 (baza 56 × 1.5, w konwencji zasięgów) wciąż PRZEBIJA pancerny
   //   zasięg — rola kontry nietknięta — ale ścina okno podejścia do ~0,7 strzału:
   //   pancerni realnie wymieniają ciosy, a blob rakiet płaci stratami za rozjazd.
-  rkt:  {name:'Rakietowiec', hp:50,  dmg:12, range:84,  spd:22, rate:1.2,  sz:4,  strong:['tank','kolos','lazik'], ap:true, proj:200, ab:{id:'salwa', name:'SALWA', cd:13, tell:0.6, desc:'co 13 s odpala trzy rakiety naraz'}},
-  tank: {name:'Czołg',       hp:190, dmg:19, range:54,  spd:34, rate:0.95, sz:8,  strong:['inf'], arm:5, ab:{id:'burzacy', name:'POCISK BURZĄCY', cd:12, tell:0.6, desc:'co 12 s strzał z rozpryskiem na sąsiadów celu'}},
+  rkt:  {name:'Rakietowiec', hp:50,  dmg:12, range:118, spd:22, rate:1.2,  sz:4,  strong:['tank','kolos','lazik'], ap:true, proj:200, ab:{id:'salwa', name:'SALWA', cd:13, tell:0.6, desc:'co 13 s odpala trzy rakiety naraz'}},
+  tank: {name:'Czołg',       hp:190, dmg:19, range:76,  spd:34, rate:0.95, sz:8,  strong:['inf'], arm:5, ab:{id:'burzacy', name:'POCISK BURZĄCY', cd:12, tell:0.6, desc:'co 12 s strzał z rozpryskiem na sąsiadów celu'}},
   // hp 90→110→125, +arm 3: łazik MA tępić piechotę (strong+COUNTER ×2), ale ginął
   // w zwarciu z gromadą, zanim ją przetrzebił. 1v1/2v1/3v1 miażdżył — problemem był
   // OSTRY KLIF: 3 żołnierzy sprzątał, przy 4 padał bez szans (pomiar: 100% → 0%).
@@ -590,9 +595,9 @@ export const U = {
   // ignoruje pancerz. +15 HP odbudowuje margines, by „4" było pewne, a „5" wciąż ponad
   // siły (pomiar po zmianie: 3/4 = 100%, 5 = 0%). `light`: mimo pancerza łazik NIE jest
   // „ciężki" — zachowuje pełną prędkość odwrotu (kit łowcy), patrz isHeavy.
-  lazik:{name:'Łazik',       hp:125, dmg:11, range:45,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true, ab:{id:'seria', name:'SERIA', cd:10, tell:0.35, desc:'co 10 s przez dwie sekundy strzela trzy razy szybciej'}},
+  lazik:{name:'Łazik',       hp:125, dmg:11, range:63,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true, ab:{id:'seria', name:'SERIA', cd:10, tell:0.35, desc:'co 10 s przez dwie sekundy strzela trzy razy szybciej'}},
   arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150, ab:{id:'zapora', name:'ZAPORA OGNIOWA', cd:18, tell:0.8, desc:'co 18 s kładzie trzy pociski wokół celu'}},
-  kolos:{name:'Kolos',       hp:430, dmg:32, range:66,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6, ab:{id:'wstrzas', name:'WSTRZĄS', cd:15, tell:0.8, desc:'co 15 s podwójna salwa ogłusza wszystko wokół celu'}},
+  kolos:{name:'Kolos',       hp:430, dmg:32, range:92,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6, ab:{id:'wstrzas', name:'WSTRZĄS', cd:15, tell:0.8, desc:'co 15 s podwójna salwa ogłusza wszystko wokół celu'}},
   // ciężarówka konwoju (twists.js): bez broni, jedzie do celu; przechwycona płaci
   ciez: {name:'Ciężarówka',  hp:150, dmg:0,  range:0,   spd:19, rate:9,    sz:7,  strong:[], cargo:true},
 };
@@ -621,9 +626,9 @@ export const FOOT = { inf:[4.6,4.6], rkt:[4.6,4.6], lazik:[12,7], tank:[16,10], 
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
 // (rkt 99, arty 175) przez całe pole — poza pasmem jednostka trzyma linię.
-export const ENGAGE_BAND = 90;
+export const ENGAGE_BAND = 125;
 export const BACK_MUL  = 0.4;
-export const CONTACT = 90;
+export const CONTACT = 125;
 export const SEEN_HOLD = 2;
 export const NOUP = ['lab'];
 // klasy dla osobnych ulepszeń gracza (karty): żołnierze vs opancerzeni
