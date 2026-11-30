@@ -24,20 +24,23 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
-import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf } from './config.js';
-import { buildingModel, unitModel, harvModel, propModels, fortressModel, outpostModel, UNIT_DIM } from './mesh3d.js';
+import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf } from './config.js';
+import { buildingModel, unitModel, harvModel, propModels, fortressModel, outpostModel, objectiveModel, dishModel, beamModel, UNIT_DIM } from './mesh3d.js';
+import { heightAt } from './ground.js';
 import { radarLvl } from './buildings.js';
 import { wavePlan } from './enemy.js';
 
 const Q = new URLSearchParams(location.search);
-const FX = Q.get('fx') !== '0';
+const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2';      // fx=2: pełna jakość bez automatycznego obniżania
 const USC = 1.3;        // jednostki rysowane o 30% większe niż ich ślad w symulacji — inaczej giną w terenie
-const NL = 10, MAXU = 320, MAXPOOL = 260, MAXP = 700, MAXS = 420, MAXT = 400;
+const NL = 10, MAXU = 320, MAXPOOL = 460, MAXP = 800, MAXS = 420, MAXT = 400, MAXD = 110, MAXR = 14, STEP = 16;
 const R = (a, b) => a + Math.random()*(b - a);
 
 let renderer, scene, camera, hemi, moon, rtScene, rtA, rtB, postScene, postCam, quad, matBlur, matFinal;
 let matLit, matOff, matBuild, matGlow, matGlowRed, matOre, matGround;
 let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, harvMesh = [], bastion = null;
+let scorch, rings, objGroup, objKey = '', quality = FX ? 2 : 0, slow = 0;
+const beams = [], decals = [], shocks = [], objs = [];
 const plights = [], lreq = [], units = {}, bviews = new Map(), wrecks = [], flashes = [], burns = [];
 const dummy = new THREE.Object3D(), col = new THREE.Color();
 let iw = 0, ih = 0, npool = 0, time = 0, view = null;
@@ -96,6 +99,13 @@ function radialTex(){
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+function discTex(stops){
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [o, col] of stops) g.addColorStop(o, col);
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function points(max, additive){
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max*3), 3));
@@ -138,6 +148,17 @@ export function init3d(host){
   const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI/2);
   pools = inst(pg, new THREE.MeshBasicMaterial({ map: radialTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), MAXPOOL, false);
   pools.renderOrder = 2;
+  // osmalenia po wybuchach (ciemne plamy) i fala uderzeniowa (jasny pierścień)
+  scorch = inst(pg, new THREE.MeshBasicMaterial({ map: discTex([[0, 'rgba(6,5,4,.85)'], [0.5, 'rgba(10,8,6,.55)'], [1, 'rgba(10,8,6,0)']]), transparent: true, depthWrite: false }), MAXD, false);
+  scorch.renderOrder = 1;
+  rings = inst(pg, new THREE.MeshBasicMaterial({ map: discTex([[0, 'rgba(255,255,255,0)'], [0.72, 'rgba(255,255,255,0)'], [0.86, 'rgba(255,255,255,.9)'], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), MAXR, false);
+  rings.renderOrder = 2;
+  objGroup = new THREE.Group(); scene.add(objGroup);
+  // reflektory: stożki światła omiatające pole z baszt twierdzy i ze sztabu
+  for (let i = 0; i < 4; i++){
+    const b = new THREE.Mesh(beamModel(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.20, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    b.visible = false; b.frustumCulled = false; b.renderOrder = 3; scene.add(b); beams.push(b);
+  }
 
   const PM = propModels();
   oreMesh = inst(PM.ore, matOre, 64);
@@ -170,22 +191,29 @@ export function init3d(host){
 
 /* ------------------------------- TEREN ---------------------------------- */
 function clearGroup(g){ for (const c of [...g.children]){ g.remove(c); if (c.material && c.material.map) c.material.map.dispose(); if (c.material && c.material !== matLit) c.material.dispose(); if (c.geometry && c.userData.own) c.geometry.dispose(); } }
-function canvasPlane(canvas, x, y, h = 0){
+/* Płat terenu: płótno z ground.js jako tekstura na siatce co 16 px. Z `env`
+   wierzchołki dostają wysokość (heightAt) — płaskie ścianki, żeby wzgórza
+   łamały światło jak reszta makiety.                                        */
+function canvasPlane(canvas, x, y, h = 0, env = null){
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.anisotropy = 4;
-  const g = new THREE.PlaneGeometry(canvas.width, canvas.height); g.rotateX(-Math.PI/2);
-  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex })); m.userData.own = true;
-  m.position.set(x + canvas.width/2, h, y + canvas.height/2); m.receiveShadow = true; return m;
+  const w = canvas.width, d = canvas.height, relief = env && env.relief;
+  const g = new THREE.PlaneGeometry(w, d, relief ? Math.ceil(w/STEP) : 1, relief ? Math.ceil(d/STEP) : 1); g.rotateX(-Math.PI/2);
+  if (relief){ const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(env, x + w/2 + pos.getX(i), y + d/2 + pos.getZ(i)));
+    g.computeVertexNormals(); }
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: tex, flatShading: !!relief })); m.userData.own = true;
+  m.position.set(x + w/2, h, y + d/2); m.receiveShadow = true; m.castShadow = !!relief; return m;
 }
 // chunks: [{canvas,x,y}] z ground.js (bez wysokich obiektów), props: [{k,x,y,s,r}]
-export function setGround(chunks, props){
+export function setGround(chunks, props, env){
   clearGroup(groundGroup); clearGroup(propGroup);
-  for (const ch of chunks) groundGroup.add(canvasPlane(ch.canvas, ch.x, ch.y));
+  for (const ch of chunks) groundGroup.add(canvasPlane(ch.canvas, ch.x, ch.y, 0, env));
   const PM = propModels(), by = {};
   for (const p of props) (by[p.k] = by[p.k] || []).push(p);
   for (const [k, list] of Object.entries(by)){
     if (!PM[k]) continue;
     const m = new THREE.InstancedMesh(PM[k], matLit, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
-    list.forEach((p, i) => { dummy.position.set(p.x, 0, p.y); dummy.rotation.set(0, p.r, 0); dummy.scale.set(p.s, p.s*(0.85 + (p.r % 1)*0.3), p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+    list.forEach((p, i) => { dummy.position.set(p.x, (p.h || 0) - 0.5, p.y); dummy.rotation.set(0, p.r, 0); dummy.scale.set(p.s, p.s*(0.85 + (p.r % 1)*0.3), p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
       const v = 0.82 + ((p.r*7.3) % 1)*0.36; m.setColorAt(i, col.setRGB(v, v, v*0.96)); });
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
     propGroup.add(m);
@@ -206,6 +234,12 @@ function lamp(x, h, z, range, color, k, prio = 1){
 function glow(x, z, r, color, a){
   if (npool >= MAXPOOL || a <= 0.01) return;
   dummy.position.set(x, 0.6 + npool*0.002, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(r*2, 1, r*2); dummy.updateMatrix();
+  pools.setMatrixAt(npool, dummy.matrix); pools.setColorAt(npool, col.set(color).multiplyScalar(a)); npool++;
+}
+// plama wydłużona: snop reflektora, światła pojazdu. ang — kierunek w płaszczyźnie ziemi
+function oval(x, z, len, wid, ang, color, a){
+  if (npool >= MAXPOOL || a <= 0.01) return;
+  dummy.position.set(x, 0.6 + npool*0.002, z); dummy.rotation.set(0, ang, 0); dummy.scale.set(len, 1, wid); dummy.updateMatrix();
   pools.setMatrixAt(npool, dummy.matrix); pools.setColorAt(npool, col.set(color).multiplyScalar(a)); npool++;
 }
 function spark(x, y, z, o = {}){
@@ -233,6 +267,8 @@ function burst(x, z, n, c, kind){
   for (let i = 0, k = 6 + (s/3 | 0); i < k; i++){ const a = R(0, 6.28), sp = R(10, 40 + s);
     spark(x, R(2, 8), z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(10, 50 + s*0.6), life: R(0.25, 0.7), s: rad*R(0.5, 1.3), c: i % 3 ? 0xffa030 : 0xfff0b0, k: 3, g: 60 }); }
   for (let i = 0, k = 2 + (s/8 | 0); i < k; i++) puff(x + R(-rad, rad)*0.5, R(4, 10), z + R(-rad, rad)*0.4, { s0: rad*0.9, s1: rad*R(2.6, 4), life: R(1.4, 2.8), a: 0.55 });
+  if (s >= 12){ if (decals.length >= MAXD) decals.shift(); decals.push({ x, z, r: rad*1.5, t: 0 }); }     // ślad zostaje na ziemi
+  if (s >= 14 && shocks.length < MAXR) shocks.push({ x, z, r: rad*4.5, t: 0, dur: 0.35 + s*0.004 });        // fala uderzeniowa
 }
 function writePoints(pts, list, dt, smoke){
   const pos = pts.geometry.attributes.position.array, size = pts.geometry.attributes.size.array, pc = pts.geometry.attributes.pcol.array;
@@ -258,6 +294,20 @@ function writePoints(pts, list, dt, smoke){
 }
 
 /* ------------------------------- OBIEKTY -------------------------------- */
+// budowla celu stoi na północ od osi drogi, przy jej krawędzi — trakt zostaje wolny dla wojska
+export function objZ(q){
+  const zc = q.y != null ? q.y : LANE_Y;
+  return zc - (q.road >= 0 ? roadHalf(q.x) : corridorHalf(q.x))*0.66;
+}
+let nbeam = 0;
+function searchlight(x, h, z, yaw, tilt, len, color){
+  const dx = Math.cos(yaw), dz = -Math.sin(yaw), reach = Math.min(len, h/Math.tan(tilt));   // gdzie snop dotyka ziemi
+  oval(x + dx*reach*0.9, z + dz*reach*0.9, 110, 54, yaw, color, 0.55);
+  lreq.push({ x: x + dx*reach*0.9, h: 10, z: z + dz*reach*0.9, range: 120, color, k: 0.9, prio: 0.9 });
+  spark(x, h, z, { life: 0.05, s: 5, c: color, k: 3 });
+  const b = beams[nbeam]; if (!b || quality < 1) return;
+  nbeam++; b.visible = true; b.position.set(x, h, z); b.rotation.set(0, yaw, -tilt); b.scale.setScalar(reach*1.05); b.material.color.set(color);
+}
 function syncBuildings(dt){
   for (const v of bviews.values()) v.seen = false;
   for (const b of S.buildings){
@@ -276,6 +326,11 @@ function syncBuildings(dt){
     v.g.scale.y = building ? 0.12 + 0.88*(b.buildMax > 0 ? 1 - b.build/b.buildMax : 1) : 1;
     v.lit.material = building ? matBuild : (b.powered ? matLit : matOff);
     if (v.glow){ v.glow.visible = on || (b.brown && !building && blink); v.glow.material = b.brown ? matGlowRed : matGlow; }
+    if (md.dish){                                           // czasza radaru kręci się, dopóki jest prąd
+      if (!v.dish){ v.dish = new THREE.Mesh(dishModel(), matLit); v.dish.castShadow = true; v.dish.position.set(md.dish[0], md.dish[1], md.dish[2]); v.g.add(v.dish); }
+      v.dish.material = v.lit.material; if (on) v.dish.rotation.y = time*1.1 + b.id;
+    }
+    if (b.type === 'hq' && on) searchlight(X + 52, 58, Z + 58, Math.sin(time*0.42)*0.7, 0.20, 300, 0xfff0d0);
     if (on){
       for (const [lx, lh, lz, lr, lc, lk] of md.lights) lamp(X + lx, lh, Z + lz, lr, lc, lk*(0.92 + 0.08*Math.sin(time*3 + b.id)));
       for (const [sx, sh, sz] of md.smoke) if (Math.random() < dt*1.6) puff(X + sx, sh, Z + sz, { s0: 5, s1: 16, life: 2.8, a: 0.28, tone: 0.5, vy: R(12, 18) });
@@ -307,6 +362,7 @@ function syncUnits(dt){
     const y = walk ? (foot ? Math.abs(Math.sin(ph))*1.5 : Math.sin(ph)*0.25) : 0;
     const rec = u.fireT > 0.38 ? (foot ? 0.6 : 2.2) : 0;                      // odrzut tuż po strzale
     put(u.type + u.side, u.x - dir*rec, y, u.y, p ? 0 : Math.PI, walk && foot ? Math.sin(ph)*0.10 : 0, u.flash > 0 ? 1 + u.flash*1.6 : 1);
+    if (!foot && u.type !== 'arty') oval(u.x + dir*(16 + U[u.type].sz*1.6), u.y, 34, 15, 0, p ? 0xfff2cc : 0xffb0a0, 0.20);   // światła pojazdu
     if (u.muzT > 0){                                                         // błysk z lufy
       const a = Math.min(1, u.muzT/0.16), D = UNIT_DIM[u.type], mx = u.x + dir*D[1]*USC;
       spark(mx, D[2]*USC, u.y + (foot ? 2.2*USC : 0), { life: 0.07, s: 7 + U[u.type].sz*1.4, c: 0xffe0a0, k: 3.5*a });
@@ -353,6 +409,7 @@ function syncBastion(dt){
   for (const [lx, lh, lz, lr, lc, lk] of md.lights) lamp(X + lx, lh, Z + lz, lr, lc, lk*(0.9 + 0.1*Math.sin(time*4 + lx)), 1.5);
   for (const [sx, sh, sz] of md.smoke) if (Math.random() < dt*2.4) puff(X + sx, sh, Z + sz, { s0: 8, s1: 30, life: 3.6, a: 0.45, vy: R(16, 26) });
   glow(X + 60, Z, 520, 0xb02016, 0.5);                      // czerwona łuna nad ich stroną pola
+  if (b.target) for (const [i, dz] of [[0, -(md.half - 10)], [1, 0], [2, md.half - 10]]) searchlight(X + 10, 50, Z + dz, Math.PI + Math.sin(time*0.38 + i*2.1)*0.6, 0.17, 330, 0xff9a80);
   if (b.target){ const hf = Math.max(0, b.hp/b.maxHp), n = md.fires.length;
     for (let i = 0; i < n; i++) if (1 - hf > (i + 0.6)/(n + 0.6)) fireAt(X + md.fires[i][0], md.fires[i][1], Z + md.fires[i][2], 6, dt); }
 }
@@ -367,14 +424,24 @@ function syncField(dt){
     lamp(x, 10, z, 62, 0xffc040, 0.75*f*(0.9 + 0.1*Math.sin(time*2 + c)), 0.6);
   }
   oreMesh.count = n; oreMesh.instanceMatrix.needsUpdate = true; if (oreMesh.instanceColor) oreMesh.instanceColor.needsUpdate = true;
-  // cele na drogach: flaga w barwie właściciela
+  // cele na drogach: budowla danego rodzaju obok traktu + flaga w barwie właściciela
+  const key = (S.mission ? S.mission.id : '-') + SECT.map(q => q.kind + Math.round(q.x) + ',' + Math.round(objZ(q))).join('|');
+  if (key !== objKey){
+    objKey = key; objs.length = 0;
+    for (const c of [...objGroup.children]) objGroup.remove(c);
+    for (const q of SECT){
+      const md = objectiveModel(q.kind || 'sztab'), g = new THREE.Group(), lit = new THREE.Mesh(md.lit, matLit);
+      lit.castShadow = lit.receiveShadow = true; g.add(lit, new THREE.Mesh(md.glow, matGlow)); g.position.set(q.x, 0, objZ(q)); objGroup.add(g); objs.push(md);
+    }
+  }
   n = 0;
   for (const q of SECT){
     if (n >= 16) break;
-    const z = q.y != null ? q.y : LANE_Y, c = q.own === 1 ? 0xf2c040 : q.own === -1 ? 0xe04434 : 0x9aa6b4;
+    const z = objZ(q), c = q.own === 1 ? 0xf2c040 : q.own === -1 ? 0xe04434 : 0x9aa6b4;
+    if (objs[n]) for (const [lx, lh, lz, lr, lc, lk] of objs[n].lights) lamp(q.x + lx, lh, z + lz, lr, lc, lk*(q.own === -1 ? 0.5 : 1), 0.7);
     dummy.position.set(q.x, 0, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     flags.setMatrixAt(n, dummy.matrix); flags.setColorAt(n, col.set(c)); n++;
-    lamp(q.x, 14, z, 110, q.own === 1 ? 0xffc050 : q.own === -1 ? 0xff4030 : 0x8c9cb8, q.own ? 0.9 : 0.45, 0.8);
+    if (q.own) lamp(q.x, 14, z, 110, q.own === 1 ? 0xffc050 : 0xff4030, 0.9, 0.8);
   }
   flags.count = n; flags.instanceMatrix.needsUpdate = true; if (flags.instanceColor) flags.instanceColor.needsUpdate = true;
   // harvestery
@@ -421,10 +488,15 @@ function syncShots(dt){
    v: { sw, sh, zoom, yaw, pitch, gx, gy (punkt świata na środku ekranu),
         focusY, focusH (pas gry w ułamku ekranu), menu }                     */
 export function frame3d(v, dt){
-  view = v; time += dt; npool = 0; lreq.length = 0;
+  view = v; time += dt; npool = 0; lreq.length = 0; nbeam = 0;
+  for (const b of beams) b.visible = false;
+  /* JAKOŚĆ SAMA SCHODZI, gdy sprzęt nie wyrabia: cztery sekundy poniżej 25 klatek
+     zdejmują najpierw cienie, potem postprocess i połowę rozdzielczości.      */
+  slow = dt > 0.04 ? slow + dt : Math.max(0, slow - dt);
+  if (slow > 4 && quality > 0 && !NOAUTO){ quality--; slow = 0; renderer.shadowMap.enabled = moon.castShadow = quality >= 2; matFinal.uniforms.uPost.value = quality >= 1 ? 1 : 0; }
   // Scena liczy się w pikselach CSS: na ekranie o podwójnej gęstości to połowa rozdzielczości
   // urządzenia (gruby piksel makiety), na zwykłym — pełna. ?fx=0 schodzi do połowy.
-  const k = FX ? 1 : 0.5;
+  const k = quality >= 1 ? 1 : 0.5;
   const w = Math.max(16, Math.round(v.sw*k)), h = Math.max(16, Math.round(v.sh*k));
   if (w !== iw || h !== ih){
     iw = w; ih = h; renderer.setSize(w, h, false);
@@ -445,6 +517,21 @@ export function frame3d(v, dt){
   glow(BASE_X + COLS*CELL/2, BASE_Y + ROWS*CELL/2, 420, 0x5a74b0, 0.45);
   if (S.wave > 0 && !S.bastion.dead) glow(S.frontX, LANE_Y, 380, 0x8c7c68, 0.28);
 
+  // żar unoszący się nad linią styku
+  if (S.wave > 0 && !S.bastion.dead && Math.random() < dt*9){ const ch = corridorHalf(S.frontX);
+    spark(S.frontX + R(-260, 260), R(4, 30), LANE_Y + R(-ch, ch), { vy: R(5, 14), vx: R(-10, -3), life: R(2, 4.5), s: 1.7, c: 0xffa050, k: 1.8 }); }
+  // osmalenia i fale uderzeniowe
+  let nd = 0;
+  for (let i = decals.length - 1; i >= 0; i--){ const d = decals[i]; d.t += dt; if (d.t > 80) decals.splice(i, 1); }
+  for (const d of decals){ const f = d.t > 68 ? 1 - (d.t - 68)/12 : 1;
+    dummy.position.set(d.x, 0.45 + nd*0.001, d.z); dummy.rotation.set(0, d.x, 0); dummy.scale.set(d.r*2*f, 1, d.r*1.6*f); dummy.updateMatrix(); scorch.setMatrixAt(nd++, dummy.matrix); }
+  scorch.count = nd; scorch.instanceMatrix.needsUpdate = true;
+  let nr = 0;
+  for (let i = shocks.length - 1; i >= 0; i--){ const q = shocks[i]; q.t += dt; if (q.t >= q.dur){ shocks.splice(i, 1); continue; }
+    const f = q.t/q.dur, rr = q.r*(0.25 + 0.75*Math.sqrt(f))*2;
+    dummy.position.set(q.x, 0.9, q.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(rr, 1, rr); dummy.updateMatrix(); rings.setMatrixAt(nr, dummy.matrix);
+    rings.setColorAt(nr, col.setRGB(1.6, 1.2, 0.8).multiplyScalar((1 - f)*(1 - f))); nr++; }
+  rings.count = nr; rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
   writePoints(addPts, P.d, dt, false); writePoints(smokePts, SM.d, dt, true);
   addPts.material.uniforms.uScale.value = smokePts.material.uniforms.uScale.value = v.zoom*k;
   pools.count = npool; pools.instanceMatrix.needsUpdate = true; if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
@@ -457,7 +544,7 @@ export function frame3d(v, dt){
     L.position.set(q.x, q.h + 6, q.z); L.color.set(q.color); L.distance = q.range*1.7; L.intensity = 520*q.k;
   }
 
-  if (!FX){
+  if (quality < 1){
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     quad.material = matFinal; matFinal.uniforms.tScene.value = rtScene.texture; renderer.setRenderTarget(null); renderer.render(postScene, postCam);
     return;
@@ -500,4 +587,4 @@ export function thumb3d(type, size = 144){
   ctx.putImageData(id, 0, 0);
   return cv;
 }
-export function clear3d(){ wrecks.length = 0; flashes.length = 0; burns.length = 0; P.d.length = 0; SM.d.length = 0; }
+export function clear3d(){ wrecks.length = 0; flashes.length = 0; burns.length = 0; decals.length = 0; shocks.length = 0; P.d.length = 0; SM.d.length = 0; }

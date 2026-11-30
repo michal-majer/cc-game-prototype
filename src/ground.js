@@ -56,6 +56,32 @@ function matAt(env, x, y){
   if (v < 0.96) return 'krzaki';
   return vnoise(x/260 + 91, y/260 + 57) > 0.58 ? 'kamien' : 'las';
 }
+/* WYSOKOŚĆ TERENU. Pole gry jest płaskie — drogi, baza i twierdza leżą na zerze,
+   bo tam chodzą jednostki i tam leży nakładka z informacją. Wszystko POZA tym
+   się wznosi: między drogami łagodne garby (trakty biegną dolinami), na
+   obrzeżach pola prawdziwe wzgórza. Od strony kamery (południe) niżej, żeby
+   wzgórze nie zasłaniało drogi, która biegnie za nim.                        */
+const smooth = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t*t*(3 - 2*t); };
+function flatK(env, x, y){            // 0 w płaskich prostokątach (plac bazy, twierdza), 1 z dala od nich
+  let k = 1;
+  for (const f of env.flats || []){
+    const dx = Math.max(f.x - x, 0, x - (f.x + f.w)), dy = Math.max(f.y - y, 0, y - (f.y + f.h));
+    k = Math.min(k, smooth(Math.hypot(dx, dy)/70));
+  }
+  return k;
+}
+function riseOf(env, t, x, y){
+  const n = vnoise(x/230 + 3, y/230 + 8)*0.62 + vnoise(x/74 + 11, y/74 + 2)*0.38;
+  const hill = smooth((t - 1.75)/2.4)*(8 + 30*n);                 // garby między drogami
+  const rim  = smooth((env.outerT(y) - 0.92)/0.55)*(26 + 86*n);   // wzgórza na obrzeżu
+  return (hill + rim)*(y > env.axisY ? 0.5 : 1);
+}
+export function heightAt(env, x, y){
+  if (!env.relief) return 0;
+  const k = flatK(env, x, y); if (k <= 0) return 0;
+  const t = env.trackT(x, y); if (t < 1.75 && env.outerT(y) < 0.92) return 0;
+  return riseOf(env, t, x, y)*k;
+}
 const inYard = (env, x, y, m) => x > env.yard.x - m && x < env.yard.x + env.yard.w + m && y > env.yard.y - m && y < env.yard.y + env.yard.h + m;
 
 /* ------------------------------ obiekty --------------------------------- */
@@ -180,12 +206,12 @@ export function groundProps(env){
   const M = env.margin, out = [];
   for (const p of placements(env, env.x - M, env.y - M, env.x + env.w + M, env.y + env.h + M, 0)){
     if (p.k === 'crater') continue;
-    const rot = (p.h % 628)/100;
-    if (p.k === 'tree') out.push({ k: (p.h & 1) ? 'tree' : 'pine', x: p.x, y: p.y, s: p.r/10.5, r: rot });
-    else if (p.k === 'bush') out.push({ k: 'bush', x: p.x, y: p.y, s: p.r/5, r: rot });
-    else if (p.k === 'rock') out.push({ k: 'rock', x: p.x, y: p.y, s: p.r/6, r: rot });
-    else if (p.k === 'hedge') out.push({ k: 'hedge', x: p.x, y: p.y, s: p.r/5, r: rot });
-    else out.push({ k: p.k, x: p.x, y: p.y, s: 1, r: p.k === 'bags' ? ((p.h & 8) ? 0 : Math.PI) + (rot % 1 - 0.5)*0.8 : rot });
+    const rot = (p.h % 628)/100, h = heightAt(env, p.x, p.y);
+    if (p.k === 'tree') out.push({ k: ((p.h & 1) && h < 40) ? 'tree' : 'pine', x: p.x, y: p.y, s: p.r/10.5, r: rot, h });
+    else if (p.k === 'bush') out.push({ k: 'bush', x: p.x, y: p.y, s: p.r/5, r: rot, h });
+    else if (p.k === 'rock') out.push({ k: 'rock', x: p.x, y: p.y, s: p.r/6*(1 + h/90), r: rot, h });
+    else if (p.k === 'hedge') out.push({ k: 'hedge', x: p.x, y: p.y, s: p.r/5, r: rot, h: 0 });
+    else out.push({ k: p.k, x: p.x, y: p.y, s: 1, h: 0, r: p.k === 'bags' ? ((p.h & 8) ? 0 : Math.PI) + (rot % 1 - 0.5)*0.8 : rot });
   }
   return out;
 }
@@ -198,7 +224,7 @@ export function paintGround(env){
   const W = Math.ceil(env.w + 2*M), H = Math.ceil(env.h + 2*M);
   const cw = Math.ceil(W/G) + 2, chh = Math.ceil(H/G) + 2;
   const TT = new Float32Array(cw*chh), TR = new Float32Array(cw*chh), OV = new Float32Array(cw*chh),
-        MM = new Float32Array(cw*chh), RK = new Float32Array(cw*chh);
+        MM = new Float32Array(cw*chh), RK = new Float32Array(cw*chh), HH = new Float32Array(cw*chh);
   for (let j = 0; j < chh; j++){
     const y = Y0 + j*G, ov = env.outerT(y);
     for (let i = 0; i < cw; i++){
@@ -209,6 +235,7 @@ export function paintGround(env){
       TR[k] = t; TT[k] = t + n*0.85; OV[k] = ov + n*0.80;
       MM[k] = vnoise(x/64 + 7, y/64 + 3)*0.62 + vnoise(x/21 + 31, y/21 + 17)*0.38;
       RK[k] = vnoise(x/260 + 91, y/260 + 57);
+      HH[k] = heightAt(env, x, y);
     }
   }
   const out = [], CH = 1024;
@@ -243,6 +270,9 @@ export function paintGround(env){
           } else if (v < 0.96){ P = SCRUB; s = 2.2 + (mm - 0.5)*4.6 + (g - 0.5)*2; }
           else if ((RK[k]*a + RK[k+1]*b + RK[k+cw]*e + RK[k+cw+1]*f) > 0.58){ P = ROCK; s = 2.2 + (mm - 0.5)*5 + (g - 0.5)*2.2; }
           else { P = WOOD; s = 2.4 + (mm - 0.5)*4.4 + (g - 0.5)*1.8; }
+          // wyniosłości odsłaniają skałę — im wyżej, tym więcej
+          const hh = HH[k]*a + HH[k+1]*b + HH[k+cw]*e + HH[k+cw+1]*f;
+          if (hh > 44 + (g - 0.5)*34 + (mm - 0.5)*30){ P = ROCK; s = 2.0 + (mm - 0.5)*5 + (g - 0.5)*2.2; }
         }
         s += relief;
         let col = P[s < 0 ? 0 : s > 5 ? 5 : s | 0];

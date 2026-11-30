@@ -308,14 +308,18 @@ Jak to jest zrobione:
   Jednostki i drzewa to instancje (jedna siatka, setki kopii). Okna gasną bez prądu,
   budynek w budowie **wyrasta z płyty**, ruda jest tym większa i jaśniejsza, im
   zasobniejsza żyła, wraki zostają na polu i płoną, a twierdza płonie tym mocniej, im
-  bardziej jest rozbita.
+  bardziej jest rozbita. Z baszt twierdzy i ze sztabu omiatają pole reflektory, radar
+  się kręci, pojazdy świecą przed siebie, a po wybuchu zostaje fala i osmalenie.
+- **Cele na drogach** to budowle, nie znaczniki: mini-sztab, most, skład, wieża
+  i bateria stoją przy trakcie, każda ze swoim światłem i flagą w barwie właściciela.
 - **Obraz** — scena → tekstura w rozdzielczości pikseli CSS (na ekranie o podwójnej
   gęstości wychodzi z tego gruby piksel), potem poświata, tilt-shift (ostro tylko
   w pasie gry), krzywa tonalna, winieta i dither z kwantyzacją koloru.
 - **Teren** (`src/ground.js`) — grunt liczony per piksel z odległości od traktu i od osi
-  pola (ubita ziemia z koleinami → trawa → zarośla → las albo skała), z cieniowaną
-  rzeźbą. Drzewa, głazy, zapory i wraki stoją na nim jako bryły; między drogami rosną
-  zagajniki. Malowany raz na misję.
+  pola (ubita ziemia z koleinami → trawa → zarośla → las albo skała). **Pole gry jest
+  płaskie, reszta się wznosi**: między drogami garby, na obrzeżach skaliste wzgórza —
+  trakty biegną dolinami (od strony kamery niżej, żeby wzgórze nie zasłaniało drogi).
+  Drzewa, głazy, zapory i wraki stoją na terenie jako bryły. Malowany raz na misję.
 - **Kamera** (`src/render.js`) — rzut równoległy pod kątem, opisany trzema wektorami
   ekranu (wschód, południe, góra). Dzięki temu „świat → ekran" jest liniowe: tap
   w kratkę, minimapa i nakładka liczą się z tej samej macierzy co scena.
@@ -324,8 +328,10 @@ Jak to jest zrobione:
   budynków zniknęły z pola (poznaje się je po bryle); napis pojawia się tylko, gdy coś
   jest nie tak: w budowie, przeciążenie, bez złoża.
 
-`?fx=0` w adresie strony wyłącza cienie i postprocess i liczy scenę w połowie
-rozdzielczości — dla słabego sprzętu i dla bota testowego.
+**Jakość sama schodzi, gdy sprzęt nie wyrabia**: cztery sekundy poniżej 25 klatek
+zdejmują najpierw cienie, potem postprocess i połowę rozdzielczości. `?fx=0` w adresie
+strony zaczyna od najniższego poziomu (słaby sprzęt, bot testowy), `?fx=2` trzyma pełną
+jakość bez obniżania.
 
 **Nowy budynek** = wpis w tabeli `B` (config) i funkcja w `BLD3` (mesh3d.js); miniatura na
 pasku budowy robi się sama z modelu. **Nowa jednostka** = wpis w `U` i funkcja w `UNIT3`

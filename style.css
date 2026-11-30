@@ -379,3 +379,24 @@ html,body{ margin:0; padding:0; height:100%; background:var(--bg); overflow:hidd
 /* ---------- PRZESUŃ: budynek na inną kratkę za ułamek wartości ---------- */
 .tile.move{ background:#12161b; border-color:#2a3340; }
 .tile.move.on{ border-color:var(--warn); }
+
+/* ---------- HUD nad sceną 3D: szkło, nie ściana ----------
+   Panele były projektowane na płaskie, ciemne pole i kryły je pełnym tłem.
+   Nad makietą przepuszczają obraz i tylko rozmywają go pod tekstem, a wywiad
+   jest węższy — pole walki ma być widać. */
+#intel{ max-width:460px; background:rgba(10,15,17,.52); border-color:rgba(130,150,160,.22);
+  backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); }
+#log{ background:rgba(8,13,10,.48); border-color:rgba(70,120,85,.45);
+  backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); }
+#waveplan, #stance-slider{ background:rgba(10,15,17,.52);
+  backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); }
+.seg{ background:rgba(18,24,26,.55); }
+.tile{ background:rgba(16,22,24,.60); border-color:rgba(130,150,160,.28);
+  backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); }
+.tile.lock{ background:rgba(12,17,19,.46); }
+.tile .pic{ opacity:.95; }
+.lane-btn, .btn{ background:rgba(16,22,24,.58);
+  backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px); }
+#minimap{ background:rgba(8,12,13,.68); }
+#buildbar{ background:linear-gradient(rgba(8,12,13,0), rgba(8,12,13,.66)); }
+#topbar{ background:linear-gradient(rgba(8,12,13,.78), rgba(8,12,13,0)); }

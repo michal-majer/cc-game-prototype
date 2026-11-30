@@ -343,6 +343,64 @@ export function propModels(){
   };
 }
 
+/* --------------------------- CELE NA DROGACH ----------------------------
+   Każdy rodzaj celu to inna budowla, bo każdy daje co innego: mini-sztab
+   kredyty, most moc, skład kratki, wieża radar, bateria osłabia ich fale.
+   Barwę właściciela niesie osobna flaga (scena), więc bryła jest neutralna.
+   (0,0) to maszt flagi; budowla stoi na północ od osi drogi, obok traktu.    */
+const OBJ3 = {
+  sztab(m, e){ m.box(-24, 0, -16, 34, 12, 24, 0x6b737b, 0x858e96); m.box(-24, 12, -16, 34, 1.6, 4, 0xe8b23a);
+    winS(e, -20, 5, 8, 4, 4, 4, 3); e.box(4, 0, 8, 6, 8, 0.6, 0xffb050);
+    for (let i = 0; i < 9; i++){ const a = 0.4 + i*0.36; m.ball(-7 + Math.cos(a)*26, 2.6, -4 + Math.sin(a)*20, 3.6, i % 2 ? 0xa3936c : 0x8d7c58, 5, 3, 0.6); }
+    m.box(-21, 13.6, -12, 1, 16, 1, 0xaab6c2); e.box(-21.6, 29.6, -12.6, 2.2, 2.2, 2.2, 0xffc040);
+    return [[-6, 10, 14, 80, 0xffc98a, 0.8]]; },
+  most(m, e){ m.box(-34, 2.4, -13, 68, 2.4, 26, 0x4a525a, 0x5d666f);                 // pomost
+    for (const z of [-13, 11.6]){ m.box(-34, 4.8, z, 68, 5, 1.4, 0x586a7b);
+      for (let i = 0; i < 6; i++){ const x = -30 + i*11; m.beam([x, 4.8, z + 0.7], [x + 5.5, 16, z + 0.7], 1.4, 0x718699); m.beam([x + 5.5, 16, z + 0.7], [x + 11, 4.8, z + 0.7], 1.4, 0x718699); }
+      m.box(-28, 15.4, z, 56, 1.4, 1.4, 0x93a8ba); }
+    for (const x of [-36, 33]){ m.box(x, 0, -15, 3, 4.8, 30, 0x3d444b); e.box(x + 0.4, 6, -15.6, 2.2, 2.2, 2.2, 0x4de8f0); e.box(x + 0.4, 6, 13.4, 2.2, 2.2, 2.2, 0x4de8f0); }
+    return [[0, 12, 0, 90, 0x7de8f0, 0.7]]; },
+  sklad(m, e){ const C = [0x5a7fa6, 0x8a5a3a, 0x4f7a56, 0x8d7c58];
+    [[-26, -16, 0], [-26, -4, 1], [-8, -16, 2], [-17, -10, 3]].forEach(([x, z, i], k) => m.box(x, k === 3 ? 9 : 0, z, 17, 9, 10, C[i], C[(i + 1) % 4]));
+    m.box(6, 0, -14, 10, 6, 10, 0x6b5a3a, 0x7d6a46); m.box(8, 6, -12, 6, 5, 6, 0x6b5a3a, 0x7d6a46);
+    m.box(-30, 0, 2, 1, 14, 1, 0xaab6c2); e.box(-30.6, 14, 1.4, 2.2, 2.2, 2.2, 0x7dffa0);
+    return [[-10, 12, 4, 70, 0xb8ffc0, 0.6]]; },
+  wieza(m, e){ for (const [x, z] of [[-9, -9], [9, -9], [-9, 9], [9, 9]]) m.beam([x, 0, z], [x*0.45, 44, z*0.45], 1.8, 0x586a7b);
+    for (const y of [12, 24, 36]){ const k = 1 - (y/44)*0.55; m.box(-9*k, y, -9*k, 18*k, 1.2, 1.2, 0x718699); m.box(-9*k, y, 9*k - 1.2, 18*k, 1.2, 1.2, 0x718699); m.box(-9*k, y, -9*k, 1.2, 1.2, 18*k, 0x718699); m.box(9*k - 1.2, y, -9*k, 1.2, 1.2, 18*k, 0x718699); }
+    m.box(-7, 44, -7, 14, 2, 14, 0x445260, 0x586a7b); m.box(-5, 46, -5, 10, 6, 10, 0x586a7b, 0x718699); winS(e, -4, 47.4, 5, 3, 2, 3, 1, 0xd0b0ff);
+    e.box(-1.2, 52, -1.2, 2.4, 2.4, 2.4, 0xc9a2e8);
+    return [[0, 50, 0, 110, 0xc9a2e8, 0.8]]; },
+  bateria(m, e){ for (let i = 0; i < 16; i++){ const a = i*6.2832/16; if (a < 0.45 || a > 5.85) continue; m.ball(Math.cos(a)*24, 2.8, Math.sin(a)*20, 4, i % 2 ? 0xa3936c : 0x8d7c58, 5, 3, 0.6); }
+    m.box(-9, 0, -8, 18, 7, 16, 0x445260, 0x586a7b); m.beam([2, 8, 0], [34, 22, 0], 4.6, 0x323d49); m.beam([32, 21, 0], [37, 23.4, 0], 6.4, 0x1c2026);
+    for (const z of [-14, -10]) m.cyl(-16, 0, z, 1.8, 7, 0xc9a227, 6);
+    e.box(-10, 7.4, -9, 2.2, 2.2, 2.2, 0xff8a3a);
+    return [[0, 10, 6, 80, 0xffb070, 0.7]]; },
+};
+const ocache = {};
+export function objectiveModel(kind){
+  if (ocache[kind]) return ocache[kind];
+  const m = new MB(), e = new MB(2.6), lights = (OBJ3[kind] || OBJ3.sztab)(m, e) || [];
+  return ocache[kind] = { lit: m.geometry(), glow: e.geometry(), lights };
+}
+// czasza radaru (obraca się) i snop reflektora (stożek światła, addytywny)
+let _dish, _beam;
+export function dishModel(){
+  if (_dish) return _dish;
+  const m = new MB(); m.cyl(0, 0, 0, 3, 4, 0x586a7b, 6); m.cyl(0, 4, 0, 5, 7, 0x93a8ba, 10, 17, 0x445260); m.beam([0, 6, 0], [0, 17, 0], 1.2, 0xbccbd8);
+  const g = m.geometry(); g.rotateZ(-0.9); return _dish = g;
+}
+export function beamModel(){
+  if (_beam) return _beam;
+  // stożek wzdłuż +x: wierzchołek w lampie, rozchyla się i opada ku ziemi; jasność w wierzchołkach gaśnie z odległością
+  const m = new MB(), n = 10, L = 1, R0 = 0.012, R1 = 0.16;
+  for (let i = 0; i < n; i++){ const a = i*6.2832/n, b = (i + 1)*6.2832/n;
+    const p = (t, r) => [0, Math.cos(t)*r, Math.sin(t)*r], q = (t, r) => [L, Math.cos(t)*r, Math.sin(t)*r];
+    m.quad(p(a, R0), p(b, R0), q(b, R1), q(a, R1), 0xffffff, [0.5, 0, 0]); }
+  const g = m.geometry(), c = g.attributes.color, pos = g.attributes.position;
+  for (let i = 0; i < c.count; i++){ const k = 1 - pos.getX(i); c.setXYZ(i, k, k, k); }
+  return _beam = g;
+}
+
 /* ------------------------------ TWIERDZA --------------------------------
    Czworobok murów z basztami, brama od strony gracza (zachód), donżon i hala
    z kominami. `len` to długość murów wzdłuż z; (0,0) wypada w środku lica

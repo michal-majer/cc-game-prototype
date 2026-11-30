@@ -31,7 +31,7 @@ import { radarLvl, canUp, maxLvl, fits, canMove, fitsMoved, moveCost } from './b
 import { eTerrCtrl } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { paintGround, paintPlaza, groundProps } from './ground.js';
-import { init3d, frame3d, setGround, setPlaza, clear3d } from './scene3d.js';
+import { init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel, UNIT_DIM } from './mesh3d.js';
 
 export const app = new PIXI.Application();
@@ -132,10 +132,13 @@ function buildGround(){
     const t0 = now();
     // plac liczony na NAJWIĘKSZĄ siatkę: okolica bazy zostaje czysta, zanim baza urośnie
     const yard = { x: BASE_R - GRID_MAX_COLS*CELL, y: LANE_Y - GRID_MAX_ROWS*CELL/2, w: GRID_MAX_COLS*CELL, h: GRID_MAX_ROWS*CELL };
+    // płasko ma być pod bazą i pod twierdzą; reszta terenu poza drogami się wznosi
+    const fh = Math.max(130, corridorHalf(BAS_X)) + 60;
     const env = { x:WV.x, y:WV.y, w:WV.w, h:WV.h, margin:GROUND_M, fade:GROUND_FADE, trackT, outerT,
-                  startX:BASE_R, endX:fieldEnd(), yard, only:['crater'] };
+                  startX:BASE_R, endX:fieldEnd(), yard, only:['crater'], relief:true, axisY:LANE_Y,
+                  flats:[ { x:yard.x-30, y:yard.y-30, w:yard.w+60, h:yard.h+60 }, { x:BAS_X-70, y:LANE_Y-fh, w:330, h:fh*2 } ] };
     const chunks = paintGround(env), props = groundProps(env);
-    setGround(chunks, props);
+    setGround(chunks, props, env);
     if (location.search.includes('debug')) console.log('[teren] '+chunks.length+' płócien, '+props.length+' brył, '+Math.round(now()-t0)+' ms');
   }
   const pkey = COLS+'x'+ROWS+'|'+Math.round(BASE_X)+','+Math.round(BASE_Y);
@@ -387,13 +390,13 @@ function drawWorld(){
     wt('FRONT', fx, LANE_Y-ch, 8, '#ffd9d2', {bold:true, h:34, dy:-0.5});
   }
 
-  const MS_W=30, MS_H=34, MH=44;                 // znacznik celu unosi się nad flagą
+  const MS_W=30, MS_H=34, MH=78;                 // znacznik celu unosi się nad jego budowlą
   for (const q of SECT){
     // CEL JEST ZAWSZE ROZPOZNANY. Radar ukrywa SKŁAD FAL wroga, nie ukształtowanie
     // terenu — a wybór drogi ma być decyzją podjętą Z WIEDZĄ, co na której jest.
     const K = sectKind(q.kind);
     const col = q.own===1 ? CO.warn : q.own===-1 ? CO.red : K.col;
-    const qy = secY(q), P = project(q.x, qy, MH);
+    const qy = objZ(q), P = project(q.x, qy, MH);
     sRect(m,P,-MS_W/2,-MS_H/2,MS_W,MS_H).fill({color:'#0d1215', alpha:0.9});
     sRect(m,P,-MS_W/2,-MS_H/2,MS_W,MS_H).fill({color:col, alpha:q.own?0.30:0.10});
     sRect(m,P,-MS_W/2,-MS_H/2,MS_W,MS_H).stroke({width:q.own?2:1,color:col});
