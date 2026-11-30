@@ -42,15 +42,33 @@ const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO
 let logShown='', compShown='';
 
 /* --------------------------- pasek budowy -------------------------------- */
+/* DYMEK KAFLA. Kafel pokazuje ikonę i cenę; nazwa, pełny koszt i opis pojawiają
+   się nad nim po najechaniu (mysz) albo po wybraniu (dotyk). Treść bierze się
+   z tych samych pól kafla co dotąd, tylko nie leżą już na pasku.              */
+let hoverTile = null;
+function tileInfo(){
+  const box=qs('tileinfo'), bar=qs('buildbar');
+  const el = hoverTile || [...bar.children].find(e => e.classList.contains('on'));
+  if (!el || S.state!=='play'){ box.classList.add('hidden'); return; }
+  const t = s => { const n = el.querySelector(s); return n ? n.textContent : ''; };
+  const html = `<b>${t('.nm')}</b><div class="c">${t('.cost')}</div>` + (t('.desc') ? `<div class="d">${t('.desc')}</div>` : '');
+  if (box._h !== html){ box.innerHTML = html; box._h = html; }
+  box.classList.remove('hidden');
+  const r = el.getBoundingClientRect(), w = box.offsetWidth || 220;
+  box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+  box.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+}
 export function buildBar(){
-  const bar=qs('buildbar'); bar.innerHTML='';
+  const bar=qs('buildbar'); bar.innerHTML=''; hoverTile=null;
+  bar.onmouseover = e => { hoverTile = e.target.closest('.tile'); };
+  bar.onmouseleave = () => { hoverTile = null; };
   // Pasek pokazuje TYLKO to, co misja odblokowała. Misja 1 ma na nim dwa budynki,
   // nie trzynaście — odblokowania rozłożone na całą kampanię (FRONT.md §4.5).
   const list = MIS().unlock ? BAR.filter(t => MIS().unlock.includes(t)) : BAR;
   for (const t of list){
     const el=document.createElement('div'); el.className='tile'; el.dataset.type=t;
     el.innerHTML=`<span class="ico"></span><span class="nm"></span><span class="fp"></span>`+
-                 `<span class="cost"></span><span class="desc"></span>`;
+                 `<span class="cost"></span><span class="desc"></span><span class="pr"></span>`;
     const pic = thumb(t);
     if (pic){ const i=document.createElement('span'); i.className='pic'; i.style.backgroundImage='url('+pic+')'; el.prepend(i); el.classList.add('haspic'); }
     el.addEventListener('click', ()=>onBuildTile(t));
@@ -97,6 +115,7 @@ function updateBar(){
     el.querySelector('.nm').style.color = lock?'#46555a':(afford?CO.txt:CO.dim);
     el.querySelector('.fp').textContent = d.fp[0]+'×'+d.fp[1];
     const costEl=el.querySelector('.cost'), descEl=el.querySelector('.desc');
+    el.querySelector('.pr').textContent = lock ? '— —' : d.cost;
     if (lock){ costEl.textContent='wymaga: '+reqText(t); costEl.style.color='#3d4b4f'; descEl.textContent=''; }
     else {
       const extra = d.sup?' · +'+d.sup+' mocy' : (d.drn?' · −'+d.drn+' mocy':'');
@@ -109,6 +128,7 @@ function updateBar(){
       descEl.textContent=sub;
     }
   }
+  tileInfo();
 }
 function onBuildTile(t){
   if (!unlocked(t)){ say('WYMAGA: '+reqText(t).toUpperCase(),'warn'); toast('WYMAGA: '+reqText(t)); return; }
@@ -403,7 +423,7 @@ function updateLog(){
     const K={info:CO.crt, good:CO.ok, warn:CO.warn, bad:CO.red, intel:CO.intel};
     const alpha=Math.max(0.3,1-age*0.13);
     const full=l.txt+(l.n>1?' ×'+l.n:'');
-    return `<div class="ln" style="color:${K[l.kind]||CO.crt};opacity:${alpha}">&gt;&gt; ${full}</div>`;
+    return `<div class="ln" style="color:${K[l.kind]||CO.crt};opacity:${alpha}">${full}</div>`;
   }).join('');
   if (html!==logShown){ el.innerHTML=html; logShown=html; }
 }

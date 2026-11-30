@@ -180,6 +180,8 @@ export function newRun(){ startMission('skirmish'); }
 
 async function main(){
   await initPixi();
+  // ?hud=0 — sama scena, bez interfejsu (zrzuty, zwiastun)
+  if (new URLSearchParams(location.search).get('hud') === '0') document.body.classList.add('nohud');
   buildBar();
   buildStanceSlider();
   initMinimap();

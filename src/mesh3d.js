@@ -336,10 +336,21 @@ export function propModels(){
     bags: g(m => { for (let i = 0; i < 5; i++) m.ball((i-2)*5.6, 2, Math.abs(i-2)*1.8, 3.6, i % 2 ? 0xb09a6a : 0x9a8656, 5, 3, 0.6); for (let i = 0; i < 4; i++) m.ball((i-1.5)*5.6, 4.8, Math.abs(i-1.5)*1.6 + 0.6, 3.2, 0xa8925f, 5, 3, 0.6); }),
     wreck: g(m => { m.box(-12, 0, -7, 24, 4, 4, 0x15120f); m.box(-12, 0, 3, 24, 4, 4, 0x15120f); m.box(-11, 2, -5, 22, 5, 10, 0x2e2822, 0x3a332b);
       m.box(-6, 7, -4, 10, 4, 8, 0x29241f); m.beam([2, 9, 0], [14, 5, 3], 2, 0x15120f); m.box(-9, 7, -2, 4, 0.8, 3, 0x6a4026); }),
-    /* RUDA TO PLANTACJA: grządka z bruzdami, a na niej kryształy w rzędach. Scena
-       stawia ich tyle, ile żyła ma zasobów — odrasta, więc dosłownie rośnie.  */
-    plot: g(m => { m.box(-22, 0, -22, 44, 0.9, 44, 0x3a2c1f, 0x46352a); for (let i = 0; i < 4; i++) m.box(-22, 0.9, -19 + i*11, 44, 1.3, 5.4, 0x53402f, 0x604a36); }),
-    shard: g(m => { m.cyl(0, 0, 0, 2.5, 3.6, 0xc99a2a, 5, 2.1, 0xe9c04a); m.cyl(0, 3.6, 0, 2.1, 5.6, 0xf2cf5a, 5, 0); m.cyl(2.3, 0, 1.2, 1.5, 2.2, 0xb88a22, 4, 1.2); m.cyl(2.3, 2.2, 1.2, 1.2, 3.2, 0xe9c04a, 4, 0); }),
+    /* RUDA TO UPRAWA: metalowa kuweta z czterema świecącymi korytami, w których
+       rosną kryształy. Scena stawia ich tyle, ile żyła ma zasobów — odrasta, więc
+       dosłownie rośnie. Kuweta jest oświetlana, koryta i kryształy świecą same. */
+    plot: g(m => { m.box(-23, 0, -23, 46, 1.4, 46, 0x1c2228, 0x262e36);
+      for (const [x, z, w, d] of [[-23, -23, 46, 2], [-23, 21, 46, 2], [-23, -23, 2, 46], [21, -23, 2, 46]]) m.box(x, 1.4, z, w, 1.6, d, 0x4a5866, 0x66788a);
+      for (const [x, z] of [[-22, -22], [19, -22], [-22, 19], [19, 19]]) m.box(x, 3, z, 3, 3.4, 3, 0x586a7b, 0x8296aa); }),
+    plotGlow: (() => { const e = new MB(1.5); for (let i = 0; i < 4; i++) e.box(-19, 1.5, -18 + i*11, 38, 0.5, 3.2, 0xb8741a);
+      for (const [x, z] of [[-21.4, -21.4], [19.6, -21.4], [-21.4, 19.6], [19.6, 19.6]]) e.box(x, 6.4, z, 1.8, 1.2, 1.8, 0xffc24a); return e.geometry(); })(),
+    // kryształ: sześciokątny słup z ostrym wierzchołkiem i dwa mniejsze przy nim; ciemny u podstawy, rozżarzony na czubku
+    shard: (() => { const a = new MB(0.75), b = new MB(1.7), c = new MB(2.9);
+      a.cyl(0, 0, 0, 2.3, 4.2, 0xa8660e, 6, 2.0); b.cyl(0, 4.2, 0, 2.0, 3.6, 0xf0a828, 6, 1.5); c.cyl(0, 7.8, 0, 1.5, 4.6, 0xffdc78, 6, 0);
+      a.cyl(2.6, 0, 1.0, 1.4, 2.6, 0xa8660e, 5, 1.2); c.cyl(2.6, 2.6, 1.0, 1.2, 3.4, 0xffc85a, 5, 0);
+      a.cyl(-2.0, 0, -1.6, 1.2, 1.8, 0xa8660e, 5, 1.0); c.cyl(-2.0, 1.8, -1.6, 1.0, 2.6, 0xffc85a, 5, 0);
+      for (const o of [b, c]){ a.p.push(...o.p); a.n.push(...o.n); a.c.push(...o.c); }
+      return a.geometry(); })(),
     flag: g(m => { m.cyl(0, 0, 0, 7, 1.6, 0x6b737b, 8, 6); m.box(-0.7, 1.6, -0.7, 1.4, 30, 1.4, 0xb4c0cc); m.box(0.7, 22, -0.3, 13, 8.6, 0.6, 0xffffff); }),
   };
 }

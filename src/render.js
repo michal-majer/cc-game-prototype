@@ -371,13 +371,14 @@ function drawWorld(){
 
   drawCorridor(g);
 
-  // Sektor torowy siedzi w SWOIM torze — jego pole liczy się tylko tam.
+  // Strefa przejmowania celu: same NAROŻNIKI na ziemi (pełna ramka przecinała pole
+  // prostokątami); zajęta dostaje lekkie wypełnienie w barwie właściciela.
   for (const q of SECT){
     const cy = secY(q), hh = secH(q);
     const K = sectKind(q.kind);
     const col = q.own===1 ? CO.warn : q.own===-1 ? CO.red : null;
-    if (col){ g.rect(q.x-CAP_R, cy-hh, CAP_R*2, hh*2).fill({color:col, alpha:0.10}); g.rect(q.x-CAP_R, cy-hh, CAP_R*2, hh*2).stroke({width:1.5,color:col, alpha:0.45}); }
-    else { g.rect(q.x-CAP_R, cy-hh+0.5, CAP_R*2, hh*2-1).stroke({width:1.5,color:K.col, alpha:0.40}); }
+    if (col) g.rect(q.x-CAP_R, cy-hh, CAP_R*2, hh*2).fill({color:col, alpha:0.07});
+    brackets(g, q.x-CAP_R, cy-hh, CAP_R*2, hh*2, 16, {width:2, color:col||K.col, alpha:col?0.75:0.45});
   }
   if (!S.bastion.dead && S.bastion.target) g.rect(BAS_X-40,ly,80,lh).fill({color:CO.red, alpha:0.07});
   // LINIA FRONTU: kreska na ziemi (scena dokłada nad nią świecącą kurtynę) i tabliczka
@@ -385,50 +386,53 @@ function drawWorld(){
     const fx=S.frontX, ch=corridorHalf(fx);
     g.rect(fx-1, LANE_Y-ch, 2, ch*2).fill({color:CO.red, alpha:0.6});
     const P=project(fx, LANE_Y-ch, 34);
-    sRect(m,P,-20,-7,40,13).fill({color:'#0b0f10', alpha:0.88});
-    sRect(m,P,-20,-7,40,13).stroke({width:1, color:CO.red, alpha:0.95});
-    wt('FRONT', fx, LANE_Y-ch, 8, '#ffd9d2', {bold:true, h:34, dy:-0.5});
+    sRect(m,P,-15,-5.5,30,10).fill({color:'#0b0f10', alpha:0.8});
+    sRect(m,P,-15,4.5,30,1.2).fill({color:CO.red, alpha:0.95});
+    wt('FRONT', fx, LANE_Y-ch, 6.5, '#ffd9d2', {bold:true, h:34, dy:-0.5});
   }
 
-  const MS_W=30, MS_H=34, MH=92;                 // znacznik celu unosi się nad jego budowlą
+  /* ZNACZNIK CELU: mała tarcza nad budowlą — ikona rodzaju, obrys w barwie
+     właściciela, łuk postępu przejmowania. Nazwa i zysk pojawiają się dopiero
+     z bliska; z daleka mówi za nie budowla i jej światło.                    */
+  const MH=74, z=cam.zoom;
   for (const q of SECT){
     // CEL JEST ZAWSZE ROZPOZNANY. Radar ukrywa SKŁAD FAL wroga, nie ukształtowanie
     // terenu — a wybór drogi ma być decyzją podjętą Z WIEDZĄ, co na której jest.
     const K = sectKind(q.kind);
     const col = q.own===1 ? CO.warn : q.own===-1 ? CO.red : K.col;
-    const qy = objZ(q), P = project(q.x, qy, MH);
-    sRect(m,P,-MS_W/2,-MS_H/2,MS_W,MS_H).fill({color:'#0d1215', alpha:0.9});
-    sRect(m,P,-MS_W/2,-MS_H/2,MS_W,MS_H).fill({color:col, alpha:q.own?0.30:0.10});
-    sRect(m,P,-MS_W/2,-MS_H/2,MS_W,MS_H).stroke({width:q.own?2:1,color:col});
-    sRect(m,P,-MS_W/2+3,-MS_H/2+3,MS_W-6,3).fill(col);
-    wt(K.ico, q.x, qy, 14, q.own?col:K.col, {bold:true, h:MH});
-    wt(q.n, q.x, qy, 9, q.own?col:'#b4c2c6', {bold:true, h:MH, dy:-MS_H/2-16});
-    const bw=64, f=Math.abs(q.cap)/100*(bw/2);
-    sRect(m,P,-bw/2,-MS_H/2-11,bw,5).fill('#0b0f10');
-    if (q.cap>=0) sRect(m,P,0,-MS_H/2-11,f,5).fill(CO.warn); else sRect(m,P,-f,-MS_H/2-11,f,5).fill(CO.red);
-    sRect(m,P,-0.5,-MS_H/2-11,1,5).fill(CO.gridHi);
-    // ZYSK tego celu widać zawsze — to on jest powodem, żeby wybrać tę drogę
-    wt(K.desc, q.x, qy, 8, q.own===1?CO.warn:K.col, {bold:q.own===1, h:MH, dy:MS_H/2+8});
+    const qy = objZ(q), P = project(q.x, qy, MH), f = Math.abs(q.cap)/100;
+    m.circle(P.x, P.y, 11*z).fill({color:'#0a0f12', alpha:0.84});
+    m.circle(P.x, P.y, 11*z).stroke({width:1.4*z, color:col, alpha:q.own?1:0.55});
+    if (f>0.01 && f<0.995){
+      const a0=-Math.PI/2, a1=a0+f*Math.PI*2*(q.cap>=0?1:-1);
+      m.moveTo(P.x+Math.cos(a0)*14*z, P.y+Math.sin(a0)*14*z).arc(P.x, P.y, 14*z, a0, a1, q.cap<0)
+       .stroke({width:2.4*z, color:q.cap>=0?CO.warn:CO.red});
+    }
+    wt(K.ico, q.x, qy, 11, col, {bold:true, h:MH});
+    if (z >= 0.8){
+      wt(q.n, q.x, qy, 7, '#d4dee2', {bold:true, h:MH, dy:-19, alpha:0.9});
+      wt(K.desc, q.x, qy, 6.5, q.own===1?CO.warn:K.col, {bold:q.own===1, h:MH, dy:18, alpha:0.85});
+    }
   }
 
   const ec=eTerrCtrl();
   if (ec>0.02){
     const ex=BAS_X-ec*(BAS_X-BASE_R);
     g.rect(ex-1,ly,2,lh).fill({color:CO.red, alpha:0.30});
-    wt('ICH TEREN '+Math.round(ec*100)+'%', ex, ly, 9, CO.red, {bold:true, h:16});
+    wt('ICH TEREN '+Math.round(ec*100)+'%', ex, ly, 7, CO.red, {bold:true, h:14, alpha:0.9});
   }
 
   const massed = S.eStance==='hold' ? S.units.filter(u=>u.side==='e').length : 0;
   if (massed>0){
     const hx = eHoldX();
     dashV(g, hx, ly, ly+lh, CO.red, 0.4);
-    wt('TRZYMAJĄ TEREN — '+massed, hx, ly+lh, 8, CO.red, {dy:8});
+    wt('TRZYMAJĄ TEREN · '+massed, hx, ly+lh, 7, CO.red, {dy:7, alpha:0.85});
   }
   const stN = (S.mission && S.mission.feats) ? (S.mission.feats.stance||0) : STANCES.length;
   if (stN >= 2 && S.si < stN-1){
     const LX=lineX();
     dashV(g, LX, ly, ly+lh, CO.ok, 0.5);
-    wt('LINIA — '+STANCES[S.si].n, LX, ly+lh, 8, CO.ok, {dy:8});
+    wt('LINIA · '+STANCES[S.si].n, LX, ly+lh, 7, CO.ok, {dy:7, alpha:0.85});
   }
   drawBaseGrid(g);
 }
@@ -436,7 +440,12 @@ function drawWorld(){
    być WIDAĆ (gracz czyta przepustowość z terenu, nie z komunikatu), więc zostaje
    cienki, przygaszony obrys każdej drogi.                                    */
 // `on` — droga, na którą gracz posłał całą armię (przyciski po prawej, Q/W/E/R): świeci, żeby rozkaz było widać w polu
-function drawBand(g, poly, on){ g.poly(poly).stroke(on ? {width:2.5, color:CO.warn, alpha:0.7} : {width:1.5, color:'#8fa3a8', alpha:0.22}); }
+function drawBand(g, poly, on){ if (on) g.poly(poly).stroke({width:2.5, color:CO.warn, alpha:0.7}); }
+// cztery narożniki prostokąta (ramię L) — lekka ramka strefy
+function brackets(g, x, y, w, h, L, st){
+  g.moveTo(x, y+L).lineTo(x, y).lineTo(x+L, y).moveTo(x+w-L, y).lineTo(x+w, y).lineTo(x+w, y+L)
+   .moveTo(x+w, y+h-L).lineTo(x+w, y+h).lineTo(x+w-L, y+h).moveTo(x+L, y+h).lineTo(x, y+h).lineTo(x, y+h-L).stroke(st);
+}
 /* Pole to GARDŁO → osobne DROGI → LEJ. Drogi rysują się jako niezależne trakty
    z pustką między nimi, bo takie mają być: walka na górnej nie ma przelewać się
    na dolną, inaczej „rozdziel siły" nic nie znaczy.                           */
@@ -455,13 +464,13 @@ function drawCorridor(g){
   for (let i=0;i<roadCount();i++){
     const lx = x0 + (x1-x0)*0.10;
     const on = S.laneOrder === i;
-    wt(roadName(i) + (on ? ' ◀ CAŁOŚĆ' : ''), lx, roadY(i, lx) - roadHalf(lx), 11, on ? CO.warn : '#b4c2c6', {bold:true, alpha:on ? 1 : 0.75, dy:-8});
+    wt(roadName(i) + (on ? ' ◀ CAŁOŚĆ' : ''), lx, roadY(i, lx) - roadHalf(lx), 8, on ? CO.warn : '#b4c2c6', {bold:true, alpha:on ? 1 : 0.5, dy:-7});
   }
 }
 function drawBaseGrid(g){
   // Siatka jest przygaszona, dopóki nic nie trzymasz — plac ma własne płyty.
   // Z narzędziem w ręku świeci mocniej, bo wtedy pytasz właśnie o kratki.
-  const ga = (S.state==='play' && S.sel) ? 0.5 : 0.14;
+  const ga = (S.state==='play' && S.sel) ? 0.5 : 0.05;
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){
     const x=BASE_X+c*CELL, y=BASE_Y+r*CELL, cell=S.grid[r][c];
     g.rect(x+0.5,y+0.5,CELL-1,CELL-1).stroke({width:1,color:'#9fb3ba', alpha:ga});
@@ -471,14 +480,13 @@ function drawBaseGrid(g){
       const f=cell.ore/BAL.ORE_MAX;
       if (cell.pull){
         const net = cell.ore - (cell.prevOre==null?cell.ore:cell.prevOre);   // odrost − wydobycie w tej klatce
-        if (f>=0.97)        wt('▲ PEŁNA',        x+CELL/2, y+CELL-4, 6, CO.ok);
-        else if (net>1e-6)  wt('▲ ODRASTA',      x+CELL/2, y+CELL-4, 6, CO.ok);
-        else if (f<=0.03)   wt('SĄCZY +'+ORE_SIP, x+CELL/2, y+CELL-4, 6, CO.ok);
-        else                wt('SCHYŁEK',        x+CELL/2, y+CELL-4, 6, CO.red);
+        // uprawa sama pokazuje, ile jej zostało; napis tylko wtedy, gdy wydobycie ją zjada
+        if (f<=0.03)                 wt('WYJAŁOWIONA', x+CELL/2, y+CELL/2, 5.5, '#c8d4d6', {h:14, alpha:0.8});
+        else if (f<0.97 && net<=1e-6) wt('▼', x+CELL/2, y+CELL/2, 8, CO.red, {h:18, bold:true});
       }
     }
   }
-  g.rect(BASE_X-0.5,BASE_Y-0.5,COLS*CELL+1,ROWS*CELL+1).stroke({width:1.5,color:'#9fb3ba', alpha:0.45});
+  g.rect(BASE_X-0.5,BASE_Y-0.5,COLS*CELL+1,ROWS*CELL+1).stroke({width:1.5,color:'#9fb3ba', alpha:(S.state==='play' && S.sel) ? 0.5 : 0.16});
 }
 
 /* ------------------------- informacja nad obiektami ----------------------
@@ -537,9 +545,8 @@ function drawBastionUi(){
   const hf=Math.max(0,b.hp/b.maxHp);
   sRect(g,P,-41,-5,82,9).fill('#000000');
   sRect(g,P,-40,-4,80*hf,7).fill(CO.red);
-  put(basHp, Math.max(0,Math.ceil(b.hp))+' / '+b.maxHp, '#c8d4d6', -12);
   const eff=Math.round(bEff()*100);
-  put(basEff, 'ICH PRODUKCJA '+eff+'%', eff<100?CO.ok:'#9fb0b5', -23);
+  if (eff<100) put(basEff, 'PRODUKCJA '+eff+'%', CO.ok, -12);       // rozbijany bastion słabnie — to jest nagroda, więc ją widać
   if (S.raidPay>0.5){ S.raidShow=Math.min(90, S.raidShow+S.raidPay); S.raidPay=0; }
   S.raidShow*=0.965;
 }
@@ -555,7 +562,9 @@ function drawUnitsUi(){
     if (!(p || u.seenT>0)){                            // KONTAKT RADAROWY: coś tam jest, nie wiesz co
       const P=project(u.x,u.y,6); blips.push(P.x, P.y, s*0.95*z); continue;
     }
-    const P=project(u.x,u.y,UNIT_DIM[u.type][0]*1.3+3), f=Math.max(0,u.hp/u.maxHp), bw=Math.max(s*2.2,9)*z, bh=Math.max(2,1.8*z);
+    const f=Math.max(0,u.hp/u.maxHp);
+    if (f>=0.999) continue;                             // pasek pojawia się dopiero u rannego — zdrowa armia nie zasłania pola
+    const P=project(u.x,u.y,UNIT_DIM[u.type][0]*1.3+3), bw=Math.max(s*2.2,9)*z, bh=Math.max(2,1.8*z);
     bg.push(P.x-bw/2-1, P.y-1, bw+2, bh+2);
     (f>0.5?ok : f>0.25?warn : red).push(P.x-bw/2, P.y, bw*f, bh);
   }

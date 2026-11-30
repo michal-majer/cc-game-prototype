@@ -335,6 +335,21 @@ Jak to jest zrobione:
   budynków zniknęły z pola (poznaje się je po bryle); napis pojawia się tylko, gdy coś
   jest nie tak: w budowie, przeciążenie, bez złoża.
 
+### Interfejs
+
+HUD trzyma się krawędzi i mówi liczbami i ikonami — pole walki ma wypełniać ekran:
+
+- **pasek budowy** to ikony (render modelu 3D) z ceną; nazwa, pełny koszt i opis są
+  w dymku nad kaflem — po najechaniu myszą albo po wybraniu kafla na dotyku,
+- **zasoby** to cztery tabliczki; drobny druk (rozbicie dochodu, baza wroga) pojawia
+  się po najechaniu,
+- **dziennik** to cztery ostatnie linijki bez ramki,
+- **na polu** zostały tylko rzeczy, których nie da się wyczytać z brył: tarcza celu
+  z łukiem przejmowania (nazwa i zysk dopiero z bliska), narożniki strefy, pasek
+  zdrowia u RANNYCH jednostek, napis nad budynkiem tylko wtedy, gdy coś jest nie tak.
+
+`?hud=0` chowa cały interfejs — do zrzutów i zwiastuna.
+
 **Jakość sama schodzi, gdy sprzęt nie wyrabia**: cztery sekundy poniżej 25 klatek
 zdejmują najpierw cienie, potem postprocess i połowę rozdzielczości. `?fx=0` w adresie
 strony zaczyna od najniższego poziomu (słaby sprzęt, bot testowy), `?fx=2` trzyma pełną

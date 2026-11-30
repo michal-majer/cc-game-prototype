@@ -39,7 +39,7 @@ const R = (a, b) => a + Math.random()*(b - a);
 let renderer, scene, camera, hemi, moon, rtScene, rtA, rtB, postScene, postCam, quad, matBlur, matFinal;
 let matLit, matOff, matBuild, matGlow, matGlowRed, matOre, matGround;
 let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, harvMesh = [], bastion = null;
-let plotMesh, scorch, rings, objGroup, objKey = '', quality = FX ? 2 : 0, slow = 0;
+let plotMesh, plotGlow, scorch, rings, objGroup, objKey = '', quality = FX ? 2 : 0, slow = 0;
 const beams = [], decals = [], shocks = [], objs = [];
 const plights = [], lreq = [], units = {}, bviews = new Map(), wrecks = [], flashes = [], burns = [];
 const dummy = new THREE.Object3D(), col = new THREE.Color();
@@ -161,7 +161,7 @@ export function init3d(host){
   }
 
   const PM = propModels();
-  oreMesh = inst(PM.shard, matOre, 64*16); plotMesh = inst(PM.plot, matLit, 64, false); plotMesh.receiveShadow = true;
+  oreMesh = inst(PM.shard, matGlow, 64*16, false); plotMesh = inst(PM.plot, matLit, 64); plotGlow = inst(PM.plotGlow, matGlow, 64, false);
   flags = inst(PM.flag, matLit, 16);
   harvMesh = [inst(harvModel(false), matLit, 24), inst(harvModel(true), matLit, 24)];
   for (const t of Object.keys(U)) for (const s of ['p', 'e']) units[t + s] = inst(unitModel(t, s), matLit, MAXU);
@@ -421,19 +421,21 @@ function syncField(dt){
   if (S.grid) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++){
     const cell = S.grid[r] && S.grid[r][c]; if (!cell || !cell.seam || cell.b || np >= 64) continue;
     const f = Math.max(0, Math.min(1, cell.ore/BAL.ORE_MAX)), x = BASE_X + (c + 0.5)*CELL, z = BASE_Y + (r + 0.5)*CELL, seed = c*7 + r*13;
-    dummy.position.set(x, 0.3, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); plotMesh.setMatrixAt(np++, dummy.matrix);
+    dummy.position.set(x, 0.3, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    plotMesh.setMatrixAt(np, dummy.matrix); plotGlow.setMatrixAt(np, dummy.matrix); plotGlow.setColorAt(np, col.setScalar(0.35 + 0.65*f)); np++;
     for (let i = 0; i < 16; i++){
       const order = (i*7 + seed*5) % 16, g = Math.max(0, Math.min(1, f*16 - order));     // ile ten kryształ już urósł
       if (g <= 0.02) continue;
       const jx = ((i*37 + seed*11) % 10)/10 - 0.5, jz = ((i*53 + seed*17) % 10)/10 - 0.5, sz = 0.85 + ((i*29 + seed*3) % 10)/18;
-      dummy.position.set(x - 16.5 + (i % 4)*11 + jx*3.4, 1.4, z - 16.5 + (i >> 2)*11 + jz*2.2);
-      dummy.rotation.set(0, i*1.7 + seed, 0); dummy.scale.set(sz*(0.5 + 0.5*g), sz*g*1.25, sz*(0.5 + 0.5*g)); dummy.updateMatrix();
-      oreMesh.setMatrixAt(n, dummy.matrix); oreMesh.setColorAt(n, col.setScalar(0.55 + 0.45*g)); n++;
+      dummy.position.set(x - 16.5 + (i % 4)*11 + jx*3, 1.8, z - 16.4 + (i >> 2)*11 + jz*1.2);
+      dummy.rotation.set(jz*0.34, i*1.7 + seed, jx*0.34); dummy.scale.set(sz*(0.55 + 0.45*g), sz*g*1.2, sz*(0.55 + 0.45*g)); dummy.updateMatrix();
+      oreMesh.setMatrixAt(n, dummy.matrix); oreMesh.setColorAt(n, col.setScalar((0.6 + 0.4*g)*(0.92 + 0.08*Math.sin(time*2.4 + i + seed)))); n++;
     }
-    lamp(x, 8, z, 60, 0xffc040, 0.8*f*(0.9 + 0.1*Math.sin(time*2 + c)), 0.6);
+    lamp(x, 8, z, 66, 0xffb030, (0.25 + 0.75*f)*(0.9 + 0.1*Math.sin(time*2 + c)), 0.6);
+    if (f > 0.3 && Math.random() < dt*1.2*f) spark(x + R(-16, 16), R(8, 14), z + R(-16, 16), { vy: R(6, 14), life: R(0.8, 1.6), s: 1.8, c: 0xffd070, k: 2.4 });   // iskierki nad dojrzałą uprawą
   }
   oreMesh.count = n; oreMesh.instanceMatrix.needsUpdate = true; if (oreMesh.instanceColor) oreMesh.instanceColor.needsUpdate = true;
-  plotMesh.count = np; plotMesh.instanceMatrix.needsUpdate = true;
+  plotMesh.count = plotGlow.count = np; plotMesh.instanceMatrix.needsUpdate = plotGlow.instanceMatrix.needsUpdate = true; if (plotGlow.instanceColor) plotGlow.instanceColor.needsUpdate = true;
   // cele na drogach: budowla danego rodzaju obok traktu + flaga w barwie właściciela
   const key = (S.mission ? S.mission.id : '-') + SECT.map(q => q.kind + Math.round(q.x) + ',' + Math.round(objZ(q))).join('|');
   if (key !== objKey){
