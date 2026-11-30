@@ -21,6 +21,8 @@
                pomiar (wcześniejsze misje gra raz, żeby mieć co przenieść).
      STYL      natarcie (domyślnie w kampanii) | obrona — jak bot ustawia linię
      BUDOWA    auto (domyślnie) | stary | obrona | pole — kolejność budowy, patrz niżej
+     DOKTRYNA  linia (domyślnie) | masa | gwardia | saperzy — doktryna gracza (src/doctrine.js);
+               działa w misjach, które ją dają (3–6 i gra dowolna)
      PATCH     poprawki planu fal w locie, bez ruszania plików:
                PATCH="m2.5.inf=22;m2.3.t=34;m3.goal.after=5" (misja.fala-od-zera.pole
                albo misja.goal.pole)
@@ -80,6 +82,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
   await page.goto(URL, { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
   await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
+  if (E.DOKTRYNA) await page.evaluate(d => localStorage.setItem('front.pdoc', d), E.DOKTRYNA);      // linia | masa | gwardia | saperzy
 
   if (E.PATCH) console.log('PATCH:', await page.evaluate(async spec => {
     const { MISSIONS } = await import('/src/missions.js'); const out = [];

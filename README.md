@@ -392,6 +392,78 @@ pasku budowy robi się sama z modelu. **Nowa jednostka** = wpis w `U` i funkcja 
 W `src/audio.js` użyj `registerSfx('boom', 'assets/sfx/boom.wav')`. Bez rejestracji gra
 brzmi proceduralnie.
 
+## Decyzje, które widać: kontry, umiejętności, zrzuty, haczyki, doktryny
+
+FRONT to auto-battler: gracz nie steruje jednostkami, więc cała jego gra to **co
+postawić, dokąd posłać i jak prowadzić linię**. Te pięć rzeczy ma sprawić, że każda
+z tych decyzji jest czytelna w sekundę i coś znaczy.
+
+### Kontry
+
+Jedno źródło prawdy: pole `strong` w tabeli `U` (×2 obrażeń) plus pancerz i `ap`.
+Z tych samych danych rysuje się interfejs (`beats`, `fears`, `bBeats` w `config.js`),
+więc ekran nie może obiecać kontry, której walka nie liczy.
+
+- **kafel budowy** ma w rogu ikony tego, co bije (w barwie wroga); dymek dodaje „boi się"
+  i umiejętność jednostki,
+- **plan szturmu** pokazuje fale ikonami, a przy następnej — budynki, którymi ją bić,
+- kafel z kontrą na następną falę ma żółty znacznik.
+
+Ikony jednostek to rendery tych samych modeli 3D, które stoją na polu.
+
+### Wojsko, które da się policzyć
+
+Jednostki rozpychają się po **śladzie bryły** (`FOOT`), nie po promieniu z walki — dwa
+kolosy stały 22 px od siebie, a każdy ma 52 px długości. Piechur jest przerysowany
+(szerokie barki, hełm z rondem, gruba broń) i rysowany większy niż pojazdy w tej skali.
+
+### Umiejętności
+
+Każdy typ ma jedną (`ab` w tabeli `U`, liczby w `AB`), odpalaną samoczynnie po
+odnowieniu. Przed odpaleniem jednostka **ładuje** — zbiegający się pierścień i światło
+u lufy mówią, co zaraz się stanie. Obie strony mają te same.
+
+| Jednostka | Umiejętność | Co robi |
+|---|---|---|
+| Piechota | GRANAT | rzut lobem, odłamki ranią do trzech celów |
+| Rakietowiec | SALWA | trzy rakiety naraz |
+| Czołg | POCISK BURZĄCY | trafienie z rozpryskiem na sąsiadów celu |
+| Łazik | SERIA | przez dwie sekundy strzela trzy razy szybciej |
+| Artyleria | ZAPORA OGNIOWA | trzy pociski wokół celu, ze znacznikami upadku |
+| Kolos | WSTRZĄS | podwójna salwa ogłusza wszystko wokół celu |
+
+### Zrzuty
+
+W misjach z kilkoma drogami (4–6 i gra dowolna) co kilkadziesiąt sekund na jedną z dróg
+spada skrzynia, trochę za linią styku. Bierze ją ten, kto pierwszy dojdzie: nam daje
+kredyty, drużynę z rezerwy albo doleczenie armii, wrogowi — drużynę na tej drodze.
+Nie spada na drogę, którą już idzie cała armia, więc wymaga rozkazu. Droga ze zrzutem
+świeci na przyciskach rozkazu, skrzynia ma zieloną latarnię i znacznik z czasem.
+
+### Haczyk misji
+
+Misja uczy jednej rzeczy (`teach`) i ma jeden haczyk na mapie (`twist`, `src/twists.js`):
+
+| Misja | Haczyk |
+|---|---|
+| 3 PUNKT | **konwój** — ciężarówki jadą do ich mini-sztabu; przechwycona płaci 80 kr., dowieziona zostawia posiłki. Dosięgnie ich tylko wysunięta linia. |
+| 4 ROZWIDLENIE | **zawał** — droga dolna jest zawalona i cicha; w piątej fali wróg go przebija i wychodzi z flanki. |
+| 5 POD OSTRZAŁEM | ostrzał drogi z zapowiedzią (był wcześniej). |
+| 6 LEJ | **noc i świt** — od czwartej fali noc: radar ślepnie o poziom, wróg szturmuje, pole oświetlają flary ze sztabu. Od ósmej świta. |
+
+### Doktryna gracza
+
+Od misji 3 i w grze dowolnej, nad przyciskiem GOTÓW (`src/doctrine.js`):
+
+| Doktryna | Zmiana | Jak się nią gra |
+|---|---|---|
+| WOJSKA LINIOWE | brak — punkt odniesienia | po prostu |
+| MASA | ×1,5 wojska, −38% wytrzymałości, −15% ognia | linia z przodu, straty nie bolą |
+| GWARDIA | ×0,67 wojska, +70% wytrzymałości, +30% ognia, weterani (belka co dwie przeżyte fale, do trzech, każda +12%) | cofaj linię, zanim padną; skupiaj siły |
+| SAPERZY | budowa ×0,5, obrona stała +40%, budynki same się naprawiają, armia −15% ognia | wygrywasz bazą i terenem |
+
+Bot mierzy każdą osobno: `DOKTRYNA=gwardia KAMPANIA=1 RUNS=2 node tools/bot-test.js`.
+
 ## O co chodzi w grze
 
 Bastion po prawej **jest bazą wroga** — im bardziej go rozbijesz, tym słabsze jego

@@ -18,6 +18,7 @@ import { MIS, feat, goalDone, goalFailed } from './campaign.js';
 import { boom, siren } from './audio.js';
 import { explode } from './effects.js';
 import { twistWave, tickTwists, cargoStep, eRoads } from './twists.js';
+import { pmod, promote } from './doctrine.js';
 import { regrow, extract, oreTotal, seamsAlive, seamsTapped } from './economy.js';
 import { updHarvesters } from './harvesters.js';
 import { updSect, terrIncome, eTerrCtrl, secE, secP, roadsHeld } from './sectors.js';
@@ -147,7 +148,7 @@ export function spawn(type,side,x,y,lane,form){
   // Sztab NIE mnoży już HP polowej armii — przetrwałość Twoich jednostek idzie z
   // kart (pArm) i z Lab (poziomy). Sztab skaluje tylko obronę bazy (patrz dmgFrom
   // budynków niżej), więc jego upgrade przestał być globalnym snowballem armii.
-  const hp = d.hp;
+  const hp = side==='p' ? Math.round(d.hp*pmod('hp')) : d.hp;      // doktryna gracza (doctrine.js)
   // `lane` — DROGA, na którą jednostka ma iść. Liczona z liczby DRÓG, nie
   // z miejsca narodzin: barak stoi w bazie, gdzie jest jeden wspólny korytarz,
   // więc inaczej cała armia szłaby pierwszą drogą do ręcznego rozkazu.
@@ -164,6 +165,7 @@ export function spawn(type,side,x,y,lane,form){
 
 export function doWave(){
   S.wave++;
+  { const aw = promote(); if (aw) say('WETERANI — awans: '+aw, 'good'); }      // GWARDIA: belka za przeżyte fale
   for (const b of S.buildings){
     const d=B[b.type];
     if (!d.unit||!b.powered) continue;
@@ -172,7 +174,12 @@ export function doWave(){
        jedyny moment, w którym widać, że to TEN barak go wystawił. Marsz jest
        kosztem posiłków i wyjaśnieniem, po co barak stoi tam, gdzie stoi.     */
     const fm = formOf(b);
-    for (let i=0;i<bCount(b);i++)
+    // DOKTRYNA zmienia LICZBĘ wystawianych (MASA ×1.5, GWARDIA ×0.67). Ułamek się
+    // kumuluje na budynku — fabryka z jednym czołgiem na falę daje przy MASIE
+    // 1, 2, 1, 2…, a nie skok ×2 od zaokrąglenia. Przy LINII to dokładnie bCount.
+    b.acc = (b.acc == null ? 0.5 : b.acc) + bCount(b)*pmod('cnt');      // start od połówki: pierwsza fala nie wypada na zero
+    const ile = Math.floor(b.acc + 1e-6); b.acc -= ile;
+    for (let i=0;i<ile;i++)
       spawn(d.unit,'p', b.x+(Math.random()*10-5), b.y+(Math.random()*20-10), null, fm);
   }
   // SZTURM MOŻE BYĆ SKOŃCZONY. „Odeprzyj 8 fal" z nieskończonym strumieniem
@@ -204,7 +211,8 @@ export function doWave(){
   // HUD-u (hud importuje sim), a cykl modułów dla jednego napisu to zła cena.
   const skl = Object.entries(eCompN(S.wave)).filter(([,v])=>v>0)
     .map(([k,v])=>v+'× '+U[k].name).join(' · ');
-  S.waveFlash = { n:S.wave, sub:skl };
+  // haczyk misji (twistWave wyżej) mógł już zamówić własny baner — on jest ważniejszy niż numer fali
+  if (!(S.waveFlash && S.waveFlash.title)) S.waveFlash = { n:S.wave, sub:skl };
   // Rozkaz co 3 fale (było 5): przy krótkiej grze karty — jedyny tor skalowania
   // armii — musiały pojawiać się częściej, inaczej run kończył się, nim tor dmg/pancerz
   // realnie urósł. openDraft dodatkowo GWARANTUJE kartę armii w każdym drafcie.
@@ -279,6 +287,9 @@ export function update(dt){
     }
   }
   if (built) recalcPower();
+  // SAPERZY: budynki same się naprawiają (ukończone, nie w budowie)
+  const rep = pmod('repair');
+  if (rep) for (const b of S.buildings) if (!(b.build>0) && b.hp<b.maxHp) b.hp=Math.min(b.maxHp, b.hp+b.maxHp*rep*dt);
   // dochód: extract() zwraca rudę + darmowy trickle bazy; teren osobno. Rozbicie idzie
   // do raportu końcowego (S.stat.inc) — bez tego balans ekonomii szedłby na wyczucie.
   const got=extract(dt), base=BASE_INCOME*dt, terr=terrIncome()*dt;
@@ -391,7 +402,7 @@ export function update(dt){
     else if (t && bd<=d.range && bd>=(d.minR||0)){
       // Atak polowej armii = baza + karty (pAtk). Sztab mnoży TYLKO działa bazy
       // (budynki niżej), nie ruszając jednostek w polu — koniec globalnego buffa.
-      const out = d.dmg + (u.side==='p'?pAtk(u.type):eTerrAtk);
+      const out = u.side==='p' ? d.dmg*pmod('dmg')*(1 + (u.rank||0)*pmod('vet')) + pAtk(u.type) : d.dmg + eTerrAtk;
       if (u.abT>0){                                        // ładuje umiejętność — stoi i celuje
         u.abT-=dt; u.fireT=Math.max(u.fireT,0.12);
         if (u.abT<=0) cast(u,t,d,out);

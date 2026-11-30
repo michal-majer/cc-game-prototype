@@ -717,6 +717,35 @@ projektowa, nie liczba:**
 - skalować plan wroga siłą bazy na wejściu (wbrew §4.2, ale to jedyne, co trafia
   w obie grupy graczy naraz).
 
+### Pomiar 30.11.2026 — odstępy, umiejętności, haczyki, zrzuty, doktryny
+
+Pięć zmian w zasadach weszło po kolei i każda była mierzona osobno, tym samym botem
+(`KAMPANIA=1`, niezależne przejścia), żeby dało się powiedzieć, która co zrobiła.
+
+| krok | M2 | M3 | M4 | M5 | M6 | uwagi |
+|---|---|---|---|---|---|---|
+| rozpychanie po śladzie bryły | 3/3 | 3/3 | 2/3 | 3/3 | 3/3 · 4:05 | jak przed zmianą (M4 wcześniej 14/16) |
+| + umiejętności jednostek | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 · 4:14 | obie strony mają te same |
+| + haczyki i zrzuty | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 · 3:38 | M4: cicha droga do piątej fali wyraźnie ją ułatwia |
+| doktryna MASA | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 · 3:19 | po korekcie liczb |
+| doktryna GWARDIA | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 · 2:55 | po korekcie; przed nią M4 **0/2** |
+| doktryna SAPERZY | — | 2/2 | 2/2 | 2/2 | 2/2 · 3:36 | |
+
+Co z tego wynika:
+
+- **Doktryn nie da się zbalansować mnożnikami „na oko".** Siła armii rośnie z kwadratem
+  liczebności, więc ×1,5 wojska przy −28% wytrzymałości to nie remis, tylko wyraźna
+  przewaga, a ×0,67 przy +50% — wyraźna strata (GWARDIA 0/2 w misji 4, sztab na 7%).
+  Stąd MASA −38%/−15%, GWARDIA +70%/+30%.
+- **Ułamek produkcji musi startować od połówki.** GWARDIA z jednym czołgiem na falę
+  wystawiała w pierwszej fali zero — i to ta fala ustawia resztę misji.
+- **Bot nie gra doktryną.** Stoi na natarciu i nie cofa linii, czyli gra GWARDIĄ dokładnie
+  tak, jak ona karze. Wynik to dolna granica, nie ocena doktryny w rękach człowieka.
+- **Misje 5 i 6 są dla bota za łatwe** (bez strat, finał w 3–4 minuty) — to było wiadomo
+  przed tą rundą i zostało świadomie odłożone razem z poziomami trudności. Haczyk finału
+  (noc od czwartej fali, świt od ósmej) jest ustawiony wcześnie właśnie dlatego: przy
+  późniejszym świt by się nie zdarzał.
+
 ### Trzy rzeczy, których nie da się zgadnąć, pisząc plan fal
 
 Każda kosztowała mnie przebieg na ślepo, więc zapisane są tu, a nie w commicie.

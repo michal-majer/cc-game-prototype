@@ -12,6 +12,7 @@ import { allows, missionReq } from './campaign.js';
 import { sectSupply, sectRadar } from './sectors.js';
 import { boom } from './audio.js';
 import { explode } from './effects.js';
+import { pmod } from './doctrine.js';
 
 // --- technologia / poziomy (czyste helpery na S.buildings) ---
 export const hasTech  = t => S.buildings.some(b=>b.type===t && b.powered);
@@ -38,9 +39,9 @@ export const bDrn   = b => B[b.type].drn ? B[b.type].drn + (b.lvl-1)   : 0;
 export const bCount = b => (B[b.type].count||0) + (b.lvl-1);
 export const bRate  = () => ORE_RATE;                         // stawka na JEDEN harvester (żyłę) — poziom dokłada harvesterów, nie stawki
 export const bHarv  = b => b.lvl + (S.harvBonus||0);          // liczba harvesterów rafinerii (poziom + darmowe z kart)
-export const bDmg   = b => B[b.type].atk ? Math.round(B[b.type].atk.dmg*(1+(b.lvl-1)*0.5)) : 0;
+export const bDmg   = b => B[b.type].atk ? Math.round(B[b.type].atk.dmg*(1+(b.lvl-1)*0.5)*pmod('bdmg')) : 0;   // bdmg: doktryna SAPERZY
 export const bReady = b => (b.build||0) <= 0;                 // budowa ukończona?
-export const buildSec = t => clamp(Math.round(B[t].cost/BUILD_DIV), BUILD_MIN, BUILD_MAX);
+export const buildSec = t => clamp(Math.round(B[t].cost/BUILD_DIV*pmod('build')), Math.round(BUILD_MIN*pmod('build')), BUILD_MAX);
 // Rafinerię można ulepszać do maxLvl — przydział (harvestPlan) sam rozkłada
 // harvestery po żyłach, a gdy żył brak, stackuje 2-3 na jednej.
 export function canUp(b){

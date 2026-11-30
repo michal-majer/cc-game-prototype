@@ -74,7 +74,7 @@
 
 // domyślne wyłączenie wszystkiego — misja włącza tylko to, czego uczy
 const OFF = { stance:0, sectors:0, cards:false, radar:0, sell:false, repair:false,
-              move:false, upgrade:false, ore:true, terrIncome:false, crates:false };
+              move:false, upgrade:false, ore:true, terrIncome:false, crates:false, doctrine:false };
 const feats = o => ({ ...OFF, ...o });
 
 export const MISSIONS = {
@@ -305,7 +305,7 @@ export const MISSIONS = {
       { t:22, inf:16, lazik:3 },          // ta leci już tylko wtedy, gdy nie zdążyłeś
     ],
     unlock:['power','refinery','barracks','bunker','workshop','radar'],
-    feats:feats({ stance:2, sectors:1, radar:1, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
+    feats:feats({ stance:2, sectors:1, radar:1, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     // Jedna droga, jeden cel — i stoi DOKŁADNIE na najdalszej linii, jaką ten
     // suwak daje (PRZEDPOLE, 1/4 pola). Cel, do którego misja nie pozwala dojść,
     // jest misją nieprzechodnią, nie trudną.
@@ -417,7 +417,7 @@ export const MISSIONS = {
       { t:30, inf:19, lazik:6, tank:3 },
     ],
     unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','rnest','factory'],
-    feats:feats({ stance:4, sectors:3, radar:2, crates:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
+    feats:feats({ stance:4, sectors:3, radar:2, crates:true, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     goal:{ kind:'roads', target:2, after:8, before:14 },
     // HACZYK: droga dolna jest zawalona i cicha. W piątej fali przebijają zawał i wychodzą
     // nią z flanki — kto przez cztery fale patrzył tylko na środek, ma ich pod bazą.
@@ -505,7 +505,7 @@ export const MISSIONS = {
       { t:28, inf:12, lazik:4, tank:3, rkt:2 },
     ],
     unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','rnest','factory','reactor'],
-    feats:feats({ stance:4, sectors:3, radar:2, cards:true, crates:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
+    feats:feats({ stance:4, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     goal:{ kind:'hold', target:2, waves:4, after:9, before:14 },
     enemy:{ doc:'CZERWONA FALA', base:['barracks','barracks','barracks','rocket'], grow:1,
             spawnF:0.97, bastion:0, shell:{ every:26, warn:5, dmg:26, r:52 } },
@@ -606,7 +606,7 @@ export const MISSIONS = {
       { t:40, inf:3,  lazik:1 },
       { t:44, inf:3 },                                // dalej bastion broni się sam
     ],
-    feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
+    feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     goal:{ kind:'bastion' },
     // HACZYK FINAŁU: od czwartej fali noc (radar ślepnie, oni szturmują, widać ich w świetle
     // flar), od ósmej świt. Wcześnie, bo finał bywa krótki — a świt ma być widziany.
@@ -649,7 +649,7 @@ export const SKIRMISH = {
                                           { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
   ],
   unlock:null,                       // null = pełne drzewko z tabeli B (req jak dotąd)
-  feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, sell:true, repair:true,
+  feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true,
                 upgrade:true, terrIncome:true }),
   goal:{ kind:'bastion' },
   enemy:{ doc:null, base:null, grow:1, spawnF:0.97, bastion:2200 },

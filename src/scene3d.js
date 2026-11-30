@@ -532,7 +532,7 @@ function syncField(dt){
     dummy.scale.set(land < 0 ? 1 : 1 + (1 - cs)*0.5, cs, land < 0 ? 1 : 1 + (1 - cs)*0.5); dummy.updateMatrix(); crateChute.setMatrixAt(nc, dummy.matrix);
     const pulse = 0.6 + 0.4*Math.sin(time*5.5);
     if (land >= 0){
-      lamp(c.x, 16, c.y, 130, 0x50ff90, 0.9*pulse, 1.2); ring(c.x, c.y, 24 + 10*pulse, 0.25*pulse, 1.5*pulse, 0.6*pulse);
+      lamp(c.x, 22, c.y, 120, 0x50ff90, 0.5*pulse, 1.0); ring(c.x, c.y, 24 + 10*pulse, 0.2*pulse, 1.2*pulse, 0.5*pulse);
       if (Math.random() < dt*12) spark(c.x + R(-3, 3), R(12, 30), c.y + R(-3, 3), { vy: R(40, 90), life: R(0.5, 1.1), s: 2.6, c: 0x70ffb0, k: 2.8 });
     } else glow(c.x, c.y, 40, 0x50ff90, 0.3);
     nc++;

@@ -578,13 +578,15 @@ function drawBastionUi(){
 function drawUnitsUi(){
   const rl=radarLvl(), g=gUnit, z=cam.zoom; g.clear();
   const blip = 0.55 + 0.35*Math.sin(now()/160);
-  const bg=[], ok=[], warn=[], red=[], blips=[];
+  const bg=[], ok=[], warn=[], red=[], blips=[], vet=[];
   for (const u of S.units){
     const s=U[u.type].sz, p=u.side==='p';
     if (!(p || u.nearT>0 || rl>=1)) continue;          // radar I: widać ich kształty na całym polu
     if (!(p || u.seenT>0)){                            // KONTAKT RADAROWY: coś tam jest, nie wiesz co
       const P=project(u.x,u.y,6); blips.push(P.x, P.y, s*0.95*z); continue;
     }
+    // belki weterana (doktryna GWARDIA): tyle żółtych kresek nad jednostką, ile ma stopni
+    if (p && u.rank>0){ const V=project(u.x,u.y,UNIT_DIM[u.type][0]*1.3+9); for (let i=0;i<u.rank;i++) vet.push(V.x-3.2*z, V.y-i*3.1*z, 6.4*z, 1.7*z); }
     const f=Math.max(0,u.hp/u.maxHp);
     if (f>=0.999) continue;                             // pasek pojawia się dopiero u rannego — zdrowa armia nie zasłania pola
     const P=project(u.x,u.y,UNIT_DIM[u.type][0]*1.3+3), bw=Math.max(s*2.2,9)*z, bh=Math.max(2,1.8*z);
@@ -592,7 +594,7 @@ function drawUnitsUi(){
     (f>0.5?ok : f>0.25?warn : red).push(P.x-bw/2, P.y, bw*f, bh);
   }
   const fill=(a,c)=>{ if (!a.length) return; for (let i=0;i<a.length;i+=4) g.rect(a[i],a[i+1],a[i+2],a[i+3]); g.fill(c); };
-  fill(bg,{color:'#0b0f10', alpha:0.85}); fill(ok,CO.ok); fill(warn,CO.warn); fill(red,CO.red);
+  fill(bg,{color:'#0b0f10', alpha:0.85}); fill(ok,CO.ok); fill(warn,CO.warn); fill(red,CO.red); fill(vet,'#ffd45a');
   for (let i=0;i<blips.length;i+=3){ const x=blips[i], y=blips[i+1], k=blips[i+2];
     g.poly([x,y-k, x+k,y, x,y+k, x-k,y]).fill({color:CO.red, alpha:0.22*blip}).stroke({width:1, color:CO.red, alpha:blip}); }
 }

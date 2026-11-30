@@ -13,6 +13,13 @@
      SAPERZY  — szybka budowa, mocniejsza obrona stała, budynki same się
                 naprawiają; armia polowa słabsza. Wygrywasz bazą i terenem.
 
+   LICZBY NIE SĄ SYMETRYCZNE I NIE MAJĄ BYĆ. Siła armii rośnie z KWADRATEM
+   liczebności (każdy dodatkowy strzelec i strzela, i zbiera na siebie ogień),
+   więc „o połowę więcej, o jedną trzecią słabszych" to nie remis, tylko +46%.
+   Pierwszy pomiar (30.11.2026) pokazał to wprost: MASA przechodziła wszystko,
+   GWARDIA z +50%/+20% przegrywała misję 4 dwa razy na dwa. Stąd −38% dla masy
+   i +70%/+30% dla gwardii — w rachunku kwadratowym obie lądują blisko LINII.
+
    Mnożniki są w jednym miejscu (pole `m`), a reszta gry pyta o nie przez
    pmod('klucz'). Wybór trzyma się w localStorage, żeby odprawa pamiętała
    ostatnią doktrynę. Misje bez `feats.doctrine` (1 i 2) grają LINIĄ.
@@ -23,10 +30,10 @@ import { S } from './state.js';
 export const PDOC = [
   { id:'linia', name:'WOJSKA LINIOWE', tag:'równowaga', m:{},
     lines:['Wojska tyle i takiego, jak mówi budynek.', 'Najprostsza w prowadzeniu.'] },
-  { id:'masa', name:'MASA', tag:'liczebność', m:{ cnt:1.5, hp:0.72, dmg:0.9 },
-    lines:['Każdy budynek wystawia o połowę więcej wojska.', 'Żołnierz słabszy: −28% wytrzymałości, −10% ognia.', 'Straty nie bolą — linia stoi z przodu.'] },
-  { id:'gwardia', name:'GWARDIA', tag:'elita', m:{ cnt:0.67, hp:1.5, dmg:1.2, vet:0.12 },
-    lines:['O jedną trzecią mniej wojska, za to +50% wytrzymałości i +20% ognia.', 'Weterani: co dwie przeżyte fale belka, do trzech — każda +12%.', 'Każda strata boli — cofaj linię, zanim padną.'] },
+  { id:'masa', name:'MASA', tag:'liczebność', m:{ cnt:1.5, hp:0.62, dmg:0.85 },
+    lines:['Każdy budynek wystawia o połowę więcej wojska.', 'Żołnierz słabszy: −38% wytrzymałości, −15% ognia.', 'Straty nie bolą — linia stoi z przodu.'] },
+  { id:'gwardia', name:'GWARDIA', tag:'elita', m:{ cnt:0.67, hp:1.7, dmg:1.3, vet:0.12 },
+    lines:['O jedną trzecią mniej wojska, za to +70% wytrzymałości i +30% ognia.', 'Weterani: co dwie przeżyte fale belka, do trzech — każda +12%.', 'Każda strata boli — cofaj linię, zanim padną.'] },
   { id:'saperzy', name:'SAPERZY', tag:'umocnienia', m:{ build:0.5, bdmg:1.4, repair:0.012, dmg:0.85 },
     lines:['Budowa o połowę krótsza, obrona stała bije o 40% mocniej.', 'Budynki same się naprawiają.', 'Armia polowa −15% ognia — wygrywasz bazą i terenem.'] },
 ];

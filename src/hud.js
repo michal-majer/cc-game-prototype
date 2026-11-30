@@ -603,8 +603,9 @@ export function updateHUD(){
     intent.style.color=S.eHoldT>pat*0.6?CO.warn:CO.dim; }
   // bieżące ulepszenia Twojej armii (karty)
   const pb=S.pBonus;
+  const dn = pdoc().id!=='linia' ? pdoc().name : '';
   qs('intel-army').textContent = (pb.atkS||pb.armS||pb.atkA||pb.armA)
-    ? '▐ TWOI — żołnierze ⚔+'+pb.atkS+' ⛊+'+pb.armS+'  ·  opancerzeni ⚔+'+pb.atkA+' ⛊+'+pb.armA : '';
+    ? '▐ '+(dn||'TWOI')+' — żołnierze ⚔+'+pb.atkS+' ⛊+'+pb.armS+'  ·  opancerzeni ⚔+'+pb.atkA+' ⛊+'+pb.armA : (dn ? '▐ DOKTRYNA: '+dn : '');
 
   // kontrolki
   const stN = feat('stance')||0;
