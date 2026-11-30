@@ -5,7 +5,7 @@
    telefonie i klikalny bez trafiania w piksele canvasu.
 
    Cztery ekrany, jeden overlay:
-     main   — tytuł i GRAJ (tylko gra dowolna; kampania wyłączona)
+     main   — tytuł i dwie mapy gry dowolnej: JEDNA DROGA / ROZWIDLENIA
      world  — sześć misji świata; zaliczone z OCENĄ SZTABU, następna otwarta
      brief  — odprawa: portret generała i JEDNO ZDANIE zamiast samouczka
      end    — ocena misji i trzy wyjścia: DALEJ / POWTÓRZ / MENU
@@ -39,7 +39,7 @@ function act(what, arg){
   switch (what){
     case 'campaign': screen='world'; render(); break;
     case 'menu':     showMenu(); break;
-    case 'freeplay': API.newRun(); break;
+    case 'freeplay': API.newRun(arg); break;
     case 'mission':  API.startMission(arg); break;
     case 'go':       hideMenu(); S.ready=false; syncOverlays(); break;   // odprawa → pole (czeka na GOTÓW)
     case 'next':     API.nextMission(); break;
@@ -83,7 +83,8 @@ function mainScreen(){
     <div class="m-title">FRONT</div>
     <div class="m-rule"></div>
     <div class="m-btns">
-      <button class="m-big" data-act="freeplay"><b>GRAJ</b><i>losowy przeciwnik · spacja</i></button>
+      <button class="m-big" data-act="freeplay" data-arg="skirmish1"><b>JEDNA DROGA</b><i>krótki front · spacja</i></button>
+      <button class="m-big" data-act="freeplay" data-arg="skirmish"><b>ROZWIDLENIA</b><i>trzy drogi · długi front</i></button>
     </div>
     <div class="m-foot">
       <span class="m-live">bitwa w tle gra na żywo</span>
