@@ -595,6 +595,13 @@ export const U = {
   kolos:{name:'Kolos',       hp:430, dmg:32, range:66,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6},
 };
 export const COUNTER   = 2.0;
+/* ŚLAD BRYŁY [pół długości, pół szerokości] — po nim jednostki się rozpychają.
+   `sz` (promień z walki) jest dużo mniejszy od modelu: dwa kolosy stały 22 px od
+   siebie, a każdy ma 52 px długości, więc armia zlewała się w jedną bryłę i nie
+   dało się jej policzyć wzrokiem. Ślad jest PODŁUŻNY (pojazd stoi lufą do wroga),
+   więc szyk robi się szeroki, a nie głęboki. Zasięgi broni są większe od sumy
+   śladów każdej pary, więc nikt przez to nie traci możliwości strzału.        */
+export const FOOT = { inf:[4.6,4.6], rkt:[4.6,4.6], lazik:[12,7], tank:[16,10], arty:[14,8], kolos:[24,13.5] };
 // Pasmo walki: jak daleko ZA LINIĄ trzymana jednostka podejdzie, by dosięgnąć
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
@@ -605,6 +612,18 @@ export const CONTACT = 90;
 export const SEEN_HOLD = 2;
 export const NOUP = ['lab'];
 // klasy dla osobnych ulepszeń gracza (karty): żołnierze vs opancerzeni
+/* KONTRY — jedno źródło prawdy dla walki i dla interfejsu. `strong` w tabeli U
+   daje ×COUNTER; to samo pole karmi ikony na kaflach i w planie szturmu, więc
+   interfejs nie może obiecać kontry, której walka nie liczy.                  */
+export const fighters = () => Object.keys(U).filter(k => !U[k].cargo);
+export const beats = t => (U[t] && U[t].strong) || [];
+export const fears = t => fighters().filter(k => beats(k).includes(t));
+// budynek: produkcyjny dziedziczy kontry swojej jednostki; obrona stała z `ap`
+// bije pancerz, a bez `ap` tylko to, co pancerza nie ma (pancerz zjada jej serie)
+export const bBeats = b => { const d = B[b]; if (!d) return [];
+  if (d.unit) return beats(d.unit);
+  if (!d.atk || b === 'hq') return [];
+  return fighters().filter(k => d.atk.ap ? !!U[k].arm : !U[k].arm); };
 export const isSoldier = t => t==='inf' || t==='rkt';
 export const isArmored = t => t==='tank' || t==='kolos';
 

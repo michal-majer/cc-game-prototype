@@ -4,7 +4,8 @@
    ========================================================================= */
 
 import {
-  CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, ORE_SIP, EPATIENCE, EPAT_MASS, pl
+  CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, ORE_SIP, EPATIENCE, EPAT_MASS, pl,
+  beats, fears, bBeats, fighters
 } from './config.js';
 import { S, say, SECT } from './state.js';
 import { isMuted } from './audio.js';
@@ -19,23 +20,35 @@ import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
          fieldX1, CAP_R, roadCount, roadName, roadY, roadHalf, fieldHalf,
          sectKind, splitX, mergeX } from './config.js';
 import { cam, viewport, panTo, fieldEnd } from './render.js';
-import { thumb3d } from './scene3d.js';
+import { thumb3d, unitThumb3d } from './scene3d.js';
 
 // Miniatura budynku na kafel paska budowy — ten sam model 3D, który stanie na siatce,
 // przycięty do samej bryły.
 const thumbs = {};
-function thumb(t){
-  if (t in thumbs) return thumbs[t];
-  const src = thumb3d(t);
-  if (!src) return thumbs[t] = '';
+function crop(src){
+  if (!src) return '';
   const w = src.width, h = src.height, px = src.getContext('2d').getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y*w + x)*4 + 3] > 8){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 <= x0) return thumbs[t] = '';
+  if (x1 <= x0) return '';
   const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
   c.getContext('2d').drawImage(src, -x0, -y0);
-  return thumbs[t] = c.toDataURL();
+  return c.toDataURL();
 }
+function thumb(t){ return t in thumbs ? thumbs[t] : (thumbs[t] = crop(thumb3d(t))); }
+/* IKONY JEDNOSTEK I BUDYNKÓW jako klasy CSS (.ui-inf-e, .bi-rocket): obrazek
+   renderuje się raz z modelu 3D, a potem wstawia się go samą nazwą klasy —
+   plan szturmu i dymki przerysowują się często, więc nie wozimy w nich danych. */
+let iconsReady = false;
+function ensureIcons(){
+  if (iconsReady) return; iconsReady = true;
+  let css = '';
+  for (const t of fighters()) for (const sd of ['p', 'e']){ const u = crop(unitThumb3d(t, sd, 72)); if (u) css += `.ui-${t}-${sd}{background-image:url(${u})}`; }
+  for (const t of BAR){ const u = thumb(t); if (u) css += `.bi-${t}{background-image:url(${u})}`; }
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+}
+const uico = (t, sd = 'e') => `<i class="ui ui-${t}-${sd}" title="${U[t].name}"></i>`;
+const bico = t => `<i class="ui bi-${t}" title="${B[t].name}"></i>`;
 
 const qs = id => document.getElementById(id);
 const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red};
@@ -51,7 +64,9 @@ function tileInfo(){
   const el = hoverTile || [...bar.children].find(e => e.classList.contains('on'));
   if (!el || S.state!=='play'){ box.classList.add('hidden'); return; }
   const t = s => { const n = el.querySelector(s); return n ? n.textContent : ''; };
-  const html = `<b>${t('.nm')}</b><div class="c">${t('.cost')}</div>` + (t('.desc') ? `<div class="d">${t('.desc')}</div>` : '');
+  const kx = el.querySelector('.kx');
+  const html = `<b>${t('.nm')}</b><div class="c">${t('.cost')}</div>` + (t('.desc') ? `<div class="d">${t('.desc')}</div>` : '')
+             + (kx && !el.classList.contains('lock') ? kx.innerHTML : '') + (el.classList.contains('rec') ? '<div class="r">▲ kontra na następną falę</div>' : '');
   if (box._h !== html){ box.innerHTML = html; box._h = html; }
   box.classList.remove('hidden');
   const r = el.getBoundingClientRect(), w = box.offsetWidth || 220;
@@ -60,6 +75,7 @@ function tileInfo(){
 }
 export function buildBar(){
   const bar=qs('buildbar'); bar.innerHTML=''; hoverTile=null;
+  ensureIcons();
   bar.onmouseover = e => { hoverTile = e.target.closest('.tile'); };
   bar.onmouseleave = () => { hoverTile = null; };
   // Pasek pokazuje TYLKO to, co misja odblokowała. Misja 1 ma na nim dwa budynki,
@@ -69,6 +85,19 @@ export function buildBar(){
     const el=document.createElement('div'); el.className='tile'; el.dataset.type=t;
     el.innerHTML=`<span class="ico"></span><span class="nm"></span><span class="fp"></span>`+
                  `<span class="cost"></span><span class="desc"></span><span class="pr"></span>`;
+    /* KONTRY NA KAFLU. W rogu: kogo to bije (ikony w barwie wroga) — decyzja
+       „co postawić" ma się dać podjąć jednym spojrzeniem na pasek i plan szturmu.
+       Pełny obraz (bije / boi się / umiejętność) jest w dymku.                  */
+    const bt = bBeats(t), un = B[t].unit;
+    if (bt.length){
+      const ct=document.createElement('span'); ct.className='ct'; ct.innerHTML=bt.slice(0,3).map(k=>uico(k,'e')).join(''); el.appendChild(ct);
+      const fr = un ? fears(un) : [], ab = un && U[un].ab;
+      const kx=document.createElement('span'); kx.className='kx';
+      kx.innerHTML = `<div class="k"><span>BIJE</span>${bt.map(k=>uico(k,'e')).join('')}</div>`
+                   + (fr.length ? `<div class="k"><span>BOI SIĘ</span>${fr.map(k=>uico(k,'e')).join('')}</div>` : '')
+                   + (ab ? `<div class="a"><b>${ab.name}</b> ${ab.desc}</div>` : '');
+      el.appendChild(kx);
+    }
     const pic = thumb(t);
     if (pic){ const i=document.createElement('span'); i.className='pic'; i.style.backgroundImage='url('+pic+')'; el.prepend(i); el.classList.add('haspic'); }
     el.addEventListener('click', ()=>onBuildTile(t));
@@ -97,8 +126,17 @@ export function buildBar(){
   bar.appendChild(rep);
   }
 }
+// Co idzie w NASTĘPNEJ fali i czym to bić. Zagrożenie = typ, który niesie co najmniej
+// ćwierć siły fali; kafel jest „polecany", gdy jego jednostka albo broń ma na nie kontrę.
+function nextThreats(){
+  const plan = wavePlan();
+  const comp = plan ? (S.wave < plan.length ? eCompN(S.wave+1) : null) : (radarLvl()>=2 ? eComp() : null);
+  if (!comp) return [];
+  const sila = k => comp[k]*(SILA_HP[k]||60), all = Object.keys(comp).reduce((s,k)=>s+sila(k), 0) || 1;
+  return Object.keys(comp).filter(k => sila(k) >= all*0.25).sort((a,b)=>sila(b)-sila(a));
+}
 function updateBar(){
-  const bar=qs('buildbar');
+  const bar=qs('buildbar'), thr = nextThreats();
   for (const el of bar.children){
     const t=el.dataset.type;
     if (t==='SELL'){ el.classList.toggle('on', S.sel==='SELL'); continue; }
@@ -106,6 +144,7 @@ function updateBar(){
     if (t==='MOVE'){ el.classList.toggle('on', S.sel==='MOVE'); continue; }
     const d=B[t], lock=!unlocked(t), afford=S.money>=d.cost;
     el.classList.toggle('lock', lock);
+    el.classList.toggle('rec', !lock && thr.length>0 && bBeats(t).includes(thr[0]));
     el.classList.toggle('poor', !lock && !afford);
     el.classList.toggle('on', S.sel===t);
     el.style.borderColor = S.sel===t ? d.col : '';
@@ -338,6 +377,7 @@ function updateObjective(){
    jawne, dalsze pokazują samą SIŁĘ. Radar II dalej ma za co brać pieniądze —
    kupuje dokładny skład zawczasu, a nie samą świadomość, że coś nadchodzi.  */
 const SILA_HP = { inf:60, rkt:50, tank:190, lazik:125, arty:70, kolos:430 };
+const bar = () => MIS().unlock ? BAR.filter(t => MIS().unlock.includes(t)) : BAR;
 const silaFali = comp => Object.keys(comp).reduce((s,k)=>s + comp[k]*(SILA_HP[k]||60), 0);
 let planShown = '';
 function updateWavePlan(){
@@ -364,9 +404,14 @@ function updateWavePlan(){
     // Bez radaru widać CO przyjdzie, ale nie ILE — a „w trzeciej są pojazdy"
     // to jest właśnie ta informacja, na której planuje się rozbudowę. Radar II
     // dokłada liczby, więc dalej ma za co brać pieniądze.
-    const txt = (jawne || n <= S.wave+1)
-      ? (Object.keys(comp).map(k=>comp[k]+'× '+U[k].name).join(' · ') || '—')
-      : (Object.keys(comp).map(k=>U[k].name).join(' · ') || '—');
+    let txt = (jawne || n <= S.wave+1)
+      ? (Object.keys(comp).map(k=>`<span class="wu">${comp[k]}${uico(k,'e')}</span>`).join('') || '—')
+      : (Object.keys(comp).map(k=>uico(k,'e')).join('') || '—');
+    // przy NASTĘPNEJ fali: czym ją bić (budynki, które już wolno stawiać)
+    if (stan === 'next'){
+      const thr = nextThreats(), kon = thr.length ? bar().filter(t => unlocked(t) && bBeats(t).includes(thr[0])).slice(0,2) : [];
+      if (kon.length) txt += `<span class="wk">◂ ${kon.map(bico).join('')}</span>`;
+    }
     html += `<div class="wp-row ${stan}${skok}"><span class="wp-n">${n}</span>` +
             `<span class="wp-sila"><i style="width:${Math.round(100*sily[i]/max)}%"></i></span>` +
             `<span class="wp-txt">${txt}</span></div>`;

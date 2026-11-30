@@ -271,23 +271,30 @@ const TEAM = {
   e: { main: 0xa2443c, lite: 0xd27468, dark: 0x541f1c, mark: 0xff6252, helm: 0xf46c62 },
 };
 const GUN = 0x1a1e24, TRK = 0x14181d, LAMP = 0xfff0c8;
+const soldier = (m, T, e) => {
+  m.box(-1.6, 0, -2.5, 3.2, 3.6, 2.1, GUN); m.box(-1.6, 0, 0.4, 3.2, 3.6, 2.1, 0x232a33);          // nogi
+  m.box(-2.4, 3.6, -3, 4.8, 4.6, 6, T.main, T.lite); m.box(-2.1, 7.6, -3.7, 4.2, 1.3, 7.4, T.lite);   // tułów i barki
+  m.box(-4.3, 4.2, -2, 2, 4, 4, T.dark);                                                          // plecak
+  m.box(-2.3, 8.9, -2.3, 4.6, 3.7, 4.6, T.helm); m.box(-2.8, 8.9, -2.8, 5.6, 0.9, 5.6, T.dark);     // hełm z rondem
+  m.box(1.7, 9.9, -1, 0.8, 1.5, 2, 0xd9b08c);
+  e.box(2.55, 10.3, -1.5, 0.35, 1.0, 3.0, T.mark); e.box(-4.6, 6.6, -0.8, 0.35, 1.1, 1.6, T.mark);  // wizjer i lampka plecaka
+};
 /* m — bryła, e — to, co świeci własnym światłem: wizjery i pasy w barwie strony
    (po nich widać z daleka, czyje to wojsko), reflektory pojazdów, czubki anten. */
 const UNIT3 = {
-  inf(m, T, e){ e.box(1.9, 10.1, -1.3, 0.35, 0.9, 2.6, T.mark); e.box(-3.9, 6.8, -0.7, 0.35, 1.0, 1.4, T.mark); m.box(-1.5, 0, -2, 3, 4, 1.6, GUN); m.box(-1.5, 0, 0.4, 3, 4, 1.6, 0x232a33);
-    m.box(-2, 4, -2.4, 4, 5, 4.8, T.main, T.lite); m.box(-3.6, 4.6, -1.6, 1.8, 3.6, 3.2, T.dark);
-    m.box(-1.7, 9, -1.7, 3.4, 3.2, 3.4, T.helm); m.box(1, 9.4, -0.6, 0.9, 1.4, 1.2, 0xd9b08c);
-    m.beam([0, 6.6, 2.2], [7.4, 7.4, 2.2], 1.2, GUN); },
-  rkt(m, T, e){ e.box(1.9, 10.1, -1.3, 0.35, 0.9, 2.6, T.mark); e.box(7.7, 10.3, 1.9, 0.35, 1.4, 1.4, 0xffb060); m.box(-1.5, 0, -2, 3, 4, 1.6, GUN); m.box(-1.5, 0, 0.4, 3, 4, 1.6, 0x232a33);
-    m.box(-2, 4, -2.4, 4, 5, 4.8, T.main, T.lite); m.box(-3.6, 4.6, -1.6, 1.8, 3.6, 3.2, T.dark);
-    m.box(-1.7, 9, -1.7, 3.4, 3.2, 3.4, T.helm); m.box(1, 9.4, -0.6, 0.9, 1.4, 1.2, 0xd9b08c);
-    m.beam([-4.6, 10, 2.6], [6.4, 11, 2.6], 2.6, 0x363d45); m.box(6, 9.8, 1.4, 1.6, 2.4, 2.4, T.mark); },
+  /* Piechur jest PRZERYSOWANY: szerokie barki, duży hełm z rondem, gruba broń.
+     W skali pola to kilkanaście pikseli — proporcje „z natury" dają patyczek,
+     którego nie odróżnisz od sąsiada ani od rakietowca.                       */
+  inf(m, T, e){ soldier(m, T, e);
+    m.beam([0.5, 6.4, 3.3], [8.6, 7.2, 3.3], 1.7, GUN); m.box(-0.4, 5.2, 2.6, 2.2, 1.6, 1.4, 0x2a313a); },
+  rkt(m, T, e){ soldier(m, T, e); e.box(8.6, 10.7, 2.7, 0.4, 1.6, 1.6, 0xffb060);
+    m.beam([-5.4, 10.4, 3.5], [7.2, 11.4, 3.5], 3.3, 0x363d45); m.box(6.8, 10, 2.1, 1.8, 2.9, 2.9, T.mark); m.box(-6.2, 9.4, 2.3, 1.2, 2.2, 2.4, 0x20262d); },
   tank(m, T, e){ for (const z of [-4.9, 3.1]) e.box(11.3, 5.0, z, 0.8, 1.5, 1.8, LAMP);
     e.box(-10.6, 8.45, -5.2, 1.3, 0.3, 10.4, T.mark); e.box(-6.9, 18.7, 2.9, 1, 1, 1, T.mark); e.box(-13.2, 4.2, -4.6, 0.3, 1.1, 1.6, 0xff4030); e.box(-13.2, 4.2, 3.0, 0.3, 1.1, 1.6, 0xff4030); m.box(-13, 0, -8, 26, 5, 4.4, TRK); m.box(-13, 0, 3.6, 26, 5, 4.4, TRK);
     m.box(-12, 2.6, -5.6, 24, 5, 11.2, T.main, T.lite); m.quad([12, 2.6, -5.6], [12, 2.6, 5.6], [10, 7.6, 5.6], [10, 7.6, -5.6], T.dark, [0, 5, 0]);
     m.box(-11, 7.6, -5.6, 5, 0.8, 11.2, T.mark);
     m.box(-5, 7.6, -4.4, 11, 5, 8.8, T.lite, T.lite); m.box(-1.4, 12.6, -1.6, 3.2, 1.2, 3.2, T.dark);
-    m.beam([5, 10, 0], [19, 10, 0], 2.2, GUN); m.box(17.5, 8.6, -1.5, 2.6, 3, 3, GUN);
+    m.beam([5, 10, 0], [19, 10, 0], 2.8, GUN); m.box(17.3, 8.3, -1.8, 3, 3.6, 3.6, GUN);
     m.beam([-4, 12.6, 3.4], [-6.4, 19, 3.4], 0.6, 0xaab6c2); },
   lazik(m, T, e){ for (const z of [-3.9, 2.5]) e.box(10.0, 4.0, z, 0.5, 1.3, 1.4, LAMP);
     e.box(-9.7, 7.45, -4.1, 1.2, 0.3, 8.2, T.mark); e.box(-10.3, 3.6, -3.6, 0.3, 1, 1.2, 0xff4030); e.box(-10.3, 3.6, 2.4, 0.3, 1, 1.2, 0xff4030); for (const x of [-7, 5]) for (const z of [-6, 3.6]) m.box(x, 0, z, 4.6, 4.6, 2.4, TRK);
@@ -305,12 +312,12 @@ const UNIT3 = {
     m.box(-17, 10.6, -8, 6, 0.9, 16, T.mark); m.box(-9.6, 10.6, -8, 2.2, 0.9, 16, T.mark);
     m.box(-17.6, 10.6, -6.4, 2, 6, 2, 0x20262d); m.box(-17.6, 10.6, 4.4, 2, 6, 2, 0x20262d);
     m.box(-8.6, 10.6, -6.4, 18, 8, 12.8, T.lite, T.lite); m.box(-5, 18.6, -3, 6, 1.4, 5, T.dark);
-    m.beam([8, 15.6, -3], [26, 15.6, -3], 2.6, GUN); m.beam([8, 15.6, 3], [26, 15.6, 3], 2.6, GUN);
+    m.beam([8, 15.6, -3], [26, 15.6, -3], 3.1, GUN); m.beam([8, 15.6, 3], [26, 15.6, 3], 3.1, GUN);
     m.box(24.4, 13.9, -4.7, 3, 3.4, 3.4, GUN); m.box(24.4, 13.9, 1.3, 3, 3.4, 3.4, GUN);
     m.beam([-6, 18.6, 4.4], [-9, 27, 4.4], 0.7, 0xaab6c2); },
 };
 // wysokość (pod pasek zdrowia) i wylot lufy [w przód, w górę] każdego typu
-export const UNIT_DIM = { inf: [13, 7.6, 7.2], rkt: [13, 6.4, 11], tank: [20, 19.5, 10], lazik: [14, 9.6, 11.6], arty: [20, 20, 19.2], kolos: [28, 27, 15.6] };
+export const UNIT_DIM = { inf: [13.5, 8.6, 7.2], rkt: [13.5, 7.2, 11.4], tank: [20, 19.5, 10], lazik: [14, 9.6, 11.6], arty: [20, 20, 19.2], kolos: [28, 27, 15.6] };
 const ucache = {};
 export function unitModel(type, side){
   const k = type + side; if (ucache[k]) return ucache[k];

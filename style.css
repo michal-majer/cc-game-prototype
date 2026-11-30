@@ -592,3 +592,26 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
 .m-portrait{ background:rgba(6,9,12,.55); background-image:none; border:1px solid var(--line); }
 .scr-end .m-big{ width:min(540px,92vw); letter-spacing:.14em; white-space:nowrap; }
 @media (max-width:560px){ .scr-end .m-big{ white-space:normal; letter-spacing:.08em; } }
+
+/* ---------- kontry: ikony jednostek na kaflach, w dymku i w planie szturmu ---------- */
+.ui{ display:inline-block; width:16px; height:16px; background:center/contain no-repeat; vertical-align:middle; flex:0 0 auto; }
+.tile .ct{ position:absolute; left:3px; top:3px; display:flex; gap:0; pointer-events:none; }
+.tile .ct .ui{ width:15px; height:15px; filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000); }
+.tile .kx{ display:none; }
+.tile.lock .ct{ display:none; }
+.tile.rec{ border-color:rgba(232,178,58,.62); }
+.tile.rec::after{ content:"▲"; position:absolute; right:4px; top:1px; font-size:9px; color:var(--warn); text-shadow:0 0 6px var(--warn);
+  animation:recPulse 1.4s ease-in-out infinite; }
+@keyframes recPulse{ 50%{ opacity:.35; } }
+#tileinfo .k{ display:flex; align-items:center; gap:3px; margin-top:6px; }
+#tileinfo .k span{ flex:0 0 52px; font-size:8.5px; font-weight:700; letter-spacing:1.4px; color:var(--dim); }
+#tileinfo .k .ui{ width:24px; height:24px; }
+#tileinfo .a{ margin-top:7px; padding-top:6px; border-top:1px solid var(--line); font-size:10px; line-height:1.4; color:#9fb0b8; }
+#tileinfo .a b{ display:inline; font-size:10px; letter-spacing:1.2px; color:#8fd0ff; }
+#tileinfo .r{ margin-top:6px; font-size:9.5px; font-weight:700; letter-spacing:.8px; color:var(--warn); }
+.wp-row .wp-txt{ display:flex; align-items:center; gap:3px; overflow:visible; }
+.wp-row .wu{ display:inline-flex; align-items:center; gap:1px; font-weight:700; }
+.wp-row .ui{ width:17px; height:17px; }
+.wp-row .wk{ margin-left:auto; padding-left:6px; display:inline-flex; align-items:center; gap:2px; color:var(--warn); font-size:9px; }
+.wp-row .wk .ui{ width:19px; height:19px; }
+.wp-row{ line-height:1.2; min-height:19px; }

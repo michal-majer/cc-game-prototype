@@ -7,7 +7,7 @@
 import {
   U, B, CO, BASE_R, LANE_Y, LANE_HALF, BAS_X, FRONT_MIN, FRONT_MAX,
   BAS_HP, BAS_DMG, BAS_RANGE, BAS_RATE, BAS_SPL_R, BAS_SPL_N, WAVE_TIME, ETERR_SEC, ETERR_ATK,
-  COUNTER, HUNT_LEASH, ENGAGE_BAND, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
+  COUNTER, FOOT, HUNT_LEASH, ENGAGE_BAND, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
   isHeavy, isSoldier, isArmored, BAL, BASE_INCOME,
   lanesAt, laneCY, laneHalf, corridorHalf, LANE_SHIFT, maxLanes, SPD_MUL,
   roadY, roadHalf, roadCount, roadName,
@@ -500,12 +500,19 @@ export function update(dt){
     else       u.seenT = u.nearT;   // w zwarciu widać typ nawet bez radaru — jednostki widzą się nawzajem
   }
 
+  /* ROZPYCHANIE PO ŚLADZIE BRYŁY (FOOT), nie po promieniu z walki. Miękkie —
+     para rozchodzi się w kilka kroków, więc wojsko wychodzące z baraku nie
+     „strzela" na boki — i ważone masą: piechur ustępuje kolosowi, nie odwrotnie. */
+  const SEP = Math.min(1, dt*12);
   for (let i=0;i<S.units.length;i++) for (let j=i+1;j<S.units.length;j++){
-    const a=S.units[i], b=S.units[j];
-    const dx=b.x-a.x, dy=b.y-a.y, min=U[a.type].sz+U[b.type].sz, d2=dx*dx+dy*dy;
-    if (d2>min*min || d2<0.001) continue;
-    const dist=Math.sqrt(d2), push=(min-dist)/2/dist;
-    a.x-=dx*push; a.y-=dy*push; b.x+=dx*push; b.y+=dy*push;
+    const a=S.units[i], b=S.units[j], fa=FOOT[a.type], fb=FOOT[b.type];
+    const rx=fa[0]+fb[0], ry=fa[1]+fb[1], dx=b.x-a.x, dy=b.y-a.y;
+    if (dx>rx || dx<-rx || dy>ry || dy<-ry) continue;
+    const nx=dx/rx, ny=dy/ry, d2=nx*nx+ny*ny;
+    if (d2>=1 || d2<1e-6) continue;
+    const dist=Math.sqrt(d2), k=(1-dist)/dist*SEP;
+    const ma=fa[0]*fa[1], mb=fb[0]*fb[1], wa=mb/(ma+mb), wb=1-wa;
+    a.x-=dx*k*wa; a.y-=dy*k*wa; b.x+=dx*k*wb; b.y+=dy*k*wb;
   }
 
   // Animacja chodu wg REALNEGO przesunięcia (po kolizjach), nie zamiaru ruchu — żołnierz

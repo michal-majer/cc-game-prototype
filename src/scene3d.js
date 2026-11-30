@@ -33,6 +33,7 @@ import { wavePlan } from './enemy.js';
 const Q = new URLSearchParams(location.search);
 const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2';      // fx=2: pełna jakość bez automatycznego obniżania
 const USC = 1.3;        // jednostki rysowane o 30% większe niż ich ślad w symulacji — inaczej giną w terenie
+const VS = t => (t === 'inf' || t === 'rkt') ? 1.62 : USC;   // piechur jeszcze większy: ma być widać postać, nie kropkę
 const NL = 10, MAXU = 320, MAXPOOL = 460, MAXP = 800, MAXS = 420, MAXT = 400, MAXD = 110, MAXR = 14, STEP = 16;
 const R = (a, b) => a + Math.random()*(b - a);
 
@@ -375,9 +376,9 @@ function syncBuildings(dt){
 function syncUnits(dt){
   const rl = radarLvl(), n = {};
   for (const k in units) n[k] = 0;
-  const put = (key, x, y, z, ry, rz, tint) => {
+  const put = (key, x, y, z, ry, rz, tint, sc = USC) => {
     const m = units[key], i = n[key]; if (i >= MAXU) return;
-    dummy.position.set(x, y, z); dummy.rotation.set(0, ry, rz); dummy.scale.set(USC, USC, USC); dummy.updateMatrix();
+    dummy.position.set(x, y, z); dummy.rotation.set(0, ry, rz); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
     m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.setScalar(tint)); n[key] = i + 1;
   };
   let idx = 0;
@@ -389,14 +390,15 @@ function syncUnits(dt){
     const walk = u.moveT > 0, ph = time*(foot ? 13 : 20) + idx*1.7;
     const y = walk ? (foot ? Math.abs(Math.sin(ph))*1.5 : Math.sin(ph)*0.25) : 0;
     const rec = u.fireT > 0.38 ? (foot ? 0.6 : 2.2) : 0;                      // odrzut tuż po strzale
-    put(u.type + u.side, u.x - dir*rec, y, u.y, p ? 0 : Math.PI, walk && foot ? Math.sin(ph)*0.10 : 0, u.flash > 0 ? 1 + u.flash*1.6 : 1);
+    const vs = VS(u.type);
+    put(u.type + u.side, u.x - dir*rec, y, u.y, p ? 0 : Math.PI, walk && foot ? Math.sin(ph)*0.10 : 0, u.flash > 0 ? 1 + u.flash*1.6 : 1, vs);
     if (!foot && u.type !== 'arty') oval(u.x + dir*(16 + U[u.type].sz*1.6), u.y, 34, 15, 0, p ? 0xfff2cc : 0xffb0a0, 0.20);   // światła pojazdu
     if (u.muzT > 0){                                                         // błysk z lufy
-      const a = Math.min(1, u.muzT/0.16), D = UNIT_DIM[u.type], mx = u.x + dir*D[1]*USC;
-      spark(mx, D[2]*USC, u.y + (foot ? 2.2*USC : 0), { life: 0.07, s: 7 + U[u.type].sz*1.4, c: 0xffe0a0, k: 3.5*a });
+      const a = Math.min(1, u.muzT/0.16), D = UNIT_DIM[u.type], mx = u.x + dir*D[1]*vs;
+      spark(mx, D[2]*vs, u.y + (foot ? 2.2*vs : 0), { life: 0.07, s: 7 + U[u.type].sz*1.4, c: 0xffe0a0, k: 3.5*a });
       if (a > 0.85) lreq.push({ x: mx, h: D[2] + 2, z: u.y, range: 60 + U[u.type].sz*8, color: 0xffc070, k: 1.3, prio: 1.4 });
       if (foot) glow(mx, u.y, 20, 0xffc070, 0.5*a);                           // odblask strzału na ziemi
-      else { oval(mx + dir*14, u.y, 52 + U[u.type].sz*3, 22, 0, 0xffc070, 0.75*a); spark(mx + dir*5, D[2]*USC, u.y, { life: 0.06, s: 4 + U[u.type].sz, c: 0xfff6dc, k: 4*a }); }
+      else { oval(mx + dir*14, u.y, 52 + U[u.type].sz*3, 22, 0, 0xffc070, 0.75*a); spark(mx + dir*5, D[2]*vs, u.y, { life: 0.06, s: 4 + U[u.type].sz, c: 0xfff6dc, k: 4*a }); }
     }
     if (u.flash > 0) u.flash -= 0.06;
   }
@@ -415,7 +417,7 @@ function syncUnits(dt){
     const w = wrecks[i]; w.t += dt;
     if (w.t >= w.life){ wrecks.splice(i, 1); continue; }
     const sink = Math.max(0, (w.t - (w.life - 1.6))/1.6);
-    put(w.key, w.x, (w.foot ? 1.6 : 0) - sink*(w.foot ? 5 : 14), w.z, w.ry, w.rz, w.foot ? 0.55 : 0.2);
+    put(w.key, w.x, (w.foot ? 1.6 : 0) - sink*(w.foot ? 5 : 14), w.z, w.ry, w.rz, w.foot ? 0.55 : 0.2, w.foot ? 1.62 : USC);
   }
   for (const k in units){ const m = units[k]; m.count = n[k]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
@@ -644,15 +646,12 @@ export function frame3d(v, dt){
 }
 /* Miniatura budynku na pasek budowy: ten sam model, ta sama kamera, małe płótno
    z przezroczystym tłem. Renderowana raz na typ (hud.js trzyma wynik).        */
-export function thumb3d(type, size = 144){
-  const md = buildingModel(type); if (!md || !renderer) return null;
-  const W = B[type].fp[0]*CELL, D = B[type].fp[1]*CELL;
+function shot(obj, cx, cyv, cz, half, size){
   const sc = new THREE.Scene();
   sc.add(new THREE.HemisphereLight(0xb8c8f0, 0x3a3344, 1.7));
   const sun = new THREE.DirectionalLight(0xfff4e0, 3.4); sun.position.set(-1.3, 1.5, 1.0); sc.add(sun);
-  sc.add(new THREE.Mesh(md.lit, matLit)); if (md.glow) sc.add(new THREE.Mesh(md.glow, matGlow));
+  sc.add(obj);
   const yaw = 15*Math.PI/180, pitch = 46*Math.PI/180, cp = Math.cos(pitch);
-  const cx = W/2, cyv = md.h*0.42, cz = D/2, half = Math.max(W, D)*0.66 + md.h*0.36;
   const c2 = new THREE.OrthographicCamera(-half, half, half, -half, 1, 4000);
   c2.position.set(cx - Math.sin(yaw)*cp*1500, cyv + Math.sin(pitch)*1500, cz + Math.cos(yaw)*cp*1500); c2.lookAt(cx, cyv, cz);
   const rt = new THREE.WebGLRenderTarget(size, size), buf = new Uint8Array(size*size*4);
@@ -668,5 +667,22 @@ export function thumb3d(type, size = 144){
   }
   ctx.putImageData(id, 0, 0);
   return cv;
+}
+export function thumb3d(type, size = 144){
+  const md = buildingModel(type); if (!md || !renderer) return null;
+  const W = B[type].fp[0]*CELL, D = B[type].fp[1]*CELL, g = new THREE.Group();
+  g.add(new THREE.Mesh(md.lit, matLit)); if (md.glow) g.add(new THREE.Mesh(md.glow, matGlow));
+  return shot(g, W/2, md.h*0.42, D/2, Math.max(W, D)*0.66 + md.h*0.36, size);
+}
+/* Miniatura JEDNOSTKI — ikona do planu szturmu i do kontr na kaflach. Ta sama
+   bryła co na polu, w barwie strony; wróg patrzy w lewo, nasi w prawo.        */
+export function unitThumb3d(type, side, size = 72){
+  if (!renderer || !U[type]) return null;
+  const md = unitModel(type, side), g = new THREE.Group();
+  g.add(new THREE.Mesh(md.lit, matLit), new THREE.Mesh(md.glow, matGlow));
+  if (side === 'e') g.rotation.y = Math.PI;
+  md.lit.computeBoundingBox(); const bb = md.lit.boundingBox;
+  const half = Math.max(bb.max.x - bb.min.x, (bb.max.y - bb.min.y)*1.2, bb.max.z - bb.min.z)*0.62;
+  return shot(g, 0, (bb.max.y + bb.min.y)/2, 0, half, size);
 }
 export function clear3d(){ streaks.length = 0; wrecks.length = 0; flashes.length = 0; burns.length = 0; decals.length = 0; shocks.length = 0; P.d.length = 0; SM.d.length = 0; }
