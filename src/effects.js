@@ -8,7 +8,7 @@ import { S } from './state.js';
 
 /* `kind` jest tylko dla OBRAZU: 'puff' to potwierdzenie akcji gracza (postawił,
    sprzedał, naprawił) — obłoczek kurzu zamiast kuli ognia. Zdarzenie trafia do
-   S.booms, a render (vfx.js) robi z niego błysk, dym i ślad na ziemi.        */
+   S.booms, a scena (scene3d.js) robi z niego błysk, ogień i dym.        */
 export function explode(x, y, n, col, kind){
   if (S.booms){ S.booms.push({ x, y, n, c:col, k:kind }); if (S.booms.length > 80) S.booms.shift(); }
   for (let i=0;i<n;i++){

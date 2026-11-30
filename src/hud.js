@@ -19,19 +19,19 @@ import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
          fieldX1, CAP_R, roadCount, roadName, roadY, roadHalf, fieldHalf,
          sectKind, splitX, mergeX } from './config.js';
 import { cam, viewport, panTo, fieldEnd } from './render.js';
-import { buildingArt } from './paint.js';
+import { thumb3d } from './scene3d.js';
 
-// Miniatura budynku na kafel paska budowy — ten sam rysunek, który stanie na siatce.
+// Miniatura budynku na kafel paska budowy — ten sam model 3D, który stanie na siatce,
+// przycięty do samej bryły.
 const thumbs = {};
 function thumb(t){
   if (t in thumbs) return thumbs[t];
-  const a = buildingArt(t);
-  if (!a) return thumbs[t] = '';
-  // przytnij do samej bryły: płótno sprite'a ma zapas na maszty i obrys
-  const src = a.tex.source.resource, w = src.width, h = src.height;
-  const px = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const src = thumb3d(t);
+  if (!src) return thumbs[t] = '';
+  const w = src.width, h = src.height, px = src.getContext('2d').getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y*w + x)*4 + 3]){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y*w + x)*4 + 3] > 8){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return thumbs[t] = '';
   const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
   c.getContext('2d').drawImage(src, -x0, -y0);
   return thumbs[t] = c.toDataURL();

@@ -153,7 +153,7 @@ export function init3d(host){
   tracers.frustumCulled = false; tracers.renderOrder = 4; scene.add(tracers);
   // linia frontu: świecąca kurtyna w poprzek korytarza
   const fg = new THREE.PlaneGeometry(1, 1); fg.rotateY(Math.PI/2); fg.translate(0, 0.5, 0);
-  frontWall = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.22), transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  frontWall = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.22), transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   frontWall.renderOrder = 3; scene.add(frontWall);
 
   // łańcuch obrazu
@@ -390,8 +390,8 @@ function syncField(dt){
   frontWall.visible = !S.bastion.dead && S.state !== 'menu';
   if (frontWall.visible){
     const ch = corridorHalf(S.frontX);
-    frontWall.position.set(S.frontX, 0, LANE_Y); frontWall.scale.set(1, 26 + 3*Math.sin(time*5), ch*2);
-    for (let i = -2; i <= 2; i++) glow(S.frontX, LANE_Y + i*ch*0.4, 46, 0xff3a26, 0.5);
+    frontWall.position.set(S.frontX, 0, LANE_Y); frontWall.scale.set(1, 13 + 2*Math.sin(time*5), ch*2);
+    for (let i = -2; i <= 2; i++) glow(S.frontX, LANE_Y + i*ch*0.4, 34, 0xff3a26, 0.42);
   }
 }
 function syncShots(dt){
@@ -472,5 +472,32 @@ export function frame3d(v, dt){
   matFinal.uniforms.tScene.value = rtScene.texture; matFinal.uniforms.tBloom.value = rtB.texture;
   matFinal.uniforms.uPx.value.set(1/w, 1/h); matFinal.uniforms.uFocus.value.set(1 - v.focusY, v.focusH); matFinal.uniforms.uTime.value = time;
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+}
+/* Miniatura budynku na pasek budowy: ten sam model, ta sama kamera, małe płótno
+   z przezroczystym tłem. Renderowana raz na typ (hud.js trzyma wynik).        */
+export function thumb3d(type, size = 144){
+  const md = buildingModel(type); if (!md || !renderer) return null;
+  const W = B[type].fp[0]*CELL, D = B[type].fp[1]*CELL;
+  const sc = new THREE.Scene();
+  sc.add(new THREE.HemisphereLight(0xb8c8f0, 0x3a3344, 1.7));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 3.4); sun.position.set(-1.3, 1.5, 1.0); sc.add(sun);
+  sc.add(new THREE.Mesh(md.lit, matLit)); if (md.glow) sc.add(new THREE.Mesh(md.glow, matGlow));
+  const yaw = 15*Math.PI/180, pitch = 46*Math.PI/180, cp = Math.cos(pitch);
+  const cx = W/2, cyv = md.h*0.42, cz = D/2, half = Math.max(W, D)*0.66 + md.h*0.36;
+  const c2 = new THREE.OrthographicCamera(-half, half, half, -half, 1, 4000);
+  c2.position.set(cx - Math.sin(yaw)*cp*1500, cyv + Math.sin(pitch)*1500, cz + Math.cos(yaw)*cp*1500); c2.lookAt(cx, cyv, cz);
+  const rt = new THREE.WebGLRenderTarget(size, size), buf = new Uint8Array(size*size*4);
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, c2);
+  renderer.readRenderTargetPixels(rt, 0, 0, size, size, buf);
+  renderer.setRenderTarget(null); renderer.setClearColor(0x05070a, 1); rt.dispose();
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const ctx = cv.getContext('2d'), id = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++){
+    const i = (y*size + x)*4, j = ((size - 1 - y)*size + x)*4;                 // tekstura ma początek u dołu
+    for (let k = 0; k < 3; k++) id.data[i+k] = Math.pow(Math.min(1, buf[j+k]/255*1.15), 1/2.2)*255;
+    id.data[i+3] = buf[j+3];
+  }
+  ctx.putImageData(id, 0, 0);
+  return cv;
 }
 export function clear3d(){ wrecks.length = 0; flashes.length = 0; burns.length = 0; P.d.length = 0; SM.d.length = 0; }

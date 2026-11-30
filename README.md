@@ -1,11 +1,12 @@
-# FRONT — prototyp (PixiJS)
+# FRONT — prototyp
 
 Strategiczny auto-battler / dieslowe RTS z boku. Budujesz budynki na siatce,
 jednostki maszerują i walczą same — Ty podejmujesz decyzje ekonomiczne,
 przestrzenne i kontrujące, oraz ustawiasz linię natarcia.
 
-To jest port oryginalnego prototypu (jeden plik Canvas 2D) na **PixiJS**, tak by
-łatwo dodawać **grafikę i dźwięk**. Gra celuje w **PC** (Steam przez Electrona albo
+Pole walki to **makieta 3D rysowana w kodzie** (three.js): bryły, cienie, lampy,
+dym — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
+polem rysuje PixiJS. Gra celuje w **PC** (Steam przez Electrona albo
 Tauri); wersja w przeglądarce zostaje jako darmowe demo.
 
 **Mapa jest dużo większa od ekranu i przewijana** (misja 6 to 3 600 px korytarza).
@@ -14,8 +15,10 @@ startuje na bazie, a minimapa nad suwakiem linii pokazuje całość i okno widok
 `⌖ FRONT` / `⌂ BAZA` (klawisze `F` / `B`) wracają do prowadzenia, przeciągnięcie
 pola je zwalnia, kółko przybliża.
 
-**Silnik zostaje PixiJS — nie przepisujemy na Unity** (decyzja 14.09.2026). Kod jest
-skończony, a wszystko, co realnie poprawia grę, jest niezależne od silnika. Konsole nie
+**Zostajemy w przeglądarce — nie przepisujemy na Unity** (decyzja 14.09.2026). Kod jest
+skończony, a wszystko, co realnie poprawia grę, jest niezależne od silnika. Od 30.11.2026
+samo pole rysuje three.js zamiast PixiJS — to wymiana jednego modułu (render), nie gry:
+symulacja, dane misji i HUD nie wiedzą, czym są rysowane. Konsole nie
 są celem: jeśli Steam pójdzie dobrze, port robi wydawca za udział w przychodzie.
 Precedens: Vampire Survivors powstał w Phaserze i trafił na Steam w Electronie, a porty
 na konsole przyszły dopiero po sukcesie. Pełne uzasadnienie i koszty odrzuconej drogi:
@@ -23,7 +26,7 @@ na konsole przyszły dopiero po sukcesie. Pełne uzasadnienie i koszty odrzucone
 
 ## Uruchomienie
 
-ESM + Pixi wczytywany lokalnie (`vendor/pixi.min.mjs`) — nie ma bundlera ani
+ESM, three.js i PixiJS wczytywane lokalnie z `vendor/` — nie ma bundlera ani
 `npm install`, ale moduły ES wymagają serwera HTTP (nie `file://`):
 
 ```bash
@@ -51,10 +54,11 @@ To wszystko. Zero zależności do instalowania.
 ## Struktura
 
 ```
-index.html        canvas Pixi (#stage) + cały HUD jako DOM overlay
+index.html        #stage (płótno sceny 3D + nakładka) + cały HUD jako DOM overlay
 style.css         HUD: mobile-first, ostry i klikalny na dotyk
 vendor/
-  pixi.min.mjs    PixiJS 8 (ESM), wczytywany lokalnie
+  three.module.min.js   three.js r170 (MIT) — scena 3D pola walki
+  pixi.min.mjs          PixiJS 8 — nakładka 2D nad sceną (paski, etykiety, siatka)
 src/
   config.js       WSZYSTKIE stałe i tablice balansu (+ BAL = 4 liczby ruchome)
   state.js        S — jeden współdzielony obiekt stanu + say() + SECT
@@ -65,11 +69,10 @@ src/
   enemy.js        AI wroga, bastion, wywiad, kontry
   cards.js        talia (ulepszenia ze sztabu) + otwarcia
   sim.js          rdzeń: obrażenia, spawn, fala, krok update(dt), linia
-  render.js       render świata na Pixi + kamera (pan/pinch); trzy piętra sceny
-  paint.js        GRAFIKA Z KODU: budynki, jednostki, bastion, ruda, tekstury światła
-  ground.js       TEREN Z KODU: grunt liczony per piksel + drzewa, leje, zapory
-  light.js        mapa światła (noc, okna, łuna), poświaty, winieta, ziarno
-  vfx.js          wybuchy, dym, ogień, osmalenia, płonące wraki
+  render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
+  scene3d.js      SCENA 3D: światła, cienie, instancje jednostek, dym i ogień, postprocess
+  mesh3d.js       BRYŁY Z KODU: budynki, jednostki, twierdza, drzewa, ruda (klocki → siatki)
+  ground.js       TEREN Z KODU: grunt liczony per piksel + rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
   input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
   meta.js         warianty pola (modyfikatory) + eskalacja między runami
@@ -79,13 +82,12 @@ src/
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        proceduralne boom/siren + rejestr własnych próbek
-  assets.js       manifest plików PNG (ścieżka dla grafika, pod ?png=1) + loader
-assets/           PNG/dźwięki od grafika (patrz assets/README.md) — gra ich nie wymaga
+assets/           stare arkusze PNG (nieużywane) i miejsce na dźwięki — patrz assets/README.md
 ```
 
 Zależności idą w jedną stronę:
 `config → state → (economy · sectors · buildings · enemy · cards · sim · meta) → render · hud · input → game`.
-Obraz ma własny łańcuszek obok: `paint → ground · light → vfx → render`.
+Obraz ma własny łańcuszek obok: `mesh3d → scene3d · ground → render`.
 Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 
 ## Warianty runu, eskalacja i raport (meta.js)
@@ -286,59 +288,53 @@ Drogi są **od siebie oddalone** (300 px między osiami) i mogą być **różnej
 Skupienie armii na jednej drodze przestawia też kamerę na tę drogę. Przy kształcie
 `'1'` droga jest jedna i cały mechanizm jest niewidoczny.
 
-## Grafika rysowana przez kod
+## Pole walki w 3D, rysowane przez kod
 
-**Gra nie wczytuje ani jednego obrazka.** Budynki, jednostki, twierdza wroga, ruda
-i cały teren powstają w kodzie przy starcie, na płótnie Canvas 2D. Wzór to klasyczne
-RTS-y (C&C, Red Alert): skośny rzut z góry, pikselowa bryła z ciemnym obrysem, mocny
-kolor strony, złote pola rudy. Arkusze z generatora obrazów (`assets/`) wyszły średnio
-— nierówne, z widocznym kaflem — a rysunek z kodu jest spójny z definicji i zmienia
-się jedną linijką.
+**Gra nie wczytuje ani jednego obrazka ani modelu.** Wszystko, co stoi na polu, jest
+siatką złożoną w kodzie z kilku klocków, a wygląd robi światło — tak samo jak w grze,
+która była wzorem ([Cinderwatch](https://github.com/kevintngo/cinderwatch)): makieta,
+noc, ciepłe lampy i obraz z grubym pikselem. Wcześniejsze podejścia (arkusze z generatora
+obrazów, potem sprite'y 2D rysowane w kodzie z nałożonym światłem) wychodziły płasko.
 
 Jak to jest zrobione:
 
-- **Sprite'y** (`src/paint.js`) — kształt rysowany wektorowo w nadpróbkowaniu, zmniejszany,
-  z utwardzoną alfą, skwantowanym kolorem i obrysem jednego teksela. Z gładkiego rysunku
-  wychodzi pikselowy sprite. Każdy budynek to kilka-kilkanaście linijek z klocków
-  `box` / `cyl` / `win` / `stripe`; pas na dachu ma kolor z tabeli `B`, więc typ dalej
-  czyta się po kolorze. Jednostki mają klatki chodu, strzału i śmierci, osobno dla
-  obu stron (kolor jest w palecie, nie w zabarwieniu).
-- **Teren** (`src/ground.js`) — każdy piksel gruntu liczony z odległości od najbliższego
-  traktu i od osi pola, zaburzonych szumem: ubita ziemia z koleinami → trawa → zarośla →
-  las albo skała. Na to idą pojedyncze drzewa, głazy, leje, jeże przeciwpancerne
-  i wraki (gęściej im bliżej bastionu). Malowany raz na misję.
-- **Światło** (`src/light.js`) — grafika jest malowana „w dzień", a noc robi mapa
-  światła mnożona przez obraz świata. Okna świecą, **dopóki jest prąd** (przeciążony
-  budynek mruga na czerwono), ruda rzuca złoty blask proporcjonalny do zasobności,
-  nad bastionem wisi czerwona łuna, a pożary na jego basztach rosną z uszkodzeniami.
-- **Efekty** (`src/vfx.js`) — symulacja zgłasza tylko, że coś wybuchło (`S.booms`);
-  błysk, kulę ognia, dym, ślad na ziemi i płonący wrak robi z tego render. Żadnego
-  wpływu na wynik walki.
+- **Bryły** (`src/mesh3d.js`) — budowniczy siatek zna prostopadłościan, walec, stożek,
+  kulę i belkę; ściany są płaskie, więc światło łamie się na krawędziach. Budynek to
+  kilkanaście linijek; pas na dachu ma kolor z tabeli `B`, więc typ dalej czyta się po
+  kolorze. Każdy obiekt ma dwie siatki: oświetlaną i świecącą (okna, lampy, żar).
+- **Scena** (`src/scene3d.js`) — chłodny księżyc z cieniem i ciepłe lampy. Lamp w bazie
+  są dziesiątki, a prawdziwe światło punktowe jest drogie: każda lampa kładzie na ziemi
+  tanią plamę blasku, a dziesięć najważniejszych w kadrze dostaje prawdziwe światło.
+  Jednostki i drzewa to instancje (jedna siatka, setki kopii). Okna gasną bez prądu,
+  budynek w budowie **wyrasta z płyty**, ruda jest tym większa i jaśniejsza, im
+  zasobniejsza żyła, wraki zostają na polu i płoną, a twierdza płonie tym mocniej, im
+  bardziej jest rozbita.
+- **Obraz** — scena → tekstura w rozdzielczości pikseli CSS (na ekranie o podwójnej
+  gęstości wychodzi z tego gruby piksel), potem poświata, tilt-shift (ostro tylko
+  w pasie gry), krzywa tonalna, winieta i dither z kwantyzacją koloru.
+- **Teren** (`src/ground.js`) — grunt liczony per piksel z odległości od traktu i od osi
+  pola (ubita ziemia z koleinami → trawa → zarośla → las albo skała), z cieniowaną
+  rzeźbą. Drzewa, głazy, zapory i wraki stoją na nim jako bryły; między drogami rosną
+  zagajniki. Malowany raz na misję.
+- **Kamera** (`src/render.js`) — rzut równoległy pod kątem, opisany trzema wektorami
+  ekranu (wschód, południe, góra). Dzięki temu „świat → ekran" jest liniowe: tap
+  w kratkę, minimapa i nakładka liczą się z tej samej macierzy co scena.
+- **Informacja** — paski zdrowia, znaczniki celów, siatka bazy i podgląd budowy to
+  nakładka 2D nad sceną. Nie gaśnie z nocą i nie rozmywa się w tilt-shifcie. Nazwy
+  budynków zniknęły z pola (poznaje się je po bryle); napis pojawia się tylko, gdy coś
+  jest nie tak: w budowie, przeciążenie, bez złoża.
 
-Scena ma trzy piętra: **oświetlane** (teren, bryły, jednostki, dym), **świecące**
-(okna, smugi, ogień — addytywnie) i **informację** (paski zdrowia, etykiety, siatka,
-linie rozkazów). Informacja nie gaśnie razem z nocą.
+`?fx=0` w adresie strony wyłącza cienie i postprocess i liczy scenę w połowie
+rozdzielczości — dla słabego sprzętu i dla bota testowego.
 
-Flagi w adresie strony:
+**Nowy budynek** = wpis w tabeli `B` (config) i funkcja w `BLD3` (mesh3d.js); miniatura na
+pasku budowy robi się sama z modelu. **Nowa jednostka** = wpis w `U` i funkcja w `UNIT3`
+(przodem do +x; stronę wroga scena obraca).
 
-| | |
-|---|---|
-| `?fx=0` | bez mapy światła, winiety i ziarna — słaby sprzęt |
-| `?grain=0` | bez ziarna (samo się też wyłącza, gdy gra nie trzyma 35 klatek) |
-| `?png=1` | wczytaj pliki z `assets/` wpisane w `MANIFEST`; plik wygrywa z rysunkiem z kodu |
+## Dźwięk
 
-**Nowy budynek** = wpis w tabeli `B` (config) i funkcja w `BLD` (paint.js). **Nowa
-jednostka** = wpis w `U` i wiersz w `UNIT`. Jednostki rysuj zwrócone w prawo — wersję
-wroga render odbija lustrem.
-
-## Pliki od grafika i dźwięk
-
-- **Grafika z pliku:** wrzuć PNG do `assets/…`, dopisz wpis w `MANIFEST` w `src/assets.js`
-  i otwórz grę z `?png=1`. Bez flagi pliki nie są wczytywane.
-- **Dźwięk:** w `src/audio.js` użyj `registerSfx('boom', 'assets/sfx/boom.wav')`.
-  Bez rejestracji gra brzmi proceduralnie.
-
-Szczegóły i konwencje nazw: `assets/README.md`.
+W `src/audio.js` użyj `registerSfx('boom', 'assets/sfx/boom.wav')`. Bez rejestracji gra
+brzmi proceduralnie.
 
 ## O co chodzi w grze
 

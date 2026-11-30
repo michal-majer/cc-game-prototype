@@ -1,14 +1,11 @@
 # Assety — grafika i dźwięk
 
-Gra działa bez żadnych plików w tym folderze: **całą grafikę rysuje kod**
-(`src/paint.js`, `src/ground.js` — patrz „Grafika rysowana przez kod" w głównym
-README). Pliki stąd są ścieżką dla grafika i wczytują się **tylko pod `?png=1`**
-w adresie strony; plik wpisany w `MANIFEST` wygrywa wtedy z rysunkiem z kodu,
-pojedynczo — budynek po budynku, jednostka po jednostce. **Brakująca grafika
-nigdy nie blokuje rozgrywki** — to jest zasada, nie przypadek.
-
-Arkusze, które tu dziś leżą (kafle, ozdoby, bryły, żołnierz), pochodzą z generatora
-obrazów i wyszły średnio; zostały jako materiał porównawczy.
+**Grafika z tego folderu nie jest już używana.** Pole walki to scena 3D składana
+w kodzie (`src/mesh3d.js`, `src/scene3d.js`, `src/ground.js` — patrz „Pole walki w 3D"
+w głównym README), więc gra nie wczytuje żadnego obrazka. Arkusze, które tu leżą
+(kafle, ozdoby, bryły, żołnierz), pochodzą z generatora obrazów i zostały jako materiał
+porównawczy; razem z `tools/kafle.py` można je usunąć. Reszta tego pliku opisuje dawny
+potok PNG. Dźwięki dalej rejestruje się w `src/audio.js`.
 
 ---
 

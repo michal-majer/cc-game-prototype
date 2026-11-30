@@ -17,8 +17,24 @@
    sprite'y — raz na misję, nie co klatkę.
    ========================================================================= */
 
-import { mk, hash2, rnd, vnoise } from './paint.js';
 import { CELL } from './config.js';
+
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
+// Deterministyczne mieszanie po pozycji: ta sama misja wygląda tak samo po każdym wejściu.
+function hash2(a, b){
+  let n = (Math.imul(a|0, 73856093) ^ Math.imul(b|0, 19349663)) >>> 0;
+  n ^= n >>> 13; n = Math.imul(n, 1274126177) >>> 0;
+  return (n ^ (n >>> 16)) >>> 0;
+}
+const rnd = (a, b) => (hash2(a, b) % 4096) / 4096;
+// Szum z interpolacją: wartości w węzłach rzadkiej kraty, wygładzone między nimi.
+function vnoise(x, y){
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x-xi, yf = y-yi;
+  const u = xf*xf*(3-2*xf), v = yf*yf*(3-2*yf);
+  const g = (a, b) => (hash2(a, b) % 1024) / 1024;
+  const a = g(xi,yi), b = g(xi+1,yi), c = g(xi,yi+1), d = g(xi+1,yi+1);
+  return (a*(1-u)+b*u)*(1-v) + (c*(1-u)+d*u)*v;
+}
 
 const G = 4;                       // krok rzadkiej kraty pól (trackT, szumy)
 const u32 = (r, g, b) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;

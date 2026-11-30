@@ -20,7 +20,6 @@ import { resetTables, DOCTRINES, BAS_HP, BAS_X, LANE_Y, START_MONEY,
          CARRY_FRAC, CARRY_CAP } from './config.js';
 import { S, say, SECT } from './state.js';
 import { siren } from './audio.js';
-import { loadAssets } from './assets.js';
 import { genOre, oreFromMap, checkOreLayout, oreTotal, ensureRefinerySpot } from './economy.js';
 import { resetSect } from './sectors.js';
 import { mkBuilding, recalcPower, resetIds } from './buildings.js';
@@ -181,7 +180,6 @@ export function newRun(){ startMission('skirmish'); }
 
 async function main(){
   await initPixi();
-  try { await loadAssets(); } catch(e){}
   buildBar();
   buildStanceSlider();
   initMinimap();
