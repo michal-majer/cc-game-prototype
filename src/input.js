@@ -197,11 +197,12 @@ function initButtons(){
       return;
     }
     if (e.code==='Escape'){
-      if (!S.sel && !S.upSel && S.state==='play'){ showMenu(); return; }
+      // Esc tylko odznacza. Wyjście do menu stawiało w tle pokaz i kasowało
+      // partię bez pytania — w grze bez kampanii nie ma do czego wracać.
       S.sel=null; S.upSel=null;
     }
     if (e.code==='Space'){ e.preventDefault();
-      if (S.state==='menu') return;
+      if (S.state==='menu'){ resumeAudio(); newRun(); return; }
       if (S.state!=='play'){ if (!isCampaign()) newRun(); return; }
       if (!S.ready){ S.ready=true; syncOverlays(); return; }
       toggleStance(); return; }

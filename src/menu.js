@@ -5,7 +5,7 @@
    telefonie i klikalny bez trafiania w piksele canvasu.
 
    Cztery ekrany, jeden overlay:
-     main   — tytuł, KAMPANIA / GRA DOWOLNA
+     main   — tytuł i GRAJ (tylko gra dowolna; kampania wyłączona)
      world  — sześć misji świata; zaliczone z OCENĄ SZTABU, następna otwarta
      brief  — odprawa: portret generała i JEDNO ZDANIE zamiast samouczka
      end    — ocena misji i trzy wyjścia: DALEJ / POWTÓRZ / MENU
@@ -76,21 +76,17 @@ function render(){
 
 /* ------------------------------- main ------------------------------------ */
 function mainScreen(){
-  const p = loadProgress();
-  const w = WORLDS[0];
-  const done = w.missions.filter(id=>p.done[id]).length;
-  const free = p.freeplay;
+  // Tylko GRA DOWOLNA (2026-11-30): kampania wyszła słabo, zostaje jeden tryb.
+  // Ekrany world/brief/end zostają w pliku, ale nic do nich nie prowadzi.
   return `
     <div class="m-kick">STRATEGIA · WOJNA NA TRZY DROGI</div>
     <div class="m-title">FRONT</div>
     <div class="m-rule"></div>
     <div class="m-btns">
-      <button class="m-big" data-act="campaign"><b>KAMPANIA</b><i>${w.name} · ${done}/${w.missions.length}</i></button>
-      <button class="m-big ${free?'':'locked'}" data-act="${free?'freeplay':''}"><b>GRA DOWOLNA</b><i>${free?'losowy przeciwnik':'po Świecie I'}</i></button>
+      <button class="m-big" data-act="freeplay"><b>GRAJ</b><i>losowy przeciwnik · spacja</i></button>
     </div>
     <div class="m-foot">
       <span class="m-live">bitwa w tle gra na żywo</span>
-      <button class="m-mini" data-act="wipe">skasuj postęp</button>
     </div>`;
 }
 
