@@ -17,6 +17,7 @@ import { S, say, lineX } from './state.js';
 import { MIS, feat, goalDone, goalFailed } from './campaign.js';
 import { boom, siren } from './audio.js';
 import { explode } from './effects.js';
+import { twistWave, tickTwists, cargoStep, eRoads } from './twists.js';
 import { regrow, extract, oreTotal, seamsAlive, seamsTapped } from './economy.js';
 import { updHarvesters } from './harvesters.js';
 import { updSect, terrIncome, eTerrCtrl, secE, secP, roadsHeld } from './sectors.js';
@@ -155,7 +156,7 @@ export function spawn(type,side,x,y,lane,form){
   const ln = lane != null ? Math.min(lane, n-1)
            : side==='p' ? (S.laneOrder >= 0 ? Math.min(S.laneOrder, n-1)
                                             : (S.pLaneRR = ((S.pLaneRR||0)+1) % n))
-           : (Math.random()*n)|0;
+           : (er => er[(Math.random()*er.length)|0])(eRoads());
   S.units.push({type,side,x,y,lane:ln,shift:0,hp,maxHp:hp,cd:Math.random()*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
                 ab: d.ab ? d.ab.cd*(0.35+Math.random()*0.65) : 0, abT:0, stunT:0, rapidT:0,
                 formD:(form&&form.d)||0, formS:(form&&form.s)||0});
@@ -184,10 +185,10 @@ export function doWave(){
   if (!S.bastion.dead && (!eMax || S.wave <= eMax)){
     const comp = eCompN(S.wave);
     const sx = (S.espawn ? S.espawn.x : BAS_X-36);
-    const n  = roadCount();
+    const er = eRoads();                                       // zawalona droga jest cicha (patrz twists.js)
     let li = 0;
     for (const k in comp) for (let i=0;i<comp[k];i++){
-      const road = n>1 ? (li++ % n) : 0;                       // wróg rozkłada falę po DROGACH
+      const road = er[li++ % er.length];                       // wróg rozkłada falę po DROGACH
       const x = sx - Math.random()*36;
       spawn(k,'e', x, roadY(road, x)+(Math.random()*30-15), road);
     }
@@ -196,6 +197,7 @@ export function doWave(){
   const g = MIS().goal || {};
   if (g.kind==='hold') S.holdT = roadsHeld() >= g.target ? (S.holdT||0)+1 : 0;
   siren(); S.shake=Math.max(S.shake,4);
+  twistWave();                                               // haczyk misji: konwój, zawał, noc
   if (S.wave===1) autoFollowFront();     // koniec budowania w spokoju — patrz na front
   say('FALA '+S.wave, 'warn');
   // Baner na środku pola. Flaga na S, nie wywołanie hud.js — sim.js nie importuje
@@ -352,6 +354,7 @@ export function update(dt){
   for (const u of S.units){
     const d=U[u.type];
     u._sx=u.x; u._sy=u.y;                 // pozycja przed ruchem — do oceny REALNEGO postępu (patrz niżej)
+    if (d.cargo){ cargoStep(u,d,dt); continue; }      // ciężarówka konwoju nie walczy — jedzie do celu
     let list;
     // Bastion jest celem tylko tam, gdzie misja o niego gra. W misjach 1–5 stoi
     // jako punkt startu fal (mini-baza), nie jako worek HP do bicia.
@@ -541,6 +544,10 @@ export function update(dt){
     if (S.corpses.length>500) S.corpses.shift();
     // zgłoś zgon do animacji śmierci (render odegra klip „die" tam, gdzie istnieje)
     S.deaths.push({type:u.type, x:u.x, y:u.y, p:u.side==='p'});
+    if (u.pay && u.side==='e'){                              // przechwycona ciężarówka konwoju
+      S.money+=u.pay; if (S.stat) S.stat.inc.lupy+=u.pay;
+      say('CIĘŻARÓWKA KONWOJU ZNISZCZONA · +'+u.pay+' kr.','good');
+    }
     if (S.deaths.length>200) S.deaths.shift();
     explode(u.x,u.y,U[u.type].sz*1.6,u.side==='p'?CO.blue:CO.red);
     if (U[u.type].sz>=8){ boom(0.18); S.shake=Math.max(S.shake,3); }
@@ -556,6 +563,7 @@ export function update(dt){
     S.bastion.dead=true;
     explode(S.bastion.x,S.bastion.y,90,CO.red); S.shake=26; boom(0.9);
   }
+  tickTwists(dt);                                            // zrzuty, noc i flary, zawał
   // JEDEN warunek wygranej, czytany z danych misji (campaign.goalDone). Dodanie
   // nowego rodzaju celu nie wymaga dotykania sim.js — patrz campaign.js.
   if (S.state==='play' && goalDone()){

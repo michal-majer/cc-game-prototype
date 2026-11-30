@@ -25,10 +25,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
 import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf } from './config.js';
-import { buildingModel, unitModel, harvModel, propModels, fortressModel, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, UNIT_DIM } from './mesh3d.js';
+import { buildingModel, unitModel, harvModel, propModels, fortressModel, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, crateModel, barricadeModel, UNIT_DIM } from './mesh3d.js';
 import { heightAt } from './ground.js';
 import { radarLvl } from './buildings.js';
 import { wavePlan } from './enemy.js';
+import { CRATE_FALL, barrPos } from './twists.js';
 
 const Q = new URLSearchParams(location.search);
 const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2';      // fx=2: pełna jakość bez automatycznego obniżania
@@ -41,7 +42,7 @@ let renderer, scene, camera, hemi, moon, rtScene, rtA, rtB, postScene, postCam, 
 let matLit, matOff, matBuild, matGlow, matGlowRed, matOre, matGround;
 let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, harvMesh = [], bastion = null;
 let plotMesh, plotGlow, scorch, rings, objGroup, objKey = '', quality = FX ? 2 : 0, slow = 0;
-let harvG, mist, clouds, rtC, rtD, genv = null;
+let harvG, mist, clouds, rtC, rtD, genv = null, crateLit, crateGlow, crateChute, barrG = null, sky = 0;
 const uglow = {}, streaks = [], drift = [];
 const beams = [], decals = [], shocks = [], objs = [];
 const plights = [], lreq = [], units = {}, bviews = new Map(), wrecks = [], flashes = [], burns = [];
@@ -63,7 +64,7 @@ void main(){
   gl_FragColor = vec4(acc, 1.);
 }`;
 const FINAL_FRAG = `
-uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tWide; uniform vec2 uPx; uniform vec2 uFocus; uniform float uTime; uniform float uPost;
+uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tWide; uniform vec2 uPx; uniform vec2 uFocus; uniform float uTime; uniform float uPost; uniform vec3 uTint;
 varying vec2 vUv;
 float bayer(vec2 p){
   float m[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
@@ -81,7 +82,7 @@ void main(){
     }
     c += texture2D(tBloom, vUv).rgb * 0.70 + texture2D(tWide, vUv).rgb * 0.36;   // ciasna poświata + szeroka łuna
   }
-  c *= vec3(0.94, 0.98, 1.08);                             // chłodna noc; ciepło wnoszą dopiero lampy
+  c *= uTint;                                              // chłodna noc; ciepło wnoszą dopiero lampy (a o świcie — słońce)
   c = 1.0 - exp(-c*1.62);                                  // krzywa tonalna: światła nie wypalają się w biel
   // barwienie jak w filmie: cienie schodzą w morski błękit, światła w bursztyn
   float l = dot(c, vec3(0.3, 0.59, 0.11));
@@ -176,6 +177,7 @@ export function init3d(host){
   for (const t of Object.keys(U)) for (const s of ['p', 'e']){ const md = unitModel(t, s), k = t + s;
     units[k] = inst(md.lit, matLit, MAXU); uglow[k] = inst(md.glow, matGlow, MAXU, false); uglow[k].instanceMatrix = units[k].instanceMatrix; }
   harvG = inst(harvGlow(), matGlow, 48, false);
+  { const CM = crateModel(); crateLit = inst(CM.lit, matLit, 6); crateGlow = inst(CM.glow, matGlow, 6, false); crateChute = inst(CM.chute, matLit, 6); }
   // mgła w dolinach i cienie chmur: wielkie, miękkie plamy sunące nad polem
   mist = inst(pg, new THREE.MeshBasicMaterial({ map: discTex([[0, 'rgba(112,134,180,.50)'], [0.45, 'rgba(112,134,180,.24)'], [1, 'rgba(112,134,180,0)']]), transparent: true, depthWrite: false, opacity: 0.17 }), 28, false);
   mist.renderOrder = 2;
@@ -201,7 +203,7 @@ export function init3d(host){
   postScene = new THREE.Scene(); postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   matBlur = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: BLUR_FRAG, uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() }, uThresh: { value: 0 } }, depthTest: false, depthWrite: false });
   matFinal = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: FINAL_FRAG, depthTest: false, depthWrite: false,
-    uniforms: { tScene: { value: null }, tBloom: { value: null }, tWide: { value: null }, uPx: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector2(0.5, 0.2) }, uTime: { value: 0 }, uPost: { value: FX ? 1 : 0 } } });
+    uniforms: { tScene: { value: null }, tBloom: { value: null }, tWide: { value: null }, uPx: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector2(0.5, 0.2) }, uTint: { value: new THREE.Vector3(0.94, 0.98, 1.08) }, uTime: { value: 0 }, uPost: { value: FX ? 1 : 0 } } });
   quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matFinal); quad.frustumCulled = false; postScene.add(quad);
 }
 
@@ -517,6 +519,42 @@ function syncField(dt){
     if (q.own) lamp(q.x, 14, z, 110, q.own === 1 ? 0xffc050 : 0xff4030, 0.9, 0.8);
   }
   flags.count = n; flags.instanceMatrix.needsUpdate = true; if (flags.instanceColor) flags.instanceColor.needsUpdate = true;
+  /* ZRZUT: skrzynia spada na spadochronie (kwadratowo — najpierw szybko, potem
+     miękko), czasza po lądowaniu opada, a zielona latarnia i słup iskier mówią
+     z daleka, na której drodze leży.                                            */
+  let nc = 0;
+  for (const c of (S.crates || [])){
+    if (nc >= 6) break;
+    const fall = Math.max(0, 1 - c.t/CRATE_FALL), land = c.t - CRATE_FALL, sway = Math.sin(time*2.3 + c.x)*0.14*fall;
+    dummy.position.set(c.x + sway*60, fall*fall*300, c.y); dummy.rotation.set(0, 0.5, sway); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    crateLit.setMatrixAt(nc, dummy.matrix); crateGlow.setMatrixAt(nc, dummy.matrix);
+    const cs = land < 0 ? 1 : Math.max(0.001, 1 - land/1.3);
+    dummy.scale.set(land < 0 ? 1 : 1 + (1 - cs)*0.5, cs, land < 0 ? 1 : 1 + (1 - cs)*0.5); dummy.updateMatrix(); crateChute.setMatrixAt(nc, dummy.matrix);
+    const pulse = 0.6 + 0.4*Math.sin(time*5.5);
+    if (land >= 0){
+      lamp(c.x, 16, c.y, 130, 0x50ff90, 0.9*pulse, 1.2); ring(c.x, c.y, 24 + 10*pulse, 0.25*pulse, 1.5*pulse, 0.6*pulse);
+      if (Math.random() < dt*12) spark(c.x + R(-3, 3), R(12, 30), c.y + R(-3, 3), { vy: R(40, 90), life: R(0.5, 1.1), s: 2.6, c: 0x70ffb0, k: 2.8 });
+    } else glow(c.x, c.y, 40, 0x50ff90, 0.3);
+    nc++;
+  }
+  crateLit.count = crateGlow.count = crateChute.count = nc;
+  crateLit.instanceMatrix.needsUpdate = crateGlow.instanceMatrix.needsUpdate = crateChute.instanceMatrix.needsUpdate = true;
+  // ZAWAŁ na cichej drodze: stoi, póki wróg go nie przebije (twists.js)
+  const quiet = S.quiet && S.quiet.length ? S.quiet[0] : -1;
+  if (quiet >= 0 && S.state !== 'menu'){
+    if (!barrG){ const BM = barricadeModel(); barrG = new THREE.Group(); const l = new THREE.Mesh(BM.lit, matLit); l.castShadow = l.receiveShadow = true; barrG.add(l, new THREE.Mesh(BM.glow, matGlow)); scene.add(barrG); }
+    const b = barrPos(quiet), k = Math.max(0.8, roadHalf(b.x)/44);
+    barrG.visible = true; barrG.position.set(b.x, 0, b.y); barrG.scale.set(1.25, 1.25, k);
+    const bl = time % 1.2 < 0.6 ? 1 : 0.25;
+    for (const s of [-1, 1]) lamp(b.x, 20, b.y + s*38*k, 80, 0xff4030, 0.8*bl, 0.7);
+  } else if (barrG) barrG.visible = false;
+  // FLARA nad frontem: jasne, ciepłe światło, które wolno opada i gaśnie
+  if (S.flare){ const f = S.flare, a = Math.min(1, f.t/0.5)*Math.max(0, 1 - Math.max(0, f.t - (f.life - 1.5))/1.5), h = 170 - f.t*16;
+    lreq.push({ x: f.x, h, z: f.y, range: 560, color: 0xfff0cc, k: 1.7*a, prio: 6 });
+    glow(f.x, f.y, 520, 0xffe9c0, 0.42*a); glow(f.x, f.y, 180, 0xfff4dc, 0.5*a);
+    spark(f.x + Math.sin(time*3)*4, h, f.y, { life: 0.07, s: 16, c: 0xfff6e0, k: 5*a });
+    if (Math.random() < dt*14) puff(f.x, h + 4, f.y, { s0: 4, s1: 16, life: 1.6, a: 0.25, tone: 0.6, vy: R(4, 10) });
+    if (Math.random() < dt*20) spark(f.x + R(-3, 3), h - 2, f.y + R(-3, 3), { vy: R(-30, -8), vx: R(-10, 10), life: R(0.4, 0.9), s: 2.2, c: 0xffd890, k: 2.6 }); }
   // harvestery
   const hn = [0, 0]; let hg = 0;
   for (const h of S.harv){
@@ -607,7 +645,16 @@ export function frame3d(v, dt){
   camera.position.set(v.gx - dx*D, -dyv*D, v.gy - dz*D); camera.up.set(0, 1, 0); camera.lookAt(v.gx, 0, v.gy); camera.updateProjectionMatrix();
   // księżyc świeci z południowego zachodu: fronty jasne, cienie na wschód
   const rv = Math.max(v.sw, v.sh)/v.zoom*0.75;
-  moon.target.position.set(v.gx, 0, v.gy); moon.position.set(v.gx - 1300, 1050, v.gy + 900);
+  /* NIEBO. S.sky: −1 głęboka noc (haczyk finału), 0 zwykła noc, +1 świt. Scena
+     przechodzi między nimi w kilka sekund: nocą księżyc przygasa i chłodnieje,
+     o świcie zamienia się w niskie, bursztynowe słońce ze wschodu — cienie się
+     wydłużają i odwracają, a barwienie obrazu z chłodnego robi się ciepłe.     */
+  sky += ((v.menu ? 0 : (S.sky || 0)) - sky)*Math.min(1, dt*0.3);
+  const nk = Math.max(0, -sky), dk = Math.max(0, sky);
+  hemi.intensity = 0.95*(1 - 0.5*nk) + 0.5*dk; hemi.color.setRGB(0.557 + 0.39*dk, 0.659 + 0.12*dk, 0.918 - 0.27*dk); hemi.groundColor.setRGB(0.173 + 0.12*dk, 0.145 + 0.09*dk, 0.22);
+  moon.intensity = 2.9*(1 - 0.62*nk) + 1.0*dk; moon.color.setRGB(0.81 + 0.19*dk, 0.863 - 0.10*dk, 1.0 - 0.46*dk);
+  matFinal.uniforms.uTint.value.set(0.94 - 0.10*nk + 0.16*dk, 0.98 - 0.05*nk + 0.01*dk, 1.08 + 0.06*nk - 0.22*dk);
+  moon.target.position.set(v.gx, 0, v.gy); moon.position.set(v.gx - 1300 + 2700*dk, 1050 - 500*dk, v.gy + 900 - 300*dk);
   const sc = moon.shadow.camera; sc.left = -rv; sc.right = rv; sc.top = rv; sc.bottom = -rv; sc.near = 100; sc.far = 4500; sc.updateProjectionMatrix();
 
   syncBuildings(dt); syncUnits(dt); syncBastion(dt); syncField(dt); syncShots(dt);

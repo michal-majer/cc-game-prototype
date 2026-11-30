@@ -598,6 +598,27 @@ function drawUnitsUi(){
 }
 // ZAPOWIEDŹ OSTRZAŁU — bez niej to podatek losowy, z nią decyzja:
 // ewakuować tor (przerzut rozkazem) czy przyjąć i odbudować. Leży na ziemi.
+/* ZRZUT i KONWÓJ na nakładce. Zrzut: zielona tarcza z łukiem czasu, który
+   mu został — ta sama konwencja co cele na drogach. Konwój: znacznik nad
+   pierwszą ciężarówką, żeby było widać, DOKĄD jechać, zanim widać sam konwój. */
+function drawTwistsUi(){
+  const g=gBars, z=cam.zoom;
+  for (const c of (S.crates||[])){
+    const P=project(c.x,c.y,58), r=11*Math.max(0.75,Math.min(1.3,z)), left=Math.max(0,1-(c.t-2.4)/42.6);
+    g.circle(P.x,P.y,r).fill({color:'#06120c',alpha:0.82}).stroke({width:1.5,color:'#58ff96',alpha:0.9});
+    g.moveTo(P.x,P.y-r-3).arc(P.x,P.y,r+3,-Math.PI/2,-Math.PI/2+6.283*left).stroke({width:2,color:'#58ff96',alpha:0.9});
+    g.moveTo(P.x,P.y+r+3).lineTo(P.x,P.y+r+16*z).stroke({width:1,color:'#58ff96',alpha:0.5});
+    wt('▼',c.x,c.y,10,'#58ff96',{h:58,bold:true});
+    if (z>=0.8) wt('ZRZUT · '+c.loot.n,c.x,c.y,7.5,'#9dffc4',{h:58,dy:-17,bold:true});
+  }
+  let lead=null;
+  for (const u of S.units) if (U[u.type].cargo && (!lead || u.x<lead.x)) lead=u;
+  if (lead){
+    const P=project(lead.x,lead.y,40), pulse=0.6+0.4*Math.sin(now()/140);
+    g.poly([P.x,P.y+7, P.x-7,P.y-5, P.x+7,P.y-5]).fill({color:CO.warn,alpha:pulse});
+    wt('KONWÓJ',lead.x,lead.y,8,CO.warn,{h:40,dy:-14,bold:true});
+  }
+}
 function drawOver(){
   const g=gOver; g.clear();
   const sm=shellMark();
@@ -697,6 +718,7 @@ export function renderFrame(){
     drawBuildingsUi();
     drawBastionUi();
     drawUnitsUi();
+    drawTwistsUi();
     drawOver();
     drawGhost();
     wtEnd();

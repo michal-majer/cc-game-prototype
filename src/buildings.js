@@ -23,6 +23,7 @@ export const hasTech  = t => S.buildings.some(b=>b.type===t && b.powered);
 export const radarLvl = () => {
   let m=0; for (const b of S.buildings) if (b.type==='radar' && b.powered) m=Math.max(m,b.lvl);
   m += sectRadar();
+  if (S.night) m = Math.max(0, m-1);                  // noc: radar ślepnie o poziom (haczyk finału, twists.js)
   return Math.min(S.run&&S.run.fogged?1:2, m);
 };
 // Odblokowanie budynku = RAMKA MISJI + technika. Kampania rozkłada odblokowania

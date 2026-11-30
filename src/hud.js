@@ -21,6 +21,7 @@ import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
          sectKind, splitX, mergeX } from './config.js';
 import { cam, viewport, panTo, fieldEnd } from './render.js';
 import { thumb3d, unitThumb3d } from './scene3d.js';
+import { PDOC, pdoc, setPdoc } from './doctrine.js';
 
 // Miniatura budynku na kafel paska budowy — ten sam model 3D, który stanie na siatce,
 // przycięty do samej bryły.
@@ -320,6 +321,7 @@ function drawMinimap(){
     g.fillRect(X(q.x)-Math.max(1.5,CAP_R*sx/2), hy(cy-hh), Math.max(3,CAP_R*sx), hy(cy+hh)-hy(cy-hh));
     g.globalAlpha = 1;
   }
+  for (const c of (S.crates||[])){ g.fillStyle='#58ff96'; g.fillRect(X(c.x)-2.5, hy(c.y-LANE_Y)-2.5, 5, 5); }
   // przyczółek / bastion wroga
   if (S.bastion && !S.bastion.dead){
     g.fillStyle = CO.red;
@@ -438,19 +440,40 @@ function updateLanes(){
     const own = SECT.filter(q=>q.road===l);
     const mine = own.filter(q=>q.own===1).length;
     b.querySelector('.ln-n').textContent = roadName(l);
-    b.querySelector('.ln-s').textContent = own.length
-      ? own.map(q=>sectKind(q.kind).ico).join(' ')+'  '+mine+'/'+own.length : '—';
+    // zrzut na tej drodze albo zawał — to są powody, żeby ją wybrać (albo nie)
+    const crate = (S.crates||[]).some(c=>c.road===l), quiet = (S.quiet||[]).includes(l);
+    b.querySelector('.ln-s').textContent = (quiet ? 'zawał  ' : crate ? '▼ zrzut  ' : '') + (own.length
+      ? own.map(q=>sectKind(q.kind).ico).join(' ')+'  '+mine+'/'+own.length : '—');
+    b.classList.toggle('crate', crate);
     b.classList.toggle('done', own.length>0 && mine===own.length);
   });
+}
+
+/* WYBÓR DOKTRYNY — pasek nad przyciskiem GOTÓW, widoczny tylko przed pierwszą
+   falą (kampania od misji 3 i gra dowolna). Jedno miejsce dla obu trybów:
+   decyzję podejmuje się, patrząc już na pole i plan szturmu.                  */
+let pdocShown = '';
+function updatePdoc(){
+  const el = qs('pdoc'); if (!el) return;
+  const on = S.state==='play' && !S.ready && !!feat('doctrine');
+  el.classList.toggle('hidden', !on);
+  if (!on){ pdocShown = ''; return; }
+  if (!el._b){ el._b = 1; el.addEventListener('click', e => { const b = e.target.closest('[data-pd]'); if (b){ setPdoc(b.dataset.pd); say('DOKTRYNA: '+pdoc().name, 'good'); } }); }
+  const cur = pdoc().id;
+  if (cur === pdocShown) return;
+  pdocShown = cur;
+  el.innerHTML = `<div class="pd-h">DOKTRYNA</div><div class="pd-row">`
+    + PDOC.map(d => `<button class="pd-b ${d.id===cur?'on':''}" data-pd="${d.id}"><b>${d.name}</b><i>${d.tag}</i></button>`).join('')
+    + `</div><div class="pd-d">` + pdoc().lines.map(l => `<span>${l}</span>`).join('') + `</div>`;
 }
 
 /* ------------------------------- toast / log ----------------------------- */
 /* Baner nadejścia fali — duże „FALA n" na środku pola, z podpisem, co idzie.
    Wywoływany z doWave, bo to jedyne miejsce, które wie, że fala WYSZŁA.      */
-export function waveBanner(n, sub){
+export function waveBanner(n, sub, title){
   const el=qs('wavebanner');
   if (!el) return;
-  el.innerHTML = `<span class="wb-n">FALA ${n}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
+  el.innerHTML = `<span class="wb-n">${title || 'FALA '+n}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
   el.classList.remove('on'); void el.offsetWidth;    // restart animacji przy szybkich falach
   el.classList.add('on');
 }
@@ -540,7 +563,8 @@ export function updateHUD(){
   // „0 / 0" i „kontakt 0:00" to napisy o czymś, czego w tej misji nie ma.
   const bezFal = plan && plan.length === 0;
   qs('wave-stat').classList.toggle('hidden', bezFal);
-  if (S.waveFlash){ waveBanner(S.waveFlash.n, S.waveFlash.sub); S.waveFlash=null; }
+  if (S.waveFlash){ waveBanner(S.waveFlash.n, S.waveFlash.sub, S.waveFlash.title); S.waveFlash=null; }
+  updatePdoc();
   qs('wave').textContent = plan ? S.wave+' / '+plan.length : S.wave;
   // Pasek do następnej fali — „ile jeszcze mam" widać teraz wzrokiem, nie
   // przez czytanie sekund obok czterech innych liczb.

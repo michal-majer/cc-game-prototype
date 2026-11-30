@@ -593,6 +593,8 @@ export const U = {
   lazik:{name:'Łazik',       hp:125, dmg:11, range:45,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true, ab:{id:'seria', name:'SERIA', cd:10, tell:0.35, desc:'co 10 s przez dwie sekundy strzela trzy razy szybciej'}},
   arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150, ab:{id:'zapora', name:'ZAPORA OGNIOWA', cd:18, tell:0.8, desc:'co 18 s kładzie trzy pociski wokół celu'}},
   kolos:{name:'Kolos',       hp:430, dmg:32, range:66,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6, ab:{id:'wstrzas', name:'WSTRZĄS', cd:15, tell:0.8, desc:'co 15 s podwójna salwa ogłusza wszystko wokół celu'}},
+  // ciężarówka konwoju (twists.js): bez broni, jedzie do celu; przechwycona płaci
+  ciez: {name:'Ciężarówka',  hp:150, dmg:0,  range:0,   spd:19, rate:9,    sz:7,  strong:[], cargo:true},
 };
 export const COUNTER   = 2.0;
 /* UMIEJĘTNOŚCI (pole `ab` w tabeli U). Każdy typ ma JEDNĄ, odpalaną samoczynnie,
@@ -614,7 +616,7 @@ export const AB = {
    dało się jej policzyć wzrokiem. Ślad jest PODŁUŻNY (pojazd stoi lufą do wroga),
    więc szyk robi się szeroki, a nie głęboki. Zasięgi broni są większe od sumy
    śladów każdej pary, więc nikt przez to nie traci możliwości strzału.        */
-export const FOOT = { inf:[4.6,4.6], rkt:[4.6,4.6], lazik:[12,7], tank:[16,10], arty:[14,8], kolos:[24,13.5] };
+export const FOOT = { inf:[4.6,4.6], rkt:[4.6,4.6], lazik:[12,7], tank:[16,10], arty:[14,8], kolos:[24,13.5], ciez:[14,7.5] };
 // Pasmo walki: jak daleko ZA LINIĄ trzymana jednostka podejdzie, by dosięgnąć
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
