@@ -38,7 +38,11 @@
                                    SECT_KINDS: kredyty/moc/kratki/radar/osłabia),
                                    więc „którą drogą" jest decyzją o zysku, nie
                                    o kierunku. Jedna droga = brak rozwidlenia.
-     roadGap int                 — odstęp między osiami dróg (domyślnie 300)
+     roadGap int                 — odstęp między osiami dróg (domyślnie 300).
+                                   30.11.2026: 300 → 390 (finał 280 → 350), łuk 0.30 → 0.36.
+                                   W rzucie pod kątem drogi zlewały się w jedno pole;
+                                   teraz górna i dolna są wyraźnie osobnymi, dłuższymi
+                                   trasami, a przerzut między nimi kosztuje więcej czasu.
      roadW   int                 — szerokość jednej drogi (domyślnie 150)
      reqAdd  {typ:[wymagania]}   — wymaganie DOPISANE przez misję (patrz m1)
      ore     ['..##..', …]       — STAŁY UKŁAD ZŁÓŻ, wiersz = wiersz siatki:
@@ -349,12 +353,12 @@ export const MISSIONS = {
     // fale, ale jest najdłuższa; środkowa jest krótka i płaci kredytami;
     // dolna daje miejsce w bazie i wywiad. Nie da się wziąć wszystkiego —
     // i to jest cała misja.
-    roadGap:300, roadW:150,
+    roadGap:390, roadW:150,
     roads:[
-      { n:'GÓRNA',    y:-1, bow:0.30, sect:[{ kind:'most',    n:'MOST',      f:0.40 },
+      { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',      f:0.40 },
                                             { kind:'bateria', n:'BATERIA',   f:0.76 }] },
       { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',     f:0.52 }] },
-      { n:'DOLNA',    y: 1, bow:0.30, sect:[{ kind:'sklad',   n:'SKŁAD',     f:0.38 },
+      { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',     f:0.38 },
                                             { kind:'wieza',   n:'WIEŻA',     f:0.72 }] },
     ],
     /* SZESNAŚCIE FAL. Pomiar przed planem: misja kończyła się w 1:54 na TRZECIEJ
@@ -447,12 +451,12 @@ export const MISSIONS = {
          '.....#.'],
     // Te same drogi co w misji 4 — gracz już wie, co na której jest. Nowa jest
     // tylko cena ich trzymania: ostrzał bije po drogach, z zapowiedzią.
-    roadGap:300, roadW:150,
+    roadGap:390, roadW:150,
     roads:[
-      { n:'GÓRNA',    y:-1, bow:0.30, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
+      { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
                                             { kind:'bateria', n:'BATERIA', f:0.76 }] },
       { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',   f:0.52 }] },
-      { n:'DOLNA',    y: 1, bow:0.30, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
+      { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
                                             { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
     ],
     /* SZESNAŚCIE FAL, cięższych niż w czwórce — bo baza jest już rozwinięta,
@@ -529,7 +533,7 @@ export const MISSIONS = {
     // W finale drogi są szersze i bez objazdów: tu treścią nie jest wybór trasy,
     // a KOLEJNOŚĆ WEJŚCIA w lej. Baterie na skrzydłach są jedyną rzeczą, która
     // ścina ich fale — bez nich gardło jest nie do przejścia.
-    roadGap:280, roadW:180,
+    roadGap:350, roadW:180,
     roads:[
       { n:'GÓRNA',    y:-1, bow:0, sect:[{ kind:'bateria', n:'BATERIA PN.', f:0.62 }] },
       { n:'ŚRODKOWA', y: 0, bow:0, sect:[{ kind:'sztab',   n:'WĘZEŁ',      f:0.55 }] },
@@ -627,12 +631,12 @@ export const SKIRMISH = {
   teach:'Wszystko naraz.', gen:'Front jak zawsze. Reszta losowa.',
   brief:['Losowa doktryna, losowe warianty pola, pełna eskalacja.'],
   grid:[7,6], shape:'1-3-1', len:3200, money:null,
-  roadGap:300, roadW:150,
+  roadGap:390, roadW:150,
   roads:[
-    { n:'GÓRNA',    y:-1, bow:0.30, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
+    { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
                                           { kind:'bateria', n:'BATERIA', f:0.76 }] },
     { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',   f:0.52 }] },
-    { n:'DOLNA',    y: 1, bow:0.30, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
+    { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
                                           { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
   ],
   unlock:null,                       // null = pełne drzewko z tabeli B (req jak dotąd)

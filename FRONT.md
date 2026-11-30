@@ -105,7 +105,7 @@ Trzy rzeczy, które to musi spełniać — i one wymuszają cały ten model:
 1. **Każda droga ma SWOJE cele, i każdy daje CO INNEGO.** Bez tego wybór drogi
    jest wyborem geometrii, a nie decyzją.
 2. **Drogi są od siebie oddalone.** Nie trzy cienkie pasy w jednym pasie, a
-   osobne trakty z pustką między nimi (`roadGap`, domyślnie 300 px = 30–75
+   osobne trakty z pustką między nimi (`roadGap`; od 30.11.2026 390 px, wcześniej 300 = 30–75
    szerokości jednostki). Walka na górnej nie przelewa się na dolną — inaczej
    „rozdziel siły" nic nie znaczy.
 3. **Drogi mogą być różnej długości.** Łuk (`bow`) wybrzusza drogę na zewnątrz,

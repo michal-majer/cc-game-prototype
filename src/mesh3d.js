@@ -336,9 +336,10 @@ export function propModels(){
     bags: g(m => { for (let i = 0; i < 5; i++) m.ball((i-2)*5.6, 2, Math.abs(i-2)*1.8, 3.6, i % 2 ? 0xb09a6a : 0x9a8656, 5, 3, 0.6); for (let i = 0; i < 4; i++) m.ball((i-1.5)*5.6, 4.8, Math.abs(i-1.5)*1.6 + 0.6, 3.2, 0xa8925f, 5, 3, 0.6); }),
     wreck: g(m => { m.box(-12, 0, -7, 24, 4, 4, 0x15120f); m.box(-12, 0, 3, 24, 4, 4, 0x15120f); m.box(-11, 2, -5, 22, 5, 10, 0x2e2822, 0x3a332b);
       m.box(-6, 7, -4, 10, 4, 8, 0x29241f); m.beam([2, 9, 0], [14, 5, 3], 2, 0x15120f); m.box(-9, 7, -2, 4, 0.8, 3, 0x6a4026); }),
-    // kryształy rudy: kilka ostrosłupów o różnych pochyleniach
-    ore: g(m => { for (const [x, z, r, h] of [[0, 0, 5, 17], [-8, 3, 4, 12], [7, -4, 4.4, 14], [5, 7, 3.4, 9], [-5, -7, 3.6, 10], [-10, -5, 2.8, 7], [11, 4, 2.6, 6]]){
-      m.cyl(x, 0, z, r, h*0.45, 0xc99a2a, 5, r*0.8, 0xe9c04a); m.cyl(x, h*0.45, z, r*0.8, h*0.55, 0xf2cf5a, 5, 0); } }),
+    /* RUDA TO PLANTACJA: grządka z bruzdami, a na niej kryształy w rzędach. Scena
+       stawia ich tyle, ile żyła ma zasobów — odrasta, więc dosłownie rośnie.  */
+    plot: g(m => { m.box(-22, 0, -22, 44, 0.9, 44, 0x3a2c1f, 0x46352a); for (let i = 0; i < 4; i++) m.box(-22, 0.9, -19 + i*11, 44, 1.3, 5.4, 0x53402f, 0x604a36); }),
+    shard: g(m => { m.cyl(0, 0, 0, 2.5, 3.6, 0xc99a2a, 5, 2.1, 0xe9c04a); m.cyl(0, 3.6, 0, 2.1, 5.6, 0xf2cf5a, 5, 0); m.cyl(2.3, 0, 1.2, 1.5, 2.2, 0xb88a22, 4, 1.2); m.cyl(2.3, 2.2, 1.2, 1.2, 3.2, 0xe9c04a, 4, 0); }),
     flag: g(m => { m.cyl(0, 0, 0, 7, 1.6, 0x6b737b, 8, 6); m.box(-0.7, 1.6, -0.7, 1.4, 30, 1.4, 0xb4c0cc); m.box(0.7, 22, -0.3, 13, 8.6, 0.6, 0xffffff); }),
   };
 }
@@ -349,11 +350,16 @@ export function propModels(){
    Barwę właściciela niesie osobna flaga (scena), więc bryła jest neutralna.
    (0,0) to maszt flagi; budowla stoi na północ od osi drogi, obok traktu.    */
 const OBJ3 = {
-  sztab(m, e){ m.box(-24, 0, -16, 34, 12, 24, 0x6b737b, 0x858e96); m.box(-24, 12, -16, 34, 1.6, 4, 0xe8b23a);
-    winS(e, -20, 5, 8, 4, 4, 4, 3); e.box(4, 0, 8, 6, 8, 0.6, 0xffb050);
-    for (let i = 0; i < 9; i++){ const a = 0.4 + i*0.36; m.ball(-7 + Math.cos(a)*26, 2.6, -4 + Math.sin(a)*20, 3.6, i % 2 ? 0xa3936c : 0x8d7c58, 5, 3, 0.6); }
-    m.box(-21, 13.6, -12, 1, 16, 1, 0xaab6c2); e.box(-21.6, 29.6, -12.6, 2.2, 2.2, 2.2, 0xffc040);
-    return [[-6, 10, 14, 80, 0xffc98a, 0.8]]; },
+  // MINI-SZTAB (na środkowej drodze: WĘZEŁ) — mały sztab polowy: korpus, wieża dowodzenia, maszt
+  sztab(m, e){
+    m.box(-46, 0, -30, 52, 1.6, 40, 0x4a525a, 0x565f68);
+    m.box(-42, 1.6, -26, 44, 15, 30, ST[3], ST[4]); m.box(-42, 16.6, -26, 44, 1.8, 4, 0xe8b23a); m.box(-42, 16.6, 0, 44, 1.8, 4, 0xe8b23a);
+    winS(e, -38, 6, 4, 4, 5, 5, 3.4); winW(e, -42, 6, -22, 3, 5, 5, 3.6); e.box(-12, 1.6, 4, 8, 10, 0.6, 0xffb050);
+    m.box(-34, 16.6, -20, 22, 16, 18, ST[4], ST[5]); m.box(-34, 32.6, -20, 22, 1.6, 18, 0xe8b23a);
+    winS(e, -31, 21, -2, 3, 4, 5, 2.4); winW(e, -34, 21, -17, 2, 5, 5, 3);
+    m.box(-6, 16.6, -18, 1.2, 26, 1.2, 0xaab6c2); m.box(-9, 36, -17.8, 7.4, 1, 0.6, 0xaab6c2); e.box(-6.6, 42.6, -18.6, 2.4, 2.4, 2.4, 0xff4030);
+    for (let i = 0; i < 8; i++){ const a = 0.5 + i*0.34; m.ball(-20 + Math.cos(a)*34, 2.6, 8 + Math.sin(a)*8, 3.6, i % 2 ? 0xa3936c : 0x8d7c58, 5, 3, 0.6); }
+    return [[-18, 12, 16, 110, 0xffc98a, 1.0], [-40, 26, -10, 70, 0xffd9a8, 0.5]]; },
   most(m, e){ m.box(-34, 2.4, -13, 68, 2.4, 26, 0x4a525a, 0x5d666f);                 // pomost
     for (const z of [-13, 11.6]){ m.box(-34, 4.8, z, 68, 5, 1.4, 0x586a7b);
       for (let i = 0; i < 6; i++){ const x = -30 + i*11; m.beam([x, 4.8, z + 0.7], [x + 5.5, 16, z + 0.7], 1.4, 0x718699); m.beam([x + 5.5, 16, z + 0.7], [x + 11, 4.8, z + 0.7], 1.4, 0x718699); }

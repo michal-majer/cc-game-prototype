@@ -39,7 +39,7 @@ const R = (a, b) => a + Math.random()*(b - a);
 let renderer, scene, camera, hemi, moon, rtScene, rtA, rtB, postScene, postCam, quad, matBlur, matFinal;
 let matLit, matOff, matBuild, matGlow, matGlowRed, matOre, matGround;
 let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, harvMesh = [], bastion = null;
-let scorch, rings, objGroup, objKey = '', quality = FX ? 2 : 0, slow = 0;
+let plotMesh, scorch, rings, objGroup, objKey = '', quality = FX ? 2 : 0, slow = 0;
 const beams = [], decals = [], shocks = [], objs = [];
 const plights = [], lreq = [], units = {}, bviews = new Map(), wrecks = [], flashes = [], burns = [];
 const dummy = new THREE.Object3D(), col = new THREE.Color();
@@ -161,7 +161,7 @@ export function init3d(host){
   }
 
   const PM = propModels();
-  oreMesh = inst(PM.ore, matOre, 64);
+  oreMesh = inst(PM.shard, matOre, 64*16); plotMesh = inst(PM.plot, matLit, 64, false); plotMesh.receiveShadow = true;
   flags = inst(PM.flag, matLit, 16);
   harvMesh = [inst(harvModel(false), matLit, 24), inst(harvModel(true), matLit, 24)];
   for (const t of Object.keys(U)) for (const s of ['p', 'e']) units[t + s] = inst(unitModel(t, s), matLit, MAXU);
@@ -414,16 +414,26 @@ function syncBastion(dt){
     for (let i = 0; i < n; i++) if (1 - hf > (i + 0.6)/(n + 0.6)) fireAt(X + md.fires[i][0], md.fires[i][1], Z + md.fires[i][2], 6, dt); }
 }
 function syncField(dt){
-  // ruda: kryształy tym większe i jaśniejsze, im zasobniejsza żyła
-  let n = 0;
+  /* RUDA JAKO PLANTACJA: grządka 4×4. Kryształów stoi tyle, ile żyła ma zasobów,
+     i wschodzą po kolei (każda kratka w innej kolejności) — wydobycie widać jako
+     przerzedzanie, odrost jako dorastanie. Pełna żyła to gęsty, świecący łan. */
+  let n = 0, np = 0;
   if (S.grid) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++){
-    const cell = S.grid[r] && S.grid[r][c]; if (!cell || !cell.seam || cell.b || n >= 64) continue;
-    const f = cell.ore/BAL.ORE_MAX, x = BASE_X + (c + 0.5)*CELL, z = BASE_Y + (r + 0.5)*CELL, k = 0.55 + 0.6*f;
-    dummy.position.set(x, 0, z); dummy.rotation.set(0, (c*7 + r*13) % 6, 0); dummy.scale.set(k, 0.35 + 0.85*f, k); dummy.updateMatrix();
-    oreMesh.setMatrixAt(n, dummy.matrix); oreMesh.setColorAt(n, col.setScalar(0.35 + 0.65*f)); n++;
-    lamp(x, 10, z, 62, 0xffc040, 0.75*f*(0.9 + 0.1*Math.sin(time*2 + c)), 0.6);
+    const cell = S.grid[r] && S.grid[r][c]; if (!cell || !cell.seam || cell.b || np >= 64) continue;
+    const f = Math.max(0, Math.min(1, cell.ore/BAL.ORE_MAX)), x = BASE_X + (c + 0.5)*CELL, z = BASE_Y + (r + 0.5)*CELL, seed = c*7 + r*13;
+    dummy.position.set(x, 0.3, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); plotMesh.setMatrixAt(np++, dummy.matrix);
+    for (let i = 0; i < 16; i++){
+      const order = (i*7 + seed*5) % 16, g = Math.max(0, Math.min(1, f*16 - order));     // ile ten kryształ już urósł
+      if (g <= 0.02) continue;
+      const jx = ((i*37 + seed*11) % 10)/10 - 0.5, jz = ((i*53 + seed*17) % 10)/10 - 0.5, sz = 0.85 + ((i*29 + seed*3) % 10)/18;
+      dummy.position.set(x - 16.5 + (i % 4)*11 + jx*3.4, 1.4, z - 16.5 + (i >> 2)*11 + jz*2.2);
+      dummy.rotation.set(0, i*1.7 + seed, 0); dummy.scale.set(sz*(0.5 + 0.5*g), sz*g*1.25, sz*(0.5 + 0.5*g)); dummy.updateMatrix();
+      oreMesh.setMatrixAt(n, dummy.matrix); oreMesh.setColorAt(n, col.setScalar(0.55 + 0.45*g)); n++;
+    }
+    lamp(x, 8, z, 60, 0xffc040, 0.8*f*(0.9 + 0.1*Math.sin(time*2 + c)), 0.6);
   }
   oreMesh.count = n; oreMesh.instanceMatrix.needsUpdate = true; if (oreMesh.instanceColor) oreMesh.instanceColor.needsUpdate = true;
+  plotMesh.count = np; plotMesh.instanceMatrix.needsUpdate = true;
   // cele na drogach: budowla danego rodzaju obok traktu + flaga w barwie właściciela
   const key = (S.mission ? S.mission.id : '-') + SECT.map(q => q.kind + Math.round(q.x) + ',' + Math.round(objZ(q))).join('|');
   if (key !== objKey){

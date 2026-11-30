@@ -279,9 +279,11 @@ MOST moc, SKŁAD kratki, WIEŻA radar, BATERIA ścina fale wroga o 25%. Do tego 
 zajęty cel daje raz nowe kratki. Dlatego „którą drogą" jest decyzją o zysku, nie
 o kierunku — a `ROZDZIEL` i `CAŁOŚĆ NA GÓRNĄ` to realnie różne plany.
 
-Drogi są **od siebie oddalone** (300 px między osiami) i mogą być **różnej długości**
-— łuk zewnętrznych dróg w misji 4 daje 2 343 px traktu wobec 2 040 środkowej, czyli
-15% dłuższy przemarsz za lepszy cel.
+Drogi są **od siebie oddalone** (390 px między osiami, w środku pola 530) i **różnej
+długości** — łuk zewnętrznych dróg w misji 4 daje 2 540 px traktu wobec 2 048 środkowej,
+czyli 24% dłuższy przemarsz za lepszy cel. (Do 30.11.2026 było 300 px i 15%: w rzucie
+pod kątem trzy drogi zlewały się w jedno pole. Bot po zmianie: misja 4 — 7/8, misje 5
+i 6 — 8/8, czyli jak przedtem.)
 
 **Przydział do drogi jest rozkazem** — zmieniasz go dowolnie i w każdej chwili
 (przyciski dróg, klawisze `Q/W/E/R`). Przerzut kosztuje czas przeprawy, nie kredyty.
@@ -310,8 +312,13 @@ Jak to jest zrobione:
   zasobniejsza żyła, wraki zostają na polu i płoną, a twierdza płonie tym mocniej, im
   bardziej jest rozbita. Z baszt twierdzy i ze sztabu omiatają pole reflektory, radar
   się kręci, pojazdy świecą przed siebie, a po wybuchu zostaje fala i osmalenie.
-- **Cele na drogach** to budowle, nie znaczniki: mini-sztab, most, skład, wieża
-  i bateria stoją przy trakcie, każda ze swoim światłem i flagą w barwie właściciela.
+- **Cele na drogach** to budowle, nie znaczniki: mini-sztab (WĘZEŁ na środkowej drodze
+  to mały sztab polowy z wieżą dowodzenia), most, skład, wieża i bateria stoją przy
+  trakcie, każda ze swoim światłem i flagą w barwie właściciela.
+- **Ruda to plantacja**: grządka z bruzdami i kryształy w rzędach. Stoi ich tyle, ile
+  żyła ma zasobów — wydobycie ją przerzedza, odrost widać jako dorastanie.
+- **Rozkaz drogowy widać w polu**: droga, na którą posłałeś całą armię (przyciski po
+  prawej albo `Q/W/E`), świeci żółtym obrysem i ma dopisek przy nazwie.
 - **Obraz** — scena → tekstura w rozdzielczości pikseli CSS (na ekranie o podwójnej
   gęstości wychodzi z tego gruby piksel), potem poświata, tilt-shift (ostro tylko
   w pasie gry), krzywa tonalna, winieta i dither z kwantyzacją koloru.

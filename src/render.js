@@ -123,7 +123,7 @@ function outerT(y){ return Math.abs(y - AXIS()) / Math.max(1, fieldHalf()); }
    idzie na płaszczyzny sceny jako tekstura, a wszystko, co ma wysokość —
    drzewa, głazy, zapory, wraki — staje na nim jako bryły (te same miejsca,
    ta sama reguła). Plac bazy ma własny klucz, bo siatka rośnie w kampanii.   */
-const GROUND_M = 380, GROUND_FADE = 170;
+const GROUND_M = 330, GROUND_FADE = 170;
 function buildGround(){
   const key = (S.mission?S.mission.id:'-')+'|'+shapeId()+'|'+fieldEnd()
             + '|' + Math.round(WV.x)+','+Math.round(WV.y)+','+Math.round(WV.w)+','+Math.round(WV.h);
@@ -214,7 +214,7 @@ export function resizeCam(){
   const zAll  = Math.min(sw/spanX, bandH/spanY);
   // Zoom domyślny: Twoja droga i ZAPOWIEDŹ sąsiednich. Wszystkie trzy naraz robią
   // z jednostek piksele, a jedna odcina informację, że obok toczy się druga walka.
-  const zRoad = roadCount()>1 ? bandH / ((ROAD_GAP*1.5 + ROAD_W)*AX.zy) : zFill;
+  const zRoad = roadCount()>1 ? bandH / ((ROAD_GAP*1.2 + ROAD_W)*AX.zy) : zFill;
   cam.min = Math.min(zAll*0.9, zFill*0.8);
   cam.max = Math.max(zFill*2.8, 2.6);
   // `camBase` — misja bez pola do oglądania (misja 1 to sama rozbudowa bazy)
@@ -390,7 +390,7 @@ function drawWorld(){
     wt('FRONT', fx, LANE_Y-ch, 8, '#ffd9d2', {bold:true, h:34, dy:-0.5});
   }
 
-  const MS_W=30, MS_H=34, MH=78;                 // znacznik celu unosi się nad jego budowlą
+  const MS_W=30, MS_H=34, MH=92;                 // znacznik celu unosi się nad jego budowlą
   for (const q of SECT){
     // CEL JEST ZAWSZE ROZPOZNANY. Radar ukrywa SKŁAD FAL wroga, nie ukształtowanie
     // terenu — a wybór drogi ma być decyzją podjętą Z WIEDZĄ, co na której jest.
@@ -435,7 +435,8 @@ function drawWorld(){
 /* Krawędź przejezdnego pola. Grunt niesie malowany teren, ale kształt pola ma
    być WIDAĆ (gracz czyta przepustowość z terenu, nie z komunikatu), więc zostaje
    cienki, przygaszony obrys każdej drogi.                                    */
-function drawBand(g, poly){ g.poly(poly).stroke({width:1.5, color:'#8fa3a8', alpha:0.22}); }
+// `on` — droga, na którą gracz posłał całą armię (przyciski po prawej, Q/W/E/R): świeci, żeby rozkaz było widać w polu
+function drawBand(g, poly, on){ g.poly(poly).stroke(on ? {width:2.5, color:CO.warn, alpha:0.7} : {width:1.5, color:'#8fa3a8', alpha:0.22}); }
 /* Pole to GARDŁO → osobne DROGI → LEJ. Drogi rysują się jako niezależne trakty
    z pustką między nimi, bo takie mają być: walka na górnej nie ma przelewać się
    na dolną, inaczej „rozdziel siły" nic nie znaczy.                           */
@@ -447,13 +448,14 @@ function drawCorridor(g){
   }
   drawBand(g, bandPoly(BASE_R, x0, 22, AXIS, corridorHalf));                        // gardło
   for (let i=0;i<roadCount();i++)                                                  // drogi
-    drawBand(g, bandPoly(x0, x1, 18, x=>roadY(i,x), roadHalf));
+    drawBand(g, bandPoly(x0, x1, 18, x=>roadY(i,x), roadHalf), S.laneOrder === i);
   if (x1 < END)
     drawBand(g, bandPoly(x1, END, 22, AXIS, corridorHalf));                         // lej
   // nazwa drogi u jej wlotu — rozkaz „całość na GÓRNĄ" musi mieć odpowiednik w polu
   for (let i=0;i<roadCount();i++){
     const lx = x0 + (x1-x0)*0.10;
-    wt(roadName(i), lx, roadY(i, lx) - roadHalf(lx), 11, '#b4c2c6', {bold:true, alpha:0.75, dy:-8});
+    const on = S.laneOrder === i;
+    wt(roadName(i) + (on ? ' ◀ CAŁOŚĆ' : ''), lx, roadY(i, lx) - roadHalf(lx), 11, on ? CO.warn : '#b4c2c6', {bold:true, alpha:on ? 1 : 0.75, dy:-8});
   }
 }
 function drawBaseGrid(g){
