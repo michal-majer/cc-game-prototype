@@ -1,11 +1,12 @@
-# FRONT — prototyp (PixiJS)
+# FRONT — prototyp
 
 Strategiczny auto-battler / dieslowe RTS z boku. Budujesz budynki na siatce,
 jednostki maszerują i walczą same — Ty podejmujesz decyzje ekonomiczne,
 przestrzenne i kontrujące, oraz ustawiasz linię natarcia.
 
-To jest port oryginalnego prototypu (jeden plik Canvas 2D) na **PixiJS**, tak by
-łatwo dodawać **grafikę i dźwięk**. Gra celuje w **PC** (Steam przez Electrona albo
+Pole walki to **makieta 3D rysowana w kodzie** (three.js): bryły, cienie, lampy,
+dym — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
+polem rysuje PixiJS. Gra celuje w **PC** (Steam przez Electrona albo
 Tauri); wersja w przeglądarce zostaje jako darmowe demo.
 
 **Mapa jest dużo większa od ekranu i przewijana** (misja 6 to 3 600 px korytarza).
@@ -14,8 +15,10 @@ startuje na bazie, a minimapa nad suwakiem linii pokazuje całość i okno widok
 `⌖ FRONT` / `⌂ BAZA` (klawisze `F` / `B`) wracają do prowadzenia, przeciągnięcie
 pola je zwalnia, kółko przybliża.
 
-**Silnik zostaje PixiJS — nie przepisujemy na Unity** (decyzja 14.09.2026). Kod jest
-skończony, a wszystko, co realnie poprawia grę, jest niezależne od silnika. Konsole nie
+**Zostajemy w przeglądarce — nie przepisujemy na Unity** (decyzja 14.09.2026). Kod jest
+skończony, a wszystko, co realnie poprawia grę, jest niezależne od silnika. Od 30.11.2026
+samo pole rysuje three.js zamiast PixiJS — to wymiana jednego modułu (render), nie gry:
+symulacja, dane misji i HUD nie wiedzą, czym są rysowane. Konsole nie
 są celem: jeśli Steam pójdzie dobrze, port robi wydawca za udział w przychodzie.
 Precedens: Vampire Survivors powstał w Phaserze i trafił na Steam w Electronie, a porty
 na konsole przyszły dopiero po sukcesie. Pełne uzasadnienie i koszty odrzuconej drogi:
@@ -23,7 +26,7 @@ na konsole przyszły dopiero po sukcesie. Pełne uzasadnienie i koszty odrzucone
 
 ## Uruchomienie
 
-ESM + Pixi wczytywany lokalnie (`vendor/pixi.min.mjs`) — nie ma bundlera ani
+ESM, three.js i PixiJS wczytywane lokalnie z `vendor/` — nie ma bundlera ani
 `npm install`, ale moduły ES wymagają serwera HTTP (nie `file://`):
 
 ```bash
@@ -51,10 +54,11 @@ To wszystko. Zero zależności do instalowania.
 ## Struktura
 
 ```
-index.html        canvas Pixi (#stage) + cały HUD jako DOM overlay
+index.html        #stage (płótno sceny 3D + nakładka) + cały HUD jako DOM overlay
 style.css         HUD: mobile-first, ostry i klikalny na dotyk
 vendor/
-  pixi.min.mjs    PixiJS 8 (ESM), wczytywany lokalnie
+  three.module.min.js   three.js r170 (MIT) — scena 3D pola walki
+  pixi.min.mjs          PixiJS 8 — nakładka 2D nad sceną (paski, etykiety, siatka)
 src/
   config.js       WSZYSTKIE stałe i tablice balansu (+ BAL = 4 liczby ruchome)
   state.js        S — jeden współdzielony obiekt stanu + say() + SECT
@@ -65,7 +69,10 @@ src/
   enemy.js        AI wroga, bastion, wywiad, kontry
   cards.js        talia (ulepszenia ze sztabu) + otwarcia
   sim.js          rdzeń: obrażenia, spawn, fala, krok update(dt), linia
-  render.js       render świata na Pixi + kamera (pan/pinch)
+  render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
+  scene3d.js      SCENA 3D: światła, cienie, instancje jednostek, dym i ogień, postprocess
+  mesh3d.js       BRYŁY Z KODU: budynki, jednostki, twierdza, drzewa, ruda (klocki → siatki)
+  ground.js       TEREN Z KODU: grunt liczony per piksel + rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
   input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
   meta.js         warianty pola (modyfikatory) + eskalacja między runami
@@ -75,12 +82,12 @@ src/
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        proceduralne boom/siren + rejestr własnych próbek
-  assets.js       manifest tekstur (opt-in) + loader
-assets/           tu wrzucasz PNG/dźwięki (patrz assets/README.md)
+assets/           stare arkusze PNG (nieużywane) i miejsce na dźwięki — patrz assets/README.md
 ```
 
 Zależności idą w jedną stronę:
 `config → state → (economy · sectors · buildings · enemy · cards · sim · meta) → render · hud · input → game`.
+Obraz ma własny łańcuszek obok: `mesh3d → scene3d · ground → render`.
 Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 
 ## Warianty runu, eskalacja i raport (meta.js)
@@ -102,18 +109,35 @@ z bastionu, złom, karty) plus sumę wydatków — to jest podstawa do balansu e
 
 ## Bot testowy (balans)
 
-`tools/bot-test.js` rozgrywa kilka partii w przeglądarce bez okna i wypisuje raport
-końca każdej: doktryna, warianty, fala, czas gry, ile bastionu zniszczone. Służy do
+`tools/bot-test.js` rozgrywa partie w przeglądarce bez okna i wypisuje wynik każdej:
+fala, czas gry, najniższy stan sztabu, stracone obiekty, szczyt sił obu stron. Służy do
 sprawdzenia po zmianie balansu, czy partia ma koniec i czy da się ją wygrać.
 
 ```bash
-python3 -m http.server 8123 &
-npm i playwright
-RUNS=4 STYL=natarcie node tools/bot-test.js       # gra dowolna
-RUNS=2 MISJA=m2 node tools/bot-test.js           # misja kampanii
+npm i playwright                                 # raz
+node tools/bot-test.js                           # 4 partie gry dowolnej
+RUNS=5 MISJA=m2 node tools/bot-test.js           # jedna misja od zera, pięć razy
+KAMPANIA=1 RUNS=1 node tools/bot-test.js         # m1→m6 z PRZENIESIONĄ bazą
 ```
 
-Bot gra słabo (nie kituje, nie naprawia) — pokazuje dolną granicę, nie grę człowieka.
+**Bez serwera HTTP** — skrypt sam podaje pliki gry przeglądarce. **Symulacja liczy się
+wprost**, nie w tempie klatek (ten sam krok 0,05 s co w grze), więc dziesięciominutowa
+misja to kilka sekund, a cała kampania — pół minuty. Wszystkie zmienne (`STYL`, `BUDOWA`,
+`PATCH`, `MASA`, `TRACE`…) są opisane w nagłówku pliku.
+
+Dwie rzeczy, które wyszły dopiero przy pomiarze 29.11.2026:
+
+- **Kolejność budowy waży więcej niż plan fal.** Stary porządek bota nigdy nie odkładał
+  na radar ani fabrykę (gniazdo za 180 zawsze było w zasięgu) i przez całą misję grał
+  czterema barakami piechoty. `BUDOWA=auto` gra więc misje bez suwaka profilem obronnym
+  (gniazda przy froncie), a resztę idąc po drzewku techniki; `BUDOWA=stary` zostaje,
+  żeby zmierzyć gracza, który nie przeczytał odprawy.
+- **Mierz kampanię, nie misję.** Baza przechodzi dalej, więc wynik misji N zależy od
+  tego, z czym gracz wyszedł z N−1. Ten sam plan misji 4 dawał 0/13 po starym finale
+  dwójki i 6/8 po nowym. Pięć powtórek z jednego punktu kontrolnego to jedna próbka —
+  niezależne przejścia całej kampanii (`KAMPANIA=1 RUNS=1`, kilka razy) to dopiero pomiar.
+
+Bot nie kituje, nie naprawia i nie przesuwa budynków — pokazuje dolną granicę, nie grę człowieka.
 Pomiar z 13.09.2026 (gra dowolna): 8 partii, 0 zwycięstw, bastion 0–3%.
 Pomiar z 15.09.2026 (misja 6): porażka, fala 39–42, 18–19 min, bastion 0%, a armia
 stoi 643 px od bastionu od 8. fali — wróg skaluje się szybciej (269 jednostek na
@@ -181,6 +205,26 @@ Krzywe są **kalibrowane botem**, nie na wyczucie:
 | M5 | 2/5 | 6:25 | 81–93% | 14 |
 | M6 | **0/2 — nieprzechodnia** | 38:00 | 100% | 0 |
 
+**Ta tabela jest sprzed zmiany tempa walki** (`TTK_MUL` 1.6: wolniejsze zabijanie
+nakłada fale na siebie i osłabia działa bazy) i była mierzona innym botem. Stan
+z 29.11.2026, dziesięć niezależnych kampanii z przeniesioną bazą, bot idący po drzewku:
+
+| | przed poprawką | po poprawce | czas | uwagi |
+|---|---|---|---|---|
+| M1 | 10/10 | 10/10 | 1:03 | |
+| M2 | zła obrona 0/15 · dobra 3/3 | zła 5/5 (sztab 11–76%) · dobra 5/5 | 4:36 | finał 26+6 → 20+5 |
+| M3 | 12/19, wygrane w 1:39 przed pierwszym szpicem | 16/16 | 2:33 | cel zalicza się od fali 5, nie 3 |
+| M4 | 0/13 — kampania tu stawała | 14/16 | 4:38 | fale bez zmian — wynik robi baza z M2 i M3 |
+| M5 | (bot nie dochodził) | 10/10 | 4:43 | **spacerek**: 55 jednostek na 10 wroga |
+| M6 | (bot nie dochodził) | 10/10 | **3:49–5:53** | **za krótko**: cel to 12–18 min |
+
+Dwie zmiany w danych: lżejszy finał misji 2 (klif w ostatnich trzydziestu sekundach)
+i późniejsza bramka celu w misji 3. **Misje 5 i 6 zostały nietknięte i są za łatwe dla
+rozbudowanej bazy** — a masą fal łatwo to przestrzelić: przy ×1,5 bot wygrywa piątkę
+4/5 i finał w 7–9 minut (raz pat na 25), przy ×2,0 piątkę 1/5, przy ×2,5 nigdy; słabsza
+baza ma ten próg niżej. To decyzja projektowa, nie liczba do podkręcenia (szczegóły:
+`FRONT.md` §3b, „Pomiar 29.11.2026").
+
 Bot to dolna granica — nie kituje, nie rozgrywa suwaka, nie przesuwa budynków.
 Wyzwanie robi **rytm (szpice i oddechy), nie masa**: przy potrójnej liczbie
 piechoty, ale równym strumieniu, bot wygrywał ze sztabem na 100%. Krzywa jest
@@ -235,24 +279,190 @@ MOST moc, SKŁAD kratki, WIEŻA radar, BATERIA ścina fale wroga o 25%. Do tego 
 zajęty cel daje raz nowe kratki. Dlatego „którą drogą" jest decyzją o zysku, nie
 o kierunku — a `ROZDZIEL` i `CAŁOŚĆ NA GÓRNĄ` to realnie różne plany.
 
-Drogi są **od siebie oddalone** (300 px między osiami) i mogą być **różnej długości**
-— łuk zewnętrznych dróg w misji 4 daje 2 343 px traktu wobec 2 040 środkowej, czyli
-15% dłuższy przemarsz za lepszy cel.
+Drogi są **od siebie oddalone** (390 px między osiami, w środku pola 530) i **różnej
+długości** — łuk zewnętrznych dróg w misji 4 daje 2 540 px traktu wobec 2 048 środkowej,
+czyli 24% dłuższy przemarsz za lepszy cel. (Do 30.11.2026 było 300 px i 15%: w rzucie
+pod kątem trzy drogi zlewały się w jedno pole. Bot po zmianie: misja 4 — 7/8, misje 5
+i 6 — 8/8, czyli jak przedtem.)
 
 **Przydział do drogi jest rozkazem** — zmieniasz go dowolnie i w każdej chwili
 (przyciski dróg, klawisze `Q/W/E/R`). Przerzut kosztuje czas przeprawy, nie kredyty.
 Skupienie armii na jednej drodze przestawia też kamerę na tę drogę. Przy kształcie
 `'1'` droga jest jedna i cały mechanizm jest niewidoczny.
 
-## Dodawanie grafiki i dźwięku
+## Pole walki w 3D, rysowane przez kod
 
-- **Grafika:** wrzuć PNG do `assets/…`, dopisz wpis w `MANIFEST` w `src/assets.js`.
-  Brak pliku = gra rysuje proceduralny glif (jak dotąd). Jednostki rysuj zwrócone
-  w prawo — wersja wroga jest odbijana automatycznie.
-- **Dźwięk:** w `src/audio.js` użyj `registerSfx('boom', 'assets/sfx/boom.wav')`.
-  Bez rejestracji gra brzmi proceduralnie.
+**Gra nie wczytuje ani jednego obrazka ani modelu.** Wszystko, co stoi na polu, jest
+siatką złożoną w kodzie z kilku klocków, a wygląd robi światło — tak samo jak w grze,
+która była wzorem ([Cinderwatch](https://github.com/kevintngo/cinderwatch)): makieta,
+noc, ciepłe lampy i obraz z grubym pikselem. Wcześniejsze podejścia (arkusze z generatora
+obrazów, potem sprite'y 2D rysowane w kodzie z nałożonym światłem) wychodziły płasko.
 
-Szczegóły i konwencje nazw: `assets/README.md`.
+Jak to jest zrobione:
+
+- **Bryły** (`src/mesh3d.js`) — budowniczy siatek zna prostopadłościan, walec, stożek,
+  kulę i belkę; ściany są płaskie, więc światło łamie się na krawędziach. Budynek to
+  kilkanaście linijek; pas na dachu ma kolor z tabeli `B`, więc typ dalej czyta się po
+  kolorze. Każdy obiekt ma dwie siatki: oświetlaną i świecącą (okna, lampy, żar).
+- **Scena** (`src/scene3d.js`) — chłodny księżyc z cieniem i ciepłe lampy. Lamp w bazie
+  są dziesiątki, a prawdziwe światło punktowe jest drogie: każda lampa kładzie na ziemi
+  tanią plamę blasku, a dziesięć najważniejszych w kadrze dostaje prawdziwe światło.
+  Jednostki i drzewa to instancje (jedna siatka, setki kopii). Okna gasną bez prądu,
+  budynek w budowie **wyrasta z płyty**, ruda jest tym większa i jaśniejsza, im
+  zasobniejsza żyła, wraki zostają na polu i płoną, a twierdza płonie tym mocniej, im
+  bardziej jest rozbita. Z baszt twierdzy i ze sztabu omiatają pole reflektory, radar
+  się kręci, pojazdy świecą przed siebie, a po wybuchu zostaje fala i osmalenie.
+- **Wojsko świeci barwą strony**: wizjery, pasy na pancerzu i czubki anten są osobną,
+  świecącą siatką (niebieską albo czerwoną), więc z daleka widać, czyja to kolumna.
+  Wraki tych świateł nie mają — gasną razem z załogą.
+- **Strzał to pocisk, nie kreska**: symulacja zgłasza odcinek lufa→cel, a scena puszcza
+  po nim krótką, jasną smugę ze stałą prędkością; w celu zostają iskry i odblask.
+  Wybuch ma jądro błysku, kulę ognia i pierścień kurzu po ziemi.
+- **Powietrze**: nad obrzeżami i w dolinach między drogami suną płaty mgły, a po całym
+  polu wolno przechodzą cienie chmur — duże plamy jaśniej/ciemniej, które robią głębię.
+- **Cele na drogach** to budowle, nie znaczniki: mini-sztab (WĘZEŁ na środkowej drodze
+  to mały sztab polowy z wieżą dowodzenia), most, skład, wieża i bateria stoją przy
+  trakcie, każda ze swoim światłem i flagą w barwie właściciela.
+- **Ruda to plantacja**: grządka z bruzdami i kryształy w rzędach. Stoi ich tyle, ile
+  żyła ma zasobów — wydobycie ją przerzedza, odrost widać jako dorastanie.
+- **Rozkaz drogowy widać w polu**: droga, na którą posłałeś całą armię (przyciski po
+  prawej albo `Q/W/E`), świeci żółtym obrysem i ma dopisek przy nazwie.
+- **Obraz** — scena → tekstura w rozdzielczości pikseli CSS (na ekranie o podwójnej
+  gęstości wychodzi z tego gruby piksel), potem poświata w dwóch skalach (ciasna wokół
+  lamp i szeroka łuna), tilt-shift (ostro tylko w pasie gry), krzywa tonalna, barwienie
+  jak w filmie (cienie w morski błękit, światła w bursztyn), winieta i dither.
+- **Teren** (`src/ground.js`) — grunt liczony per piksel z odległości od traktu i od osi
+  pola (ubita ziemia z koleinami → trawa → zarośla → las albo skała). **Pole gry jest
+  płaskie, reszta się wznosi**: między drogami garby, na obrzeżach skaliste wzgórza —
+  trakty biegną dolinami (od strony kamery niżej, żeby wzgórze nie zasłaniało drogi).
+  Drzewa, głazy, zapory i wraki stoją na terenie jako bryły. Malowany raz na misję.
+- **Kamera** (`src/render.js`) — rzut równoległy pod kątem, opisany trzema wektorami
+  ekranu (wschód, południe, góra). Dzięki temu „świat → ekran" jest liniowe: tap
+  w kratkę, minimapa i nakładka liczą się z tej samej macierzy co scena.
+- **Informacja** — paski zdrowia, znaczniki celów, siatka bazy i podgląd budowy to
+  nakładka 2D nad sceną. Nie gaśnie z nocą i nie rozmywa się w tilt-shifcie. Nazwy
+  budynków zniknęły z pola (poznaje się je po bryle); napis pojawia się tylko, gdy coś
+  jest nie tak: w budowie, przeciążenie, bez złoża.
+
+### Interfejs
+
+HUD trzyma się krawędzi i mówi liczbami i ikonami — pole walki ma wypełniać ekran:
+
+- **pasek budowy** to ikony (render modelu 3D) z ceną; nazwa, pełny koszt i opis są
+  w dymku nad kaflem — po najechaniu myszą albo po wybraniu kafla na dotyku,
+- **zasoby** to cztery tabliczki; drobny druk (rozbicie dochodu, baza wroga) pojawia
+  się po najechaniu,
+- **dziennik** to najwyżej cztery linijki bez ramki, a każda sama gaśnie po kilkunastu
+  sekundach — w spokojnej chwili róg ekranu jest pusty,
+- **wywiad** pokazuje tylko to, co wie: bez radaru zostaje sama nazwa doktryny i jej
+  słabość, bez linijek „nieznane",
+- **na polu** zostały tylko rzeczy, których nie da się wyczytać z brył: tarcza celu
+  z łukiem przejmowania (nazwa i zysk dopiero z bliska), narożniki strefy, pasek
+  zdrowia u RANNYCH jednostek, napis nad budynkiem tylko wtedy, gdy coś jest nie tak.
+
+`?hud=0` chowa cały interfejs — do zrzutów i zwiastuna.
+
+### Ekran tytułowy: bitwa na żywo
+
+Za menu toczy się **prawdziwa bitwa** — pole finału, gotowa baza i ta sama symulacja co
+w grze (`buildDemo` w `game.js`), tylko bez dźwięku, kart i zapisu. Gra jest
+auto-battlerem, więc nie potrzeba do tego bota: budynki same wystawiają wojsko.
+
+Pokaz jest **oblężeniem bez końca**. Sztab i twierdza są w nim nie do zdobycia, fale
+mają stałą wielkość, obie armie mają sufit, a twierdza dosyła tyle odwodu, ilu naszych
+podeszło pod mury. Bez tych czterech rzeczy bitwa się rozjeżdża — kto pierwszy zyska
+przewagę, ten po kilku minutach stoi pod cudzą bazą w dwieście luf (pomiar 30.11.2026:
+z regulacją linia styku trzyma się 300–650 px od murów przez osiem minut).
+
+Kamera menu wisi blisko nad miejscem, gdzie się strzela, i wolno się przesuwa; kadr
+ciąży ku twierdzy, a lewą stronę ekranu zostawia na tytuł i przyciski. Nakładka 2D
+(paski, ramki, napisy) jest w menu wyłączona — zostaje sama makieta.
+
+**Jakość sama schodzi, gdy sprzęt nie wyrabia**: cztery sekundy poniżej 25 klatek
+zdejmują najpierw cienie, potem postprocess i połowę rozdzielczości. `?fx=0` w adresie
+strony zaczyna od najniższego poziomu (słaby sprzęt, bot testowy), `?fx=2` trzyma pełną
+jakość bez obniżania.
+
+**Nowy budynek** = wpis w tabeli `B` (config) i funkcja w `BLD3` (mesh3d.js); miniatura na
+pasku budowy robi się sama z modelu. **Nowa jednostka** = wpis w `U` i funkcja w `UNIT3`
+(przodem do +x; stronę wroga scena obraca).
+
+## Dźwięk
+
+W `src/audio.js` użyj `registerSfx('boom', 'assets/sfx/boom.wav')`. Bez rejestracji gra
+brzmi proceduralnie.
+
+## Decyzje, które widać: kontry, umiejętności, zrzuty, haczyki, doktryny
+
+FRONT to auto-battler: gracz nie steruje jednostkami, więc cała jego gra to **co
+postawić, dokąd posłać i jak prowadzić linię**. Te pięć rzeczy ma sprawić, że każda
+z tych decyzji jest czytelna w sekundę i coś znaczy.
+
+### Kontry
+
+Jedno źródło prawdy: pole `strong` w tabeli `U` (×2 obrażeń) plus pancerz i `ap`.
+Z tych samych danych rysuje się interfejs (`beats`, `fears`, `bBeats` w `config.js`),
+więc ekran nie może obiecać kontry, której walka nie liczy.
+
+- **kafel budowy** ma w rogu ikony tego, co bije (w barwie wroga); dymek dodaje „boi się"
+  i umiejętność jednostki,
+- **plan szturmu** pokazuje fale ikonami, a przy następnej — budynki, którymi ją bić,
+- kafel z kontrą na następną falę ma żółty znacznik.
+
+Ikony jednostek to rendery tych samych modeli 3D, które stoją na polu.
+
+### Wojsko, które da się policzyć
+
+Jednostki rozpychają się po **śladzie bryły** (`FOOT`), nie po promieniu z walki — dwa
+kolosy stały 22 px od siebie, a każdy ma 52 px długości. Piechur jest przerysowany
+(szerokie barki, hełm z rondem, gruba broń) i rysowany większy niż pojazdy w tej skali.
+
+### Umiejętności
+
+Każdy typ ma jedną (`ab` w tabeli `U`, liczby w `AB`), odpalaną samoczynnie po
+odnowieniu. Przed odpaleniem jednostka **ładuje** — zbiegający się pierścień i światło
+u lufy mówią, co zaraz się stanie. Obie strony mają te same.
+
+| Jednostka | Umiejętność | Co robi |
+|---|---|---|
+| Piechota | GRANAT | rzut lobem, odłamki ranią do trzech celów |
+| Rakietowiec | SALWA | trzy rakiety naraz |
+| Czołg | POCISK BURZĄCY | trafienie z rozpryskiem na sąsiadów celu |
+| Łazik | SERIA | przez dwie sekundy strzela trzy razy szybciej |
+| Artyleria | ZAPORA OGNIOWA | trzy pociski wokół celu, ze znacznikami upadku |
+| Kolos | WSTRZĄS | podwójna salwa ogłusza wszystko wokół celu |
+
+### Zrzuty
+
+W misjach z kilkoma drogami (4–6 i gra dowolna) co kilkadziesiąt sekund na jedną z dróg
+spada skrzynia, trochę za linią styku. Bierze ją ten, kto pierwszy dojdzie: nam daje
+kredyty, drużynę z rezerwy albo doleczenie armii, wrogowi — drużynę na tej drodze.
+Nie spada na drogę, którą już idzie cała armia, więc wymaga rozkazu. Droga ze zrzutem
+świeci na przyciskach rozkazu, skrzynia ma zieloną latarnię i znacznik z czasem.
+
+### Haczyk misji
+
+Misja uczy jednej rzeczy (`teach`) i ma jeden haczyk na mapie (`twist`, `src/twists.js`):
+
+| Misja | Haczyk |
+|---|---|
+| 3 PUNKT | **konwój** — ciężarówki jadą do ich mini-sztabu; przechwycona płaci 80 kr., dowieziona zostawia posiłki. Dosięgnie ich tylko wysunięta linia. |
+| 4 ROZWIDLENIE | **zawał** — droga dolna jest zawalona i cicha; w piątej fali wróg go przebija i wychodzi z flanki. |
+| 5 POD OSTRZAŁEM | ostrzał drogi z zapowiedzią (był wcześniej). |
+| 6 LEJ | **noc i świt** — od czwartej fali noc: radar ślepnie o poziom, wróg szturmuje, pole oświetlają flary ze sztabu. Od ósmej świta. |
+
+### Doktryna gracza
+
+Od misji 3 i w grze dowolnej, nad przyciskiem GOTÓW (`src/doctrine.js`):
+
+| Doktryna | Zmiana | Jak się nią gra |
+|---|---|---|
+| WOJSKA LINIOWE | brak — punkt odniesienia | po prostu |
+| MASA | ×1,5 wojska, −38% wytrzymałości, −15% ognia | linia z przodu, straty nie bolą |
+| GWARDIA | ×0,67 wojska, +70% wytrzymałości, +30% ognia, weterani (belka co dwie przeżyte fale, do trzech, każda +12%) | cofaj linię, zanim padną; skupiaj siły |
+| SAPERZY | budowa ×0,5, obrona stała +40%, budynki same się naprawiają, armia −15% ognia | wygrywasz bazą i terenem |
+
+Bot mierzy każdą osobno: `DOKTRYNA=gwardia KAMPANIA=1 RUNS=2 node tools/bot-test.js`.
 
 ## O co chodzi w grze
 

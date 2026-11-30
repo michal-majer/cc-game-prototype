@@ -20,9 +20,21 @@ export const CELL = 52;
 // sie razem z siatka — mniejsza siatka to mniej kratek w tej samej bazie, nie inne pole.
 export const GRID_MAX_COLS = 7, GRID_MAX_ROWS = 6;
 export let COLS = GRID_MAX_COLS, ROWS = GRID_MAX_ROWS;
-export const BASE_X = 40, BASE_Y = 176;
-export const BASE_R = BASE_X + GRID_MAX_COLS*CELL;   // 404 — stale, niezalezne od COLS
 export const LANE_Y = 332;
+/* BAZA I PLAC WALKI TO JEDNA PLANSZA.
+   BASE_R (krawędź bazy = wylot korytarza) zostaje STAŁE — od niego liczy się
+   cała geometria pola (stanice, sektory, bastion), więc nie może jeździć razem
+   z siatką. Ale POZYCJA SIATKI już musi: przy 6 kolumnach baza kończyła się na
+   352, a korytarz zaczynał na 404 — pięćdziesiąt dwa piksele CZARNEJ PRZERWY
+   między własnym barakiem a drogą, którą idzie wróg. Tak samo w pionie: trzy
+   wiersze rysowały się od 176 w dół, czyli baza wisiała NAD osią drogi.
+   Siatka kotwiczy się więc PRAWĄ KRAWĘDZIĄ do wylotu korytarza i ŚRODKIEM do
+   jego osi — mniejsza siatka to mniej kratek dosuniętych do frontu, nie baza
+   odsunięta w pustkę. Przy pełnej siatce (7×6) wychodzą stare 40/176, więc
+   misje grane na maksimum wyglądają identycznie. */
+export const BASE_R = 40 + GRID_MAX_COLS*CELL;       // 404 — stale, niezalezne od COLS
+export let BASE_X = BASE_R - COLS*CELL;
+export let BASE_Y = LANE_Y - (ROWS*CELL)/2;
 export const FRONT_MIN = BASE_R;
 
 /* ============================ ŚWIAT / KORYTARZ ===========================
@@ -117,6 +129,9 @@ export function setField(len, halfH){
 export function setGrid(cols, rows){
   COLS = clamp(cols|0, 2, GRID_MAX_COLS);
   ROWS = clamp(rows|0, 2, GRID_MAX_ROWS);
+  // Siatka dosuwa się do wylotu korytarza i siada na jego osi — patrz BASE_X.
+  BASE_X = BASE_R - COLS*CELL;
+  BASE_Y = LANE_Y - (ROWS*CELL)/2;
 }
 
 /* Stanice. Dwie pierwsze to UŁAMKI korytarza, dwie ostatnie liczą się OD BASTIONU
@@ -136,7 +151,10 @@ export const STANCES = [
   // się od bazy: na polu 1300 linia stała 104 px za krawędzią bazy, na 3600
   // byłaby kilkaset px w polu, poza zasięgiem własnych dział. Obrona ma znaczyć
   // „przy drucie, pod gniazdami", niezależnie od rozmiaru mapy.
-  {n:'OBRONA',    fromBase:40, x:0, d:'pod działami bazy'},
+  // 40 → 16: „pod działami bazy" ma znaczyć PRZY DRUCIE. Czterdzieści pikseli
+  // za krawędzią siatki czytało się jako wyjście w pole — żołnierz stał sam,
+  // krok przed własnym gniazdem, zamiast na jego wysokości.
+  {n:'OBRONA',    fromBase:16, x:0, d:'przy drucie, pod gniazdami'},
   {n:'PRZEDPOLE', f:0.25, x:0, d:'1/4 — poza osłoną'},
   {n:'ŚRODEK',    mid:true, x:0, d:'neutralny grunt'},
   {n:'NACISK',    fromEnd:true, x:0, d:'artyleria dosięga BASTIONU'},
@@ -436,6 +454,18 @@ export const FORM_DEPTH = 24, FORM_SPREAD = 16;
    Zostaje ŻOŁD: ułamek oszczędności do sufitu, jako premia za gospodarność,
    a nie jako przepustka. Właściwym startem jest `money` z danych misji.      */
 export const CARRY_FRAC = 0.15, CARRY_CAP = 150;
+/* --------------------------- TEMPO WALKI ---------------------------------
+   Jedno pokrętło na to, JAK DŁUGO trwa starcie. Mnoży PRZERWĘ MIĘDZY STRZAŁAMI
+   wszystkiego, co strzela — jednostek, dział bazy, bastionu. Dzięki temu każda
+   relacja zostaje nietknięta: kontry siedzą w obrażeniach, pancerzu i zasięgu,
+   a nie w kadencji, więc wydłużenie jej u WSZYSTKICH jednakowo rozciąga każdy
+   pojedynek w tym samym stopniu.
+
+   Czemu nie HP: podbicie życia jednostkom zmienia ich relację do budynków
+   (te mają własne HP), a podbicie wszystkiego naraz to ta sama operacja
+   okrężną drogą. Kadencja jest jedyną liczbą wspólną dla obu stron.
+   1.0 = jak było · wyżej = wolniej i czytelniej · niżej = młynek.           */
+export const TTK_MUL = 1.6;
 // Naprawa budynku: koszt = udział brakującego HP × wartość × REPAIR_FRAC.
 // Symetria ze złomem (scrap 50% wartości / naprawa 50% brakującej wartości) —
 // późną grą to STAŁY sink: utrzymanie ostrzeliwanego frontu kosztuje kredyty.
@@ -484,9 +514,24 @@ export const B = {
   // przed bazą (próbowane 15.09) zdejmowały tę decyzję i zostawiały samo
   // „kliknij, gdy masz 180 kredytów". Zamiast nich jest PRZESUŃ (patrz input.js):
   // planujesz, a pomyłkę da się poprawić za część wartości.
-  bunker:  {name:'GNIAZDO RAK.',  short:'GNIAZ.',fp:[1,1], cost:180, hp:350,  col:'#8fa3a8', ico:'▲', drn:1, req:['rocket'],
-            desc:'rakiety 230 px · przebija pancerz',
-            atk:{dmg:15, range:230, rate:1.0, ap:true}},
+  /* PIERWSZE DZIAŁKO JEST ZWYKŁYM DZIAŁKIEM. Przez chwilę jedynym gniazdem na
+     pasku było GNIAZDO RAKIETOWE — czyli gracz dostawał odpowiedź na pancerz,
+     zanim zobaczył pierwszy pojazd, a misja 2 („barak czy gniazdo?") uczyła
+     wyboru między piechotą a bronią przeciwpancerną. Gniazdo KM bije SZYBKO
+     i płasko: na piechotę świetne, na łazika (pancerz 3) już ledwo — więc
+     łazik w misji 2 naprawdę coś znaczy, a rakiety przychodzą wtedy, kiedy
+     jest na co (patrz rnest).                                                */
+  // SERIA MAŁYCH POCISKÓW, nie jeden duży — i to jest cała różnica między
+  // gniazdem KM a rakietowym. Pancerz jest PŁASKĄ redukcją (dmgTo), więc tnie
+  // najmocniej broń bijącą często i słabo: 7 → 4 na łaziku (pancerz 3), 7 → 2
+  // na czołgu (5). Na piechotę KM jest najlepszym, co masz, na pancerz —
+  // najgorszym. Dlatego pierwszy łazik w misji 2 naprawdę coś znaczy.
+  bunker:  {name:'GNIAZDO KM',    short:'GNIAZ.',fp:[1,1], cost:180, hp:350,  col:'#8fa3a8', ico:'▲', drn:1, req:[],
+            desc:'seria 200 px · kosi piechotę, pancerz ledwo drapie',
+            atk:{dmg:7, range:200, rate:0.28}},
+  rnest:   {name:'GNIAZDO RAK.',  short:'G.RAK.',fp:[1,1], cost:260, hp:300,  col:'#9b7fd4', ico:'▲', drn:2, req:['rocket'],
+            desc:'rakiety 250 px · przebija pancerz',
+            atk:{dmg:26, range:250, rate:1.6, ap:true}},
   workshop:{name:'WARSZTAT',     short:'WARSZ.',fp:[2,1], cost:200, hp:220,  col:'#d9a04d', ico:'w', drn:2, req:[],
             unit:'lazik', count:1},
   factory: {name:'FABRYKA',      short:'FABR.', fp:[2,2], cost:400, hp:300,  col:'#4d9de0', ico:'T', drn:3, req:['radar'],
@@ -502,8 +547,11 @@ export const B = {
   heavy:   {name:'CIĘŻKA FABR.', short:'C.FAB.',fp:[2,2], cost:700, hp:420,  col:'#3a7fc0', ico:'K', drn:5, req:['lab'],
             unit:'kolos', count:1},
 };
-export const BAR = ['power','refinery','barracks','rocket','bunker','workshop','factory',
-             'radar','reactor','lab','arty','heavy'];
+// KOLEJNOŚĆ NA PASKU = KOLEJNOŚĆ, W JAKIEJ SIĘ TO POZNAJE. Prąd, ruda, ludzie,
+// działko — dopiero potem rzeczy z wymaganiami. Rakiety (wyrzutnia i gniazdo
+// rakietowe) stoją obok siebie, bo jedno odblokowuje drugie.
+export const BAR = ['power','refinery','barracks','bunker','workshop','rocket','rnest',
+             'radar','factory','reactor','lab','arty','heavy'];
 
 // --- jednostki ---
 export const U = {
@@ -512,7 +560,7 @@ export const U = {
   // zasięgu farmił stojących. Skala ×1.5 zachowuje WSZYSTKIE luki (a więc kontry),
   // a walka czyta się jak strzelanina. Artyleria (175) BEZ zmian — osobna liga,
   // zależą od niej stanice (NACISK: „arty dosięga bastionu”).
-  inf:  {name:'Piechota',    hp:60,  dmg:9,  range:39,  spd:26, rate:0.75, sz:4,  strong:['rkt']},
+  inf:  {name:'Piechota',    hp:60,  dmg:9,  range:39,  spd:26, rate:0.75, sz:4,  strong:['rkt'], ab:{id:'granat', name:'GRANAT', cd:11, tell:0.5, desc:'co 11 s rzuca granat — odłamki ranią do trzech celów'}},
   // dmg 15→12: DPS był za wysoki. Rakietowiec i tak przebija pancerz (ap) oraz
   // dostaje ×2 do pancernych (strong+COUNTER), więc bazowe 15 czyniło go zbyt
   // uniwersalnym młotem. 12 = ~10 DPS bazowo, ~21 vs pancerni — dalej specjalista.
@@ -531,8 +579,8 @@ export const U = {
   //   oddać cios. 84 (baza 56 × 1.5, w konwencji zasięgów) wciąż PRZEBIJA pancerny
   //   zasięg — rola kontry nietknięta — ale ścina okno podejścia do ~0,7 strzału:
   //   pancerni realnie wymieniają ciosy, a blob rakiet płaci stratami za rozjazd.
-  rkt:  {name:'Rakietowiec', hp:50,  dmg:12, range:84,  spd:22, rate:1.2,  sz:4,  strong:['tank','kolos','lazik'], ap:true, proj:200},
-  tank: {name:'Czołg',       hp:190, dmg:19, range:54,  spd:34, rate:0.95, sz:8,  strong:['inf'], arm:5},
+  rkt:  {name:'Rakietowiec', hp:50,  dmg:12, range:84,  spd:22, rate:1.2,  sz:4,  strong:['tank','kolos','lazik'], ap:true, proj:200, ab:{id:'salwa', name:'SALWA', cd:13, tell:0.6, desc:'co 13 s odpala trzy rakiety naraz'}},
+  tank: {name:'Czołg',       hp:190, dmg:19, range:54,  spd:34, rate:0.95, sz:8,  strong:['inf'], arm:5, ab:{id:'burzacy', name:'POCISK BURZĄCY', cd:12, tell:0.6, desc:'co 12 s strzał z rozpryskiem na sąsiadów celu'}},
   // hp 90→110→125, +arm 3: łazik MA tępić piechotę (strong+COUNTER ×2), ale ginął
   // w zwarciu z gromadą, zanim ją przetrzebił. 1v1/2v1/3v1 miażdżył — problemem był
   // OSTRY KLIF: 3 żołnierzy sprzątał, przy 4 padał bez szans (pomiar: 100% → 0%).
@@ -542,11 +590,33 @@ export const U = {
   // ignoruje pancerz. +15 HP odbudowuje margines, by „4" było pewne, a „5" wciąż ponad
   // siły (pomiar po zmianie: 3/4 = 100%, 5 = 0%). `light`: mimo pancerza łazik NIE jest
   // „ciężki" — zachowuje pełną prędkość odwrotu (kit łowcy), patrz isHeavy.
-  lazik:{name:'Łazik',       hp:125, dmg:11, range:45,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true},
-  arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150},
-  kolos:{name:'Kolos',       hp:430, dmg:32, range:66,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6},
+  lazik:{name:'Łazik',       hp:125, dmg:11, range:45,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true, ab:{id:'seria', name:'SERIA', cd:10, tell:0.35, desc:'co 10 s przez dwie sekundy strzela trzy razy szybciej'}},
+  arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150, ab:{id:'zapora', name:'ZAPORA OGNIOWA', cd:18, tell:0.8, desc:'co 18 s kładzie trzy pociski wokół celu'}},
+  kolos:{name:'Kolos',       hp:430, dmg:32, range:66,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6, ab:{id:'wstrzas', name:'WSTRZĄS', cd:15, tell:0.8, desc:'co 15 s podwójna salwa ogłusza wszystko wokół celu'}},
+  // ciężarówka konwoju (twists.js): bez broni, jedzie do celu; przechwycona płaci
+  ciez: {name:'Ciężarówka',  hp:150, dmg:0,  range:0,   spd:19, rate:9,    sz:7,  strong:[], cargo:true},
 };
 export const COUNTER   = 2.0;
+/* UMIEJĘTNOŚCI (pole `ab` w tabeli U). Każdy typ ma JEDNĄ, odpalaną samoczynnie,
+   gdy minie odnowienie i cel jest w zasięgu. Przed odpaleniem jednostka przez
+   `tell` sekund ŁADUJE — to widać na polu (rosnąca poświata, pierścień), więc
+   gracz wie, co zaraz się stanie i komu. Obie strony mają te same umiejętności:
+   to warstwa widowiska i czytelności, nie przewaga jednej z armii.            */
+export const AB = {
+  granat:  { mul:1.6, spl:3, splR:24, spd:125 },       // piechur: rzut lobem, odłamki
+  salwa:   { mul:0.85, n:3 },                          // rakietowiec: trzy rakiety
+  burzacy: { mul:1.5, side:0.75, r:28, max:3 },         // czołg: trafienie + rozprysk
+  seria:   { dur:2.2, rate:0.34 },                     // łazik: chwilowo szybszy ogień
+  zapora:  { mul:0.8, n:3, spread:34 },                // artyleria: trzy pociski wokół celu
+  wstrzas: { mul:1.6, r:36, stun:1.3 },                // kolos: salwa + ogłuszenie
+};
+/* ŚLAD BRYŁY [pół długości, pół szerokości] — po nim jednostki się rozpychają.
+   `sz` (promień z walki) jest dużo mniejszy od modelu: dwa kolosy stały 22 px od
+   siebie, a każdy ma 52 px długości, więc armia zlewała się w jedną bryłę i nie
+   dało się jej policzyć wzrokiem. Ślad jest PODŁUŻNY (pojazd stoi lufą do wroga),
+   więc szyk robi się szeroki, a nie głęboki. Zasięgi broni są większe od sumy
+   śladów każdej pary, więc nikt przez to nie traci możliwości strzału.        */
+export const FOOT = { inf:[4.6,4.6], rkt:[4.6,4.6], lazik:[12,7], tank:[16,10], arty:[14,8], kolos:[24,13.5], ciez:[14,7.5] };
 // Pasmo walki: jak daleko ZA LINIĄ trzymana jednostka podejdzie, by dosięgnąć
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
@@ -557,6 +627,18 @@ export const CONTACT = 90;
 export const SEEN_HOLD = 2;
 export const NOUP = ['lab'];
 // klasy dla osobnych ulepszeń gracza (karty): żołnierze vs opancerzeni
+/* KONTRY — jedno źródło prawdy dla walki i dla interfejsu. `strong` w tabeli U
+   daje ×COUNTER; to samo pole karmi ikony na kaflach i w planie szturmu, więc
+   interfejs nie może obiecać kontry, której walka nie liczy.                  */
+export const fighters = () => Object.keys(U).filter(k => !U[k].cargo);
+export const beats = t => (U[t] && U[t].strong) || [];
+export const fears = t => fighters().filter(k => beats(k).includes(t));
+// budynek: produkcyjny dziedziczy kontry swojej jednostki; obrona stała z `ap`
+// bije pancerz, a bez `ap` tylko to, co pancerza nie ma (pancerz zjada jej serie)
+export const bBeats = b => { const d = B[b]; if (!d) return [];
+  if (d.unit) return beats(d.unit);
+  if (!d.atk || b === 'hq') return [];
+  return fighters().filter(k => d.atk.ap ? !!U[k].arm : !U[k].arm); };
 export const isSoldier = t => t==='inf' || t==='rkt';
 export const isArmored = t => t==='tank' || t==='kolos';
 

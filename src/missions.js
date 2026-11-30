@@ -38,7 +38,11 @@
                                    SECT_KINDS: kredyty/moc/kratki/radar/osłabia),
                                    więc „którą drogą" jest decyzją o zysku, nie
                                    o kierunku. Jedna droga = brak rozwidlenia.
-     roadGap int                 — odstęp między osiami dróg (domyślnie 300)
+     roadGap int                 — odstęp między osiami dróg (domyślnie 300).
+                                   30.11.2026: 300 → 390 (finał 280 → 350), łuk 0.30 → 0.36.
+                                   W rzucie pod kątem drogi zlewały się w jedno pole;
+                                   teraz górna i dolna są wyraźnie osobnymi, dłuższymi
+                                   trasami, a przerzut między nimi kosztuje więcej czasu.
      roadW   int                 — szerokość jednej drogi (domyślnie 150)
      reqAdd  {typ:[wymagania]}   — wymaganie DOPISANE przez misję (patrz m1)
      ore     ['..##..', …]       — STAŁY UKŁAD ZŁÓŻ, wiersz = wiersz siatki:
@@ -70,7 +74,7 @@
 
 // domyślne wyłączenie wszystkiego — misja włącza tylko to, czego uczy
 const OFF = { stance:0, sectors:0, cards:false, radar:0, sell:false, repair:false,
-              move:false, upgrade:false, ore:true, terrIncome:false };
+              move:false, upgrade:false, ore:true, terrIncome:false, crates:false, doctrine:false };
 const feats = o => ({ ...OFF, ...o });
 
 export const MISSIONS = {
@@ -149,6 +153,9 @@ export const MISSIONS = {
   /* --- 2 — ŚCIANA ----------------------------------------------------------
      Uczy: kredyty trzeba zamienić w armię; barak i gniazdo robią RÓŻNE rzeczy.
      Pierwsza misja, w której da się przegrać.
+     GNIAZDO KM kosi piechotę, ale pancerz (płaska redukcja!) tnie mu obrażenia
+     najmocniej — dlatego pierwsze łaziki w fali trzeciej naprawdę coś znaczą
+     i dlatego działkiem startowym NIE jest gniazdo rakietowe (patrz config).
      Ciaśniejsza siatka, ten sam zestaw pojęć — czyta się jako obrona, nie
      ekspansja. Pułapka, w którą NIE wchodzimy: tower defense na własnych
      zasadach. Cokolwiek tu wejdzie, musi mówić tym samym słownictwem co
@@ -156,12 +163,12 @@ export const MISSIONS = {
   m2: {
     id:'m2', n:2, code:'ŚCIANA',
     teach:'Kredyty trzeba zamienić w armię.',
-    gen:'Osiem fal. Nie oddasz ani kratki.',
+    gen:'Sześć fal. Nie oddasz ani kratki.',
     brief:['GNIAZDO zajmuje kratkę tak samo jak barak. Wybierasz, nie dokładasz.',
-           'Gniazdo strzela samo. Barak co falę wystawia żołnierza.',
+           'Gniazdo KM kosi piechotę. Pancerz ledwo drapie — od tego są ludzie.',
            'Postawione źle? PRZESUŃ przenosi budynek za ćwierć kosztu.',
-           'Pierwsze dwie są lekkie — jedno gniazdo i jeden żołnierz je przyjmą.',
-           'Szósta i ósma uderzą ciasno. Piąta daje oddech na odbudowę.'],
+           'Pierwsze dwie są lekkie. Trzecia przyprowadza pojazdy.',
+           'Czwarta uderzy ciasno. Piąta daje oddech. Szósta to wszystko, co mają.'],
     // Działko stoi na kratce — inaczej nie byłoby wyboru, tylko dokładanie.
     // Ciasna siatka + koszt kratki = pierwsza misja, w której UKŁAD bazy jest
     // decyzją, a nie formalnością. PRZESUŃ (feats.move) jest zaworem: pomyłkę
@@ -180,43 +187,68 @@ export const MISSIONS = {
     ore:['..#.##',
          '......',
          '......'],
-    /* DZIESIĘĆ FAL ZE SZPICAMI I ODDECHAMI — i to jest cała kalibracja tej misji.
+    /* SZEŚĆ FAL: SPOKOJNY POCZĄTEK, CIĘŻKI ŚRODEK, FINAŁ DO PRZEŻYCIA.
 
-       Pomiar pokazał, że sama MASA nie robi wyzwania: przy potrójnej liczbie
-       piechoty bot wciąż wygrywał 2/2 ze sztabem na 100%, bo równy strumień
-       zawsze zdąży wyczyścić między falami. Pokrętłem jest ZEGAR — ale równy,
-       coraz ciaśniejszy zegar daje KLIF, nie wyzwanie: dwie sekundy na falę
-       dzieliły „wygrana 3/3, sztab 100%" od „przegrana 0/2, sztab 8%".
+       Dwie rzeczy z pomiaru, obie sprzeczne z intuicją.
 
-       Rozwiązaniem są SZPICE i ODDECHY. Fale 4, 8 i 10 uderzają ciasno i mocno;
-       5 i 9 dają czas na odbudowę. Gracz przeżywa trzy momenty na styk zamiast
-       jednego progu, którego nie czuje, dopóki go nie przekroczy.
+       PIERWSZA: pokrętłem wyzwania jest ŚRODEK KRZYWEJ, nie finał i nie zegar.
+       Od krzywej, która wychodziła 5/5 ze sztabem na 94%, ruszałem PO JEDNYM
+       pokrętle, po pięć przebiegów każde:
+         · zegar ciaśniejszy o 2 s na falę  → 5/5, sztab 92%  (czyli nic)
+         · fala 4 cięższa o 3 piech. + 1 łazik → 5/5, sztab 58%  (czyli „na styk")
+         · fala 6 cięższa o 3 piech. + 1 łazik → 3/5, sztab 12%  (czyli rzut monetą)
+       Dokładanie do FINAŁU nie robi wyzwania, tylko klif: misja rozstrzyga się
+       w ostatnich trzydziestu sekundach, a wszystko, co gracz zbudował przez
+       cztery minuty, przestaje mieć znaczenie. Dokładanie do ŚRODKA daje mu
+       dwie minuty na odpowiedź — i to jest ta misja.
 
-       PRZELICZONE po powrocie działek na kratki (+2 s na każdą falę). Gniazdo
-       zajmuje teraz kratkę, więc ta sama krzywa po zmianie dawała 0/3 ze
-       sztabem na 7% — plan, który wcześniej wychodził, przestał się mieścić
-       w bazie. Klif jest OSTRY i to jest tu najważniejsza liczba: +1 s na falę
-       to wciąż 0/3, +2 s to 3/3, ale ze sztabem na 41% i 13 straconymi
-       obiektami. Dokładnie „na styk": przeżywasz, ale wychodzisz w strzępach.
-       Pomiar końcowy z liczbami w README.                                     */
+       DRUGA: wcześniejsza wersja tej krzywej (osiem fal, szczyt 24 piech. + 5
+       łazików) była zmierzona na ZEPSUTEJ WALCE — limit podejścia jednostki
+       liczył się po osi X, a zasięg jest 2D, więc armia gracza w połowie starć
+       nie oddawała ognia (FRONT.md §3b, lekcja 4). Po poprawce ta sama krzywa
+       przestała cokolwiek znaczyć, a cała kalibracja poszła od zera.
+
+       Stan: 5/5, sztab schodzi do 54%, osiem straconych obiektów, 4:49.
+       Bot to dolna granica — przeżyjesz, ale wyjdziesz z tego w strzępach.
+
+       POMIAR 29.11.2026 (po TTK_MUL=1.6, tools/bot-test.js): ta krzywa miała
+       jednak KLIF W FINALE, przed którym ostrzega punkt pierwszy. O wyniku
+       decydowało nie to, co gracz zbudował, tylko GDZIE postawił gniazda:
+         · 2 rafinerie + 4 baraki + 1 gniazdo (stary bot)    → 0/11, sztab pada na 6. fali
+         · gniazda i baraki na przemian, gniazda PRZY SZTABIE → 0/4, to samo
+         · to samo, gniazda PRZY FRONCIE                      → 3/3, sztab 100%
+       Wolniejsze zabijanie znaczy, że szósta fala dochodzi do bazy razem
+       z niedobitkami piątej (40 na polu przy 26+6 w planie). Finał 26+6 → 20+5:
+         · stary bot            → 4/4, sztab 14–34%, 16 straconych obiektów
+         · gniazda przy sztabie → 4/4, sztab 64–98%
+         · gniazda przy froncie → 3/3, sztab 100%, 7 straconych
+       Zła obrona dalej zostawia bazę w gruzach, ale nie kończy misji w ostatnich
+       trzydziestu sekundach. Szpic w czwartej fali (środek krzywej) bez zmian.
+
+       UWAGA NA DALSZE MISJE: to, z czym gracz stąd wychodzi, przenosi się dalej.
+       Przy starym finale bot wchodził w trójkę z pięcioma budynkami i czwórkę
+       przegrywał 0/13; przy nowym wchodzi z dziewięcioma i wygrywa ją 6/8
+       (a po dłuższej trójce 14/16).
+       Kto rusza finał dwójki, mierzy potem CAŁĄ kampanię, nie tę jedną misję. */
     waves:[
-      { t:45, inf:2 },                    // DWÓCH. Jeden żołnierz i jedno gniazdo
-      { t:40, inf:3 },                    // ...naprawdę to załatwiają — i o to chodzi
-      { t:36, inf:5,  lazik:1 },          // pierwszy pojazd
-      { t:30, inf:8,  lazik:1 },          // ▲ pierwszy nacisk
-      { t:42, inf:5 },                    // ▼ oddech: odbuduj, napraw, dostaw barak
-      { t:30, inf:14, lazik:3 },          // ▲ SZPIC — tu zwykle pada pierwszy budynek
-      { t:28, inf:18, lazik:4 },
-      { t:30, inf:24, lazik:5 },          // ▲ szturm końcowy
+      { t:45, inf:3 },                    // TRZECH. Jedno gniazdo naprawdę to załatwia
+      { t:40, inf:4 },                    // ...i o to chodzi: masz czas na rafinerię i barak
+      { t:36, inf:9,  lazik:2 },          // PIERWSZE POJAZDY. Gniazdo KM ledwo je drapie
+      { t:32, inf:17, lazik:4 },          // ▲ SZPIC — tu zwykle pada pierwszy budynek
+      { t:42, inf:8 },                    // ▼ oddech: odbuduj, napraw, dostaw barak
+      { t:30, inf:20, lazik:5 },          // ▲ szturm końcowy — wszystko, co im zostało
     ],
     unlock:['power','refinery','barracks','bunker'],
     feats:feats({ sell:true, repair:true, move:true }),
     // Szturm kończy się tam, gdzie kończy się plan — misja obronna ma mieć koniec.
-    goal:{ kind:'waves', target:8 },
+    goal:{ kind:'waves', target:6 },
     // `assault` — to nie front, tylko szturm na bazę: idą, nie stoją. Bez tego
     // przy porządnej obronie wróg w ogóle nie nacierał i misja nie miała końca.
     enemy:{ doc:'CZERWONA FALA', assault:true, spawnF:0.97, bastion:0 },
-    par:{ sec:480, loss:40 },
+    // Sam plan fal to 225 s, więc szybciej niż w ~240 s tej misji się nie kończy.
+    // PRZEŁAMANIE (0.7 × par) wypada na 252 s: trzeba sprzątnąć ostatnią falę
+    // od ręki i wyjść z niej z garstką strat. Bot kończy w 289 s.
+    par:{ sec:360, loss:14 },
   },
 
   /* --- 3 — PUNKT -----------------------------------------------------------
@@ -273,16 +305,26 @@ export const MISSIONS = {
       { t:22, inf:16, lazik:3 },          // ta leci już tylko wtedy, gdy nie zdążyłeś
     ],
     unlock:['power','refinery','barracks','bunker','workshop','radar'],
-    feats:feats({ stance:2, sectors:1, radar:1, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
+    feats:feats({ stance:2, sectors:1, radar:1, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     // Jedna droga, jeden cel — i stoi DOKŁADNIE na najdalszej linii, jaką ten
     // suwak daje (PRZEDPOLE, 1/4 pola). Cel, do którego misja nie pozwala dojść,
     // jest misją nieprzechodnią, nie trudną.
     roads:[{ n:'TRAKT', y:0, bow:0,
              sect:[{ kind:'sztab', n:'PRZEDPOLE', f:0.25 }] }],
-    // `after:3` — nie da się wygrać, zanim radar i suwak zdążą cokolwiek znaczyć.
+    // `after` — nie da się wygrać, zanim radar i suwak zdążą cokolwiek znaczyć.
     // Bez tego misja kończyła się w 1:21 na drugiej fali, czyli zanim gracz
     // w ogóle zobaczył, po co był wywiad.
-    goal:{ kind:'sectors', target:1, after:3, before:7 },
+    /* 3 → 5 (pomiar 29.11.2026, kampania z przeniesioną bazą, 8 przebiegów):
+       przy `after:3` bot kończył misję w 1:39 na trzeciej fali, ze szczytem
+       SIEDMIU wrogów na polu — czyli przed pierwszym szpicem (fala 4), o którym
+       jest ten plan. Od piątej fali cel zalicza się dopiero PO szpicu: 16/16,
+       2:33, szesnastu wrogów na siedemnastu Twoich, sztab nietknięty. To też
+       zgadza się z planem fal, który oddech po czwartej nazywa „jedynym
+       momentem, żeby wejść na cel". Okno zostaje na trzy fale (5–7).          */
+    goal:{ kind:'sectors', target:1, after:5, before:7 },
+    // HACZYK: dwa konwoje jadą do ich mini-sztabu. Dosięgnie ich tylko wysunięta linia —
+    // suwak, którego ta misja uczy, dostaje powód inny niż „bo tak jest bezpieczniej”.
+    twist:{ kind:'konwoj', waves:[3,6], n:3, pay:80 },
     enemy:{ doc:'CZERWONA FALA', spawnF:0.97, bastion:0 },
     par:{ sec:240, loss:25 },
   },
@@ -314,12 +356,12 @@ export const MISSIONS = {
     // fale, ale jest najdłuższa; środkowa jest krótka i płaci kredytami;
     // dolna daje miejsce w bazie i wywiad. Nie da się wziąć wszystkiego —
     // i to jest cała misja.
-    roadGap:300, roadW:150,
+    roadGap:390, roadW:150,
     roads:[
-      { n:'GÓRNA',    y:-1, bow:0.30, sect:[{ kind:'most',    n:'MOST',      f:0.40 },
+      { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',      f:0.40 },
                                             { kind:'bateria', n:'BATERIA',   f:0.76 }] },
       { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',     f:0.52 }] },
-      { n:'DOLNA',    y: 1, bow:0.30, sect:[{ kind:'sklad',   n:'SKŁAD',     f:0.38 },
+      { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',     f:0.38 },
                                             { kind:'wieza',   n:'WIEŻA',     f:0.72 }] },
     ],
     /* SZESNAŚCIE FAL. Pomiar przed planem: misja kończyła się w 1:54 na TRZECIEJ
@@ -344,7 +386,18 @@ export const MISSIONS = {
          szczyt 28 jedn. · 3/5 · sztab  64% · 11 straconych obiektów   ← TA
        Cienka nie jest łatwiejszą wersją misji, tylko żadną: bot wygrywa
        dokładnie na fali 8, czyli bramka `after` kończy rzecz, zanim cokolwiek
-       zdąży się wydarzyć. Przy tej wróg dochodzi do bazy w 2 przebiegach na 5. */
+       zdąży się wydarzyć. Przy tej wróg dochodzi do bazy w 2 przebiegach na 5.
+
+       POMIAR 29.11.2026 (po TTK_MUL=1.6, bot idący po drzewku techniki): masa
+       ZOSTAJE, bo wynik tej misji zależy od bazy przeniesionej z dwójki i trójki
+       bardziej niż od planu. Ten sam plan, dwie bazy na wejściu:
+         · baza po starym finale dwójki (5 budynków)  → 0/13, sztab pada na 9.–13. fali
+         · baza po nowym finale (9–10 budynków)       → 6/8
+         · to samo, a trójka trwa do piątej fali (18 budynków) → 14/16
+       Odchudzenie fal do 75% dawało 15/26 przy słabej bazie i 8/8 przy mocnej —
+       czyli leczyło jeden przypadek kosztem drugiego. Wynik jest DWUMODALNY:
+       wygrana to czyste przejęcie dwóch dróg i koniec na ósmej fali bez strat,
+       porażka to utrata armii na szpicu w piątej i sztab w gruzach.           */
     waves:[
       { t:46, inf:4 },                            // po jednym na drogę — rozpoznanie
       { t:38, inf:5 },
@@ -363,9 +416,12 @@ export const MISSIONS = {
       { t:26, inf:17, lazik:5, tank:3 },          // te dwie lecą, gdy nie zdążyłeś
       { t:30, inf:19, lazik:6, tank:3 },
     ],
-    unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','factory'],
-    feats:feats({ stance:4, sectors:3, radar:2, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
+    unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','rnest','factory'],
+    feats:feats({ stance:4, sectors:3, radar:2, crates:true, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     goal:{ kind:'roads', target:2, after:8, before:14 },
+    // HACZYK: droga dolna jest zawalona i cicha. W piątej fali przebijają zawał i wychodzą
+    // nią z flanki — kto przez cztery fale patrzył tylko na środek, ma ich pod bazą.
+    twist:{ kind:'droga', road:2, wave:5, flank:{ inf:6, lazik:2 } },
     // `base` i `grow` są przy planie fal MARTWE (sim.js nie woła eBuild) —
     // zostają jako zapis, czym ten wróg jest, gdyby plan kiedyś zdjąć.
     enemy:{ doc:'CZERWONA FALA', base:['barracks','barracks','barracks'], grow:0.85, spawnF:0.97, bastion:0 },
@@ -401,12 +457,12 @@ export const MISSIONS = {
          '.....#.'],
     // Te same drogi co w misji 4 — gracz już wie, co na której jest. Nowa jest
     // tylko cena ich trzymania: ostrzał bije po drogach, z zapowiedzią.
-    roadGap:300, roadW:150,
+    roadGap:390, roadW:150,
     roads:[
-      { n:'GÓRNA',    y:-1, bow:0.30, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
+      { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
                                             { kind:'bateria', n:'BATERIA', f:0.76 }] },
       { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',   f:0.52 }] },
-      { n:'DOLNA',    y: 1, bow:0.30, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
+      { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
                                             { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
     ],
     /* SZESNAŚCIE FAL, cięższych niż w czwórce — bo baza jest już rozwinięta,
@@ -448,8 +504,8 @@ export const MISSIONS = {
       { t:26, inf:11, lazik:3, tank:3, rkt:2 },       // te dwie lecą, gdy nie zdążyłeś
       { t:28, inf:12, lazik:4, tank:3, rkt:2 },
     ],
-    unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','factory','reactor'],
-    feats:feats({ stance:4, sectors:3, radar:2, cards:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
+    unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','rnest','factory','reactor'],
+    feats:feats({ stance:4, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     goal:{ kind:'hold', target:2, waves:4, after:9, before:14 },
     enemy:{ doc:'CZERWONA FALA', base:['barracks','barracks','barracks','rocket'], grow:1,
             spawnF:0.97, bastion:0, shell:{ every:26, warn:5, dmg:26, r:52 } },
@@ -483,13 +539,13 @@ export const MISSIONS = {
     // W finale drogi są szersze i bez objazdów: tu treścią nie jest wybór trasy,
     // a KOLEJNOŚĆ WEJŚCIA w lej. Baterie na skrzydłach są jedyną rzeczą, która
     // ścina ich fale — bez nich gardło jest nie do przejścia.
-    roadGap:280, roadW:180,
+    roadGap:350, roadW:180,
     roads:[
       { n:'GÓRNA',    y:-1, bow:0, sect:[{ kind:'bateria', n:'BATERIA PN.', f:0.62 }] },
       { n:'ŚRODKOWA', y: 0, bow:0, sect:[{ kind:'sztab',   n:'WĘZEŁ',      f:0.55 }] },
       { n:'DOLNA',    y: 1, bow:0, sect:[{ kind:'bateria', n:'BATERIA PD.', f:0.62 }] },
     ],
-    unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','factory',
+    unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','rnest','factory',
             'reactor','lab','arty','heavy'],
     /* ARTYLERIA I KOLOSY BEZ LABORATORIUM — jedyna zmiana drzewka w całej
        kampanii i jedyna, którą pomiar wymusił wprost.
@@ -550,8 +606,11 @@ export const MISSIONS = {
       { t:40, inf:3,  lazik:1 },
       { t:44, inf:3 },                                // dalej bastion broni się sam
     ],
-    feats:feats({ stance:5, sectors:3, radar:2, cards:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
+    feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     goal:{ kind:'bastion' },
+    // HACZYK FINAŁU: od czwartej fali noc (radar ślepnie, oni szturmują, widać ich w świetle
+    // flar), od ósmej świt. Wcześnie, bo finał bywa krótki — a świt ma być widziany.
+    twist:{ kind:'noc', from:4, to:8 },
     enemy:{ doc:'CZERWONA FALA', base:['barracks','barracks','barracks','rocket','factory'], grow:1,
             spawnF:0.97, bastion:2200, shell:{ every:22, warn:4, dmg:30, r:56 } },
     par:{ sec:900, loss:30 },
@@ -581,16 +640,16 @@ export const SKIRMISH = {
   teach:'Wszystko naraz.', gen:'Front jak zawsze. Reszta losowa.',
   brief:['Losowa doktryna, losowe warianty pola, pełna eskalacja.'],
   grid:[7,6], shape:'1-3-1', len:3200, money:null,
-  roadGap:300, roadW:150,
+  roadGap:390, roadW:150,
   roads:[
-    { n:'GÓRNA',    y:-1, bow:0.30, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
+    { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
                                           { kind:'bateria', n:'BATERIA', f:0.76 }] },
     { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',   f:0.52 }] },
-    { n:'DOLNA',    y: 1, bow:0.30, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
+    { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
                                           { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
   ],
   unlock:null,                       // null = pełne drzewko z tabeli B (req jak dotąd)
-  feats:feats({ stance:5, sectors:3, radar:2, cards:true, sell:true, repair:true,
+  feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true,
                 upgrade:true, terrIncome:true }),
   goal:{ kind:'bastion' },
   enemy:{ doc:null, base:null, grow:1, spawnF:0.97, bastion:2200 },

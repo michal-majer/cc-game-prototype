@@ -4,14 +4,15 @@
    ========================================================================= */
 
 import {
-  CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, ORE_SIP, EPATIENCE, EPAT_MASS
+  CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, ORE_SIP, EPATIENCE, EPAT_MASS, pl,
+  beats, fears, bBeats, fighters
 } from './config.js';
 import { S, say, SECT } from './state.js';
 import { isMuted } from './audio.js';
 import { incomeRate, oreBreak, oreTotal, seamsAlive, seamsTapped } from './economy.js';
 import { terrIncome } from './sectors.js';
 import { radarLvl, unlocked, reqText, canUp, upCost, upText } from './buildings.js';
-import { eComp, eRatio, wavePlan } from './enemy.js';
+import { eComp, eCompN, eRatio, wavePlan } from './enemy.js';
 import { takeCard } from './cards.js';
 import { setStance, setArmyLane, waveInterval } from './sim.js';
 import { MIS, feat, isCampaign, goalText, goalNow, goalDone } from './campaign.js';
@@ -19,21 +20,87 @@ import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
          fieldX1, CAP_R, roadCount, roadName, roadY, roadHalf, fieldHalf,
          sectKind, splitX, mergeX } from './config.js';
 import { cam, viewport, panTo, fieldEnd } from './render.js';
+import { thumb3d, unitThumb3d } from './scene3d.js';
+import { PDOC, pdoc, setPdoc } from './doctrine.js';
+
+// Miniatura budynku na kafel paska budowy — ten sam model 3D, który stanie na siatce,
+// przycięty do samej bryły.
+const thumbs = {};
+function crop(src){
+  if (!src) return '';
+  const w = src.width, h = src.height, px = src.getContext('2d').getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y*w + x)*4 + 3] > 8){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return '';
+  const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+  c.getContext('2d').drawImage(src, -x0, -y0);
+  return c.toDataURL();
+}
+function thumb(t){ return t in thumbs ? thumbs[t] : (thumbs[t] = crop(thumb3d(t))); }
+/* IKONY JEDNOSTEK I BUDYNKÓW jako klasy CSS (.ui-inf-e, .bi-rocket): obrazek
+   renderuje się raz z modelu 3D, a potem wstawia się go samą nazwą klasy —
+   plan szturmu i dymki przerysowują się często, więc nie wozimy w nich danych. */
+let iconsReady = false;
+function ensureIcons(){
+  if (iconsReady) return; iconsReady = true;
+  let css = '';
+  for (const t of fighters()) for (const sd of ['p', 'e']){ const u = crop(unitThumb3d(t, sd, 72)); if (u) css += `.ui-${t}-${sd}{background-image:url(${u})}`; }
+  for (const t of BAR){ const u = thumb(t); if (u) css += `.bi-${t}{background-image:url(${u})}`; }
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+}
+const uico = (t, sd = 'e') => `<i class="ui ui-${t}-${sd}" title="${U[t].name}"></i>`;
+const bico = t => `<i class="ui bi-${t}" title="${B[t].name}"></i>`;
 
 const qs = id => document.getElementById(id);
 const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red};
 let logShown='', compShown='';
 
 /* --------------------------- pasek budowy -------------------------------- */
+/* DYMEK KAFLA. Kafel pokazuje ikonę i cenę; nazwa, pełny koszt i opis pojawiają
+   się nad nim po najechaniu (mysz) albo po wybraniu (dotyk). Treść bierze się
+   z tych samych pól kafla co dotąd, tylko nie leżą już na pasku.              */
+let hoverTile = null;
+function tileInfo(){
+  const box=qs('tileinfo'), bar=qs('buildbar');
+  const el = hoverTile || [...bar.children].find(e => e.classList.contains('on'));
+  if (!el || S.state!=='play'){ box.classList.add('hidden'); return; }
+  const t = s => { const n = el.querySelector(s); return n ? n.textContent : ''; };
+  const kx = el.querySelector('.kx');
+  const html = `<b>${t('.nm')}</b><div class="c">${t('.cost')}</div>` + (t('.desc') ? `<div class="d">${t('.desc')}</div>` : '')
+             + (kx && !el.classList.contains('lock') ? kx.innerHTML : '') + (el.classList.contains('rec') ? '<div class="r">▲ kontra na następną falę</div>' : '');
+  if (box._h !== html){ box.innerHTML = html; box._h = html; }
+  box.classList.remove('hidden');
+  const r = el.getBoundingClientRect(), w = box.offsetWidth || 220;
+  box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+  box.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+}
 export function buildBar(){
-  const bar=qs('buildbar'); bar.innerHTML='';
+  const bar=qs('buildbar'); bar.innerHTML=''; hoverTile=null;
+  ensureIcons();
+  bar.onmouseover = e => { hoverTile = e.target.closest('.tile'); };
+  bar.onmouseleave = () => { hoverTile = null; };
   // Pasek pokazuje TYLKO to, co misja odblokowała. Misja 1 ma na nim dwa budynki,
   // nie trzynaście — odblokowania rozłożone na całą kampanię (FRONT.md §4.5).
   const list = MIS().unlock ? BAR.filter(t => MIS().unlock.includes(t)) : BAR;
   for (const t of list){
     const el=document.createElement('div'); el.className='tile'; el.dataset.type=t;
     el.innerHTML=`<span class="ico"></span><span class="nm"></span><span class="fp"></span>`+
-                 `<span class="cost"></span><span class="desc"></span>`;
+                 `<span class="cost"></span><span class="desc"></span><span class="pr"></span>`;
+    /* KONTRY NA KAFLU. W rogu: kogo to bije (ikony w barwie wroga) — decyzja
+       „co postawić" ma się dać podjąć jednym spojrzeniem na pasek i plan szturmu.
+       Pełny obraz (bije / boi się / umiejętność) jest w dymku.                  */
+    const bt = bBeats(t), un = B[t].unit;
+    if (bt.length){
+      const ct=document.createElement('span'); ct.className='ct'; ct.innerHTML=bt.slice(0,3).map(k=>uico(k,'e')).join(''); el.appendChild(ct);
+      const fr = un ? fears(un) : [], ab = un && U[un].ab;
+      const kx=document.createElement('span'); kx.className='kx';
+      kx.innerHTML = `<div class="k"><span>BIJE</span>${bt.map(k=>uico(k,'e')).join('')}</div>`
+                   + (fr.length ? `<div class="k"><span>BOI SIĘ</span>${fr.map(k=>uico(k,'e')).join('')}</div>` : '')
+                   + (ab ? `<div class="a"><b>${ab.name}</b> ${ab.desc}</div>` : '');
+      el.appendChild(kx);
+    }
+    const pic = thumb(t);
+    if (pic){ const i=document.createElement('span'); i.className='pic'; i.style.backgroundImage='url('+pic+')'; el.prepend(i); el.classList.add('haspic'); }
     el.addEventListener('click', ()=>onBuildTile(t));
     bar.appendChild(el);
   }
@@ -60,8 +127,17 @@ export function buildBar(){
   bar.appendChild(rep);
   }
 }
+// Co idzie w NASTĘPNEJ fali i czym to bić. Zagrożenie = typ, który niesie co najmniej
+// ćwierć siły fali; kafel jest „polecany", gdy jego jednostka albo broń ma na nie kontrę.
+function nextThreats(){
+  const plan = wavePlan();
+  const comp = plan ? (S.wave < plan.length ? eCompN(S.wave+1) : null) : (radarLvl()>=2 ? eComp() : null);
+  if (!comp) return [];
+  const sila = k => comp[k]*(SILA_HP[k]||60), all = Object.keys(comp).reduce((s,k)=>s+sila(k), 0) || 1;
+  return Object.keys(comp).filter(k => sila(k) >= all*0.25).sort((a,b)=>sila(b)-sila(a));
+}
 function updateBar(){
-  const bar=qs('buildbar');
+  const bar=qs('buildbar'), thr = nextThreats();
   for (const el of bar.children){
     const t=el.dataset.type;
     if (t==='SELL'){ el.classList.toggle('on', S.sel==='SELL'); continue; }
@@ -69,6 +145,7 @@ function updateBar(){
     if (t==='MOVE'){ el.classList.toggle('on', S.sel==='MOVE'); continue; }
     const d=B[t], lock=!unlocked(t), afford=S.money>=d.cost;
     el.classList.toggle('lock', lock);
+    el.classList.toggle('rec', !lock && thr.length>0 && bBeats(t).includes(thr[0]));
     el.classList.toggle('poor', !lock && !afford);
     el.classList.toggle('on', S.sel===t);
     el.style.borderColor = S.sel===t ? d.col : '';
@@ -78,6 +155,7 @@ function updateBar(){
     el.querySelector('.nm').style.color = lock?'#46555a':(afford?CO.txt:CO.dim);
     el.querySelector('.fp').textContent = d.fp[0]+'×'+d.fp[1];
     const costEl=el.querySelector('.cost'), descEl=el.querySelector('.desc');
+    el.querySelector('.pr').textContent = lock ? '— —' : d.cost;
     if (lock){ costEl.textContent='wymaga: '+reqText(t); costEl.style.color='#3d4b4f'; descEl.textContent=''; }
     else {
       const extra = d.sup?' · +'+d.sup+' mocy' : (d.drn?' · −'+d.drn+' mocy':'');
@@ -90,6 +168,7 @@ function updateBar(){
       descEl.textContent=sub;
     }
   }
+  tileInfo();
 }
 function onBuildTile(t){
   if (!unlocked(t)){ say('WYMAGA: '+reqText(t).toUpperCase(),'warn'); toast('WYMAGA: '+reqText(t)); return; }
@@ -137,7 +216,7 @@ export function renderCards(){
   syncOverlays();
 }
 // elementy HUD-a, które w menu mają zniknąć razem z polem walki
-const CHROME = ['topbar','intel','log','log-toggle','stance-slider','buildbar','objective','lanes','minimap'];
+const CHROME = ['topbar','intel','log','log-toggle','stance-slider','buildbar','objective','waveplan','lanes','minimap'];
 export function syncOverlays(){
   const inMenu = S.state==='menu';
   for (const id of CHROME){ const el=qs(id); if (el) el.classList.toggle('off', inMenu); }
@@ -242,6 +321,7 @@ function drawMinimap(){
     g.fillRect(X(q.x)-Math.max(1.5,CAP_R*sx/2), hy(cy-hh), Math.max(3,CAP_R*sx), hy(cy+hh)-hy(cy-hh));
     g.globalAlpha = 1;
   }
+  for (const c of (S.crates||[])){ g.fillStyle='#58ff96'; g.fillRect(X(c.x)-2.5, hy(c.y-LANE_Y)-2.5, 5, 5); }
   // przyczółek / bastion wroga
   if (S.bastion && !S.bastion.dead){
     g.fillStyle = CO.red;
@@ -288,6 +368,62 @@ function updateObjective(){
     : (after && S.wave < after && target && now >= target) ? 'ZALICZY SIĘ OD FALI '+after
     : now+' / '+target;
 }
+/* --------------------------- PLAN SZTURMU --------------------------------
+   Autorski plan fal jest OBIETNICĄ (patrz missions.js): „pierwsze dwie lekkie,
+   szósta i ósma uderzą ciasno". Dopóki siedział wyłącznie w danych i w jednym
+   zdaniu odprawy, gracz nie miał jak go użyć — a cała misja 2 polega na tym,
+   żeby ROZBUDOWAĆ SIĘ NA CZAS. Bez widocznego kształtu szturmu „co teraz
+   postawić" jest zgadywanką, a nie planem.
+
+   SKŁAD odsłania się tak jak dotąd: fale minione, bieżąca i NAJBLIŻSZA są
+   jawne, dalsze pokazują samą SIŁĘ. Radar II dalej ma za co brać pieniądze —
+   kupuje dokładny skład zawczasu, a nie samą świadomość, że coś nadchodzi.  */
+const SILA_HP = { inf:60, rkt:50, tank:190, lazik:125, arty:70, kolos:430 };
+const bar = () => MIS().unlock ? BAR.filter(t => MIS().unlock.includes(t)) : BAR;
+const silaFali = comp => Object.keys(comp).reduce((s,k)=>s + comp[k]*(SILA_HP[k]||60), 0);
+let planShown = '';
+function updateWavePlan(){
+  const el = qs('waveplan'), plan = wavePlan();
+  if (!plan || !plan.length || S.state==='menu'){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const jawne = radarLvl()>=2;
+  const sily = plan.map((_,i)=>silaFali(eCompN(i+1)));
+  const max = Math.max(1, ...sily);
+  // Okno wokół bieżącej fali — przy czternastu falach cała drabinka zjadłaby
+  // ekran, a i tak liczy się to, co dopiero idzie.
+  const N = plan.length, WID = 9;
+  let od = Math.max(0, Math.min(N-WID, S.wave-3)); if (N<=WID) od = 0;
+  const doI = Math.min(N, od+WID);
+  let html = '';
+  for (let i=od;i<doI;i++){
+    const n = i+1, comp = eCompN(n);
+    const stan = n <= S.wave ? 'past' : n === S.wave+1 ? 'next' : '';
+    // SZPIC liczony wobec SZCZYTU CAŁEGO PLANU, nie wobec poprzedniej fali.
+    // „Większa od poprzedniej o jedną trzecią" zapalało się przy każdym wyjściu
+    // z oddechu — a wtedy czerwone są trzy fale z sześciu i nie znaczą nic.
+    // Tak zapalają się te dwie, które naprawdę zrobią różnicę.
+    const skok = sily[i] >= max*0.6 ? ' spike' : '';
+    // Bez radaru widać CO przyjdzie, ale nie ILE — a „w trzeciej są pojazdy"
+    // to jest właśnie ta informacja, na której planuje się rozbudowę. Radar II
+    // dokłada liczby, więc dalej ma za co brać pieniądze.
+    let txt = (jawne || n <= S.wave+1)
+      ? (Object.keys(comp).map(k=>`<span class="wu">${comp[k]}${uico(k,'e')}</span>`).join('') || '—')
+      : (Object.keys(comp).map(k=>uico(k,'e')).join('') || '—');
+    // przy NASTĘPNEJ fali: czym ją bić (budynki, które już wolno stawiać)
+    if (stan === 'next'){
+      const thr = nextThreats(), kon = thr.length ? bar().filter(t => unlocked(t) && bBeats(t).includes(thr[0])).slice(0,2) : [];
+      if (kon.length) txt += `<span class="wk">◂ ${kon.map(bico).join('')}</span>`;
+    }
+    html += `<div class="wp-row ${stan}${skok}"><span class="wp-n">${n}</span>` +
+            `<span class="wp-sila"><i style="width:${Math.round(100*sily[i]/max)}%"></i></span>` +
+            `<span class="wp-txt">${txt}</span></div>`;
+  }
+  if (doI < N) html += `<div class="wp-row"><span class="wp-n">⋯</span>` +
+                       `<span class="wp-sila"></span><span class="wp-txt">i jeszcze ${N-doI}</span></div>`;
+  if (html !== planShown){ qs('wp-rows').innerHTML = html; planShown = html; }
+  qs('wp-lbl').textContent = 'PLAN SZTURMU · ' + N + ' ' + pl(N,'FALA','FALE','FAL');
+}
+
 /* Rozkaz DROGOWY. Pokazuje się tylko tam, gdzie dróg jest więcej niż jedna.
    Każdy przycisk nosi NAZWĘ drogi i jej cele — bo decyzja „którą drogą" jest
    decyzją o zysku (moc? kratki? radar? osłabienie?), a nie o kierunku.        */
@@ -304,19 +440,40 @@ function updateLanes(){
     const own = SECT.filter(q=>q.road===l);
     const mine = own.filter(q=>q.own===1).length;
     b.querySelector('.ln-n').textContent = roadName(l);
-    b.querySelector('.ln-s').textContent = own.length
-      ? own.map(q=>sectKind(q.kind).ico).join(' ')+'  '+mine+'/'+own.length : '—';
+    // zrzut na tej drodze albo zawał — to są powody, żeby ją wybrać (albo nie)
+    const crate = (S.crates||[]).some(c=>c.road===l), quiet = (S.quiet||[]).includes(l);
+    b.querySelector('.ln-s').textContent = (quiet ? 'zawał  ' : crate ? '▼ zrzut  ' : '') + (own.length
+      ? own.map(q=>sectKind(q.kind).ico).join(' ')+'  '+mine+'/'+own.length : '—');
+    b.classList.toggle('crate', crate);
     b.classList.toggle('done', own.length>0 && mine===own.length);
   });
+}
+
+/* WYBÓR DOKTRYNY — pasek nad przyciskiem GOTÓW, widoczny tylko przed pierwszą
+   falą (kampania od misji 3 i gra dowolna). Jedno miejsce dla obu trybów:
+   decyzję podejmuje się, patrząc już na pole i plan szturmu.                  */
+let pdocShown = '';
+function updatePdoc(){
+  const el = qs('pdoc'); if (!el) return;
+  const on = S.state==='play' && !S.ready && !!feat('doctrine');
+  el.classList.toggle('hidden', !on);
+  if (!on){ pdocShown = ''; return; }
+  if (!el._b){ el._b = 1; el.addEventListener('click', e => { const b = e.target.closest('[data-pd]'); if (b){ setPdoc(b.dataset.pd); say('DOKTRYNA: '+pdoc().name, 'good'); } }); }
+  const cur = pdoc().id;
+  if (cur === pdocShown) return;
+  pdocShown = cur;
+  el.innerHTML = `<div class="pd-h">DOKTRYNA</div><div class="pd-row">`
+    + PDOC.map(d => `<button class="pd-b ${d.id===cur?'on':''}" data-pd="${d.id}"><b>${d.name}</b><i>${d.tag}</i></button>`).join('')
+    + `</div><div class="pd-d">` + pdoc().lines.map(l => `<span>${l}</span>`).join('') + `</div>`;
 }
 
 /* ------------------------------- toast / log ----------------------------- */
 /* Baner nadejścia fali — duże „FALA n" na środku pola, z podpisem, co idzie.
    Wywoływany z doWave, bo to jedyne miejsce, które wie, że fala WYSZŁA.      */
-export function waveBanner(n, sub){
+export function waveBanner(n, sub, title){
   const el=qs('wavebanner');
   if (!el) return;
-  el.innerHTML = `<span class="wb-n">FALA ${n}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
+  el.innerHTML = `<span class="wb-n">${title || 'FALA '+n}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
   el.classList.remove('on'); void el.offsetWidth;    // restart animacji przy szybkich falach
   el.classList.add('on');
 }
@@ -329,14 +486,18 @@ export function toast(msg){
 }
 function updateLog(){
   const el=qs('log');
-  const html = S.log.map((l,i)=>{
-    const age=S.log.length-1-i;
-    const K={info:CO.crt, good:CO.ok, warn:CO.warn, bad:CO.red, intel:CO.intel};
-    const alpha=Math.max(0.3,1-age*0.13);
-    const full=l.txt+(l.n>1?' ×'+l.n:'');
-    return `<div class="ln" style="color:${K[l.kind]||CO.crt};opacity:${alpha}">&gt;&gt; ${full}</div>`;
+  /* Meldunek jest ważny, kiedy przychodzi — potem ZNIKA. Każda linijka gaśnie
+     po kilkunastu sekundach (animacja CSS; wiek idzie jako ujemne opóźnienie,
+     więc przerysowanie listy niczego nie zapala od nowa). Najechanie na dziennik
+     pokazuje go w całości.                                                    */
+  const K={info:CO.crt, good:CO.ok, warn:CO.warn, bad:CO.red, intel:CO.intel}, tn=performance.now();
+  const key = S.log.map(l=>l.kind+l.txt+l.n).join('|');
+  if (key===logShown) return;
+  logShown=key;
+  el.innerHTML = S.log.map(l=>{
+    if (l._n!==l.n){ l._n=l.n; l._b=tn; }                   // nowa albo powtórzona — zegar od zera
+    return `<div class="ln" style="color:${K[l.kind]||CO.crt};animation-delay:-${((tn-l._b)/1000).toFixed(2)}s">${l.txt+(l.n>1?' ×'+l.n:'')}</div>`;
   }).join('');
-  if (html!==logShown){ el.innerHTML=html; logShown=html; }
 }
 
 // Wysokość paska górnego trafia do CSS jako --top-h, żeby panele (wywiad, cel)
@@ -402,7 +563,8 @@ export function updateHUD(){
   // „0 / 0" i „kontakt 0:00" to napisy o czymś, czego w tej misji nie ma.
   const bezFal = plan && plan.length === 0;
   qs('wave-stat').classList.toggle('hidden', bezFal);
-  if (S.waveFlash){ waveBanner(S.waveFlash.n, S.waveFlash.sub); S.waveFlash=null; }
+  if (S.waveFlash){ waveBanner(S.waveFlash.n, S.waveFlash.sub, S.waveFlash.title); S.waveFlash=null; }
+  updatePdoc();
   qs('wave').textContent = plan ? S.wave+' / '+plan.length : S.wave;
   // Pasek do następnej fali — „ile jeszcze mam" widać teraz wzrokiem, nie
   // przez czytanie sekund obok czterech innych liczb.
@@ -420,19 +582,19 @@ export function updateHUD(){
   qs('intel').classList.toggle('hidden', !feat('radar'));
   const radar=radarLvl()>=2, comp=eComp();
   qs('intel-title').textContent = radar ? '▌ WYWIAD — '+S.doc.name+' · FALA '+(S.wave+1)
-    : '▌ BEZ RADARU — POZNASZ ICH W ZWARCIU · '+S.doc.name;
+    : '▌ BEZ RADARU · '+S.doc.name;
   qs('intel-title').style.color = radar?CO.intel:CO.bad;
   const compEl=qs('intel-comp');
   let compHTML;
   if (radar){
     const ks=Object.keys(comp);
     compHTML = ks.length ? ks.map(k=>`<span class="u">${U[k].name} ×${comp[k]}</span>`).join('') : '—';
-  } else compHTML = '<span style="color:#4a2f2f">∿∿∿ sygnał nierozpoznany ∿∿∿</span>';
+  } else compHTML = '';                                    // bez radaru nie ma czego pokazać — więc nie ma linijki
   if (compHTML!==compShown){ compEl.innerHTML=compHTML; compShown=compHTML; }
   qs('intel-hint').textContent='⚑ '+S.doc.hint;
   const eN=S.units.filter(u=>u.side==='e').length, r=eRatio();
   const intent=qs('intel-intent');
-  if (!radar){ intent.textContent='ICH ZAMIARY: ?'; intent.style.color='#4a2f2f'; }
+  if (!radar){ intent.textContent=''; }
   else if (S.eStance==='push'){ intent.textContent='▲ SZTURM — IDĄ · '+eN+' · ×'+r.toFixed(2); intent.style.color=CO.bad; }
   else if (eN<6 && !S.bastion.dead){ intent.textContent='▶ OKNO — ICH STRONA PUSTA · NACIERAJ'; intent.style.color=CO.ok; }
   else if (r<0.75 && !S.bastion.dead){ intent.textContent='▶ PRZEWAGA ×'+(1/r).toFixed(1)+' — NACIERAJ'; intent.style.color=CO.ok; }
@@ -441,8 +603,9 @@ export function updateHUD(){
     intent.style.color=S.eHoldT>pat*0.6?CO.warn:CO.dim; }
   // bieżące ulepszenia Twojej armii (karty)
   const pb=S.pBonus;
+  const dn = pdoc().id!=='linia' ? pdoc().name : '';
   qs('intel-army').textContent = (pb.atkS||pb.armS||pb.atkA||pb.armA)
-    ? '▐ TWOI — żołnierze ⚔+'+pb.atkS+' ⛊+'+pb.armS+'  ·  opancerzeni ⚔+'+pb.atkA+' ⛊+'+pb.armA : '';
+    ? '▐ '+(dn||'TWOI')+' — żołnierze ⚔+'+pb.atkS+' ⛊+'+pb.armS+'  ·  opancerzeni ⚔+'+pb.atkA+' ⛊+'+pb.armA : (dn ? '▐ DOKTRYNA: '+dn : '');
 
   // kontrolki
   const stN = feat('stance')||0;
@@ -462,6 +625,7 @@ export function updateHUD(){
   updateLog();
   updateUpgradePanel();
   updateObjective();
+  updateWavePlan();
   updateLanes();
   updateCamBtns();
   drawMinimap();
