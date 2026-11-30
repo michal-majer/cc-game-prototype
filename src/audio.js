@@ -12,7 +12,9 @@
 
 let actx = null;
 let lastBoom = 0;
-let muted = false;
+let muted = false, quiet = false;
+// pokaz pod menu gra bez dźwięku — osobno od wyciszenia, które ustawia gracz
+export function setQuiet(v) { quiet = !!v; }
 
 // name -> { buffer:AudioBuffer|null, url:string }
 const sfx = {};
@@ -52,7 +54,7 @@ async function loadSfx(name) {
 // Odtwórz zarejestrowaną próbkę, jeśli jest gotowa. Zwraca true, gdy zagrała.
 function playSample(name, vol) {
   const entry = sfx[name];
-  if (!entry || !entry.buffer || muted) return false;
+  if (!entry || !entry.buffer || muted || quiet) return false;
   try {
     const a = actxOf();
     const s = a.createBufferSource(); s.buffer = entry.buffer;
@@ -64,7 +66,7 @@ function playSample(name, vol) {
 
 // --- efekty proceduralne (fallback) --------------------------------------
 export function boom(vol) {
-  if (muted) return;
+  if (muted || quiet) return;
   if (playSample('boom', vol)) return;
   const now = performance.now();
   if (now - lastBoom < 45) return;
@@ -82,7 +84,7 @@ export function boom(vol) {
 }
 
 export function siren() {
-  if (muted) return;
+  if (muted || quiet) return;
   if (playSample('siren', 1)) return;
   try {
     const a = actxOf(); if (!a) return;

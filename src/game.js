@@ -15,18 +15,19 @@
    silnik i dwa zestawy danych (FRONT.md §7).
    ========================================================================= */
 
-import { resetTables, DOCTRINES, BAS_HP, BAS_X, LANE_Y, START_MONEY,
+import { resetTables, DOCTRINES, BAS_HP, BAS_X, BASE_R, LANE_Y, START_MONEY,
          FRONT_MIN, FRONT_MAX, COLS, ROWS, cellAt, setGrid, GRID_MAX_COLS,
-         CARRY_FRAC, CARRY_CAP } from './config.js';
+         CARRY_FRAC, CARRY_CAP, B, roadY, roadCount } from './config.js';
 import { S, say, SECT } from './state.js';
-import { siren } from './audio.js';
-import { loadAssets } from './assets.js';
+import { siren, setQuiet } from './audio.js';
 import { genOre, oreFromMap, checkOreLayout, oreTotal, ensureRefinerySpot } from './economy.js';
 import { resetSect } from './sectors.js';
-import { mkBuilding, recalcPower, resetIds } from './buildings.js';
+import { resetTwists } from './twists.js';
+import { loadPdoc } from './doctrine.js';
+import { mkBuilding, recalcPower, resetIds, fits } from './buildings.js';
 import { openDraft, OPEN, DECK } from './cards.js';
 import { rollRun, finishRun, newStat, getMeta, resetMeta } from './meta.js';
-import { update, waveInterval } from './sim.js';
+import { update, waveInterval, setStance, spawn } from './sim.js';
 import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, outroStep } from './render.js';
 import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap } from './hud.js';
 import { initInput, worldTap } from './input.js';
@@ -64,7 +65,9 @@ function buildField(m, carry){
   }
   S.oreStart=Math.max(1, oreTotal());
 
-  S.buildings=[]; S.units=[]; S.fx=[]; S.corpses=[]; S.deaths=[]; S.tracers=[]; S.projs=[]; S.harv=[];
+  S.buildings=[]; S.units=[]; S.fx=[]; S.corpses=[]; S.deaths=[]; S.tracers=[]; S.projs=[]; S.harv=[]; S.booms=[];
+  resetTwists();
+  S.pdoc = (m.feats.doctrine && !S.demo) ? loadPdoc() : 'linia';      // doktryna gracza: ostatni wybór albo punkt odniesienia
   clearViews();
 
   // doktryna: kampania podaje ją po NAZWIE (migawka też — mina nr 2 z §10)
@@ -148,10 +151,84 @@ function buildField(m, carry){
   }
 }
 
+/* ---------------------------- POKAZ POD MENU -----------------------------
+   Za ekranem tytułowym toczy się PRAWDZIWA bitwa: pole finału, gotowa baza
+   i ta sama symulacja co w grze — tylko bez dźwięku, kart i zapisu. Gra jest
+   auto-battlerem, więc nie potrzeba tu bota: budynki same wystawiają wojsko.
+
+   Pokaz to OBLĘŻENIE BEZ KOŃCA. Nasi stoją na natarciu, a sztab i twierdza są
+   nie do zdobycia, więc nikt nie wygrywa; fale mają stałą wielkość, a gdy nasi
+   zaczynają przeważać pod murami, twierdza wypuszcza odwód. Linia styku trzyma
+   się przez to w zasięgu jej reflektorów — i tam patrzy kamera menu.          */
+const DEMO_BASE = ['reactor','factory','heavy','arty','refinery','radar','rocket','workshop',
+                   'barracks','barracks','rnest','bunker','bunker','power','barracks'];
+const DEMO_TUNE = { wave:4, lvl:2, roll:2600, every:14, pMax:62, eMax:80, match:0.75 };
+const DEMO_SQUAD = ['inf','inf','rkt','tank','inf','lazik','inf','tank','rkt','inf'];
+let demoT = 0, tune = DEMO_TUNE;
+export function buildDemo(o){
+  tune = (o && o.wave != null) ? { ...DEMO_TUNE, ...o } : DEMO_TUNE;
+  const m = MISSIONS.m6;
+  S.demo = true; setQuiet(true);
+  applyMission(m);
+  buildField(m, null);
+  for (const t of DEMO_BASE){
+    let done = false;
+    for (let c=COLS-1; c>=0 && !done; c--) for (let r=0; r<ROWS && !done; r++)
+      if (fits(t,c,r)){ const b = mkBuilding(t,c,r,true); if (B[t].unit) b.lvl = tune.lvl; done = true; }
+  }
+  recalcPower();
+  S.ready = true; S.timer = 1; S.money = 0; S.wave = tune.wave; demoT = 0;
+  setStance(99);                                           // pokaz to natarcie, nie stanie na linii
+  // przewiń, aż nasi dojdą pod mury i zacznie się wymiana ognia
+  for (let i=0, hot=0; i<tune.roll && S.state==='play' && hot<240; i++){
+    update(0.05); demoKeep(0.05);
+    if (S.frontX > S.bastion.x - 760) hot++;
+  }
+  S.booms.length = 0; S.deaths.length = 0; S.tracers.length = 0; S.shake = 0;
+  S.log = []; S.logDirty = true;
+  fitCam(false);                                           // przelicza obwiednię świata — od niej zależy, ile terenu powstaje
+  S.state = 'menu';
+}
+/* To, co trzyma pokaz w równowadze. Bez tego bitwa się ROZJEŻDŻA: kto pierwszy
+   zyska przewagę, ten ją powiększa, aż jedna strona stoi pod cudzą bazą w dwieście
+   luf i strzela w mur. Więc: nikt nie pada, fale nie rosną, obie armie mają sufit
+   (nadwyżka schodzi tam, gdzie kamera nie patrzy — świeży żołnierz przy baraku,
+   świeży wróg w bramie), a twierdza dosyła tyle odwodu, ilu naszych podeszło.  */
+function demoKeep(dt){
+  const bas = S.bastion;
+  bas.hp = bas.maxHp*0.52;                                 // mury dymią i płoną, ale stoją
+  for (const b of S.buildings) b.hp = b.maxHp;
+  if (S.wave > tune.wave) S.wave = tune.wave;
+  if (S.timer > tune.every) S.timer = tune.every;
+  let np = 0, near = 0, ne = 0;
+  for (const u of S.units){ if (u.side === 'e') ne++; else { np++; if (u.x > bas.x - 950) near++; } }
+  for (let i = S.units.length-1; i >= 0 && (np > tune.pMax || ne > tune.eMax); i--){
+    const u = S.units[i];
+    if (u.side === 'p' && np > tune.pMax && u.x < BASE_R + 90){ S.units.splice(i,1); np--; }
+    else if (u.side === 'e' && ne > tune.eMax && u.x > bas.x - 110){ S.units.splice(i,1); ne--; }
+  }
+  demoT -= dt; if (demoT > 0) return; demoT = 2;
+  const want = Math.min(12, Math.round(near*tune.match) - ne);
+  if (want > 2){
+    const n = roadCount();
+    for (let i=0; i<want; i++){ const road = i % n, x = bas.x - 40 - Math.random()*40;
+      spawn(DEMO_SQUAD[(Math.random()*DEMO_SQUAD.length)|0], 'e', x, roadY(road, x) + Math.random()*30 - 15, road); }
+  }
+}
+// jeden krok pokazu: symulacja chodzi „pod przykryciem" stanu menu
+function demoStep(dt){
+  S.state = 'play';
+  update(dt);
+  const over = S.state !== 'play';
+  S.state = 'menu'; S.shake = 0;
+  if (over) buildDemo(); else demoKeep(dt);                // koniec nie powinien się zdarzyć — ale gdyby, zaczynamy od nowa
+}
+
 /* ------------------------------ ŚCIEŻKA MISJI --------------------------- */
 export function startMission(id, carry){
   const m = (id === 'skirmish') ? SKIRMISH : MISSIONS[id];
   if (!m) return;
+  S.demo = false; setQuiet(false);
   applyMission(m, carry);
   buildField(m, carry);
   // PUNKT KONTROLNY na start każdej misji — „powtórz" wraca DO NIEGO,
@@ -181,17 +258,15 @@ export function newRun(){ startMission('skirmish'); }
 
 async function main(){
   await initPixi();
-  try { await loadAssets(); } catch(e){}
+  // ?hud=0 — sama scena, bez interfejsu (zrzuty, zwiastun)
+  if (new URLSearchParams(location.search).get('hud') === '0') document.body.classList.add('nohud');
   buildBar();
   buildStanceSlider();
   initMinimap();
   initInput();
-  initMenu({ startMission, restartMission, nextMission, newRun });
+  initMenu({ startMission, restartMission, nextMission, newRun, demo: buildDemo });
 
-  // pole musi istnieć, zanim menu cokolwiek narysuje — budujemy misję 1 „na sucho"
-  applyMission(MISSIONS.m1);
-  buildField(MISSIONS.m1, null);
-  S.state = 'menu';
+  // pole musi istnieć, zanim menu cokolwiek narysuje — showMenu stawia pod nim pokaz
   showMenu();
 
   // hak deweloperski (tylko z ?debug w URL) — podgląd kamery i stanu
@@ -203,13 +278,15 @@ async function main(){
       buildings:()=>S.buildings.length, units:()=>S.units.length,
       meta:getMeta, resetMeta, report:()=>S.report,
       state:()=>S.state };
+    window.__demoStep = demoStep;
   }
 
   let last=performance.now(), prevState=S.state;
   app.ticker.add(()=>{
     const nowT=performance.now();
     const raw=Math.min(0.05,(nowT-last)/1000); last=nowT;
-    for (let i=0;i<S.speed;i++) update(raw);
+    if (S.state==='menu' && S.demo) demoStep(raw);
+    else for (let i=0;i<S.speed;i++) update(raw);
     // przejście play → koniec misji: raport i OCENA SZTABU zbierane RAZ
     const ended = S.state==='win' || S.state==='over';
     if (ended && prevState!=='win' && prevState!=='over'){
