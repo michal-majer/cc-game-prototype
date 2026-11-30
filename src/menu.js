@@ -52,7 +52,7 @@ function act(what, arg){
 }
 
 /* --------------------------------- EKRANY -------------------------------- */
-export function showMenu(){ screen='main'; S.state='menu'; render(); open(true); }
+export function showMenu(){ screen='main'; S.state='menu'; if (API.demo) API.demo(); render(); open(true); }
 export function showBrief(m){ screen='brief'; S.brief=m; render(); open(true); }
 export function showMissionEnd(res){ screen='end'; S.misEnd=res; render(); open(true); }
 export function hideMenu(){ open(false); }
@@ -66,6 +66,7 @@ function open(v){
 function render(){
   const box = qs('menu-inner');
   box.className = 'menu-inner scr-' + screen;
+  qs('menu').dataset.scr = screen;
   box.innerHTML =
       screen==='world' ? worldScreen()
     : screen==='brief' ? briefScreen()
@@ -80,14 +81,15 @@ function mainScreen(){
   const done = w.missions.filter(id=>p.done[id]).length;
   const free = p.freeplay;
   return `
+    <div class="m-kick">STRATEGIA · WOJNA NA TRZY DROGI</div>
     <div class="m-title">FRONT</div>
-    <div class="m-sub">${w.name} · ${done}/${w.missions.length} misji</div>
+    <div class="m-rule"></div>
     <div class="m-btns">
-      <button class="m-big" data-act="campaign">KAMPANIA</button>
-      <button class="m-big ${free?'':'off'}" data-act="${free?'freeplay':''}">
-        GRA DOWOLNA${free?'':' · po Świecie I'}</button>
+      <button class="m-big" data-act="campaign"><b>KAMPANIA</b><i>${w.name} · ${done}/${w.missions.length}</i></button>
+      <button class="m-big ${free?'':'locked'}" data-act="${free?'freeplay':''}"><b>GRA DOWOLNA</b><i>${free?'losowy przeciwnik':'po Świecie I'}</i></button>
     </div>
     <div class="m-foot">
+      <span class="m-live">bitwa w tle gra na żywo</span>
       <button class="m-mini" data-act="wipe">skasuj postęp</button>
     </div>`;
 }
@@ -116,6 +118,15 @@ function worldScreen(){
 }
 
 /* ------------------------------- brief ----------------------------------- */
+// Godło sztabu zamiast portretu: gwiazda w pierścieniu i trzy belki. Rysowane w kodzie,
+// jak wszystko inne w grze — odprawa nie czeka na obrazek, którego nie ma.
+const EMBLEM = `<svg viewBox="0 0 84 104" width="84" height="104" aria-hidden="true">
+  <defs><linearGradient id="emG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4cf6a"/><stop offset="1" stop-color="#b8821c"/></linearGradient></defs>
+  <path d="M42 6 74 18v34c0 22-14 36-32 46C24 88 10 74 10 52V18z" fill="rgba(232,178,58,.07)" stroke="rgba(232,178,58,.55)" stroke-width="1.5"/>
+  <circle cx="42" cy="42" r="19" fill="none" stroke="url(#emG)" stroke-width="2"/>
+  <path d="M42 26l4.7 10.2 11.1 1.3-8.2 7.6 2.2 11L42 50.600l-9.800 5.500 2.200-11-8.200-7.600 11.100-1.300z" fill="url(#emG)"/>
+  <path d="M26 70h32M30 77h24M34 84h16" stroke="url(#emG)" stroke-width="2.4" stroke-linecap="square"/>
+</svg>`;
 function briefScreen(){
   const m = S.brief || MISSIONS.m1;
   const lines = (m.brief||[]).map(t=>`<li>${t}</li>`).join('');
@@ -124,7 +135,7 @@ function briefScreen(){
       <div class="m-h1">MISJA ${m.n} — ${m.code}</div>
       <div class="m-h2">${m.teach}</div></div>
     <div class="m-brief">
-      <div class="m-portrait"><span>▮</span></div>
+      <div class="m-portrait">${EMBLEM}</div>
       <div class="m-say">
         <div class="m-quote">„${m.gen}"</div>
         <ul class="m-lines">${lines}</ul>

@@ -312,6 +312,14 @@ Jak to jest zrobione:
   zasobniejsza żyła, wraki zostają na polu i płoną, a twierdza płonie tym mocniej, im
   bardziej jest rozbita. Z baszt twierdzy i ze sztabu omiatają pole reflektory, radar
   się kręci, pojazdy świecą przed siebie, a po wybuchu zostaje fala i osmalenie.
+- **Wojsko świeci barwą strony**: wizjery, pasy na pancerzu i czubki anten są osobną,
+  świecącą siatką (niebieską albo czerwoną), więc z daleka widać, czyja to kolumna.
+  Wraki tych świateł nie mają — gasną razem z załogą.
+- **Strzał to pocisk, nie kreska**: symulacja zgłasza odcinek lufa→cel, a scena puszcza
+  po nim krótką, jasną smugę ze stałą prędkością; w celu zostają iskry i odblask.
+  Wybuch ma jądro błysku, kulę ognia i pierścień kurzu po ziemi.
+- **Powietrze**: nad obrzeżami i w dolinach między drogami suną płaty mgły, a po całym
+  polu wolno przechodzą cienie chmur — duże plamy jaśniej/ciemniej, które robią głębię.
 - **Cele na drogach** to budowle, nie znaczniki: mini-sztab (WĘZEŁ na środkowej drodze
   to mały sztab polowy z wieżą dowodzenia), most, skład, wieża i bateria stoją przy
   trakcie, każda ze swoim światłem i flagą w barwie właściciela.
@@ -320,8 +328,9 @@ Jak to jest zrobione:
 - **Rozkaz drogowy widać w polu**: droga, na którą posłałeś całą armię (przyciski po
   prawej albo `Q/W/E`), świeci żółtym obrysem i ma dopisek przy nazwie.
 - **Obraz** — scena → tekstura w rozdzielczości pikseli CSS (na ekranie o podwójnej
-  gęstości wychodzi z tego gruby piksel), potem poświata, tilt-shift (ostro tylko
-  w pasie gry), krzywa tonalna, winieta i dither z kwantyzacją koloru.
+  gęstości wychodzi z tego gruby piksel), potem poświata w dwóch skalach (ciasna wokół
+  lamp i szeroka łuna), tilt-shift (ostro tylko w pasie gry), krzywa tonalna, barwienie
+  jak w filmie (cienie w morski błękit, światła w bursztyn), winieta i dither.
 - **Teren** (`src/ground.js`) — grunt liczony per piksel z odległości od traktu i od osi
   pola (ubita ziemia z koleinami → trawa → zarośla → las albo skała). **Pole gry jest
   płaskie, reszta się wznosi**: między drogami garby, na obrzeżach skaliste wzgórza —
@@ -343,12 +352,31 @@ HUD trzyma się krawędzi i mówi liczbami i ikonami — pole walki ma wypełnia
   w dymku nad kaflem — po najechaniu myszą albo po wybraniu kafla na dotyku,
 - **zasoby** to cztery tabliczki; drobny druk (rozbicie dochodu, baza wroga) pojawia
   się po najechaniu,
-- **dziennik** to cztery ostatnie linijki bez ramki,
+- **dziennik** to najwyżej cztery linijki bez ramki, a każda sama gaśnie po kilkunastu
+  sekundach — w spokojnej chwili róg ekranu jest pusty,
+- **wywiad** pokazuje tylko to, co wie: bez radaru zostaje sama nazwa doktryny i jej
+  słabość, bez linijek „nieznane",
 - **na polu** zostały tylko rzeczy, których nie da się wyczytać z brył: tarcza celu
   z łukiem przejmowania (nazwa i zysk dopiero z bliska), narożniki strefy, pasek
   zdrowia u RANNYCH jednostek, napis nad budynkiem tylko wtedy, gdy coś jest nie tak.
 
 `?hud=0` chowa cały interfejs — do zrzutów i zwiastuna.
+
+### Ekran tytułowy: bitwa na żywo
+
+Za menu toczy się **prawdziwa bitwa** — pole finału, gotowa baza i ta sama symulacja co
+w grze (`buildDemo` w `game.js`), tylko bez dźwięku, kart i zapisu. Gra jest
+auto-battlerem, więc nie potrzeba do tego bota: budynki same wystawiają wojsko.
+
+Pokaz jest **oblężeniem bez końca**. Sztab i twierdza są w nim nie do zdobycia, fale
+mają stałą wielkość, obie armie mają sufit, a twierdza dosyła tyle odwodu, ilu naszych
+podeszło pod mury. Bez tych czterech rzeczy bitwa się rozjeżdża — kto pierwszy zyska
+przewagę, ten po kilku minutach stoi pod cudzą bazą w dwieście luf (pomiar 30.11.2026:
+z regulacją linia styku trzyma się 300–650 px od murów przez osiem minut).
+
+Kamera menu wisi blisko nad miejscem, gdzie się strzela, i wolno się przesuwa; kadr
+ciąży ku twierdzy, a lewą stronę ekranu zostawia na tytuł i przyciski. Nakładka 2D
+(paski, ramki, napisy) jest w menu wyłączona — zostaje sama makieta.
 
 **Jakość sama schodzi, gdy sprzęt nie wyrabia**: cztery sekundy poniżej 25 klatek
 zdejmują najpierw cienie, potem postprocess i połowę rozdzielczości. `?fx=0` w adresie

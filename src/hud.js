@@ -418,14 +418,18 @@ export function toast(msg){
 }
 function updateLog(){
   const el=qs('log');
-  const html = S.log.map((l,i)=>{
-    const age=S.log.length-1-i;
-    const K={info:CO.crt, good:CO.ok, warn:CO.warn, bad:CO.red, intel:CO.intel};
-    const alpha=Math.max(0.3,1-age*0.13);
-    const full=l.txt+(l.n>1?' ×'+l.n:'');
-    return `<div class="ln" style="color:${K[l.kind]||CO.crt};opacity:${alpha}">${full}</div>`;
+  /* Meldunek jest ważny, kiedy przychodzi — potem ZNIKA. Każda linijka gaśnie
+     po kilkunastu sekundach (animacja CSS; wiek idzie jako ujemne opóźnienie,
+     więc przerysowanie listy niczego nie zapala od nowa). Najechanie na dziennik
+     pokazuje go w całości.                                                    */
+  const K={info:CO.crt, good:CO.ok, warn:CO.warn, bad:CO.red, intel:CO.intel}, tn=performance.now();
+  const key = S.log.map(l=>l.kind+l.txt+l.n).join('|');
+  if (key===logShown) return;
+  logShown=key;
+  el.innerHTML = S.log.map(l=>{
+    if (l._n!==l.n){ l._n=l.n; l._b=tn; }                   // nowa albo powtórzona — zegar od zera
+    return `<div class="ln" style="color:${K[l.kind]||CO.crt};animation-delay:-${((tn-l._b)/1000).toFixed(2)}s">${l.txt+(l.n>1?' ×'+l.n:'')}</div>`;
   }).join('');
-  if (html!==logShown){ el.innerHTML=html; logShown=html; }
 }
 
 // Wysokość paska górnego trafia do CSS jako --top-h, żeby panele (wywiad, cel)
@@ -509,19 +513,19 @@ export function updateHUD(){
   qs('intel').classList.toggle('hidden', !feat('radar'));
   const radar=radarLvl()>=2, comp=eComp();
   qs('intel-title').textContent = radar ? '▌ WYWIAD — '+S.doc.name+' · FALA '+(S.wave+1)
-    : '▌ BEZ RADARU — POZNASZ ICH W ZWARCIU · '+S.doc.name;
+    : '▌ BEZ RADARU · '+S.doc.name;
   qs('intel-title').style.color = radar?CO.intel:CO.bad;
   const compEl=qs('intel-comp');
   let compHTML;
   if (radar){
     const ks=Object.keys(comp);
     compHTML = ks.length ? ks.map(k=>`<span class="u">${U[k].name} ×${comp[k]}</span>`).join('') : '—';
-  } else compHTML = '<span style="color:#4a2f2f">∿∿∿ sygnał nierozpoznany ∿∿∿</span>';
+  } else compHTML = '';                                    // bez radaru nie ma czego pokazać — więc nie ma linijki
   if (compHTML!==compShown){ compEl.innerHTML=compHTML; compShown=compHTML; }
   qs('intel-hint').textContent='⚑ '+S.doc.hint;
   const eN=S.units.filter(u=>u.side==='e').length, r=eRatio();
   const intent=qs('intel-intent');
-  if (!radar){ intent.textContent='ICH ZAMIARY: ?'; intent.style.color='#4a2f2f'; }
+  if (!radar){ intent.textContent=''; }
   else if (S.eStance==='push'){ intent.textContent='▲ SZTURM — IDĄ · '+eN+' · ×'+r.toFixed(2); intent.style.color=CO.bad; }
   else if (eN<6 && !S.bastion.dead){ intent.textContent='▶ OKNO — ICH STRONA PUSTA · NACIERAJ'; intent.style.color=CO.ok; }
   else if (r<0.75 && !S.bastion.dead){ intent.textContent='▶ PRZEWAGA ×'+(1/r).toFixed(1)+' — NACIERAJ'; intent.style.color=CO.ok; }

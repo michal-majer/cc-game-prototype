@@ -249,6 +249,29 @@ function updateCam(dt){
   cam.panX = px + (cam.panX - px)*k; cam.panY = py + (cam.panY - py)*k;
   clampCam();
 }
+/* KAMERA MENU. Pod ekranem tytułowym gra pokaz, a kamera robi z niego kadr:
+   wisi blisko nad linią styku i powoli się przesuwa. Punkt, na który patrzy,
+   leży na 62% szerokości ekranu — lewą stronę zajmuje tytuł i przyciski.     */
+let menuT = 0, menuX = null, menuY = 0;
+function menuCam(dt){
+  menuT += dt;
+  const sw=app.screen.width, sh=app.screen.height, wide = sw > 700;
+  const z = clamp(sh/610, 0.9, 2.3) * (wide ? 1 : 0.8);
+  // tam, gdzie się strzela; gdy cisza — czoło naszej kolumny
+  let hx = 0, hy = 0, hn = 0, lead = null;
+  for (const u of S.units){ if (u.fireT > 0){ hx += u.x; hy += u.y; hn++; } if (u.side === 'p' && (!lead || u.x > lead.x)) lead = u; }
+  const hot = hn >= 4 ? { x: hx/hn, y: hy/hn } : lead ? { x: lead.x - 40, y: lead.y } : { x: BASE_R + 240, y: LANE_Y };
+  // pod twierdzą kadr przesuwa się ku murom, żeby baszty i reflektory były w obrazie
+  const tx = Math.max(hot.x, Math.min(hot.x + 260, S.bastion.x - 240)) + Math.sin(menuT*0.06)*70;
+  const siege = clamp((hot.x - (S.bastion.x - 1100))/300, 0, 1);      // pod murami kadr ciąży ku osi pola — tam stoi twierdza
+  const ty = hot.y + (LANE_Y - hot.y)*0.5*siege + Math.sin(menuT*0.043 + 1.3)*50;
+  if (menuX == null){ menuX = tx; menuY = ty; }
+  const k = Math.min(1, dt*0.45);
+  menuX += (tx - menuX)*k; menuY += (ty - menuY)*k;
+  cam.zoom = z; cam.follow = ''; cam._init = false;          // po wyjściu z menu misja liczy zoom od nowa
+  cam.panX = sw*(wide ? 0.66 : 0.5) - z*(AX.xx*menuX + AX.zx*menuY);
+  cam.panY = sh*(wide ? 0.54 : 0.5) - z*(AX.xy*menuX + AX.zy*menuY);
+}
 // wywoływane z input.js: chwycenie pola przerywa prowadzenie
 export function freeCam(){ cam.follow=''; }
 export function setFollow(mode){
@@ -662,18 +685,23 @@ export function clearViews(){ clear3d(); }
 let _animLast = now();
 export function renderFrame(){
   const t=now(), adt=Math.min(0.05,(t-_animLast)/1000); _animLast=t;  // dt do animacji i efektów (czas realny)
-  updateCam(adt);
+  const menu = S.state==='menu';
+  if (menu) menuCam(adt); else { menuX = null; updateCam(adt); }
   applyCam();
   buildGround();
-  wtBegin(); gBars.clear();
-  drawWorld();
-  drawBuildingsUi();
-  drawBastionUi();
-  drawUnitsUi();
-  drawOver();
-  drawGhost();
-  wtEnd();
+  // w menu zostaje sama makieta: bez pasków, ramek i napisów
+  groundRoot.visible = uiRoot.visible = !menu;
+  if (!menu){
+    wtBegin(); gBars.clear();
+    drawWorld();
+    drawBuildingsUi();
+    drawBastionUi();
+    drawUnitsUi();
+    drawOver();
+    drawGhost();
+    wtEnd();
+  }
   const {sw, sh, top, bandH}=bandRect(), c=screenToWorld(sw/2, sh/2);
-  frame3d({ sw, sh, zoom:cam.zoom, yaw:YAW, pitch:PITCH, gx:c.x, gy:c.y,
-            focusY:(top+bandH/2)/sh, focusH:(bandH/2)/sh*0.92 }, adt);
+  frame3d({ sw, sh, zoom:cam.zoom, yaw:YAW, pitch:PITCH, gx:c.x, gy:c.y, menu,
+            focusY: menu ? 0.5 : (top+bandH/2)/sh, focusH: menu ? 0.34 : (bandH/2)/sh*0.92 }, adt);
 }

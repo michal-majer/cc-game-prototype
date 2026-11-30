@@ -270,31 +270,37 @@ const TEAM = {
   p: { main: 0x5a7fa6, lite: 0x8fb6dc, dark: 0x2c4058, mark: 0x6cc0ff, helm: 0x86c0f4 },
   e: { main: 0xa2443c, lite: 0xd27468, dark: 0x541f1c, mark: 0xff6252, helm: 0xf46c62 },
 };
-const GUN = 0x1a1e24, TRK = 0x14181d;
+const GUN = 0x1a1e24, TRK = 0x14181d, LAMP = 0xfff0c8;
+/* m — bryła, e — to, co świeci własnym światłem: wizjery i pasy w barwie strony
+   (po nich widać z daleka, czyje to wojsko), reflektory pojazdów, czubki anten. */
 const UNIT3 = {
-  inf(m, T){ m.box(-1.5, 0, -2, 3, 4, 1.6, GUN); m.box(-1.5, 0, 0.4, 3, 4, 1.6, 0x232a33);
+  inf(m, T, e){ e.box(1.9, 10.1, -1.3, 0.35, 0.9, 2.6, T.mark); e.box(-3.9, 6.8, -0.7, 0.35, 1.0, 1.4, T.mark); m.box(-1.5, 0, -2, 3, 4, 1.6, GUN); m.box(-1.5, 0, 0.4, 3, 4, 1.6, 0x232a33);
     m.box(-2, 4, -2.4, 4, 5, 4.8, T.main, T.lite); m.box(-3.6, 4.6, -1.6, 1.8, 3.6, 3.2, T.dark);
     m.box(-1.7, 9, -1.7, 3.4, 3.2, 3.4, T.helm); m.box(1, 9.4, -0.6, 0.9, 1.4, 1.2, 0xd9b08c);
     m.beam([0, 6.6, 2.2], [7.4, 7.4, 2.2], 1.2, GUN); },
-  rkt(m, T){ m.box(-1.5, 0, -2, 3, 4, 1.6, GUN); m.box(-1.5, 0, 0.4, 3, 4, 1.6, 0x232a33);
+  rkt(m, T, e){ e.box(1.9, 10.1, -1.3, 0.35, 0.9, 2.6, T.mark); e.box(7.7, 10.3, 1.9, 0.35, 1.4, 1.4, 0xffb060); m.box(-1.5, 0, -2, 3, 4, 1.6, GUN); m.box(-1.5, 0, 0.4, 3, 4, 1.6, 0x232a33);
     m.box(-2, 4, -2.4, 4, 5, 4.8, T.main, T.lite); m.box(-3.6, 4.6, -1.6, 1.8, 3.6, 3.2, T.dark);
     m.box(-1.7, 9, -1.7, 3.4, 3.2, 3.4, T.helm); m.box(1, 9.4, -0.6, 0.9, 1.4, 1.2, 0xd9b08c);
     m.beam([-4.6, 10, 2.6], [6.4, 11, 2.6], 2.6, 0x363d45); m.box(6, 9.8, 1.4, 1.6, 2.4, 2.4, T.mark); },
-  tank(m, T){ m.box(-13, 0, -8, 26, 5, 4.4, TRK); m.box(-13, 0, 3.6, 26, 5, 4.4, TRK);
+  tank(m, T, e){ for (const z of [-4.9, 3.1]) e.box(11.3, 5.0, z, 0.8, 1.5, 1.8, LAMP);
+    e.box(-10.6, 8.45, -5.2, 1.3, 0.3, 10.4, T.mark); e.box(-6.9, 18.7, 2.9, 1, 1, 1, T.mark); e.box(-13.2, 4.2, -4.6, 0.3, 1.1, 1.6, 0xff4030); e.box(-13.2, 4.2, 3.0, 0.3, 1.1, 1.6, 0xff4030); m.box(-13, 0, -8, 26, 5, 4.4, TRK); m.box(-13, 0, 3.6, 26, 5, 4.4, TRK);
     m.box(-12, 2.6, -5.6, 24, 5, 11.2, T.main, T.lite); m.quad([12, 2.6, -5.6], [12, 2.6, 5.6], [10, 7.6, 5.6], [10, 7.6, -5.6], T.dark, [0, 5, 0]);
     m.box(-11, 7.6, -5.6, 5, 0.8, 11.2, T.mark);
     m.box(-5, 7.6, -4.4, 11, 5, 8.8, T.lite, T.lite); m.box(-1.4, 12.6, -1.6, 3.2, 1.2, 3.2, T.dark);
     m.beam([5, 10, 0], [19, 10, 0], 2.2, GUN); m.box(17.5, 8.6, -1.5, 2.6, 3, 3, GUN);
     m.beam([-4, 12.6, 3.4], [-6.4, 19, 3.4], 0.6, 0xaab6c2); },
-  lazik(m, T){ for (const x of [-7, 5]) for (const z of [-6, 3.6]) m.box(x, 0, z, 4.6, 4.6, 2.4, TRK);
+  lazik(m, T, e){ for (const z of [-3.9, 2.5]) e.box(10.0, 4.0, z, 0.5, 1.3, 1.4, LAMP);
+    e.box(-9.7, 7.45, -4.1, 1.2, 0.3, 8.2, T.mark); e.box(-10.3, 3.6, -3.6, 0.3, 1, 1.2, 0xff4030); e.box(-10.3, 3.6, 2.4, 0.3, 1, 1.2, 0xff4030); for (const x of [-7, 5]) for (const z of [-6, 3.6]) m.box(x, 0, z, 4.6, 4.6, 2.4, TRK);
     m.box(-10, 2.6, -4.4, 20, 4, 8.8, T.main, T.lite); m.box(-10, 6.6, -4.4, 5, 0.8, 8.8, T.mark);
     m.box(-2.4, 6.6, -3.8, 6, 3.6, 7.6, T.lite); m.box(3.6, 6.8, -3.4, 0.8, 3, 6.8, 0x9fd0ee);
     m.box(-1.2, 10.2, -1.4, 2.8, 2.8, 2.8, T.helm); m.beam([1.6, 10.6, 0], [9.4, 11.6, 0], 1.3, GUN); },
-  arty(m, T){ for (const z of [-6.6, 4.2]) m.box(-5, 0, z, 6.6, 6.6, 2.4, TRK);
+  arty(m, T, e){ e.box(1.95, 6.3, -5.0, 0.3, 1.4, 10.0, T.mark); e.box(-4.2, 7.5, -0.6, 1.2, 0.5, 1.2, 0xffb060); for (const z of [-6.6, 4.2]) m.box(-5, 0, z, 6.6, 6.6, 2.4, TRK);
     m.beam([-14, 1, -3], [-2, 4, -1.4], 1.6, 0x20262d); m.beam([-14, 1, 3], [-2, 4, 1.4], 1.6, 0x20262d);
     m.box(-4, 3.4, -4, 7, 4, 8, T.dark); m.box(0, 3, -5.4, 1.4, 9, 10.8, T.main, T.lite); m.box(1.4, 6, -5.4, 0.5, 2, 10.8, T.mark);
     m.beam([-2, 7, 0], [18, 18, 0], 2.6, 0x3c4651); m.beam([16.6, 17.2, 0], [20, 19.2, 0], 3.6, GUN); },
-  kolos(m, T){ m.box(-20, 0, -11, 40, 7, 6, TRK); m.box(-20, 0, 5, 40, 7, 6, TRK);
+  kolos(m, T, e){ for (const z of [-7.0, 4.4]) e.box(17.6, 5.2, z, 0.9, 1.9, 2.6, LAMP);
+    e.box(-16.6, 11.55, -7.6, 1.5, 0.3, 15.2, T.mark); e.box(-9.4, 11.55, -7.6, 1.2, 0.3, 15.2, T.mark); e.box(-9.6, 27.1, 3.8, 1.2, 1.2, 1.2, T.mark);
+    e.box(-20.3, 5.4, -6.6, 0.3, 1.4, 2.2, 0xff4030); e.box(-20.3, 5.4, 4.4, 0.3, 1.4, 2.2, 0xff4030); e.box(9.5, 13.4, -5.6, 0.3, 1.2, 11.2, T.mark); m.box(-20, 0, -11, 40, 7, 6, TRK); m.box(-20, 0, 5, 40, 7, 6, TRK);
     m.box(-18.5, 3.6, -8, 37, 7, 16, T.main, T.lite); m.quad([18.5, 3.6, -8], [18.5, 3.6, 8], [15, 10.6, 8], [15, 10.6, -8], T.dark, [0, 6, 0]);
     m.box(-17, 10.6, -8, 6, 0.9, 16, T.mark); m.box(-9.6, 10.6, -8, 2.2, 0.9, 16, T.mark);
     m.box(-17.6, 10.6, -6.4, 2, 6, 2, 0x20262d); m.box(-17.6, 10.6, 4.4, 2, 6, 2, 0x20262d);
@@ -308,8 +314,8 @@ export const UNIT_DIM = { inf: [13, 7.6, 7.2], rkt: [13, 6.4, 11], tank: [20, 19
 const ucache = {};
 export function unitModel(type, side){
   const k = type + side; if (ucache[k]) return ucache[k];
-  const m = new MB(); UNIT3[type](m, TEAM[side]);
-  return ucache[k] = m.geometry();
+  const m = new MB(), e = new MB(2.0); UNIT3[type](m, TEAM[side], e);
+  return ucache[k] = { lit: m.geometry(), glow: e.geometry() };
 }
 // harvester: wywrotka; skrzynia bursztynowa, gdy wiezie rudę
 const hcache = {};
@@ -320,6 +326,15 @@ export function harvModel(loaded){
   m.box(-8, 2, -4.2, 16, 2, 8.4, 0x3a4450); m.box(-8, 4, -4.2, 10.4, 4.6, 8.4, 0x55616e, loaded ? 0xe0aa2c : 0x20262d);
   m.box(3, 4, -3.6, 5, 5, 7.2, 0x5a7fa6, 0x8fb6dc); m.box(7.6, 5.6, -3, 0.6, 2.6, 6, 0x9fd0ee);
   return hcache[k] = m.geometry();
+}
+// światła harvestera: reflektory i bursztynowy kogut na kabinie
+let _hglow;
+export function harvGlow(){
+  if (_hglow) return _hglow;
+  const e = new MB(2.4);
+  for (const z of [-3.2, 1.8]) e.box(8.1, 3.2, z, 0.4, 1.1, 1.4, LAMP);
+  e.box(4.8, 9, -0.7, 1.4, 1.1, 1.4, 0xffa820);
+  return _hglow = e.geometry();
 }
 
 /* ------------------------- OBIEKTY TERENU (instancje) ------------------- */
@@ -345,7 +360,7 @@ export function propModels(){
     plotGlow: (() => { const e = new MB(1.5); for (let i = 0; i < 4; i++) e.box(-19, 1.5, -18 + i*11, 38, 0.5, 3.2, 0xb8741a);
       for (const [x, z] of [[-21.4, -21.4], [19.6, -21.4], [-21.4, 19.6], [19.6, 19.6]]) e.box(x, 6.4, z, 1.8, 1.2, 1.8, 0xffc24a); return e.geometry(); })(),
     // kryształ: sześciokątny słup z ostrym wierzchołkiem i dwa mniejsze przy nim; ciemny u podstawy, rozżarzony na czubku
-    shard: (() => { const a = new MB(0.75), b = new MB(1.7), c = new MB(2.9);
+    shard: (() => { const a = new MB(0.55), b = new MB(0.95), c = new MB(1.5);
       a.cyl(0, 0, 0, 2.3, 4.2, 0xa8660e, 6, 2.0); b.cyl(0, 4.2, 0, 2.0, 3.6, 0xf0a828, 6, 1.5); c.cyl(0, 7.8, 0, 1.5, 4.6, 0xffdc78, 6, 0);
       a.cyl(2.6, 0, 1.0, 1.4, 2.6, 0xa8660e, 5, 1.2); c.cyl(2.6, 2.6, 1.0, 1.2, 3.4, 0xffc85a, 5, 0);
       a.cyl(-2.0, 0, -1.6, 1.2, 1.8, 0xa8660e, 5, 1.0); c.cyl(-2.0, 1.8, -1.6, 1.0, 2.6, 0xffc85a, 5, 0);

@@ -25,7 +25,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
 import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf } from './config.js';
-import { buildingModel, unitModel, harvModel, propModels, fortressModel, outpostModel, objectiveModel, dishModel, beamModel, UNIT_DIM } from './mesh3d.js';
+import { buildingModel, unitModel, harvModel, propModels, fortressModel, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, UNIT_DIM } from './mesh3d.js';
 import { heightAt } from './ground.js';
 import { radarLvl } from './buildings.js';
 import { wavePlan } from './enemy.js';
@@ -40,9 +40,11 @@ let renderer, scene, camera, hemi, moon, rtScene, rtA, rtB, postScene, postCam, 
 let matLit, matOff, matBuild, matGlow, matGlowRed, matOre, matGround;
 let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, harvMesh = [], bastion = null;
 let plotMesh, plotGlow, scorch, rings, objGroup, objKey = '', quality = FX ? 2 : 0, slow = 0;
+let harvG, mist, clouds, rtC, rtD, genv = null;
+const uglow = {}, streaks = [], drift = [];
 const beams = [], decals = [], shocks = [], objs = [];
 const plights = [], lreq = [], units = {}, bviews = new Map(), wrecks = [], flashes = [], burns = [];
-const dummy = new THREE.Object3D(), col = new THREE.Color();
+const dummy = new THREE.Object3D(), col = new THREE.Color(), _warm = new THREE.Color(1, 0.94, 0.78);
 let iw = 0, ih = 0, npool = 0, time = 0, view = null;
 const P = { n: 0, d: [] }, SM = { n: 0, d: [] };            // cząsteczki: świecące i dym
 
@@ -60,7 +62,7 @@ void main(){
   gl_FragColor = vec4(acc, 1.);
 }`;
 const FINAL_FRAG = `
-uniform sampler2D tScene; uniform sampler2D tBloom; uniform vec2 uPx; uniform vec2 uFocus; uniform float uTime; uniform float uPost;
+uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tWide; uniform vec2 uPx; uniform vec2 uFocus; uniform float uTime; uniform float uPost;
 varying vec2 vUv;
 float bayer(vec2 p){
   float m[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);
@@ -76,11 +78,15 @@ void main(){
       for (int i = 0; i < 8; i++){ float t = float(i)*0.7854; a += texture2D(tScene, vUv + vec2(cos(t), sin(t))*uPx*r).rgb; }
       c = a / 9.;
     }
-    c += texture2D(tBloom, vUv).rgb * 0.85;
+    c += texture2D(tBloom, vUv).rgb * 0.70 + texture2D(tWide, vUv).rgb * 0.36;   // ciasna poświata + szeroka łuna
   }
   c *= vec3(0.94, 0.98, 1.08);                             // chłodna noc; ciepło wnoszą dopiero lampy
-  c = 1.0 - exp(-c*1.5);                                   // krzywa tonalna: światła nie wypalają się w biel
-  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.12);   // odrobina nasycenia
+  c = 1.0 - exp(-c*1.62);                                  // krzywa tonalna: światła nie wypalają się w biel
+  // barwienie jak w filmie: cienie schodzą w morski błękit, światła w bursztyn
+  float l = dot(c, vec3(0.3, 0.59, 0.11));
+  c += vec3(-0.012, 0.014, 0.034)*(1.0 - smoothstep(0.0, 0.42, l)) + vec3(0.040, 0.014, -0.030)*smoothstep(0.45, 0.95, l);
+  c = mix(vec3(l), c, 1.20);                               // nasycenie
+  c = clamp(c, 0.0, 1.0); c = mix(c, c*c*(3.0 - 2.0*c), 0.20);   // łagodna krzywa S: głębszy kontrast
   c = pow(c, vec3(1./2.2));
   if (uPost > 0.5){
     vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q)*0.75;         // winieta
@@ -138,7 +144,7 @@ export function init3d(host){
   matBuild = new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x7890a8, transparent: true, opacity: 0.72 });
   matGlow  = new THREE.MeshBasicMaterial({ vertexColors: true });
   matGlowRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.3, 0.2) });
-  matOre   = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x8a5c0c, emissiveIntensity: 1.5 });
+  matOre   = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xb86a10, emissiveIntensity: 0.55 });
   matGround = new THREE.MeshLambertMaterial({ color: 0xffffff });
 
   groundGroup = new THREE.Group(); scene.add(groundGroup);
@@ -161,17 +167,24 @@ export function init3d(host){
   }
 
   const PM = propModels();
-  oreMesh = inst(PM.shard, matGlow, 64*16, false); plotMesh = inst(PM.plot, matLit, 64); plotGlow = inst(PM.plotGlow, matGlow, 64, false);
+  oreMesh = inst(PM.shard, matOre, 64*9, false); plotMesh = inst(PM.plot, matLit, 64); plotGlow = inst(PM.plotGlow, matGlow, 64, false);
   flags = inst(PM.flag, matLit, 16);
   harvMesh = [inst(harvModel(false), matLit, 24), inst(harvModel(true), matLit, 24)];
-  for (const t of Object.keys(U)) for (const s of ['p', 'e']) units[t + s] = inst(unitModel(t, s), matLit, MAXU);
+  // jednostki: bryła + jej światła. Światła biorą TE SAME macierze co bryła (jeden bufor),
+  // a rysują się tylko dla żywych — wraki stoją w tabeli za nimi i zostają ciemne.
+  for (const t of Object.keys(U)) for (const s of ['p', 'e']){ const md = unitModel(t, s), k = t + s;
+    units[k] = inst(md.lit, matLit, MAXU); uglow[k] = inst(md.glow, matGlow, MAXU, false); uglow[k].instanceMatrix = units[k].instanceMatrix; }
+  harvG = inst(harvGlow(), matGlow, 48, false);
+  // mgła w dolinach i cienie chmur: wielkie, miękkie plamy sunące nad polem
+  mist = inst(pg, new THREE.MeshBasicMaterial({ map: discTex([[0, 'rgba(112,134,180,.50)'], [0.45, 'rgba(112,134,180,.24)'], [1, 'rgba(112,134,180,0)']]), transparent: true, depthWrite: false, opacity: 0.17 }), 28, false);
+  mist.renderOrder = 2;
+  clouds = inst(pg, new THREE.MeshBasicMaterial({ map: discTex([[0, 'rgba(0,2,8,.30)'], [0.55, 'rgba(0,2,8,.17)'], [1, 'rgba(0,2,8,0)']]), transparent: true, depthWrite: false, depthTest: false }), 8, false);
+  clouds.renderOrder = 1;
 
   addPts = points(MAXP, true); smokePts = points(MAXS, false); addPts.renderOrder = 4; smokePts.renderOrder = 3;
-  const tg = new THREE.BufferGeometry();
-  tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXT*6), 3));
-  tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAXT*6), 3));
-  tracers = new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  tracers.frustumCulled = false; tracers.renderOrder = 4; scene.add(tracers);
+  // smugi pocisków: cienkie, jasne belki lecące od lufy do celu
+  tracers = inst(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), MAXT, false);
+  tracers.renderOrder = 4;
   // linia frontu: świecąca kurtyna w poprzek korytarza
   const fg = new THREE.PlaneGeometry(1, 1); fg.rotateY(Math.PI/2); fg.translate(0, 0.5, 0);
   frontWall = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.35, 0.22), transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -182,10 +195,12 @@ export function init3d(host){
   rtScene = new THREE.WebGLRenderTarget(4, 4, { type: T, depthBuffer: true });
   rtA = new THREE.WebGLRenderTarget(4, 4, { type: T, depthBuffer: false });
   rtB = new THREE.WebGLRenderTarget(4, 4, { type: T, depthBuffer: false });
+  rtC = new THREE.WebGLRenderTarget(4, 4, { type: T, depthBuffer: false });
+  rtD = new THREE.WebGLRenderTarget(4, 4, { type: T, depthBuffer: false });
   postScene = new THREE.Scene(); postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   matBlur = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: BLUR_FRAG, uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() }, uThresh: { value: 0 } }, depthTest: false, depthWrite: false });
   matFinal = new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: FINAL_FRAG, depthTest: false, depthWrite: false,
-    uniforms: { tScene: { value: null }, tBloom: { value: null }, uPx: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector2(0.5, 0.2) }, uTime: { value: 0 }, uPost: { value: FX ? 1 : 0 } } });
+    uniforms: { tScene: { value: null }, tBloom: { value: null }, tWide: { value: null }, uPx: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector2(0.5, 0.2) }, uTime: { value: 0 }, uPost: { value: FX ? 1 : 0 } } });
   quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matFinal); quad.frustumCulled = false; postScene.add(quad);
 }
 
@@ -207,6 +222,14 @@ function canvasPlane(canvas, x, y, h = 0, env = null){
 // chunks: [{canvas,x,y}] z ground.js (bez wysokich obiektów), props: [{k,x,y,s,r}]
 export function setGround(chunks, props, env){
   clearGroup(groundGroup); clearGroup(propGroup);
+  genv = env; drift.length = 0;
+  if (env){
+    // mgła trzyma się obrzeży i dolin między drogami (pas gry zostaje czysty), chmury chodzą wszędzie
+    for (let i = 0; i < 20; i++){ const edge = i % 3 !== 0, top = i % 2 === 0;
+      drift.push({ k: 0, x: edge ? env.x - 200 + Math.random()*(env.w + 400) : env.x + (0.28 + Math.random()*0.72)*env.w, z: edge ? (top ? env.y + R(-40, 260) : env.y + env.h - R(-40, 260)) : env.y + R(0.2, 0.8)*env.h,
+        r: R(170, 380)*(edge ? 1.2 : 0.8), v: R(5, 11), a: edge ? 1 : 0.55, ph: R(0, 6.28) }); }
+    for (let i = 0; i < 6; i++) drift.push({ k: 1, x: env.x - 300 + Math.random()*(env.w + 600), z: env.y + Math.random()*env.h, r: R(420, 760), v: R(11, 18), a: 1, ph: R(0, 6.28) });
+  }
   for (const ch of chunks) groundGroup.add(canvasPlane(ch.canvas, ch.x, ch.y, 0, env));
   const PM = propModels(), by = {};
   for (const p of props) (by[p.k] = by[p.k] || []).push(p);
@@ -264,6 +287,11 @@ function burst(x, z, n, c, kind){
   }
   const rad = 6 + s*0.6;
   flashes.push({ x, h: 12, z, range: rad*9, color: 0xffb060, k: 2.2, t: 0, dur: 0.24 + s*0.004 });
+  spark(x, 7 + rad*0.3, z, { life: 0.11 + s*0.001, s: rad*4.4, c: 0xfff2d0, k: 4.6 });                      // jądro: jedna oślepiająca plama
+  for (let i = 0, k = 3 + (s/12 | 0); i < k; i++)                                                           // kula ognia, która wstaje i gaśnie
+    spark(x + R(-rad, rad)*0.35, R(4, 6 + rad*0.5), z + R(-rad, rad)*0.3, { vy: R(10, 28), vx: R(-8, 8), life: R(0.32, 0.62), s: rad*R(1.6, 2.7), c: i % 2 ? 0xff8a2a : 0xffb648, k: 2.7 });
+  if (s >= 30) for (let i = 0; i < 9; i++){ const a = i*0.698 + R(-0.2, 0.2), sp = R(26, 44) + s*0.3;      // pierścień kurzu po ziemi
+    puff(x + Math.cos(a)*rad*0.6, 3, z + Math.sin(a)*rad*0.45, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(3, 8), s0: rad*0.7, s1: rad*2.4, life: R(1.0, 1.7), a: 0.34, tone: 0.30 }); }
   for (let i = 0, k = 6 + (s/3 | 0); i < k; i++){ const a = R(0, 6.28), sp = R(10, 40 + s);
     spark(x, R(2, 8), z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(10, 50 + s*0.6), life: R(0.25, 0.7), s: rad*R(0.5, 1.3), c: i % 3 ? 0xffa030 : 0xfff0b0, k: 3, g: 60 }); }
   for (let i = 0, k = 2 + (s/8 | 0); i < k; i++) puff(x + R(-rad, rad)*0.5, R(4, 10), z + R(-rad, rad)*0.4, { s0: rad*0.9, s1: rad*R(2.6, 4), life: R(1.4, 2.8), a: 0.55 });
@@ -356,7 +384,7 @@ function syncUnits(dt){
   for (const u of S.units){
     idx++;
     const p = u.side === 'p';
-    if (!(p || u.nearT > 0 || rl >= 1) || !(p || u.seenT > 0)) continue;     // niewidoczny albo sam kontakt radarowy
+    if (!S.demo && (!(p || u.nearT > 0 || rl >= 1) || !(p || u.seenT > 0))) continue;     // niewidoczny albo sam kontakt radarowy
     const foot = u.type === 'inf' || u.type === 'rkt', dir = p ? 1 : -1;
     const walk = u.moveT > 0, ph = time*(foot ? 13 : 20) + idx*1.7;
     const y = walk ? (foot ? Math.abs(Math.sin(ph))*1.5 : Math.sin(ph)*0.25) : 0;
@@ -367,9 +395,12 @@ function syncUnits(dt){
       const a = Math.min(1, u.muzT/0.16), D = UNIT_DIM[u.type], mx = u.x + dir*D[1]*USC;
       spark(mx, D[2]*USC, u.y + (foot ? 2.2*USC : 0), { life: 0.07, s: 7 + U[u.type].sz*1.4, c: 0xffe0a0, k: 3.5*a });
       if (a > 0.85) lreq.push({ x: mx, h: D[2] + 2, z: u.y, range: 60 + U[u.type].sz*8, color: 0xffc070, k: 1.3, prio: 1.4 });
+      if (foot) glow(mx, u.y, 20, 0xffc070, 0.5*a);                           // odblask strzału na ziemi
+      else { oval(mx + dir*14, u.y, 52 + U[u.type].sz*3, 22, 0, 0xffc070, 0.75*a); spark(mx + dir*5, D[2]*USC, u.y, { life: 0.06, s: 4 + U[u.type].sz, c: 0xfff6dc, k: 4*a }); }
     }
     if (u.flash > 0) u.flash -= 0.06;
   }
+  for (const k in units) uglow[k].count = n[k];                              // światła tylko dla żywych
   // poległych zgłasza symulacja; tu zostają jako wrak albo ciało, które po chwili zapada się w ziemię
   if (S.deaths && S.deaths.length){
     for (const d of S.deaths){
@@ -406,32 +437,34 @@ function syncBastion(dt){
   bastion.g.position.set(X, 0, Z);
   bastion.lit.material = b.dead ? matOff : matLit; bastion.glow.visible = !b.dead;
   if (b.dead){ for (const [fx, fh, fz] of md.fires) fireAt(X + fx, fh, Z + fz, 7, dt); return; }
-  for (const [lx, lh, lz, lr, lc, lk] of md.lights) lamp(X + lx, lh, Z + lz, lr, lc, lk*(0.9 + 0.1*Math.sin(time*4 + lx)), 1.5);
+  for (const [lx, lh, lz, lr, lc, lk] of md.lights) lamp(X + lx, lh, Z + lz, lr, lc, lk*(0.9 + 0.1*Math.sin(time*4 + lx))*0.8, 1.0);
   for (const [sx, sh, sz] of md.smoke) if (Math.random() < dt*2.4) puff(X + sx, sh, Z + sz, { s0: 8, s1: 30, life: 3.6, a: 0.45, vy: R(16, 26) });
-  glow(X + 60, Z, 520, 0xb02016, 0.5);                      // czerwona łuna nad ich stroną pola
+  glow(X + 60, Z, 520, 0xb02016, 0.36);                      // czerwona łuna nad ich stroną pola
   if (b.target) for (const [i, dz] of [[0, -(md.half - 10)], [1, 0], [2, md.half - 10]]) searchlight(X + 10, 50, Z + dz, Math.PI + Math.sin(time*0.38 + i*2.1)*0.6, 0.17, 330, 0xff9a80);
   if (b.target){ const hf = Math.max(0, b.hp/b.maxHp), n = md.fires.length;
     for (let i = 0; i < n; i++) if (1 - hf > (i + 0.6)/(n + 0.6)) fireAt(X + md.fires[i][0], md.fires[i][1], Z + md.fires[i][2], 6, dt); }
 }
 function syncField(dt){
-  /* RUDA JAKO PLANTACJA: grządka 4×4. Kryształów stoi tyle, ile żyła ma zasobów,
+  /* RUDA JAKO PLANTACJA: grządka 3×3. Kryształów stoi tyle, ile żyła ma zasobów,
      i wschodzą po kolei (każda kratka w innej kolejności) — wydobycie widać jako
-     przerzedzanie, odrost jako dorastanie. Pełna żyła to gęsty, świecący łan. */
+     przerzedzanie, odrost jako dorastanie. Kryształ jest OŚWIETLANY (księżyc łamie
+     się na ściankach) i żarzy się od środka; każdy ma trochę inny odcień bursztynu. */
   let n = 0, np = 0;
   if (S.grid) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++){
     const cell = S.grid[r] && S.grid[r][c]; if (!cell || !cell.seam || cell.b || np >= 64) continue;
     const f = Math.max(0, Math.min(1, cell.ore/BAL.ORE_MAX)), x = BASE_X + (c + 0.5)*CELL, z = BASE_Y + (r + 0.5)*CELL, seed = c*7 + r*13;
     dummy.position.set(x, 0.3, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     plotMesh.setMatrixAt(np, dummy.matrix); plotGlow.setMatrixAt(np, dummy.matrix); plotGlow.setColorAt(np, col.setScalar(0.35 + 0.65*f)); np++;
-    for (let i = 0; i < 16; i++){
-      const order = (i*7 + seed*5) % 16, g = Math.max(0, Math.min(1, f*16 - order));     // ile ten kryształ już urósł
+    for (let i = 0; i < 9; i++){
+      const order = (i*4 + seed*5) % 9, g = Math.max(0, Math.min(1, f*9 - order));       // ile ten kryształ już urósł
       if (g <= 0.02) continue;
-      const jx = ((i*37 + seed*11) % 10)/10 - 0.5, jz = ((i*53 + seed*17) % 10)/10 - 0.5, sz = 0.85 + ((i*29 + seed*3) % 10)/18;
-      dummy.position.set(x - 16.5 + (i % 4)*11 + jx*3, 1.8, z - 16.4 + (i >> 2)*11 + jz*1.2);
-      dummy.rotation.set(jz*0.34, i*1.7 + seed, jx*0.34); dummy.scale.set(sz*(0.55 + 0.45*g), sz*g*1.2, sz*(0.55 + 0.45*g)); dummy.updateMatrix();
-      oreMesh.setMatrixAt(n, dummy.matrix); oreMesh.setColorAt(n, col.setScalar((0.6 + 0.4*g)*(0.92 + 0.08*Math.sin(time*2.4 + i + seed)))); n++;
+      const jx = ((i*37 + seed*11) % 10)/10 - 0.5, jz = ((i*53 + seed*17) % 10)/10 - 0.5, sz = 1.25 + ((i*29 + seed*3) % 10)/14, hue = ((i*61 + seed*7) % 10)/10;
+      dummy.position.set(x - 14 + (i % 3)*14 + jx*5, 1.8, z - 14 + ((i/3) | 0)*14 + jz*5);
+      dummy.rotation.set(jz*0.5, i*1.7 + seed, jx*0.5); dummy.scale.set(sz*(0.6 + 0.4*g), sz*g*1.15, sz*(0.6 + 0.4*g)); dummy.updateMatrix();
+      const v = (0.62 + 0.38*g)*(0.93 + 0.07*Math.sin(time*2.4 + i + seed));
+      oreMesh.setMatrixAt(n, dummy.matrix); oreMesh.setColorAt(n, col.setRGB(v, v*(0.80 + 0.24*hue), v*(0.55 + 0.75*hue))); n++;
     }
-    lamp(x, 8, z, 66, 0xffb030, (0.25 + 0.75*f)*(0.9 + 0.1*Math.sin(time*2 + c)), 0.6);
+    lamp(x, 8, z, 66, 0xffb030, (0.2 + 0.5*f)*(0.9 + 0.1*Math.sin(time*2 + c)), 0.5);
     if (f > 0.3 && Math.random() < dt*1.2*f) spark(x + R(-16, 16), R(8, 14), z + R(-16, 16), { vy: R(6, 14), life: R(0.8, 1.6), s: 1.8, c: 0xffd070, k: 2.4 });   // iskierki nad dojrzałą uprawą
   }
   oreMesh.count = n; oreMesh.instanceMatrix.needsUpdate = true; if (oreMesh.instanceColor) oreMesh.instanceColor.needsUpdate = true;
@@ -457,14 +490,16 @@ function syncField(dt){
   }
   flags.count = n; flags.instanceMatrix.needsUpdate = true; if (flags.instanceColor) flags.instanceColor.needsUpdate = true;
   // harvestery
-  const hn = [0, 0];
+  const hn = [0, 0]; let hg = 0;
   for (const h of S.harv){
     const k = (h.state === 'toBase' || h.state === 'dumping') ? 1 : 0; if (hn[k] >= 24) continue;
     dummy.position.set(h.x, 0, h.y); dummy.rotation.set(0, -(h.ang || 0), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     harvMesh[k].setMatrixAt(hn[k]++, dummy.matrix);
+    harvG.setMatrixAt(hg, dummy.matrix); harvG.setColorAt(hg, col.setScalar(0.55 + 0.45*Math.sin(time*7 + hg*2.1))); hg++;
     if (h.state === 'mining' && Math.random() < dt*12) spark(h.x + R(-4, 4), 3, h.y + R(-4, 4), { vy: R(10, 30), vx: R(-12, 12), life: 0.3, s: 3, c: 0xffd060, g: 80 });
   }
   for (const k of [0, 1]){ harvMesh[k].count = hn[k]; harvMesh[k].instanceMatrix.needsUpdate = true; }
+  harvG.count = hg; harvG.instanceMatrix.needsUpdate = true; if (harvG.instanceColor) harvG.instanceColor.needsUpdate = true;
   // linia frontu
   frontWall.visible = !S.bastion.dead && S.state !== 'menu';
   if (frontWall.visible){
@@ -474,17 +509,36 @@ function syncField(dt){
   }
 }
 function syncShots(dt){
-  const pos = tracers.geometry.attributes.position.array, cl = tracers.geometry.attributes.color.array;
-  let n = 0;
+  /* SMUGI. Symulacja zgłasza strzał jako odcinek lufa→cel, który żyje ułamek sekundy.
+     Scena robi z niego pocisk: krótka, jasna belka LECI po tym odcinku ze stałą
+     prędkością, a w celu zostawia iskry. Pod spodem zostaje blady ślad całej linii,
+     żeby dało się przeczytać, kto do kogo strzela.                              */
   for (const t of S.tracers){
-    if (n >= MAXT) break;
-    const a = Math.min(1, t.t/0.07)*2.4; col.set(t.c).lerp(new THREE.Color(1, 0.95, 0.8), 0.55);
-    pos.set([t.x1, 8, t.y1, t.x2, 6, t.y2], n*6);
-    cl.set([col.r*a, col.g*a, col.b*a, col.r*a*0.6, col.g*a*0.6, col.b*a*0.6], n*6); n++;
-    if (Math.random() < dt*30) spark(t.x2 + R(-2, 2), R(3, 8), t.y2 + R(-2, 2), { vx: R(-30, 30), vz: R(-20, 20), vy: R(10, 40), life: 0.22, s: 3, c: 0xffe090, g: 120 });
+    if (t._s) continue; t._s = 1;
+    const d = Math.hypot(t.x2 - t.x1, t.y2 - t.y1), w = t.w || 1;
+    if (streaks.length >= MAXT/2) streaks.shift();
+    streaks.push({ x1: t.x1, z1: t.y1, x2: t.x2, z2: t.y2, d, L: Math.min(d, 46 + w*16), w: 1.0 + w*0.55, t: 0, dur: Math.max(0.07, Math.min(0.24, d/1250)), c: t.c, hit: false });
   }
-  tracers.geometry.setDrawRange(0, n*2);
-  tracers.geometry.attributes.position.needsUpdate = tracers.geometry.attributes.color.needsUpdate = true;
+  let n = 0;
+  const seg = (q, a, b, wid, gain) => {
+    if (n >= MAXT || b - a < 0.5) return;
+    const ux = (q.x2 - q.x1)/q.d, uz = (q.z2 - q.z1)/q.d;
+    dummy.position.set(q.x1 + ux*a, 8.5 - 2.5*a/q.d, q.z1 + uz*a); dummy.lookAt(q.x1 + ux*b, 8.5 - 2.5*b/q.d, q.z1 + uz*b);
+    dummy.scale.set(wid, wid, b - a); dummy.updateMatrix(); tracers.setMatrixAt(n, dummy.matrix);
+    col.set(q.c).lerp(_warm, 0.5).multiplyScalar(gain); tracers.setColorAt(n, col); n++;
+  };
+  for (let i = streaks.length - 1; i >= 0; i--){
+    const q = streaks[i]; q.t += dt;
+    if (q.t >= q.dur || q.d < 1){ streaks.splice(i, 1); continue; }
+    const f = q.t/q.dur, raw = f*(q.d + q.L), head = Math.min(q.d, raw), tail = Math.max(0, raw - q.L);
+    seg(q, 0, q.d, q.w*0.45, 0.42*(1 - f));                                   // blady ślad całej linii
+    seg(q, tail, head, q.w, 3.4);                                             // sam pocisk
+    if (!q.hit && raw >= q.d){ q.hit = true;
+      for (let k = 0; k < 3; k++) spark(q.x2 + R(-2, 2), R(3, 8), q.z2 + R(-2, 2), { vx: R(-34, 34), vz: R(-22, 22), vy: R(12, 44), life: R(0.16, 0.3), s: 2.6 + q.w, c: 0xffe090, g: 130 });
+      if (npool < MAXPOOL - 60) glow(q.x2, q.z2, 14 + q.w*5, 0xffc880, 0.5);
+    }
+  }
+  tracers.count = n; tracers.instanceMatrix.needsUpdate = true; if (tracers.instanceColor) tracers.instanceColor.needsUpdate = true;
   for (const p of S.projs){
     const shell = !!U[p.src].spl, h = shell ? 26 : 10;
     spark(p.x, h, p.y, { life: 0.09, s: shell ? 9 : 6, c: shell ? 0xfff0b0 : 0xffb060, k: 3.2 });
@@ -513,6 +567,7 @@ export function frame3d(v, dt){
   if (w !== iw || h !== ih){
     iw = w; ih = h; renderer.setSize(w, h, false);
     rtScene.setSize(w, h); rtA.setSize(Math.ceil(w/2), Math.ceil(h/2)); rtB.setSize(Math.ceil(w/2), Math.ceil(h/2));
+    rtC.setSize(Math.ceil(w/4), Math.ceil(h/4)); rtD.setSize(Math.ceil(w/4), Math.ceil(h/4));
   }
   // kamera: rzut równoległy pod kątem; środek ekranu patrzy na (gx, gy)
   const cp = Math.cos(v.pitch), sp = Math.sin(v.pitch), cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
@@ -526,12 +581,22 @@ export function frame3d(v, dt){
 
   syncBuildings(dt); syncUnits(dt); syncBastion(dt); syncField(dt); syncShots(dt);
   // poświata nad bazą i flary nad frontem — żeby dało się budować i patrzeć na walkę
-  glow(BASE_X + COLS*CELL/2, BASE_Y + ROWS*CELL/2, 420, 0x5a74b0, 0.45);
+  glow(BASE_X + COLS*CELL/2, BASE_Y + ROWS*CELL/2, 420, 0x5a74b0, 0.34);
   if (S.wave > 0 && !S.bastion.dead) glow(S.frontX, LANE_Y, 380, 0x8c7c68, 0.28);
 
   // żar unoszący się nad linią styku
   if (S.wave > 0 && !S.bastion.dead && Math.random() < dt*9){ const ch = corridorHalf(S.frontX);
     spark(S.frontX + R(-260, 260), R(4, 30), LANE_Y + R(-ch, ch), { vy: R(5, 14), vx: R(-10, -3), life: R(2, 4.5), s: 1.7, c: 0xffa050, k: 1.8 }); }
+  // mgła i cienie chmur: suną z wiatrem, a po zejściu z pola wracają z drugiej strony
+  if (genv){ let nm = 0, nc = 0;
+    for (const q of drift){
+      q.x += q.v*dt; if (q.x > genv.x + genv.w + 500) q.x = q.k === 0 && q.a < 1 ? genv.x + genv.w*0.28 : genv.x - 500;
+      const br = 1 + 0.12*Math.sin(time*0.11 + q.ph);
+      dummy.rotation.set(0, q.ph, 0); dummy.scale.set(q.r*2.4*br, 1, q.r*1.5*br);
+      if (q.k === 0){ dummy.position.set(q.x, 7 + (nm % 5)*1.3, q.z + Math.sin(time*0.05 + q.ph)*30); dummy.updateMatrix(); mist.setMatrixAt(nm, dummy.matrix); mist.setColorAt(nm, col.setScalar(q.a)); nm++; }
+      else { dummy.position.set(q.x, 1, q.z); dummy.updateMatrix(); clouds.setMatrixAt(nc++, dummy.matrix); }
+    }
+    mist.count = quality >= 1 ? nm : 0; clouds.count = quality >= 1 ? nc : 0; mist.instanceMatrix.needsUpdate = clouds.instanceMatrix.needsUpdate = true; if (mist.instanceColor) mist.instanceColor.needsUpdate = true; }
   // osmalenia i fale uderzeniowe
   let nd = 0;
   for (let i = decals.length - 1; i >= 0; i--){ const d = decals[i]; d.t += dt; if (d.t > 80) decals.splice(i, 1); }
@@ -563,12 +628,17 @@ export function frame3d(v, dt){
   }
   renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
   quad.material = matBlur;
-  matBlur.uniforms.tSrc.value = rtScene.texture; matBlur.uniforms.uThresh.value = 0.82; matBlur.uniforms.uDir.value.set(1/rtA.width, 0);
+  matBlur.uniforms.tSrc.value = rtScene.texture; matBlur.uniforms.uThresh.value = 0.78; matBlur.uniforms.uDir.value.set(1/rtA.width, 0);
   renderer.setRenderTarget(rtA); renderer.render(postScene, postCam);
   matBlur.uniforms.tSrc.value = rtA.texture; matBlur.uniforms.uThresh.value = 0; matBlur.uniforms.uDir.value.set(0, 1/rtA.height);
   renderer.setRenderTarget(rtB); renderer.render(postScene, postCam);
+  // szeroka łuna: ta sama poświata rozmyta jeszcze raz w ćwiartce rozdzielczości
+  matBlur.uniforms.tSrc.value = rtB.texture; matBlur.uniforms.uDir.value.set(1/rtC.width, 0);
+  renderer.setRenderTarget(rtC); renderer.render(postScene, postCam);
+  matBlur.uniforms.tSrc.value = rtC.texture; matBlur.uniforms.uDir.value.set(0, 1/rtC.height);
+  renderer.setRenderTarget(rtD); renderer.render(postScene, postCam);
   quad.material = matFinal;
-  matFinal.uniforms.tScene.value = rtScene.texture; matFinal.uniforms.tBloom.value = rtB.texture;
+  matFinal.uniforms.tScene.value = rtScene.texture; matFinal.uniforms.tBloom.value = rtB.texture; matFinal.uniforms.tWide.value = rtD.texture;
   matFinal.uniforms.uPx.value.set(1/w, 1/h); matFinal.uniforms.uFocus.value.set(1 - v.focusY, v.focusH); matFinal.uniforms.uTime.value = time;
   renderer.setRenderTarget(null); renderer.render(postScene, postCam);
 }
@@ -599,4 +669,4 @@ export function thumb3d(type, size = 144){
   ctx.putImageData(id, 0, 0);
   return cv;
 }
-export function clear3d(){ wrecks.length = 0; flashes.length = 0; burns.length = 0; decals.length = 0; shocks.length = 0; P.d.length = 0; SM.d.length = 0; }
+export function clear3d(){ streaks.length = 0; wrecks.length = 0; flashes.length = 0; burns.length = 0; decals.length = 0; shocks.length = 0; P.d.length = 0; SM.d.length = 0; }
