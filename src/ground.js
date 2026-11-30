@@ -105,41 +105,80 @@ function wreck(c, x, y, h){
   c.restore();
 }
 
-function stamps(c, env, ox, oy, w, h){
-  const T = 26, PAD = 44;
-  const gx0 = Math.floor((ox - PAD)/T), gx1 = Math.ceil((ox + w + PAD)/T);
-  const gy0 = Math.floor((oy - PAD)/T), gy1 = Math.ceil((oy + h + PAD)/T);
+/* Rozstawienie obiektów — JEDNA reguła dla malowanych znaczków i dla brył 3D.
+   Zwraca, co stoi w danym prostokącie świata: rodzaj, pozycję, rozmiar i ziarno. */
+function* placements(env, x0, y0, x1, y1, PAD = 44){
+  const T = 26;
+  const gx0 = Math.floor((x0 - PAD)/T), gx1 = Math.ceil((x1 + PAD)/T);
+  const gy0 = Math.floor((y0 - PAD)/T), gy1 = Math.ceil((y1 + PAD)/T);
   const span = Math.max(1, env.endX - env.startX);
-  c.save(); c.translate(-ox, -oy);
   for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++){
     const hh = hash2(gx*3 + 11, gy*5 + 29), roll = hh % 100;
     const x = gx*T + T/2 + (((hh >>> 17) % 100)/100 - 0.5)*T*0.8, y = gy*T + T/2 + (((hh >>> 23) % 100)/100 - 0.5)*T*0.8;
     const sz = ((hh >>> 11) % 100)/100;
     switch (matAt(env, x, y)){
-      case 'las':    if (roll < 66) tree(c, x, y, 9 + sz*8, hh); else if (roll < 78) bush(c, x, y, 4 + sz*3, hh); break;
-      case 'kamien': if (roll < 36) rock(c, x, y, 5 + sz*8, hh); else if (roll < 48) tree(c, x, y, 8 + sz*5, hh & ~1); break;
-      case 'krzaki': if (roll < 30) bush(c, x, y, 4 + sz*4, hh); else if (roll < 40) tree(c, x, y, 8 + sz*6, hh); else if (roll < 46) rock(c, x, y, 3 + sz*4, hh); break;
-      case 'trawa':  if (roll < 7) bush(c, x, y, 3 + sz*3, hh); else if (roll < 10) rock(c, x, y, 2.5 + sz*3, hh);
-                     else if (roll < 12 && env.outerT(y) > 0.55) tree(c, x, y, 8 + sz*5, hh); break;
+      case 'las':    if (roll < 66) yield { k: 'tree', x, y, r: 9 + sz*8, h: hh }; else if (roll < 78) yield { k: 'bush', x, y, r: 4 + sz*3, h: hh }; break;
+      case 'kamien': if (roll < 36) yield { k: 'rock', x, y, r: 5 + sz*8, h: hh }; else if (roll < 48) yield { k: 'tree', x, y, r: 8 + sz*5, h: hh & ~1 }; break;
+      case 'krzaki': if (roll < 30) yield { k: 'bush', x, y, r: 4 + sz*4, h: hh }; else if (roll < 40) yield { k: 'tree', x, y, r: 8 + sz*6, h: hh }; else if (roll < 46) yield { k: 'rock', x, y, r: 3 + sz*4, h: hh }; break;
+      case 'trawa': {
+        // ZAGAJNIKI między drogami: drzewa stoją kępami (szum), nie rozsypane równo,
+        // i trzymają się z dala od traktu — tam ma być widać walkę.
+        const grove = env.trackT(x, y) > 1.45 && vnoise(x/120 + 40, y/120 + 9) > 0.56;
+        if (grove && roll < 46) yield { k: 'tree', x, y, r: 8 + sz*7, h: hh };
+        else if (roll < (grove ? 60 : 7)) yield { k: 'bush', x, y, r: 3 + sz*3, h: hh };
+        else if (roll > 96) yield { k: 'rock', x, y, r: 2.5 + sz*3, h: hh };
+        break;
+      }
       case 'ziemia': {
         if (x < env.startX + 2*CELL || x > env.endX - 30) break;
         const far = Math.min(1, (x - env.startX)/span), ch = 3 + 11*far;      // im bliżej bastionu, tym gęściej
-        if (roll < ch) crater(c, x, y, 6 + sz*9);
-        else if (roll < ch*1.5) hedgehog(c, x, y, 4.5 + sz*2);
-        else if (roll < ch*1.8) sandbags(c, x, y, hh);
-        else if (roll < ch*1.95 && far > 0.25) wreck(c, x, y, hh);
+        if (roll < ch) yield { k: 'crater', x, y, r: 6 + sz*9, h: hh };
+        else if (roll < ch*1.5) yield { k: 'hedge', x, y, r: 4.5 + sz*2, h: hh };
+        else if (roll < ch*1.8) yield { k: 'bags', x, y, r: 1, h: hh };
+        else if (roll < ch*1.95 && far > 0.25) yield { k: 'wreck', x, y, r: 1, h: hh };
         break;
       }
     }
   }
+}
+// `only` — lista rodzajów do namalowania (scena 3D maluje same leje; reszta stoi jako bryły)
+function stamps(c, env, ox, oy, w, h){
+  c.save(); c.translate(-ox, -oy);
+  for (const p of placements(env, ox, oy, ox + w, oy + h)){
+    if (env.only && !env.only.includes(p.k)) continue;
+    switch (p.k){
+      case 'tree': tree(c, p.x, p.y, p.r, p.h); break;
+      case 'bush': bush(c, p.x, p.y, p.r, p.h); break;
+      case 'rock': rock(c, p.x, p.y, p.r, p.h); break;
+      case 'crater': crater(c, p.x, p.y, p.r); break;
+      case 'hedge': hedgehog(c, p.x, p.y, p.r); break;
+      case 'bags': sandbags(c, p.x, p.y, p.h); break;
+      case 'wreck': wreck(c, p.x, p.y, p.h); break;
+    }
+  }
   c.restore();
+}
+/* To samo rozstawienie jako lista brył dla sceny 3D: rodzaj modelu, pozycja,
+   skala (z promienia znaczka) i obrót. Leje zostają namalowane na gruncie.    */
+export function groundProps(env){
+  const M = env.margin, out = [];
+  for (const p of placements(env, env.x - M, env.y - M, env.x + env.w + M, env.y + env.h + M, 0)){
+    if (p.k === 'crater') continue;
+    const rot = (p.h % 628)/100;
+    if (p.k === 'tree') out.push({ k: (p.h & 1) ? 'tree' : 'pine', x: p.x, y: p.y, s: p.r/10.5, r: rot });
+    else if (p.k === 'bush') out.push({ k: 'bush', x: p.x, y: p.y, s: p.r/5, r: rot });
+    else if (p.k === 'rock') out.push({ k: 'rock', x: p.x, y: p.y, s: p.r/6, r: rot });
+    else if (p.k === 'hedge') out.push({ k: 'hedge', x: p.x, y: p.y, s: p.r/5, r: rot });
+    else out.push({ k: p.k, x: p.x, y: p.y, s: 1, r: p.k === 'bags' ? ((p.h & 8) ? 0 : Math.PI) + (rot % 1 - 0.5)*0.8 : rot });
+  }
+  return out;
 }
 
 /* env: { x, y, w, h — prostokąt świata · margin — zapas dookoła ·
           trackT(x,y), outerT(y) — miary z renderu · startX, endX — początek
           i koniec traktu · yard — prostokąt placu bazy (bez obiektów) }      */
 export function paintGround(env){
-  const M = env.margin, X0 = Math.floor(env.x - M), Y0 = Math.floor(env.y - M);
+  const M = env.margin, F = env.fade || M, X0 = Math.floor(env.x - M), Y0 = Math.floor(env.y - M);
   const W = Math.ceil(env.w + 2*M), H = Math.ceil(env.h + 2*M);
   const cw = Math.ceil(W/G) + 2, chh = Math.ceil(H/G) + 2;
   const TT = new Float32Array(cw*chh), TR = new Float32Array(cw*chh), OV = new Float32Array(cw*chh),
@@ -170,6 +209,9 @@ export function paintGround(env){
         hsh = Math.imul(hsh ^ (hsh >>> 13), 1274126177); const g = ((hsh ^ (hsh >>> 16)) & 1023)/1023;   // ziarno piksela
         const tt = TT[k]*a + TT[k+1]*b + TT[k+cw]*e + TT[k+cw+1]*f + (g - 0.5)*0.07;
         const mm = MM[k]*a + MM[k+1]*b + MM[k+cw]*e + MM[k+cw+1]*f;
+        // rzeźba: drobny szum potraktowany jak wysokość, cieniowany od zachodu —
+        // płaski grunt dostaje fałdy, które czyta się jak teren, nie jak tapetę
+        const relief = ((MM[k] - MM[k+1]) + (MM[k+cw] - MM[k]))*9;
         let P, s;
         if (tt < 0.95){
           P = DIRT; s = 2.3 + (mm - 0.5)*4.4 + (g - 0.5)*1.7;
@@ -186,11 +228,12 @@ export function paintGround(env){
           else if ((RK[k]*a + RK[k+1]*b + RK[k+cw]*e + RK[k+cw+1]*f) > 0.58){ P = ROCK; s = 2.2 + (mm - 0.5)*5 + (g - 0.5)*2.2; }
           else { P = WOOD; s = 2.4 + (mm - 0.5)*4.4 + (g - 0.5)*1.8; }
         }
+        s += relief;
         let col = P[s < 0 ? 0 : s > 5 ? 5 : s | 0];
         // zapas dookoła świata gaśnie w czerń — mapa nie urywa się nożem
         const edge = Math.min(edgeY, wx, W - 1 - wx);
-        if (edge < M){
-          const q = 0.12 + 0.88*(edge/M)*(edge/M);
+        if (edge < F){
+          const q = 0.12 + 0.88*(edge/F)*(edge/F);
           col = u32((col & 255)*q | 0, (col >> 8 & 255)*q | 0, (col >> 16 & 255)*q | 0);
         }
         d[py*w + px] = col;
@@ -201,7 +244,7 @@ export function paintGround(env){
     // obiekty w zapasie też gasną
     if (ox === 0 || oy === 0 || ox + w >= W || oy + h >= H){
       c.save(); c.translate(-ox, -oy);
-      for (const [x, y, ww, hh2, x1, y1, x2, y2] of [[0, 0, W, M, 0, 0, 0, M], [0, H - M, W, M, 0, H, 0, H - M], [0, 0, M, H, 0, 0, M, 0], [W - M, 0, M, H, W, 0, W - M, 0]]){
+      for (const [x, y, ww, hh2, x1, y1, x2, y2] of [[0, 0, W, F, 0, 0, 0, F], [0, H - F, W, F, 0, H, 0, H - F], [0, 0, F, H, 0, 0, F, 0], [W - F, 0, F, H, W, 0, W - F, 0]]){
         const gr = c.createLinearGradient(x1, y1, x2, y2); gr.addColorStop(0, 'rgba(6,8,10,.9)'); gr.addColorStop(1, 'rgba(6,8,10,0)');
         c.fillStyle = gr; c.fillRect(x, y, ww, hh2);
       }

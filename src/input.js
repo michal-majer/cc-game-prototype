@@ -7,7 +7,7 @@ import { B, CELL, BASE_X, BASE_Y, ROWS, COLS, CO, SELL_BACK, REPAIR_FRAC, SALV_C
 import { S, say } from './state.js';
 import { boom, resumeAudio, setMuted, isMuted } from './audio.js';
 import { explode } from './effects.js';
-import { app, cam, clampCam, screenToWorld, freeCam, setFollow } from './render.js';
+import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt } from './render.js';
 import { fits, unlocked, canUp, upCost, mkBuilding, recalcPower, clearCells,
          canMove, moveCost, moveBuilding, investedIn, fitsMoved } from './buildings.js';
 import { setStance, toggleStance, setArmyLane } from './sim.js';
@@ -136,11 +136,7 @@ function initPointer(){
       freeCam();                       // gracz chwycił pole — kamera przestaje prowadzić
       const [a,b]=[...pts.values()]; const nd=dist(a,b);
       const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-      const wBefore=screenToWorld(mid.x,mid.y);
-      cam.zoom=clamp(pinchZoom*(nd/(pinchD||1)), cam.min, cam.max);
-      cam.panX = mid.x - wBefore.x*cam.zoom;
-      cam.panY = mid.y - wBefore.y*cam.zoom;
-      clampCam();
+      zoomAt(mid.x, mid.y, pinchZoom*(nd/(pinchD||1)));
       return;
     }
     if (mode==='maybe' || mode==='pan'){
@@ -161,9 +157,7 @@ function initPointer(){
   el.addEventListener('wheel', e=>{
     e.preventDefault();
     freeCam();
-    const wBefore=screenToWorld(e.offsetX,e.offsetY);
-    cam.zoom=clamp(cam.zoom*(e.deltaY<0?1.12:0.89), cam.min, cam.max);
-    cam.panX=e.offsetX-wBefore.x*cam.zoom; cam.panY=e.offsetY-wBefore.y*cam.zoom; clampCam();
+    zoomAt(e.offsetX, e.offsetY, cam.zoom*(e.deltaY<0?1.12:0.89));
   }, {passive:false});
 }
 
