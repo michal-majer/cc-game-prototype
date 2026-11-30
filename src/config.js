@@ -560,7 +560,7 @@ export const U = {
   // zasięgu farmił stojących. Skala ×1.5 zachowuje WSZYSTKIE luki (a więc kontry),
   // a walka czyta się jak strzelanina. Artyleria (175) BEZ zmian — osobna liga,
   // zależą od niej stanice (NACISK: „arty dosięga bastionu”).
-  inf:  {name:'Piechota',    hp:60,  dmg:9,  range:39,  spd:26, rate:0.75, sz:4,  strong:['rkt']},
+  inf:  {name:'Piechota',    hp:60,  dmg:9,  range:39,  spd:26, rate:0.75, sz:4,  strong:['rkt'], ab:{id:'granat', name:'GRANAT', cd:11, tell:0.5, desc:'co 11 s rzuca granat — odłamki ranią do trzech celów'}},
   // dmg 15→12: DPS był za wysoki. Rakietowiec i tak przebija pancerz (ap) oraz
   // dostaje ×2 do pancernych (strong+COUNTER), więc bazowe 15 czyniło go zbyt
   // uniwersalnym młotem. 12 = ~10 DPS bazowo, ~21 vs pancerni — dalej specjalista.
@@ -579,8 +579,8 @@ export const U = {
   //   oddać cios. 84 (baza 56 × 1.5, w konwencji zasięgów) wciąż PRZEBIJA pancerny
   //   zasięg — rola kontry nietknięta — ale ścina okno podejścia do ~0,7 strzału:
   //   pancerni realnie wymieniają ciosy, a blob rakiet płaci stratami za rozjazd.
-  rkt:  {name:'Rakietowiec', hp:50,  dmg:12, range:84,  spd:22, rate:1.2,  sz:4,  strong:['tank','kolos','lazik'], ap:true, proj:200},
-  tank: {name:'Czołg',       hp:190, dmg:19, range:54,  spd:34, rate:0.95, sz:8,  strong:['inf'], arm:5},
+  rkt:  {name:'Rakietowiec', hp:50,  dmg:12, range:84,  spd:22, rate:1.2,  sz:4,  strong:['tank','kolos','lazik'], ap:true, proj:200, ab:{id:'salwa', name:'SALWA', cd:13, tell:0.6, desc:'co 13 s odpala trzy rakiety naraz'}},
+  tank: {name:'Czołg',       hp:190, dmg:19, range:54,  spd:34, rate:0.95, sz:8,  strong:['inf'], arm:5, ab:{id:'burzacy', name:'POCISK BURZĄCY', cd:12, tell:0.6, desc:'co 12 s strzał z rozpryskiem na sąsiadów celu'}},
   // hp 90→110→125, +arm 3: łazik MA tępić piechotę (strong+COUNTER ×2), ale ginął
   // w zwarciu z gromadą, zanim ją przetrzebił. 1v1/2v1/3v1 miażdżył — problemem był
   // OSTRY KLIF: 3 żołnierzy sprzątał, przy 4 padał bez szans (pomiar: 100% → 0%).
@@ -590,11 +590,24 @@ export const U = {
   // ignoruje pancerz. +15 HP odbudowuje margines, by „4" było pewne, a „5" wciąż ponad
   // siły (pomiar po zmianie: 3/4 = 100%, 5 = 0%). `light`: mimo pancerza łazik NIE jest
   // „ciężki" — zachowuje pełną prędkość odwrotu (kit łowcy), patrz isHeavy.
-  lazik:{name:'Łazik',       hp:125, dmg:11, range:45,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true},
-  arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150},
-  kolos:{name:'Kolos',       hp:430, dmg:32, range:66,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6},
+  lazik:{name:'Łazik',       hp:125, dmg:11, range:45,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true, ab:{id:'seria', name:'SERIA', cd:10, tell:0.35, desc:'co 10 s przez dwie sekundy strzela trzy razy szybciej'}},
+  arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150, ab:{id:'zapora', name:'ZAPORA OGNIOWA', cd:18, tell:0.8, desc:'co 18 s kładzie trzy pociski wokół celu'}},
+  kolos:{name:'Kolos',       hp:430, dmg:32, range:66,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6, ab:{id:'wstrzas', name:'WSTRZĄS', cd:15, tell:0.8, desc:'co 15 s podwójna salwa ogłusza wszystko wokół celu'}},
 };
 export const COUNTER   = 2.0;
+/* UMIEJĘTNOŚCI (pole `ab` w tabeli U). Każdy typ ma JEDNĄ, odpalaną samoczynnie,
+   gdy minie odnowienie i cel jest w zasięgu. Przed odpaleniem jednostka przez
+   `tell` sekund ŁADUJE — to widać na polu (rosnąca poświata, pierścień), więc
+   gracz wie, co zaraz się stanie i komu. Obie strony mają te same umiejętności:
+   to warstwa widowiska i czytelności, nie przewaga jednej z armii.            */
+export const AB = {
+  granat:  { mul:1.6, spl:3, splR:24, spd:125 },       // piechur: rzut lobem, odłamki
+  salwa:   { mul:0.85, n:3 },                          // rakietowiec: trzy rakiety
+  burzacy: { mul:1.5, side:0.75, r:28, max:3 },         // czołg: trafienie + rozprysk
+  seria:   { dur:2.2, rate:0.34 },                     // łazik: chwilowo szybszy ogień
+  zapora:  { mul:0.8, n:3, spread:34 },                // artyleria: trzy pociski wokół celu
+  wstrzas: { mul:1.6, r:36, stun:1.3 },                // kolos: salwa + ogłuszenie
+};
 /* ŚLAD BRYŁY [pół długości, pół szerokości] — po nim jednostki się rozpychają.
    `sz` (promień z walki) jest dużo mniejszy od modelu: dwa kolosy stały 22 px od
    siebie, a każdy ma 52 px długości, więc armia zlewała się w jedną bryłę i nie

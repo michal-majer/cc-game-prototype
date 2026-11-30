@@ -305,6 +305,12 @@ const UNIT3 = {
     m.beam([-14, 1, -3], [-2, 4, -1.4], 1.6, 0x20262d); m.beam([-14, 1, 3], [-2, 4, 1.4], 1.6, 0x20262d);
     m.box(-4, 3.4, -4, 7, 4, 8, T.dark); m.box(0, 3, -5.4, 1.4, 9, 10.8, T.main, T.lite); m.box(1.4, 6, -5.4, 0.5, 2, 10.8, T.mark);
     m.beam([-2, 7, 0], [18, 18, 0], 2.6, 0x3c4651); m.beam([16.6, 17.2, 0], [20, 19.2, 0], 3.6, GUN); },
+  // ciężarówka konwoju: bez broni, z plandeką — cel do przechwycenia, nie przeciwnik
+  ciez(m, T, e){ for (const x of [-9, -3.5, 6]) for (const z of [-6, 3.8]) m.box(x, 0, z, 4, 4, 2.2, TRK);
+    m.box(-11, 2.4, -4.6, 22, 2, 9.2, 0x2a3138); m.box(-11, 4.4, -4.8, 14, 7.6, 9.6, 0x6e6a4e, 0x8a8562); m.box(-11, 12, -3.4, 14, 1.2, 6.8, 0x7c7858);
+    m.box(4, 4.4, -4.4, 6.5, 6, 8.8, T.main, T.lite); m.box(9.4, 6.6, -3.8, 0.7, 2.8, 7.6, 0x9fd0ee); m.box(4.4, 10.4, -4.4, 5.6, 0.8, 8.8, T.mark);
+    for (const z of [-4.2, 2.8]) e.box(10.6, 4.6, z, 0.5, 1.3, 1.4, LAMP);
+    e.box(-11.3, 4.4, -4, 0.3, 1.1, 1.4, 0xff4030); e.box(-11.3, 4.4, 2.6, 0.3, 1.1, 1.4, 0xff4030); e.box(-4.6, 13.2, -0.6, 1.2, 0.5, 1.2, 0xffb030); },
   kolos(m, T, e){ for (const z of [-7.0, 4.4]) e.box(17.6, 5.2, z, 0.9, 1.9, 2.6, LAMP);
     e.box(-16.6, 11.55, -7.6, 1.5, 0.3, 15.2, T.mark); e.box(-9.4, 11.55, -7.6, 1.2, 0.3, 15.2, T.mark); e.box(-9.6, 27.1, 3.8, 1.2, 1.2, 1.2, T.mark);
     e.box(-20.3, 5.4, -6.6, 0.3, 1.4, 2.2, 0xff4030); e.box(-20.3, 5.4, 4.4, 0.3, 1.4, 2.2, 0xff4030); e.box(9.5, 13.4, -5.6, 0.3, 1.2, 11.2, T.mark); m.box(-20, 0, -11, 40, 7, 6, TRK); m.box(-20, 0, 5, 40, 7, 6, TRK);
@@ -317,7 +323,7 @@ const UNIT3 = {
     m.beam([-6, 18.6, 4.4], [-9, 27, 4.4], 0.7, 0xaab6c2); },
 };
 // wysokość (pod pasek zdrowia) i wylot lufy [w przód, w górę] każdego typu
-export const UNIT_DIM = { inf: [13.5, 8.6, 7.2], rkt: [13.5, 7.2, 11.4], tank: [20, 19.5, 10], lazik: [14, 9.6, 11.6], arty: [20, 20, 19.2], kolos: [28, 27, 15.6] };
+export const UNIT_DIM = { inf: [13.5, 8.6, 7.2], rkt: [13.5, 7.2, 11.4], tank: [20, 19.5, 10], lazik: [14, 9.6, 11.6], arty: [20, 20, 19.2], kolos: [28, 27, 15.6], ciez: [15, 11, 8] };
 const ucache = {};
 export function unitModel(type, side){
   const k = type + side; if (ucache[k]) return ucache[k];
@@ -333,6 +339,31 @@ export function harvModel(loaded){
   m.box(-8, 2, -4.2, 16, 2, 8.4, 0x3a4450); m.box(-8, 4, -4.2, 10.4, 4.6, 8.4, 0x55616e, loaded ? 0xe0aa2c : 0x20262d);
   m.box(3, 4, -3.6, 5, 5, 7.2, 0x5a7fa6, 0x8fb6dc); m.box(7.6, 5.6, -3, 0.6, 2.6, 6, 0x9fd0ee);
   return hcache[k] = m.geometry();
+}
+/* ZRZUT: skrzynia z zaopatrzeniem na spadochronie. Trzy siatki — skrzynia,
+   zielona lampa-latarnia (żeby dało się ją znaleźć w nocy) i czasza z linkami,
+   którą scena chowa po wylądowaniu.                                          */
+let _crate;
+export function crateModel(){
+  if (_crate) return _crate;
+  const m = new MB(), e = new MB(2.8), c = new MB();
+  m.box(-7, 0, -7, 14, 10, 14, 0x566644, 0x70825a); m.box(-7.4, 0, -1.3, 14.8, 10.4, 2.6, 0x2a3238); m.box(-1.3, 0, -7.4, 2.6, 10.4, 14.8, 0x2a3238);
+  m.box(-7.6, 0, -7.6, 15.2, 1.2, 15.2, 0x3a4248);
+  e.box(-1.5, 10.4, -1.5, 3, 2.4, 3, 0x58ff96); for (const [x, z] of [[-7.5, -7.5], [6, -7.5], [-7.5, 6], [6, 6]]) e.box(x, 4, z, 1.5, 1.2, 1.5, 0x58ff96);
+  c.cyl(0, 30, 0, 17, 8, 0xd9d3bf, 8, 5, 0xf0ead6); c.cyl(0, 28.6, 0, 17.6, 1.6, 0xb8452e, 8, 17.2);
+  for (const [x, z] of [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]]) c.beam([x, 10, z], [x*2.3, 29, z*2.3], 0.5, 0xcfc8b4);
+  return _crate = { lit: m.geometry(), glow: e.geometry(), chute: c.geometry() };
+}
+// zawał na drodze: głazy, belki i dwie czerwone lampy; scena rozciąga go na szerokość traktu
+let _barr;
+export function barricadeModel(){
+  if (_barr) return _barr;
+  const m = new MB(), e = new MB(2.4);
+  for (const [x, z, r] of [[-4, -30, 9], [3, -14, 11], [-2, 2, 10], [4, 18, 11], [-3, 32, 9], [9, -22, 7], [10, 8, 7], [-10, -8, 7], [-9, 24, 7], [0, -40, 6], [1, 41, 6]])
+    m.ball(x, r*0.45, z, r, (x + z) % 2 ? 0x6a7178 : 0x5a6168, 5, 3, 0.7);
+  m.beam([-8, 2, -36], [10, 10, -20], 2.6, 0x5c4638); m.beam([8, 2, 36], [-10, 11, 16], 2.6, 0x5c4638); m.beam([-11, 3, -6], [11, 9, 8], 2.6, 0x6b5444);
+  for (const z of [-38, 38]){ m.box(-1, 0, z - 1, 2, 15, 2, 0x3a4048); e.box(-1.6, 15, z - 1.6, 3.2, 2.6, 3.2, 0xff4030); }
+  return _barr = { lit: m.geometry(), glow: e.geometry() };
 }
 // światła harvestera: reflektory i bursztynowy kogut na kabinie
 let _hglow;

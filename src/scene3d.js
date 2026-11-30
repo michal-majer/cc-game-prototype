@@ -34,7 +34,7 @@ const Q = new URLSearchParams(location.search);
 const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2';      // fx=2: pełna jakość bez automatycznego obniżania
 const USC = 1.3;        // jednostki rysowane o 30% większe niż ich ślad w symulacji — inaczej giną w terenie
 const VS = t => (t === 'inf' || t === 'rkt') ? 1.62 : USC;   // piechur jeszcze większy: ma być widać postać, nie kropkę
-const NL = 10, MAXU = 320, MAXPOOL = 460, MAXP = 800, MAXS = 420, MAXT = 400, MAXD = 110, MAXR = 14, STEP = 16;
+const NL = 10, MAXU = 320, MAXPOOL = 460, MAXP = 800, MAXS = 420, MAXT = 400, MAXD = 110, MAXR = 48, STEP = 16;
 const R = (a, b) => a + Math.random()*(b - a);
 
 let renderer, scene, camera, hemi, moon, rtScene, rtA, rtB, postScene, postCam, quad, matBlur, matFinal;
@@ -46,7 +46,7 @@ const uglow = {}, streaks = [], drift = [];
 const beams = [], decals = [], shocks = [], objs = [];
 const plights = [], lreq = [], units = {}, bviews = new Map(), wrecks = [], flashes = [], burns = [];
 const dummy = new THREE.Object3D(), col = new THREE.Color(), _warm = new THREE.Color(1, 0.94, 0.78);
-let iw = 0, ih = 0, npool = 0, time = 0, view = null;
+let iw = 0, ih = 0, npool = 0, nring = 0, time = 0, view = null;
 const P = { n: 0, d: [] }, SM = { n: 0, d: [] };            // cząsteczki: świecące i dym
 
 const FS_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -266,6 +266,12 @@ function oval(x, z, len, wid, ang, color, a){
   dummy.position.set(x, 0.6 + npool*0.002, z); dummy.rotation.set(0, ang, 0); dummy.scale.set(len, 1, wid); dummy.updateMatrix();
   pools.setMatrixAt(npool, dummy.matrix); pools.setColorAt(npool, col.set(color).multiplyScalar(a)); npool++;
 }
+// pierścień na ziemi w tej klatce: zapowiedź umiejętności, znacznik upadku pocisku
+function ring(x, z, r, cr, cg, cb){
+  if (nring >= MAXR) return;
+  dummy.position.set(x, 0.9, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(r*2, 1, r*2); dummy.updateMatrix();
+  rings.setMatrixAt(nring, dummy.matrix); rings.setColorAt(nring, col.setRGB(cr, cg, cb)); nring++;
+}
 function spark(x, y, z, o = {}){
   if (P.d.length >= MAXP) P.d.shift();
   P.d.push({ x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, t: 0, life: o.life || 0.4, s: o.s || 6, c: o.c || 0xffb050, k: o.k || 2.2, g: o.g || 0 });
@@ -281,6 +287,12 @@ function fireAt(x, y, z, size, dt){
 }
 function burst(x, z, n, c, kind){
   const s = Math.max(5, Math.min(90, n));
+  if (kind === 'shock'){                                   // WSTRZĄS: zimna fala po ziemi i garść iskier, bez ognia
+    shocks.push({ x, z, r: s*1.5, t: 0, dur: 0.5, c: [0.9, 1.5, 2.2] }); shocks.push({ x, z, r: s*0.9, t: 0, dur: 0.32, c: [1.6, 1.9, 2.2] });
+    flashes.push({ x, h: 10, z, range: s*5, color: 0x9fd4ff, k: 2.0, t: 0, dur: 0.22 });
+    for (let i = 0; i < 12; i++){ const a = i*0.52, sp = R(40, 80); spark(x, 3, z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(4, 18), life: R(0.25, 0.45), s: 3, c: 0xbfe4ff, k: 3, g: 40 }); }
+    return;
+  }
   if (kind === 'puff'){                                    // potwierdzenie akcji gracza: kurz, nie ogień
     for (let i = 0; i < 5; i++) puff(x + R(-12, 12), 3, z + R(-8, 8), { s0: 6, s1: 18, life: R(0.6, 1.1), a: 0.35, tone: 0.45, vx: R(-14, 14), vy: R(6, 16) });
     flashes.push({ x, h: 14, z, range: 70 + s, color: typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16), k: 0.8, t: 0, dur: 0.25 });
@@ -297,7 +309,7 @@ function burst(x, z, n, c, kind){
     spark(x, R(2, 8), z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(10, 50 + s*0.6), life: R(0.25, 0.7), s: rad*R(0.5, 1.3), c: i % 3 ? 0xffa030 : 0xfff0b0, k: 3, g: 60 }); }
   for (let i = 0, k = 2 + (s/8 | 0); i < k; i++) puff(x + R(-rad, rad)*0.5, R(4, 10), z + R(-rad, rad)*0.4, { s0: rad*0.9, s1: rad*R(2.6, 4), life: R(1.4, 2.8), a: 0.55 });
   if (s >= 12){ if (decals.length >= MAXD) decals.shift(); decals.push({ x, z, r: rad*1.5, t: 0 }); }     // ślad zostaje na ziemi
-  if (s >= 14 && shocks.length < MAXR) shocks.push({ x, z, r: rad*4.5, t: 0, dur: 0.35 + s*0.004 });        // fala uderzeniowa
+  if (s >= 14 && shocks.length < 14) shocks.push({ x, z, r: rad*4.5, t: 0, dur: 0.35 + s*0.004 });        // fala uderzeniowa
 }
 function writePoints(pts, list, dt, smoke){
   const pos = pts.geometry.attributes.position.array, size = pts.geometry.attributes.size.array, pc = pts.geometry.attributes.pcol.array;
@@ -391,7 +403,7 @@ function syncUnits(dt){
     const y = walk ? (foot ? Math.abs(Math.sin(ph))*1.5 : Math.sin(ph)*0.25) : 0;
     const rec = u.fireT > 0.38 ? (foot ? 0.6 : 2.2) : 0;                      // odrzut tuż po strzale
     const vs = VS(u.type);
-    put(u.type + u.side, u.x - dir*rec, y, u.y, p ? 0 : Math.PI, walk && foot ? Math.sin(ph)*0.10 : 0, u.flash > 0 ? 1 + u.flash*1.6 : 1, vs);
+    put(u.type + u.side, u.x - dir*rec, y, u.y, p ? 0 : Math.PI, walk && foot ? Math.sin(ph)*0.10 : 0, u.stunT > 0 ? 0.5 : u.flash > 0 ? 1 + u.flash*1.6 : 1, vs);
     if (!foot && u.type !== 'arty') oval(u.x + dir*(16 + U[u.type].sz*1.6), u.y, 34, 15, 0, p ? 0xfff2cc : 0xffb0a0, 0.20);   // światła pojazdu
     if (u.muzT > 0){                                                         // błysk z lufy
       const a = Math.min(1, u.muzT/0.16), D = UNIT_DIM[u.type], mx = u.x + dir*D[1]*vs;
@@ -400,6 +412,20 @@ function syncUnits(dt){
       if (foot) glow(mx, u.y, 20, 0xffc070, 0.5*a);                           // odblask strzału na ziemi
       else { oval(mx + dir*14, u.y, 52 + U[u.type].sz*3, 22, 0, 0xffc070, 0.75*a); spark(mx + dir*5, D[2]*vs, u.y, { life: 0.06, s: 4 + U[u.type].sz, c: 0xfff6dc, k: 4*a }); }
     }
+    /* UMIEJĘTNOŚĆ. Ładowanie widać z daleka: pierścień ZBIEGA SIĘ do jednostki,
+       a u wylotu lufy rośnie światło w barwie strony. Odpalenie to większy błysk;
+       ogłuszony ma nad sobą krążące iskry i stoi przygaszony.                   */
+    if (u.abT > 0){
+      const ab = U[u.type].ab, k = 1 - Math.min(1, u.abT/ab.tell), D = UNIT_DIM[u.type], g = 0.5 + 1.3*k;
+      ring(u.x, u.y, (30 + U[u.type].sz*2)*(1 - 0.72*k), p ? 0.35*g : 1.0*g, p ? 0.7*g : 0.35*g, p ? 1.0*g : 0.25*g);
+      spark(u.x + dir*D[1]*vs, D[2]*vs, u.y + (foot ? 2.2*vs : 0), { life: 0.05, s: 3 + (7 + U[u.type].sz)*k, c: p ? 0x9fd4ff : 0xffb090, k: 3.6 });
+      if (k > 0.3) lreq.push({ x: u.x, h: D[2] + 4, z: u.y, range: 50 + U[u.type].sz*6, color: p ? 0x60a8ff : 0xff6040, k: 0.9*k, prio: 1.3 });
+    }
+    if (u.castT > 0){ const D = UNIT_DIM[u.type], a = u.castT/0.3;
+      spark(u.x + dir*D[1]*vs, D[2]*vs, u.y, { life: 0.07, s: (10 + U[u.type].sz*2.2)*a, c: 0xfff4dc, k: 4.2 });
+      oval(u.x + dir*(D[1]*vs + 18), u.y, 70 + U[u.type].sz*4, 26, 0, p ? 0xa8d4ff : 0xffb090, 0.8*a); }
+    if (u.stunT > 0){ const hh = UNIT_DIM[u.type][0]*vs + 4;
+      for (let i = 0; i < 2; i++){ const a = time*8 + idx + i*3.14; spark(u.x + Math.cos(a)*(5 + U[u.type].sz*0.6), hh, u.y + Math.sin(a)*4, { life: 0.05, s: 3.2, c: 0xfff080, k: 3.4 }); } }
     if (u.flash > 0) u.flash -= 0.06;
   }
   for (const k in units) uglow[k].count = n[k];                              // światła tylko dla żywych
@@ -542,8 +568,11 @@ function syncShots(dt){
   }
   tracers.count = n; tracers.instanceMatrix.needsUpdate = true; if (tracers.instanceColor) tracers.instanceColor.needsUpdate = true;
   for (const p of S.projs){
-    const shell = !!U[p.src].spl, h = shell ? 26 : 10;
-    spark(p.x, h, p.y, { life: 0.09, s: shell ? 9 : 6, c: shell ? 0xfff0b0 : 0xffb060, k: 3.2 });
+    const shell = !!(p.spl || U[p.src].spl);
+    let h = shell ? 26 : 10;
+    if (p.arc && p.x0 != null){ const all = Math.hypot(p.tx - p.x0, p.ty - p.y0) || 1, f = Math.min(1, Math.hypot(p.x - p.x0, p.y - p.y0)/all); h = 9 + Math.sin(f*Math.PI)*20; }   // granat leci lobem
+    if (p.mark){ const pulse = 0.7 + 0.3*Math.sin(time*18); ring(p.tx, p.ty, 26, 2.0*pulse, 0.5*pulse, 0.25*pulse); glow(p.tx, p.ty, 30, 0xff5030, 0.35*pulse); }   // tu spadnie
+    spark(p.x, h, p.y, { life: 0.09, s: p.arc ? 5 : shell ? 9 : 6, c: shell && !p.arc ? 0xfff0b0 : 0xffb060, k: 3.2 });
     if (Math.random() < dt*40) puff(p.x, h, p.y, { s0: 3, s1: 9, life: 0.6, a: 0.3, tone: 0.5, vy: 4, vx: 0 });
     lreq.push({ x: p.x, h, z: p.y, range: shell ? 110 : 70, color: 0xffa050, k: 0.9, prio: 1.2 });
   }
@@ -556,7 +585,7 @@ function syncShots(dt){
    v: { sw, sh, zoom, yaw, pitch, gx, gy (punkt świata na środku ekranu),
         focusY, focusH (pas gry w ułamku ekranu), menu }                     */
 export function frame3d(v, dt){
-  view = v; time += dt; npool = 0; lreq.length = 0; nbeam = 0;
+  view = v; time += dt; npool = 0; nring = 0; lreq.length = 0; nbeam = 0;
   for (const b of beams) b.visible = false;
   /* JAKOŚĆ SAMA SCHODZI, gdy sprzęt nie wyrabia: cztery sekundy poniżej 25 klatek
      zdejmują najpierw cienie, potem postprocess i połowę rozdzielczości.      */
@@ -605,12 +634,10 @@ export function frame3d(v, dt){
   for (const d of decals){ const f = d.t > 68 ? 1 - (d.t - 68)/12 : 1;
     dummy.position.set(d.x, 0.45 + nd*0.001, d.z); dummy.rotation.set(0, d.x, 0); dummy.scale.set(d.r*2*f, 1, d.r*1.6*f); dummy.updateMatrix(); scorch.setMatrixAt(nd++, dummy.matrix); }
   scorch.count = nd; scorch.instanceMatrix.needsUpdate = true;
-  let nr = 0;
   for (let i = shocks.length - 1; i >= 0; i--){ const q = shocks[i]; q.t += dt; if (q.t >= q.dur){ shocks.splice(i, 1); continue; }
-    const f = q.t/q.dur, rr = q.r*(0.25 + 0.75*Math.sqrt(f))*2;
-    dummy.position.set(q.x, 0.9, q.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(rr, 1, rr); dummy.updateMatrix(); rings.setMatrixAt(nr, dummy.matrix);
-    rings.setColorAt(nr, col.setRGB(1.6, 1.2, 0.8).multiplyScalar((1 - f)*(1 - f))); nr++; }
-  rings.count = nr; rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
+    const f = q.t/q.dur, g = (1 - f)*(1 - f), c = q.c || [1.6, 1.2, 0.8];
+    ring(q.x, q.z, q.r*(0.25 + 0.75*Math.sqrt(f)), c[0]*g, c[1]*g, c[2]*g); }
+  rings.count = nring; rings.instanceMatrix.needsUpdate = true; if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
   writePoints(addPts, P.d, dt, false); writePoints(smokePts, SM.d, dt, true);
   addPts.material.uniforms.uScale.value = smokePts.material.uniforms.uScale.value = v.zoom*k;
   pools.count = npool; pools.instanceMatrix.needsUpdate = true; if (pools.instanceColor) pools.instanceColor.needsUpdate = true;

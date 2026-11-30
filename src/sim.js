@@ -7,7 +7,7 @@
 import {
   U, B, CO, BASE_R, LANE_Y, LANE_HALF, BAS_X, FRONT_MIN, FRONT_MAX,
   BAS_HP, BAS_DMG, BAS_RANGE, BAS_RATE, BAS_SPL_R, BAS_SPL_N, WAVE_TIME, ETERR_SEC, ETERR_ATK,
-  COUNTER, FOOT, HUNT_LEASH, ENGAGE_BAND, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
+  COUNTER, FOOT, AB, HUNT_LEASH, ENGAGE_BAND, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
   isHeavy, isSoldier, isArmored, BAL, BASE_INCOME,
   lanesAt, laneCY, laneHalf, corridorHalf, LANE_SHIFT, maxLanes, SPD_MUL,
   roadY, roadHalf, roadCount, roadName,
@@ -157,6 +157,7 @@ export function spawn(type,side,x,y,lane,form){
                                             : (S.pLaneRR = ((S.pLaneRR||0)+1) % n))
            : (Math.random()*n)|0;
   S.units.push({type,side,x,y,lane:ln,shift:0,hp,maxHp:hp,cd:Math.random()*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
+                ab: d.ab ? d.ab.cd*(0.35+Math.random()*0.65) : 0, abT:0, stunT:0, rapidT:0,
                 formD:(form&&form.d)||0, formS:(form&&form.s)||0});
 }
 
@@ -381,12 +382,20 @@ export function update(dt){
       else if (prey){ t=prey; bd=hb; }                // droga wolna → trop arty
       else { t=near; bd=nb; }
     } else { t=near; bd=nb; }
-    if (t && bd<=d.range && bd>=(d.minR||0)){
-      u.cd -= dt;
-      if (u.cd<=0){
-        // Atak polowej armii = baza + karty (pAtk). Sztab mnoży TYLKO działa bazy
-        // (budynki niżej), nie ruszając jednostek w polu — koniec globalnego buffa.
-        const out = d.dmg + (u.side==='p'?pAtk(u.type):eTerrAtk);
+    if (u.ab>0) u.ab-=dt;
+    if (u.rapidT>0) u.rapidT-=dt;
+    if (u.stunT>0){ u.stunT-=dt; u.abT=0; }               // ogłuszony: nie strzela i nie idzie
+    else if (t && bd<=d.range && bd>=(d.minR||0)){
+      // Atak polowej armii = baza + karty (pAtk). Sztab mnoży TYLKO działa bazy
+      // (budynki niżej), nie ruszając jednostek w polu — koniec globalnego buffa.
+      const out = d.dmg + (u.side==='p'?pAtk(u.type):eTerrAtk);
+      if (u.abT>0){                                        // ładuje umiejętność — stoi i celuje
+        u.abT-=dt; u.fireT=Math.max(u.fireT,0.12);
+        if (u.abT<=0) cast(u,t,d,out);
+      }
+      else if (d.ab && u.ab<=0 && !d.cargo){ u.abT=d.ab.tell; u.fireT=Math.max(u.fireT,0.12); }
+      else u.cd -= dt;
+      if (u.cd<=0 && u.abT<=0){
         if (d.proj){
           // pocisk leci — obrażenia dopiero na trafieniu (patrz updProj)
           S.projs.push({ x:u.x, y:u.y, tx:t.x, ty:t.y, tgt:t,
@@ -400,9 +409,10 @@ export function update(dt){
             S.fx.push({x:t.x,y:t.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.2,c:'#ffe680',r:2.4});
           }
         }
-        u.cd=d.rate*TTK_MUL; u.fireT=0.5; u.muzT=0.16;   // fireT: poza „shoot” trzyma dłużej; muzT: błysk z lufy (widoczniejszy)
+        u.cd=d.rate*TTK_MUL*(u.rapidT>0 ? AB.seria.rate : 1); u.fireT=0.5; u.muzT=0.16;   // fireT: poza „shoot” trzyma dłużej; muzT: błysk z lufy (widoczniejszy)
       }
     } else {
+      u.abT=0;                                             // cel uciekł z zasięgu — ładowanie przepada, odnowienie nie
       let vx,vy, sMul=1;
       if (t){
         const dx=t.x-u.x, dy=t.y-u.y, L=Math.hypot(dx,dy)||1;
@@ -488,6 +498,7 @@ export function update(dt){
     if (u.fireT>0) u.fireT-=dt;
     if (u.moveT>0) u.moveT-=dt;
     if (u.muzT>0)  u.muzT-=dt;
+    if (u.castT>0) u.castT-=dt;
   }
 
   const rl = radarLvl();
@@ -630,10 +641,41 @@ export function shellMark(){
    który leci do celu i zadaje obrażenia dopiero na trafieniu. Pocisk
    jednostkowy (rakieta) namierza żywy cel; odłamkowy (artyleria) leci w
    miejsce, gdzie cel był w chwili strzału — szybkie cele mogą uciec. */
+/* ODPALENIE UMIEJĘTNOŚCI (patrz AB w config.js). Wołane po ładowaniu, gdy cel
+   wciąż stoi w zasięgu. Wszystko idzie przez dmgTo, więc kontry i pancerz
+   liczą się tak samo jak przy zwykłym strzale.                                */
+function cast(u,t,d,out){
+  const id=d.ab.id, a=AB[id], col=u.side==='p'?CO.blue:CO.red;
+  u.ab=d.ab.cd; u.cd=d.rate*TTK_MUL; u.fireT=0.5; u.muzT=0.22; u.castT=0.3;
+  const P = (o) => S.projs.push({ x:u.x, y:u.y, x0:u.x, y0:u.y, tgt:t, side:u.side, src:u.type, ...o });
+  if (id==='granat'){
+    P({ tx:t.x, ty:t.y, spd:a.spd, dmg:out*a.mul, spl:a.spl, splR:a.splR, arc:1 });
+  } else if (id==='salwa'){
+    for (let i=0;i<a.n;i++) P({ x:u.x, y:u.y+(i-1)*5, tx:t.x, ty:t.y, spd:d.proj*(1-i*0.14), dmg:out*a.mul });
+  } else if (id==='burzacy'){
+    dmgTo(t,out*a.mul,u.type);
+    const pool=(u.side==='p'?S.units.filter(o=>o.side==='e'):S.units.filter(o=>o.side==='p'))
+      .filter(o=>o!==t && o.hp>0 && Math.hypot(o.x-t.x,o.y-t.y)<=a.r).slice(0,a.max);
+    for (const o of pool) dmgTo(o,out*a.side,u.type);
+    S.tracers.push({x1:u.x,y1:u.y,x2:t.x,y2:t.y,t:0.14,c:'#ffd9a0',w:3.6});
+    explode(t.x,t.y,24,CO.warn); boom(0.12);
+  } else if (id==='seria'){
+    u.rapidT=a.dur; u.cd=0;
+  } else if (id==='zapora'){
+    for (let i=0;i<a.n;i++) P({ tx:t.x+(Math.random()*2-1)*a.spread, ty:t.y+(Math.random()*2-1)*a.spread*0.85,
+                               spd:d.proj*(1-i*0.12), dmg:out*a.mul, mark:1 });
+  } else if (id==='wstrzas'){
+    dmgTo(t,out*a.mul,u.type);
+    for (const o of S.units) if (o.side!==u.side && o.hp>0 && Math.hypot(o.x-t.x,o.y-t.y)<=a.r) o.stunT=Math.max(o.stunT||0,a.stun);
+    for (const dy of [-3,3]) S.tracers.push({x1:u.x,y1:u.y+dy,x2:t.x,y2:t.y+dy,t:0.14,c:col,w:3.2});
+    explode(t.x,t.y,a.r,'#bfe4ff','shock'); boom(0.16);
+  }
+}
+
 function updProj(dt){
   for (let i=S.projs.length-1;i>=0;i--){
     const p=S.projs[i], d=U[p.src];
-    if (!d.spl && p.tgt && p.tgt.hp>0){ p.tx=p.tgt.x; p.ty=p.tgt.y; }  // rakieta namierza
+    if (!(p.spl||d.spl) && p.tgt && p.tgt.hp>0){ p.tx=p.tgt.x; p.ty=p.tgt.y; }  // rakieta namierza
     const dx=p.tx-p.x, dy=p.ty-p.y, L=Math.hypot(dx,dy)||1, step=p.spd*dt;
     if (L<=step){ p.x=p.tx; p.y=p.ty; impact(p); S.projs.splice(i,1); }
     else { p.x+=dx/L*step; p.y+=dy/L*step; }
@@ -641,8 +683,8 @@ function updProj(dt){
 }
 
 function impact(p){
-  const d=U[p.src];
-  if (d.spl){
+  const d=U[p.src], spl=p.spl||d.spl, splR=p.splR||d.splR;
+  if (spl){
     // pula rażenia: jednostki wroga + STRUKTURY. Odłamki muszą kruszyć budynki
     // i BASTION, nie tylko żołnierzy — inaczej artyleria „strzela w sztab, ale
     // nie zadaje obrażeń" (pocisk trafiał w cel, lecz splash szukał tylko S.units).
@@ -650,11 +692,11 @@ function impact(p){
     if (p.side==='p'){ if (!S.bastion.dead) pool.push(S.bastion); }
     else pool = pool.concat(S.buildings);
     const foes = pool
-      .filter(o=>o.hp>0 && Math.hypot(o.x-p.x,o.y-p.y)<=d.splR)
+      .filter(o=>o.hp>0 && Math.hypot(o.x-p.x,o.y-p.y)<=splR)
       .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))
-      .slice(0,d.spl);
+      .slice(0,spl);
     for (const o of foes) dmgTo(o,p.dmg,p.src);
-    explode(p.x,p.y,16,CO.warn); boom(0.13);
+    explode(p.x,p.y,p.spl?10:16,CO.warn); boom(p.spl?0.08:0.13);
   } else {
     const t=p.tgt;
     if (t && t.hp>0){
