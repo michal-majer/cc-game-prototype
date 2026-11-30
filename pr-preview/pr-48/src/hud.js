@@ -1,0 +1,658 @@
+/* =========================================================================
+   FRONT — HUD (DOM overlay). Wszystkie odczyty stanu → do #elementów.
+   Pasek budowy, suwak linii, karty, dziennik, overlaye końca gry.
+   ========================================================================= */
+
+import {
+  CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, ORE_SIP, EPATIENCE, EPAT_MASS, pl,
+  beats, fears, bBeats, fighters
+} from './config.js';
+import { S, say, SECT } from './state.js';
+import { isMuted } from './audio.js';
+import { incomeRate, oreBreak, oreTotal, seamsAlive, seamsTapped } from './economy.js';
+import { terrIncome } from './sectors.js';
+import { radarLvl, unlocked, reqText, canUp, upCost, upText } from './buildings.js';
+import { eComp, eCompN, eRatio, wavePlan } from './enemy.js';
+import { takeCard } from './cards.js';
+import { setStance, setArmyLane, waveInterval } from './sim.js';
+import { MIS, feat, isCampaign, goalText, goalNow, goalDone } from './campaign.js';
+import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
+         fieldX1, CAP_R, roadCount, roadName, roadY, roadHalf, fieldHalf,
+         sectKind, splitX, mergeX } from './config.js';
+import { cam, viewport, panTo, fieldEnd } from './render.js';
+import { thumb3d, unitThumb3d } from './scene3d.js';
+import { PDOC, pdoc, setPdoc } from './doctrine.js';
+
+// Miniatura budynku na kafel paska budowy — ten sam model 3D, który stanie na siatce,
+// przycięty do samej bryły.
+const thumbs = {};
+function crop(src){
+  if (!src) return '';
+  const w = src.width, h = src.height, px = src.getContext('2d').getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y*w + x)*4 + 3] > 8){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return '';
+  const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+  c.getContext('2d').drawImage(src, -x0, -y0);
+  return c.toDataURL();
+}
+function thumb(t){ return t in thumbs ? thumbs[t] : (thumbs[t] = crop(thumb3d(t))); }
+/* IKONY JEDNOSTEK I BUDYNKÓW jako klasy CSS (.ui-inf-e, .bi-rocket): obrazek
+   renderuje się raz z modelu 3D, a potem wstawia się go samą nazwą klasy —
+   plan szturmu i dymki przerysowują się często, więc nie wozimy w nich danych. */
+let iconsReady = false;
+function ensureIcons(){
+  if (iconsReady) return; iconsReady = true;
+  let css = '';
+  for (const t of fighters()) for (const sd of ['p', 'e']){ const u = crop(unitThumb3d(t, sd, 72)); if (u) css += `.ui-${t}-${sd}{background-image:url(${u})}`; }
+  for (const t of BAR){ const u = thumb(t); if (u) css += `.bi-${t}{background-image:url(${u})}`; }
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+}
+const uico = (t, sd = 'e') => `<i class="ui ui-${t}-${sd}" title="${U[t].name}"></i>`;
+const bico = t => `<i class="ui bi-${t}" title="${B[t].name}"></i>`;
+
+const qs = id => document.getElementById(id);
+const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red};
+let logShown='', compShown='';
+
+/* --------------------------- pasek budowy -------------------------------- */
+/* DYMEK KAFLA. Kafel pokazuje ikonę i cenę; nazwa, pełny koszt i opis pojawiają
+   się nad nim po najechaniu (mysz) albo po wybraniu (dotyk). Treść bierze się
+   z tych samych pól kafla co dotąd, tylko nie leżą już na pasku.              */
+let hoverTile = null;
+function tileInfo(){
+  const box=qs('tileinfo'), bar=qs('buildbar');
+  const el = hoverTile || [...bar.children].find(e => e.classList.contains('on'));
+  if (!el || S.state!=='play'){ box.classList.add('hidden'); return; }
+  const t = s => { const n = el.querySelector(s); return n ? n.textContent : ''; };
+  const kx = el.querySelector('.kx');
+  const html = `<b>${t('.nm')}</b><div class="c">${t('.cost')}</div>` + (t('.desc') ? `<div class="d">${t('.desc')}</div>` : '')
+             + (kx && !el.classList.contains('lock') ? kx.innerHTML : '') + (el.classList.contains('rec') ? '<div class="r">▲ kontra na następną falę</div>' : '');
+  if (box._h !== html){ box.innerHTML = html; box._h = html; }
+  box.classList.remove('hidden');
+  const r = el.getBoundingClientRect(), w = box.offsetWidth || 220;
+  box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+  box.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+}
+export function buildBar(){
+  const bar=qs('buildbar'); bar.innerHTML=''; hoverTile=null;
+  ensureIcons();
+  bar.onmouseover = e => { hoverTile = e.target.closest('.tile'); };
+  bar.onmouseleave = () => { hoverTile = null; };
+  // Pasek pokazuje TYLKO to, co misja odblokowała. Misja 1 ma na nim dwa budynki,
+  // nie trzynaście — odblokowania rozłożone na całą kampanię (FRONT.md §4.5).
+  const list = MIS().unlock ? BAR.filter(t => MIS().unlock.includes(t)) : BAR;
+  for (const t of list){
+    const el=document.createElement('div'); el.className='tile'; el.dataset.type=t;
+    el.innerHTML=`<span class="ico"></span><span class="nm"></span><span class="fp"></span>`+
+                 `<span class="cost"></span><span class="desc"></span><span class="pr"></span>`;
+    /* KONTRY NA KAFLU. W rogu: kogo to bije (ikony w barwie wroga) — decyzja
+       „co postawić" ma się dać podjąć jednym spojrzeniem na pasek i plan szturmu.
+       Pełny obraz (bije / boi się / umiejętność) jest w dymku.                  */
+    const bt = bBeats(t), un = B[t].unit;
+    if (bt.length){
+      const ct=document.createElement('span'); ct.className='ct'; ct.innerHTML=bt.slice(0,3).map(k=>uico(k,'e')).join(''); el.appendChild(ct);
+      const fr = un ? fears(un) : [], ab = un && U[un].ab;
+      const kx=document.createElement('span'); kx.className='kx';
+      kx.innerHTML = `<div class="k"><span>BIJE</span>${bt.map(k=>uico(k,'e')).join('')}</div>`
+                   + (fr.length ? `<div class="k"><span>BOI SIĘ</span>${fr.map(k=>uico(k,'e')).join('')}</div>` : '')
+                   + (ab ? `<div class="a"><b>${ab.name}</b> ${ab.desc}</div>` : '');
+      el.appendChild(kx);
+    }
+    const pic = thumb(t);
+    if (pic){ const i=document.createElement('span'); i.className='pic'; i.style.backgroundImage='url('+pic+')'; el.prepend(i); el.classList.add('haspic'); }
+    el.addEventListener('click', ()=>onBuildTile(t));
+    bar.appendChild(el);
+  }
+  if (feat('sell')){
+  const sell=document.createElement('div'); sell.className='tile sell'; sell.dataset.type='SELL';
+  sell.innerHTML=`<span class="ico">✂</span><span class="nm">ROZBIÓRKA</span>`+
+                 `<span class="cost warn">zwrot ≤50%</span><span class="desc">obiekty 50% wartości (wg HP) · żyły 40%</span>`;
+  sell.addEventListener('click', ()=>{ S.sel = S.sel==='SELL'?null:'SELL'; S.upSel=null; });
+  bar.appendChild(sell);
+  }
+  if (feat('move')){
+  const mv=document.createElement('div'); mv.className='tile move'; mv.dataset.type='MOVE';
+  mv.innerHTML=`<span class="ico">✥</span><span class="nm">PRZESUŃ</span>`+
+               `<span class="cost warn">25% wartości</span>`+
+               `<span class="desc">chwyć budynek, wskaż kratkę · na czas przeprowadzki jest martwy</span>`;
+  mv.addEventListener('click', ()=>{ S.sel = S.sel==='MOVE'?null:'MOVE'; S.upSel=null; S.moveSel=null; });
+  bar.appendChild(mv);
+  }
+  if (feat('repair')){
+  const rep=document.createElement('div'); rep.className='tile repair'; rep.dataset.type='REPAIR';
+  rep.innerHTML=`<span class="ico">✚</span><span class="nm">NAPRAWA</span>`+
+                `<span class="cost warn">wg braków HP</span><span class="desc">przywraca pełne HP · drożej im większe uszkodzenie</span>`;
+  rep.addEventListener('click', ()=>{ S.sel = S.sel==='REPAIR'?null:'REPAIR'; S.upSel=null; });
+  bar.appendChild(rep);
+  }
+}
+// Co idzie w NASTĘPNEJ fali i czym to bić. Zagrożenie = typ, który niesie co najmniej
+// ćwierć siły fali; kafel jest „polecany", gdy jego jednostka albo broń ma na nie kontrę.
+function nextThreats(){
+  const plan = wavePlan();
+  const comp = plan ? (S.wave < plan.length ? eCompN(S.wave+1) : null) : (radarLvl()>=2 ? eComp() : null);
+  if (!comp) return [];
+  const sila = k => comp[k]*(SILA_HP[k]||60), all = Object.keys(comp).reduce((s,k)=>s+sila(k), 0) || 1;
+  return Object.keys(comp).filter(k => sila(k) >= all*0.25).sort((a,b)=>sila(b)-sila(a));
+}
+function updateBar(){
+  const bar=qs('buildbar'), thr = nextThreats();
+  for (const el of bar.children){
+    const t=el.dataset.type;
+    if (t==='SELL'){ el.classList.toggle('on', S.sel==='SELL'); continue; }
+    if (t==='REPAIR'){ el.classList.toggle('on', S.sel==='REPAIR'); continue; }
+    if (t==='MOVE'){ el.classList.toggle('on', S.sel==='MOVE'); continue; }
+    const d=B[t], lock=!unlocked(t), afford=S.money>=d.cost;
+    el.classList.toggle('lock', lock);
+    el.classList.toggle('rec', !lock && thr.length>0 && bBeats(t).includes(thr[0]));
+    el.classList.toggle('poor', !lock && !afford);
+    el.classList.toggle('on', S.sel===t);
+    el.style.borderColor = S.sel===t ? d.col : '';
+    el.querySelector('.ico').textContent = lock?'▪':d.ico;
+    el.querySelector('.ico').style.color = lock?'#2b3538':d.col;
+    el.querySelector('.nm').textContent = d.name;
+    el.querySelector('.nm').style.color = lock?'#46555a':(afford?CO.txt:CO.dim);
+    el.querySelector('.fp').textContent = d.fp[0]+'×'+d.fp[1];
+    const costEl=el.querySelector('.cost'), descEl=el.querySelector('.desc');
+    el.querySelector('.pr').textContent = lock ? '— —' : d.cost;
+    if (lock){ costEl.textContent='wymaga: '+reqText(t); costEl.style.color='#3d4b4f'; descEl.textContent=''; }
+    else {
+      const extra = d.sup?' · +'+d.sup+' mocy' : (d.drn?' · −'+d.drn+' mocy':'');
+      costEl.textContent = d.cost+' kr.'+extra;
+      costEl.style.color = afford?CO.warn:'#5a6467';
+      // Budynek wystawiający jednostki mówi wprost, że jego KRATKA to szyk —
+      // inaczej reguła istnieje tylko w zachowaniu armii, czyli nie istnieje.
+      let sub=d.desc||'';
+      if (d.unit) sub='co falę: '+(d.count||1)+'× '+U[d.unit].name+' · kratka = miejsce w szyku';
+      descEl.textContent=sub;
+    }
+  }
+  tileInfo();
+}
+function onBuildTile(t){
+  if (!unlocked(t)){ say('WYMAGA: '+reqText(t).toUpperCase(),'warn'); toast('WYMAGA: '+reqText(t)); return; }
+  S.sel = S.sel===t ? null : t; S.upSel=null;
+}
+
+/* --------------------------- suwak linii --------------------------------- */
+export function buildStanceSlider(){
+  const s=qs('stance-slider'); s.innerHTML='';
+  const n = feat('stance') || 0;
+  s.classList.toggle('hidden', n < 2);
+  STANCES.slice(0, Math.max(0,n)).forEach((st,i)=>{
+    const el=document.createElement('div'); el.className='seg';
+    el.innerHTML=`<span class="sn">${st.n}</span><span class="sd"></span>`;
+    el.addEventListener('click', ()=>setStance(i));
+    s.appendChild(el);
+  });
+}
+function updateStanceSlider(){
+  const s=qs('stance-slider');
+  const n = s.children.length;
+  [...s.children].forEach((el,i)=>{
+    const on=i===S.si, push=i===n-1 && n===STANCES.length;
+    el.classList.toggle('on', on);
+    el.classList.toggle('push', push);
+    el.querySelector('.sd').textContent = on ? STANCES[i].d : '';
+  });
+}
+
+/* ------------------------------- karty ----------------------------------- */
+export function renderCards(){
+  const row=qs('cards-row'); row.innerHTML='';
+  qs('cards-title').textContent=S.draftT;
+  qs('cards-sub').textContent=S.draftS;
+  (S.draft||[]).forEach((c,i)=>{
+    const col=KCOL[c.k]||CO.txt;
+    const el=document.createElement('div'); el.className='card';
+    el.style.borderTopColor=col;
+    el.innerHTML=`<div class="k" style="color:${col}">${c.k}</div>`+
+                 `<div class="n">${c.n}</div><div class="d">${c.d}</div>`+
+                 `<div class="num">[${i+1}]</div>`;
+    el.addEventListener('click', ()=>takeCard(c));
+    row.appendChild(el);
+  });
+  syncOverlays();
+}
+// elementy HUD-a, które w menu mają zniknąć razem z polem walki
+const CHROME = ['topbar','intel','log','log-toggle','stance-slider','buildbar','objective','waveplan','lanes','minimap'];
+export function syncOverlays(){
+  const inMenu = S.state==='menu';
+  for (const id of CHROME){ const el=qs(id); if (el) el.classList.toggle('off', inMenu); }
+  qs('cards').classList.toggle('hidden', S.state!=='draft');
+  const over = (S.state==='win'||S.state==='over');
+  // W kampanii ekran końca robi menu (OCENA SZTABU) — stary raport runu zostaje
+  // grze dowolnej, gdzie mierzy warianty i eskalację.
+  qs('end').classList.toggle('hidden', !over || isCampaign());
+  if (over && !isCampaign()){
+    const win=S.state==='win';
+    const t=qs('end-title'); t.textContent=win?'ZWYCIĘSTWO':'PRZEGRANA'; t.className=win?'win':'lose';
+    qs('end-reason').textContent=S.endReason;
+    const mods = (S.run && S.run.mods.length) ? ' · '+S.run.mods.map(m=>m.name).join(' + ') : '';
+    qs('end-stats').textContent=S.doc.name+mods;
+    const rep=qs('end-report');
+    if (rep) rep.innerHTML = (S.report||[]).map(l=>`<div class="rl">${l}</div>`).join('');
+  }
+  qs('ready').classList.toggle('hidden', !(S.state==='play' && !S.ready));
+}
+
+/* -------------------------------- MINIMAPA -------------------------------
+   Mapa jest dużo większa od ekranu, więc gracz musi mieć CAŁOŚĆ na jednym
+   pasku: gdzie stoi front, kto trzyma które mini-sztaby, gdzie jest jego baza
+   i gdzie akurat patrzy kamera. Bez tego przewijanie jest zgadywaniem.
+
+   Rysowane w 2D canvasie, nie w Pixi: minimapa należy do HUD-a, a HUD jest
+   w DOM — dzięki temu nie wchodzi w kamerę świata ani w jej zoom.
+   Klik / przeciągnięcie = przewiń tam (i zwolnij prowadzenie kamery).        */
+let mmCv=null, mmCtx=null;
+export function initMinimap(){
+  mmCv = qs('minimap'); if (!mmCv) return;
+  mmCtx = mmCv.getContext('2d');
+  const jump = e => {
+    const r = mmCv.getBoundingClientRect();
+    const f = Math.max(0, Math.min(1, (e.clientX - r.left)/r.width));
+    panTo(mmX2world(f), LANE_Y);
+  };
+  let down=false;
+  mmCv.addEventListener('pointerdown', e=>{ down=true; mmCv.setPointerCapture(e.pointerId); jump(e); });
+  mmCv.addEventListener('pointermove', e=>{ if (down) jump(e); });
+  mmCv.addEventListener('pointerup',   ()=>{ down=false; });
+  mmCv.addEventListener('pointercancel',()=>{ down=false; });
+}
+// świat ↔ minimapa: pasek pokrywa BAZĘ i cały korytarz
+const mmX0 = () => BASE_X - 20;
+const mmX1 = () => fieldEnd();
+const mmX2world = f => mmX0() + (mmX1()-mmX0())*f;
+
+function drawMinimap(){
+  if (!mmCtx) return;
+  const el = mmCv;
+  /* Minimapa zarabia na siebie dopiero przy KILKU DROGACH — wtedy jest jedynym
+     miejscem, gdzie widać, że obok toczy się druga walka. Przy jednej drodze
+     (misje 1–3) pokazuje pasek z jedną kreską i zajmuje róg ekranu za darmo. */
+  const warto = roadCount() > 1;
+  el.classList.toggle('hidden', !warto);
+  if (!warto) return;
+  const wCss = el.clientWidth, hCss = el.clientHeight;
+  if (!wCss || !hCss) return;
+  const dpr = Math.min(2, window.devicePixelRatio||1);
+  if (el.width !== Math.round(wCss*dpr) || el.height !== Math.round(hCss*dpr)){
+    el.width = Math.round(wCss*dpr); el.height = Math.round(hCss*dpr);
+  }
+  const g = mmCtx;
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,wCss,hCss);
+
+  const x0=mmX0(), x1=mmX1(), sx = wCss/(x1-x0);
+  const X = wx => (wx-x0)*sx;
+  const midY = hCss/2;
+  // pion skaluje się CAŁYM zasięgiem pola, żeby wszystkie drogi weszły na pasek
+  const hy = v => midY + v*(hCss*0.44)/Math.max(1,fieldHalf());
+
+  g.fillStyle='#070b0c'; g.fillRect(0,0,wCss,hCss);
+  // korytarz — jaśniejszy od tła, inaczej pasek jest czarnym prostokątem
+  // Każda DROGA to osobny trakt na pasku — minimapa musi pokazywać, że są trzy
+  // niezależne kierunki, bo to jest cała treść decyzji „rozdziel czy skup".
+  g.fillStyle='#33423f';
+  const sxs=splitX(), mxs=Math.min(mergeX(), fieldX1());
+  const seg = (xa,xb,yFn,hFn) => {
+    const step=Math.max(8,(xb-xa)/60);
+    for (let x=xa; x<xb; x+=step){
+      const cy=yFn(x), h=Math.max(1.5, (hy(hFn(x))-hy(0)));
+      g.fillRect(X(x), hy(cy-LANE_Y)-h, Math.max(1.5,step*sx+0.6), h*2);
+    }
+  };
+  if (!isFinite(sxs) || roadCount()<2) seg(BASE_R, fieldX1(), ()=>LANE_Y, x=>roadHalf(x));
+  else {
+    seg(BASE_R, sxs, ()=>LANE_Y, x=>roadHalf(x));
+    for (let i=0;i<roadCount();i++) seg(sxs, mxs, x=>roadY(i,x), x=>roadHalf(x));
+    seg(mxs, fieldX1(), ()=>LANE_Y, x=>roadHalf(x));
+  }
+  // baza
+  g.fillStyle='#3c5566';
+  g.fillRect(X(BASE_X), hy(-LANE_HALF*0.7), Math.max(3, COLS*CELL*sx), hy(LANE_HALF*0.7)-hy(-LANE_HALF*0.7));
+  // mini-sztaby: kolor = kto trzyma. Sektor TOROWY rysuje się w swoim torze,
+  // inaczej trzy sektory środka zlewają się w jedną plamę.
+  for (const q of SECT){
+    const cy=(q.y!=null?q.y:LANE_Y)-LANE_Y, hh=Math.max(60, roadHalf(q.x)*1.5);
+    g.fillStyle = q.own===1 ? CO.warn : q.own===-1 ? CO.red : sectKind(q.kind).col;
+    g.globalAlpha = q.own ? 1 : 0.55;
+    g.fillRect(X(q.x)-Math.max(1.5,CAP_R*sx/2), hy(cy-hh), Math.max(3,CAP_R*sx), hy(cy+hh)-hy(cy-hh));
+    g.globalAlpha = 1;
+  }
+  for (const c of (S.crates||[])){ g.fillStyle='#58ff96'; g.fillRect(X(c.x)-2.5, hy(c.y-LANE_Y)-2.5, 5, 5); }
+  // przyczółek / bastion wroga
+  if (S.bastion && !S.bastion.dead){
+    g.fillStyle = CO.red;
+    g.fillRect(X(S.bastion.x)-2, hy(-LANE_HALF*0.7), 4, hy(LANE_HALF*0.7)-hy(-LANE_HALF*0.7));
+  }
+  // jednostki jako punkty — jedyna rzecz, która mówi „walka jest TAM"
+  for (const u of S.units){
+    if (u.hp<=0) continue;
+    g.fillStyle = u.side==='p' ? '#7dc0ff' : '#ff8a7a';
+    g.fillRect(X(u.x)-1.2, hy(u.y-LANE_Y)-1.2, 2.6, 2.6);
+  }
+  // linia frontu
+  g.fillStyle='#ffffff'; g.fillRect(X(S.frontX)-0.5, 0, 1.4, hCss);
+  // okno widoku — to ono mówi graczowi, którą część mapy właśnie widzi
+  const vp = viewport();
+  g.strokeStyle = cam.follow ? CO.ok : '#dfe8ea';
+  g.lineWidth = 1.4;
+  g.strokeRect(X(vp.x)+0.7, 1.4, Math.max(8, vp.w*sx)-1.4, hCss-2.8);
+}
+
+/* ------------------------- cel misji + rozkaz torowy ---------------------- */
+function updateObjective(){
+  const el=qs('objective');
+  if (!isCampaign() || S.state==='menu'){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const [now, target] = goalNow(), done = goalDone();
+  el.classList.toggle('done', done);
+  // Zegar celu: ile fal zostało, zanim misja przepadnie. Bez tego licznika
+  // „do 6. fali" jest regułą, o której gracz dowiaduje się dopiero po porażce.
+  const before = (MIS().goal||{}).before;
+  qs('obj-lbl').textContent = (before && !done)
+    ? 'CEL — ZOSTAŁO FAL: '+Math.max(0, before - S.wave)
+    : 'CEL — MISJA '+MIS().n;
+  qs('obj-lbl').style.color = (before && !done && before - S.wave <= 1) ? CO.bad : '';
+  qs('obj-txt').textContent = goalText();
+  qs('obj-bar').style.width = Math.min(100, target? 100*now/target : 0)+'%';
+  qs('obj-bar').style.background = done ? CO.ok : CO.warn;
+  // Cel osiągnięty, ale misja trwa, bo `after` jeszcze nie minęło. Bez tej
+  // linijki gracz widzi „2 / 2" i nie wie, czemu nic się nie dzieje — a to
+  // właśnie tu jest treść misji 4: nie zdobycie dróg, tylko ich utrzymanie.
+  // Czasownik świadomie neutralny: kredytów się nie „trzyma", a dróg tak.
+  const after = (MIS().goal||{}).after;
+  qs('obj-num').textContent = done ? '✔ OSIĄGNIĘTY'
+    : (after && S.wave < after && target && now >= target) ? 'ZALICZY SIĘ OD FALI '+after
+    : now+' / '+target;
+}
+/* --------------------------- PLAN SZTURMU --------------------------------
+   Autorski plan fal jest OBIETNICĄ (patrz missions.js): „pierwsze dwie lekkie,
+   szósta i ósma uderzą ciasno". Dopóki siedział wyłącznie w danych i w jednym
+   zdaniu odprawy, gracz nie miał jak go użyć — a cała misja 2 polega na tym,
+   żeby ROZBUDOWAĆ SIĘ NA CZAS. Bez widocznego kształtu szturmu „co teraz
+   postawić" jest zgadywanką, a nie planem.
+
+   SKŁAD odsłania się tak jak dotąd: fale minione, bieżąca i NAJBLIŻSZA są
+   jawne, dalsze pokazują samą SIŁĘ. Radar II dalej ma za co brać pieniądze —
+   kupuje dokładny skład zawczasu, a nie samą świadomość, że coś nadchodzi.  */
+const SILA_HP = { inf:60, rkt:50, tank:190, lazik:125, arty:70, kolos:430 };
+const bar = () => MIS().unlock ? BAR.filter(t => MIS().unlock.includes(t)) : BAR;
+const silaFali = comp => Object.keys(comp).reduce((s,k)=>s + comp[k]*(SILA_HP[k]||60), 0);
+let planShown = '';
+function updateWavePlan(){
+  const el = qs('waveplan'), plan = wavePlan();
+  if (!plan || !plan.length || S.state==='menu'){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const jawne = radarLvl()>=2;
+  const sily = plan.map((_,i)=>silaFali(eCompN(i+1)));
+  const max = Math.max(1, ...sily);
+  // Okno wokół bieżącej fali — przy czternastu falach cała drabinka zjadłaby
+  // ekran, a i tak liczy się to, co dopiero idzie.
+  const N = plan.length, WID = 9;
+  let od = Math.max(0, Math.min(N-WID, S.wave-3)); if (N<=WID) od = 0;
+  const doI = Math.min(N, od+WID);
+  let html = '';
+  for (let i=od;i<doI;i++){
+    const n = i+1, comp = eCompN(n);
+    const stan = n <= S.wave ? 'past' : n === S.wave+1 ? 'next' : '';
+    // SZPIC liczony wobec SZCZYTU CAŁEGO PLANU, nie wobec poprzedniej fali.
+    // „Większa od poprzedniej o jedną trzecią" zapalało się przy każdym wyjściu
+    // z oddechu — a wtedy czerwone są trzy fale z sześciu i nie znaczą nic.
+    // Tak zapalają się te dwie, które naprawdę zrobią różnicę.
+    const skok = sily[i] >= max*0.6 ? ' spike' : '';
+    // Bez radaru widać CO przyjdzie, ale nie ILE — a „w trzeciej są pojazdy"
+    // to jest właśnie ta informacja, na której planuje się rozbudowę. Radar II
+    // dokłada liczby, więc dalej ma za co brać pieniądze.
+    let txt = (jawne || n <= S.wave+1)
+      ? (Object.keys(comp).map(k=>`<span class="wu">${comp[k]}${uico(k,'e')}</span>`).join('') || '—')
+      : (Object.keys(comp).map(k=>uico(k,'e')).join('') || '—');
+    // przy NASTĘPNEJ fali: czym ją bić (budynki, które już wolno stawiać)
+    if (stan === 'next'){
+      const thr = nextThreats(), kon = thr.length ? bar().filter(t => unlocked(t) && bBeats(t).includes(thr[0])).slice(0,2) : [];
+      if (kon.length) txt += `<span class="wk">◂ ${kon.map(bico).join('')}</span>`;
+    }
+    html += `<div class="wp-row ${stan}${skok}"><span class="wp-n">${n}</span>` +
+            `<span class="wp-sila"><i style="width:${Math.round(100*sily[i]/max)}%"></i></span>` +
+            `<span class="wp-txt">${txt}</span></div>`;
+  }
+  if (doI < N) html += `<div class="wp-row"><span class="wp-n">⋯</span>` +
+                       `<span class="wp-sila"></span><span class="wp-txt">i jeszcze ${N-doI}</span></div>`;
+  if (html !== planShown){ qs('wp-rows').innerHTML = html; planShown = html; }
+  qs('wp-lbl').textContent = 'PLAN SZTURMU · ' + N + ' ' + pl(N,'FALA','FALE','FAL');
+}
+
+/* Rozkaz DROGOWY. Pokazuje się tylko tam, gdzie dróg jest więcej niż jedna.
+   Każdy przycisk nosi NAZWĘ drogi i jej cele — bo decyzja „którą drogą" jest
+   decyzją o zysku (moc? kratki? radar? osłabienie?), a nie o kierunku.        */
+function updateLanes(){
+  const el=qs('lanes');
+  const n = roadCount();
+  if (n<2 || S.state!=='play'){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  [...el.children].forEach(b=>{
+    const l=+b.dataset.lane;
+    b.style.display = (l>=n && l>=0) ? 'none' : '';
+    if (l<0) return;
+    b.classList.toggle('on', S.laneOrder===l);
+    const own = SECT.filter(q=>q.road===l);
+    const mine = own.filter(q=>q.own===1).length;
+    b.querySelector('.ln-n').textContent = roadName(l);
+    // zrzut na tej drodze albo zawał — to są powody, żeby ją wybrać (albo nie)
+    const crate = (S.crates||[]).some(c=>c.road===l), quiet = (S.quiet||[]).includes(l);
+    b.querySelector('.ln-s').textContent = (quiet ? 'zawał  ' : crate ? '▼ zrzut  ' : '') + (own.length
+      ? own.map(q=>sectKind(q.kind).ico).join(' ')+'  '+mine+'/'+own.length : '—');
+    b.classList.toggle('crate', crate);
+    b.classList.toggle('done', own.length>0 && mine===own.length);
+  });
+}
+
+/* WYBÓR DOKTRYNY — pasek nad przyciskiem GOTÓW, widoczny tylko przed pierwszą
+   falą (kampania od misji 3 i gra dowolna). Jedno miejsce dla obu trybów:
+   decyzję podejmuje się, patrząc już na pole i plan szturmu.                  */
+let pdocShown = '';
+function updatePdoc(){
+  const el = qs('pdoc'); if (!el) return;
+  const on = S.state==='play' && !S.ready && !!feat('doctrine');
+  el.classList.toggle('hidden', !on);
+  if (!on){ pdocShown = ''; return; }
+  if (!el._b){ el._b = 1; el.addEventListener('click', e => { const b = e.target.closest('[data-pd]'); if (b){ setPdoc(b.dataset.pd); say('DOKTRYNA: '+pdoc().name, 'good'); } }); }
+  const cur = pdoc().id;
+  if (cur === pdocShown) return;
+  pdocShown = cur;
+  el.innerHTML = `<div class="pd-h">DOKTRYNA</div><div class="pd-row">`
+    + PDOC.map(d => `<button class="pd-b ${d.id===cur?'on':''}" data-pd="${d.id}"><b>${d.name}</b><i>${d.tag}</i></button>`).join('')
+    + `</div><div class="pd-d">` + pdoc().lines.map(l => `<span>${l}</span>`).join('') + `</div>`;
+}
+
+/* ------------------------------- toast / log ----------------------------- */
+/* Baner nadejścia fali — duże „FALA n" na środku pola, z podpisem, co idzie.
+   Wywoływany z doWave, bo to jedyne miejsce, które wie, że fala WYSZŁA.      */
+export function waveBanner(n, sub, title){
+  const el=qs('wavebanner');
+  if (!el) return;
+  el.innerHTML = `<span class="wb-n">${title || 'FALA '+n}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
+  el.classList.remove('on'); void el.offsetWidth;    // restart animacji przy szybkich falach
+  el.classList.add('on');
+}
+export function toast(msg){
+  const box=qs('toasts');
+  const el=document.createElement('div'); el.className='toast'; el.textContent=msg;
+  box.appendChild(el);
+  setTimeout(()=>el.remove(), 2400);
+  while (box.children.length>3) box.firstChild.remove();
+}
+function updateLog(){
+  const el=qs('log');
+  /* Meldunek jest ważny, kiedy przychodzi — potem ZNIKA. Każda linijka gaśnie
+     po kilkunastu sekundach (animacja CSS; wiek idzie jako ujemne opóźnienie,
+     więc przerysowanie listy niczego nie zapala od nowa). Najechanie na dziennik
+     pokazuje go w całości.                                                    */
+  const K={info:CO.crt, good:CO.ok, warn:CO.warn, bad:CO.red, intel:CO.intel}, tn=performance.now();
+  const key = S.log.map(l=>l.kind+l.txt+l.n).join('|');
+  if (key===logShown) return;
+  logShown=key;
+  el.innerHTML = S.log.map(l=>{
+    if (l._n!==l.n){ l._n=l.n; l._b=tn; }                   // nowa albo powtórzona — zegar od zera
+    return `<div class="ln" style="color:${K[l.kind]||CO.crt};animation-delay:-${((tn-l._b)/1000).toFixed(2)}s">${l.txt+(l.n>1?' ×'+l.n:'')}</div>`;
+  }).join('');
+}
+
+// Wysokość paska górnego trafia do CSS jako --top-h, żeby panele (wywiad, cel)
+// wieszały się POD nim, a nie na zgadywanych 100 px. Na telefonie pasek zawija
+// się w dwa wiersze i każda sztywna liczba była tam błędna.
+let topHShown = -1;
+function syncTopH(){
+  const tb = qs('topbar'); if (!tb) return;
+  const h = tb.offsetHeight;
+  if (h && h !== topHShown){
+    topHShown = h;
+    document.documentElement.style.setProperty('--top-h', h + 'px');
+  }
+}
+
+/* ------------------------------- pełny HUD ------------------------------- */
+export function updateHUD(){
+  syncTopH();
+  // kredyty
+  const ir=incomeRate(), ti=terrIncome();
+  qs('cr').textContent=Math.floor(S.money);
+  qs('cr-rate').textContent='+'+Math.round(ir+ti)+'/s';
+  // Potencjał terenu liczy się z CELÓW NA DROGACH (ile kredytów dają te, których
+  // nie trzymasz), nie ze stałej — bo każda misja ma inny zestaw celów.
+  const pot = SECT.reduce((v,q)=> v + (sectKind(q.kind).give==='kredyty' ? sectKind(q.kind).val : 0), 0);
+  const lost = Math.max(0, pot - ti);
+  qs('cr-break').textContent='ruda '+Math.round(ir)+' · teren '+Math.round(ti)+(lost>0?' ▼'+Math.round(lost):'');
+  // moc
+  const over=S.offBrown>0;
+  qs('pw').textContent=S.drain+' / '+S.supply;
+  qs('pw').style.color = over?CO.bad:CO.power;
+  qs('pw-lbl').style.color = over?CO.bad:CO.dim;
+  qs('pw-bar').style.width=(S.supply?Math.min(1,S.drain/S.supply)*100:0)+'%';
+  qs('pw-bar').style.background = over?CO.bad:CO.power;
+  qs('pw-note').textContent = over?(S.offBrown+' WYŁĄCZONE'):'';
+  // ruda
+  const ob=oreBreak(), ot=oreTotal(), of=S.oreStart?ot/S.oreStart:0, dry=of<0.25&&ob.rich>0;
+  qs('ore').textContent=Math.floor(ot);
+  qs('ore').style.color = dry?CO.bad:CO.ore;
+  qs('ore-bar').style.width=(Math.min(1,of)*100)+'%';   // odrost może przebić start — nie przelewaj paska
+  qs('ore-bar').style.background = dry?CO.bad:CO.ore;
+  let note='', ncol=CO.dim;
+  if (seamsAlive()===0){ note='POLE MARTWE — NIC NIE ODROŚNIE'; ncol=CO.bad; }
+  // Bez rafinerii „PRZENIEŚ RAFINERIĘ" jest radą nie do wykonania — a to jest
+  // podpowiedź, którą gracz widzi w misji 1, zanim cokolwiek postawi.
+  else if (seamsTapped()===0){
+    note = S.buildings.some(b=>b.type==='refinery')
+      ? '◄ RUDA LEŻY — PRZENIEŚ RAFINERIĘ'
+      : '◄ RUDA LEŻY — POSTAW RAFINERIĘ PRZY ZŁOŻU';
+    ncol=CO.bad;
+  }
+  else if (ob.rich>0){ const net=ob.richRate-ob.rich*ORE_SIP;
+    if (net<=0.5){ note='złoża się utrzymują — odrost nadąża'; ncol=CO.ok; }
+    else { note='złoża na '+Math.ceil(ot/net/WAVE_TIME)+' fal'; ncol=CO.dim; } }
+  else { note='SĄCZEK +'+ob.sipRate.toFixed(1)+'/s — BEZ KOŃCA'; ncol=CO.ok; }
+  qs('ore-note').textContent=note; qs('ore-note').style.color=ncol;
+  // fala
+  // Plan fal: pokazuj, ILE ICH ZOSTAŁO, a nie ile budynków ma wróg — przy
+  // autorskim planie jego baza nic nie znaczy, a liczba fal do końca wszystko.
+  const plan = wavePlan();
+  const koniec = plan && S.wave >= plan.length;
+  // Misja bez fal (misja 1 to sama rozbudowa bazy) nie pokazuje licznika fal —
+  // „0 / 0" i „kontakt 0:00" to napisy o czymś, czego w tej misji nie ma.
+  const bezFal = plan && plan.length === 0;
+  qs('wave-stat').classList.toggle('hidden', bezFal);
+  if (S.waveFlash){ waveBanner(S.waveFlash.n, S.waveFlash.sub, S.waveFlash.title); S.waveFlash=null; }
+  updatePdoc();
+  qs('wave').textContent = plan ? S.wave+' / '+plan.length : S.wave;
+  // Pasek do następnej fali — „ile jeszcze mam" widać teraz wzrokiem, nie
+  // przez czytanie sekund obok czterech innych liczb.
+  const dt0 = waveInterval();
+  qs('wave-bar').style.width = (koniec ? 0 : Math.max(0, Math.min(1, 1 - S.timer/(dt0||1)))*100)+'%';
+  qs('wave-bar').style.background = S.timer < 6 ? CO.bad : CO.warn;
+  qs('timer').textContent = koniec ? 'to była ostatnia'
+    : 'kontakt 0:'+String(Math.max(0,Math.ceil(S.timer))).padStart(2,'0');
+  qs('timer').style.color = koniec ? CO.ok : (S.timer<5?CO.bad:CO.dim);
+  qs('ebase').textContent = plan
+    ? (koniec ? 'ich szturm wyczerpany' : 'zostało fal: '+(plan.length-S.wave))
+    : 'ich baza: '+S.eBase.length+' ob.';
+
+  // wywiad — panel istnieje tylko w misjach, które dały radar (w 1–2 byłby ikoną)
+  qs('intel').classList.toggle('hidden', !feat('radar'));
+  const radar=radarLvl()>=2, comp=eComp();
+  qs('intel-title').textContent = radar ? '▌ WYWIAD — '+S.doc.name+' · FALA '+(S.wave+1)
+    : '▌ BEZ RADARU · '+S.doc.name;
+  qs('intel-title').style.color = radar?CO.intel:CO.bad;
+  const compEl=qs('intel-comp');
+  let compHTML;
+  if (radar){
+    const ks=Object.keys(comp);
+    compHTML = ks.length ? ks.map(k=>`<span class="u">${U[k].name} ×${comp[k]}</span>`).join('') : '—';
+  } else compHTML = '';                                    // bez radaru nie ma czego pokazać — więc nie ma linijki
+  if (compHTML!==compShown){ compEl.innerHTML=compHTML; compShown=compHTML; }
+  qs('intel-hint').textContent='⚑ '+S.doc.hint;
+  const eN=S.units.filter(u=>u.side==='e').length, r=eRatio();
+  const intent=qs('intel-intent');
+  if (!radar){ intent.textContent=''; }
+  else if (S.eStance==='push'){ intent.textContent='▲ SZTURM — IDĄ · '+eN+' · ×'+r.toFixed(2); intent.style.color=CO.bad; }
+  else if (eN<6 && !S.bastion.dead){ intent.textContent='▶ OKNO — ICH STRONA PUSTA · NACIERAJ'; intent.style.color=CO.ok; }
+  else if (r<0.75 && !S.bastion.dead){ intent.textContent='▶ PRZEWAGA ×'+(1/r).toFixed(1)+' — NACIERAJ'; intent.style.color=CO.ok; }
+  else { const pat=EPATIENCE*Math.max(0.25,1-eN/EPAT_MASS);
+    intent.textContent='masują '+eN+' · ×'+r.toFixed(2)+' · RUSZAJĄ ZA '+Math.max(0,Math.ceil(pat-S.eHoldT))+' s';
+    intent.style.color=S.eHoldT>pat*0.6?CO.warn:CO.dim; }
+  // bieżące ulepszenia Twojej armii (karty)
+  const pb=S.pBonus;
+  const dn = pdoc().id!=='linia' ? pdoc().name : '';
+  qs('intel-army').textContent = (pb.atkS||pb.armS||pb.atkA||pb.armA)
+    ? '▐ '+(dn||'TWOI')+' — żołnierze ⚔+'+pb.atkS+' ⛊+'+pb.armS+'  ·  opancerzeni ⚔+'+pb.atkA+' ⛊+'+pb.armA : (dn ? '▐ DOKTRYNA: '+dn : '');
+
+  // kontrolki
+  const stN = feat('stance')||0;
+  const push=stN>=2 && S.si===stN-1, sb=qs('stance-btn');
+  sb.classList.toggle('hidden', stN < 2);
+  sb.textContent=(push?'▶▶ ':'▮▮ ')+STANCES[S.si].n;
+  sb.classList.toggle('push', push);
+  qs('speed-btn').textContent='» '+S.speed+'×';
+  qs('speed-btn').classList.toggle('on', S.speed>1);
+  const armed=S.newArm>0;
+  qs('new-btn').textContent = isCampaign() ? '☰ MENU' : (armed?'PEWNO?':'⟲ NOWA');
+  qs('new-btn').classList.toggle('on', armed);
+  qs('mute-btn').textContent=isMuted()?'♪ ✕':'♪ WŁ.';
+
+  updateBar();
+  updateStanceSlider();
+  updateLog();
+  updateUpgradePanel();
+  updateObjective();
+  updateWavePlan();
+  updateLanes();
+  updateCamBtns();
+  drawMinimap();
+}
+
+function updateCamBtns(){
+  qs('cam-front').classList.toggle('on', cam.follow==='front');
+  qs('cam-base').classList.toggle('on', cam.follow==='base');
+}
+
+/* ---- panel ulepszenia budynku (po tapnięciu; koszt + efekt kolejnego poziomu) ---- */
+function updateUpgradePanel(){
+  const el=qs('upgrade');
+  const b = (S.state==='play' && !S.sel && S.upSel && S.buildings.includes(S.upSel)) ? S.upSel : null;
+  if (!b){ el.classList.add('hidden'); if (S.upSel && !S.buildings.includes(S.upSel)) S.upSel=null; return; }
+  el.classList.remove('hidden');
+  qs('up-name').textContent = B[b.type].name+' '+'I'.repeat(b.lvl);
+  const can = canUp(b), btn=qs('up-btn');
+  if (can){
+    const cost=upCost(b), afford=S.money>=cost;
+    qs('up-eff').textContent = '▲ '+upText(b);
+    qs('up-eff').style.color = CO.ok;
+    btn.style.display=''; btn.textContent='ULEPSZ · '+cost+' kr';
+    btn.classList.toggle('poor', !afford);
+  } else {
+    qs('up-eff').textContent = 'MAKS. POZIOM';
+    qs('up-eff').style.color = CO.dim;
+    btn.style.display='none';
+  }
+}
