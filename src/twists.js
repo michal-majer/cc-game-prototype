@@ -21,8 +21,8 @@
    czyta stan: S.crates, S.quiet, S.night, S.sky, S.flare, S.convoy.
    ========================================================================= */
 
-import { S, say, SECT } from './state.js';
-import { U, CO, BAS_X, LANE_Y, SPD_MUL, roadCount, roadY, roadName, splitX, mergeX, clamp } from './config.js';
+import { S, say, SECT, lineX } from './state.js';
+import { U, CO, BAS_X, LANE_Y, SPD_MUL, roadCount, roadY, roadName, splitX, mergeX, clamp, ENGAGE_BAND } from './config.js';
 import { MIS, feat } from './campaign.js';
 import { spawn } from './sim.js';
 import { explode } from './effects.js';
@@ -99,7 +99,15 @@ function startConvoy(tw){
   const roads = eRoads(), road = roads[(Math.random()*roads.length) | 0], n = tw.n || 3;
   // jedzie do SWOJEGO celu na tej drodze — tego najdalej od naszej bazy
   const q = SECT.filter(s => roadCount() <= 1 || s.road === road).sort((a, b) => b.x - a.x)[0];
-  const dest = q ? q.x + 24 : S.frontX + 60, sx = S.espawn ? S.espawn.x : BAS_X - 36;
+  const sx = S.espawn ? S.espawn.x : BAS_X - 36;
+  /* Cel ZAWSZE po stronie wroga, poza zasięgiem naszej linii. Wcześniej był to
+     po prostu najdalszy sektor na drodze (albo frontX+60) — gdy nasza linia
+     stała dalej, konwój wjeżdżał prosto w nasze wojsko i nie było czego
+     „przechwytywać". Teraz zatrzyma się przed linią trzymania + pasmem walki
+     + zapasem, więc dopadnie go tylko WYSUNIĘTA linia — jak mówi haczyk.
+     Gdy linia już stoi pod ich spawnem, jadą choć kawałek (sx − 120).       */
+  const safe = lineX() + ENGAGE_BAND + 70;
+  const dest = Math.min(sx - 120, Math.max(q ? q.x + 24 : S.frontX + 60, safe));
   for (let i = 0; i < n; i++){
     spawn('ciez', 'e', sx + i*36, roadY(road, sx) + (i % 2 ? 7 : -7), road);
     const u = S.units[S.units.length - 1]; u.dest = dest; u.pay = tw.pay || 80;
