@@ -241,8 +241,23 @@ function followPoint(){
   const r = (S.laneOrder != null && S.laneOrder >= 0) ? S.laneOrder : -1;
   return { x: S.frontX, y: r >= 0 ? roadY(r, S.frontX) : LANE_Y };
 }
+/* PRZEWIJANIE KRAWĘDZIĄ (jak w RTS-ach): kursor myszy przy lewej/prawej
+   krawędzi okna przesuwa kamerę WZDŁUŻ POLA (oś x świata, nie ekranu —
+   korytarz biegnie w prawo i lekko w górę, więc czysty ruch ekranowy
+   zjeżdżałby z drogi). Ustawia input.js; -1 lewo · 0 nic · +1 prawo,
+   `k` 0..1 = jak głęboko w pasie krawędzi (bliżej brzegu = szybciej).   */
+export const edge = { dir:0, k:0 };
+const EDGE_SPD = 1100;                       // px ekranu na sekundę przy samym brzegu
+function edgeScroll(dt){
+  if (!edge.dir || S.state==='menu') return;
+  cam.follow = '';                           // gracz przejął kamerę
+  const wx = edge.dir * EDGE_SPD * (0.35 + 0.65*edge.k) * dt / (cam.zoom*AX.xx);
+  cam.panX -= cam.zoom*AX.xx*wx; cam.panY -= cam.zoom*AX.xy*wx;
+  clampCam();
+}
 // Prowadzenie kamery — wygładzone, żeby front „niósł" widok, a nie szarpał nim.
 function updateCam(dt){
+  edgeScroll(dt);
   if (!cam.follow) return;
   const p = followPoint(), px = cam.panX, py = cam.panY, k = Math.min(1, dt*3.2);
   centerOn(p.x, p.y);

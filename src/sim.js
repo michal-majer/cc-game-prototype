@@ -432,6 +432,13 @@ export function update(dt){
         const dx=t.x-u.x, dy=t.y-u.y, L=Math.hypot(dx,dy)||1;
         const away = (d.minR && bd < d.minR) ? -1 : 1;
         vx=dx/L*away; vy=dy/L*away;
+        /* NIE ZBIEGAJ SIĘ W PUNKT. Wektor „prosto na cel" ściągał cały oddział
+           do JEDNEGO celu (najbliższego) — każdy z innej strony, ale wszyscy
+           w to samo miejsce, i przy ataku robiła się kupa. Gdy cel jest w pasie
+           mniej więcej przed nami (bok < 0.55 zasięgu), idziemy SAMYM X: okrąg
+           zasięgu i tak go obejmie, a każdy zachowuje swoje miejsce w poprzek
+           drogi, więc oddział dochodzi linią, nie klinem.                     */
+        if (away > 0 && Math.abs(dy) < d.range*0.55){ vx = Math.sign(dx); vy = 0; }
       }
       else { vx = u.side==='p'?1:-1; vy=0; }
       const hunting = d.hunt && t && t.type===d.hunt && t.x <= lineX()+HUNT_LEASH;
@@ -529,9 +536,13 @@ export function update(dt){
      para rozchodzi się w kilka kroków, więc wojsko wychodzące z baraku nie
      „strzela" na boki — i ważone masą: piechur ustępuje kolosowi, nie odwrotnie. */
   const SEP = Math.min(1, dt*12);
+  // GAP: luz między bryłami (×1.3 śladu). Bez niego jednostki stały zderzak
+  // w zderzak i oddział czytał się jak jedna plama. Każda para nadal mieści
+  // się w zasięgu broni (kolos: 2·24·1.3 = 62 < 92).
+  const GAP = 1.3;
   for (let i=0;i<S.units.length;i++) for (let j=i+1;j<S.units.length;j++){
     const a=S.units[i], b=S.units[j], fa=FOOT[a.type], fb=FOOT[b.type];
-    const rx=fa[0]+fb[0], ry=fa[1]+fb[1], dx=b.x-a.x, dy=b.y-a.y;
+    const rx=(fa[0]+fb[0])*GAP, ry=(fa[1]+fb[1])*GAP, dx=b.x-a.x, dy=b.y-a.y;
     if (dx>rx || dx<-rx || dy>ry || dy<-ry) continue;
     const nx=dx/rx, ny=dy/ry, d2=nx*nx+ny*ny;
     if (d2>=1 || d2<1e-6) continue;

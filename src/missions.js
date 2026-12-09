@@ -636,7 +636,7 @@ export const missionAt = (w, i) => MISSIONS[w.missions[i]];
    gra dowolna i kampania to JEDEN silnik ramki, a nie dwa tryby — każda misja
    napisana raz służy obu. Odblokowywana po przejściu Świata I.               */
 export const SKIRMISH = {
-  id:'skirmish', n:0, code:'GRA DOWOLNA',
+  id:'skirmish', skirmish:true, n:0, code:'ROZWIDLENIA',
   teach:'Wszystko naraz.', gen:'Front jak zawsze. Reszta losowa.',
   brief:['Losowa doktryna, losowe warianty pola, pełna eskalacja.'],
   grid:[7,6], shape:'1-3-1', len:3200, money:null,
@@ -656,3 +656,20 @@ export const SKIRMISH = {
   waveT:null,
   par:{ sec:900, loss:30 },
 };
+
+/* JEDNA DROGA (2026-11-30): krótkie, zwarte pole jak w pierwszych testach „na
+   kwadratach" — baza i front blisko siebie, jedna oś walki, trzy cele po
+   drodze (jak dawne PRZEDPOLE / ŚRODEK / NACISK). Reszta jak w ROZWIDLENIACH. */
+export const SKIRMISH_1 = {
+  ...SKIRMISH,
+  id:'skirmish1', code:'JEDNA DROGA',
+  teach:'Jedna droga, krótki front.', gen:'Prosto przed siebie. Reszta losowa.',
+  shape:'1', len:1500,
+  roadGap:undefined, roadW:undefined,
+  roads:[
+    { n:'TRAKT', y:0, bow:0, sect:[{ kind:'sztab',   n:'PRZEDPOLE', f:0.28 },
+                                   { kind:'most',    n:'ŚRODEK',    f:0.52 },
+                                   { kind:'bateria', n:'NACISK',    f:0.76 }] },
+  ],
+};
+export const SKIRMISHES = { skirmish1: SKIRMISH_1, skirmish: SKIRMISH };

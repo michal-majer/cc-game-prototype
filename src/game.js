@@ -31,7 +31,7 @@ import { update, waveInterval, setStance, spawn } from './sim.js';
 import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, outroStep } from './render.js';
 import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap } from './hud.js';
 import { initInput, worldTap } from './input.js';
-import { MISSIONS, WORLDS, SKIRMISH, worldOf } from './missions.js';
+import { MISSIONS, WORLDS, SKIRMISH, SKIRMISHES, worldOf } from './missions.js';
 import { applyMission, applyRoadObjectives, snapshot, restoreBase, replayCards,
          finishMission, isCampaign, MIS, loadProgress } from './campaign.js';
 import { initMenu, showMenu, showBrief, showMissionEnd, hideMenu } from './menu.js';
@@ -226,7 +226,7 @@ function demoStep(dt){
 
 /* ------------------------------ ŚCIEŻKA MISJI --------------------------- */
 export function startMission(id, carry){
-  const m = (id === 'skirmish') ? SKIRMISH : MISSIONS[id];
+  const m = SKIRMISHES[id] || MISSIONS[id];
   if (!m) return;
   S.demo = false; setQuiet(false);
   applyMission(m, carry);
@@ -243,7 +243,7 @@ export function startMission(id, carry){
 }
 export function restartMission(){
   const cp = S.checkpoint;
-  if (!cp) return startMission('skirmish');
+  if (!cp) return newRun();
   startMission(cp.id, cp.carry);
 }
 export function nextMission(){
@@ -254,7 +254,9 @@ export function nextMission(){
   startMission(w.missions[i+1], snapshot());
 }
 // gra dowolna — ta sama ramka, inne dane
-export function newRun(){ startMission('skirmish'); }
+// NOWA gra na tej samej mapie, co ostatnio (domyślnie JEDNA DROGA)
+let lastMap = 'skirmish1';
+export function newRun(map){ if (SKIRMISHES[map]) lastMap = map; startMission(lastMap); }
 
 async function main(){
   await initPixi();
