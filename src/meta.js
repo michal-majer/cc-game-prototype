@@ -23,7 +23,11 @@ import { oreTotal, seamsAlive } from './economy.js';
 
 const LS_KEY = 'front.meta';
 const META_V = 2;          // zmiana wersji zeruje eskalację (historia i liczniki zostają)
-export const ESC_MAX = 6;  // sufit eskalacji: bastion +18%, rozbudowa −12%, 3 warianty
+// 6 → 15 (2026-12-09): na szóstce gra była „za łatwa" (wygrana w 6,5 min, fala 12),
+// a wyżej nie było już dokąd rosnąć. Na 15: bastion +45%, rozbudowa −30%,
+// fale +90% liczniej (ESC_WAVE), 3 warianty.
+export const ESC_MAX = 15;
+export const ESC_WAVE = 0.06;   // +6% jednostek w fali wroga na każdy poziom eskalacji
 
 function loadMeta(){
   try {
@@ -136,7 +140,7 @@ export function newStat(){
 export function rollRun(){
   const meta = loadMeta();
   const esc = meta.esc || 0;
-  S.run = { esc, mods:[], basHpMul:1, waveMul:1, moneyBonus:0, fogged:false };
+  S.run = { esc, mods:[], basHpMul:1, waveMul:1, moneyBonus:0, fogged:false, waveSize: 1 + esc*ESC_WAVE };
 
   // bazowa eskalacja — powoli, z każdym runem: bastion twardszy, wróg buduje szybciej
   S.run.basHpMul *= 1 + Math.min(0.6, esc*0.03);

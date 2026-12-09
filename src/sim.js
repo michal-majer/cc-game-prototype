@@ -7,7 +7,7 @@
 import {
   U, B, CO, BASE_R, LANE_Y, LANE_HALF, BAS_X, FRONT_MIN, FRONT_MAX,
   BAS_HP, BAS_DMG, BAS_RANGE, BAS_RATE, BAS_SPL_R, BAS_SPL_N, WAVE_TIME, ETERR_SEC, ETERR_ATK,
-  COUNTER, FOOT, AB, HUNT_LEASH, ENGAGE_BAND, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
+  COUNTER, FOOT, AB, HUNT_LEASH, ENGAGE_BAND, HOLD_MIN, HOLD_PER, HOLD_MAX, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
   isHeavy, isSoldier, isArmored, BAL, BASE_INCOME,
   lanesAt, laneCY, laneHalf, corridorHalf, LANE_SHIFT, maxLanes, SPD_MUL,
   roadY, roadHalf, roadCount, roadName,
@@ -361,6 +361,7 @@ export function update(dt){
   }
 
   const eHold = eHoldX();   // linia, na której wróg trzyma się w postawie 'hold' (mini-sztaby)
+  const hold = Math.min(HOLD_MAX, HOLD_MIN + pU.length*HOLD_PER);   // głębokość strefy trzymania (patrz niżej)
   const eTerrAtk = eAtk();  // bonus dmg wroga za trzymane sektory (liczony raz na krok)
   for (const u of S.units){
     const d=U[u.type];
@@ -472,7 +473,14 @@ export function update(dt){
         LIM = Math.max(LIM0, t.x - poX);
       }
       if (u.side==='p'){
-        if (u.x > LIM){ vx = -1; vy = 0; }
+        /* STREFA TRZYMANIA, nie kreska. Jednostka staje NA linii, ale cofa się
+           dopiero, gdy wyjdzie za nią dalej niż HOLD — inaczej przy dużej
+           armii wszyscy celowali w jeden pas tuż za drutem, przednich
+           rozpychanie wypychało za linię, oni wracali, i kolejka cofała się
+           w głąb bazy, między budynki („jednostki się blokują"). Głębokość
+           rośnie z liczbą wojska, więc tłum rozlewa się DO PRZODU.          */
+        if (u.x > LIM + hold){ vx = -1; vy = 0; }
+        else if (u.x > LIM && vx > 0) vx = 0;
         else if (vx>0 && u.x + vx*d.spd*sMul*dt > LIM) vx = 0;
         // Zejście BOKIEM na pełnej prędkości. Wektor „do celu" przy podejściu
         // niemal czołowym ma składową pionową rzędu ułamka prędkości, więc

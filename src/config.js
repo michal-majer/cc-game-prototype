@@ -627,6 +627,9 @@ export const FOOT = { inf:[4.6,4.6], rkt:[4.6,4.6], lazik:[12,7], tank:[16,10], 
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
 // (rkt 99, arty 175) przez całe pole — poza pasmem jednostka trzyma linię.
 export const ENGAGE_BAND = 125;
+// STREFA TRZYMANIA za linią: min + px na każdą Twoją jednostkę, z sufitem.
+// 100 jednostek → 180 px; garstka → 40 px (szyk dalej czyta się jak linia).
+export const HOLD_MIN = 30, HOLD_PER = 1.5, HOLD_MAX = 180;
 export const BACK_MUL  = 0.4;
 export const CONTACT = 125;
 export const SEEN_HOLD = 2;

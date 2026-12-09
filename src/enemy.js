@@ -186,7 +186,8 @@ export function eComp(){
   // Zajete BATERIE tna sklad fali — jedyna rzecz w grze, ktora ZMNIEJSZA nacisk
   // wroga zamiast tylko zwiekszac Twoj. Dlatego droga z bateria jest osobnym
   // planem, nie wariantem tego samego.
-  const out={}, eff=bEff()*(1-sectWeaken());
+  // waveSize: eskalacja gry dowolnej (meta.js) — fale rosną z każdą wygraną
+  const out={}, eff=bEff()*(1-sectWeaken())*((S.run && S.run.waveSize) || 1);
   for (const t of S.eBase){ const d=EB[t]; out[d.unit]=(out[d.unit]||0)+d.count; }
   for (const k of Object.keys(out)){
     out[k]=Math.round(out[k]*eff);
