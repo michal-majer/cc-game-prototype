@@ -23,6 +23,12 @@
       <span id="cr-rate" class="ok">+0/s</span>
       <span id="cr-break" class="sub"></span>
     </div>
+    <div class="stat hidden" id="army-stat">
+      <span class="lbl">ARMIA</span>
+      <b id="army" class="big blue">0 / 100</b>
+      <div class="bar"><i id="army-bar" class="blue"></i></div>
+      <span id="army-note" class="sub"></span>
+    </div>
     <div class="stat">
       <span class="lbl" id="pw-lbl">MOC</span>
       <b id="pw" class="big power">0 / 0</b>
@@ -69,6 +75,9 @@
   <!-- Minimapa: cała mapa na jednym pasku + okno widoku -->
   <canvas id="minimap" class="hud"></canvas>
 
+  <!-- Rozkazy generała (ordersui.js) -->
+  <div id="orders" class="hud hidden"></div>
+
   <!-- Suwak linii -->
   <div id="stance-slider" class="hud"></div>
 
@@ -97,7 +106,7 @@
   <!-- Karty (draft) -->
   <div id="cards" class="overlay hidden">
     <div class="overlay-inner">
-      <h2 id="cards-title">ROZKAZ ZE SZTABU</h2>
+      <h2 id="cards-title">KARTA ZE SZTABU</h2>
       <p id="cards-sub"></p>
       <div id="cards-row"></div>
     </div>
@@ -121,6 +130,8 @@
        dwa panele na sztywnych współrzędnych — inaczej dłuższy cel wchodzi
        planowi na głowę. -->
   <div id="rightcol" class="hud">
+    <!-- Zegar głowicy wroga i pękające mury (gra dowolna) -->
+    <div id="threat" class="hidden"></div>
     <!-- Cel misji (kampania) -->
     <div id="objective" class="hidden">
       <div id="obj-lbl">CEL</div>
@@ -148,6 +159,9 @@
   <div id="menu" class="overlay hidden">
     <div id="menu-inner" class="menu-inner"></div>
   </div>
+
+  <!-- Błysk głowicy -->
+  <div id="flash"></div>
 
   <!-- Toasty -->
   <div id="toasts"></div>

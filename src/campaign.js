@@ -61,6 +61,8 @@ export const worldDone = w => w.missions.every(id => loadProgress().done[id]);
 
 /* --------------------------- MISJA BIEŻĄCA ------------------------------- */
 export const MIS = () => S.mission || SKIRMISH;
+// WOJNA MAS (config.WAR) i rozkazy generała: tylko gra dowolna, nigdy pokaz pod menu
+export const isWar = () => !!(S.mission && S.mission.war) && !S.demo;
 export const feat = k => { const f = MIS().feats || {}; return f[k]; };
 export const isCampaign = () => !!(S.mission && !S.mission.skirmish);
 // Pasek budowy: lista `unlock` misji JEST drzewkiem techniki kampanii.

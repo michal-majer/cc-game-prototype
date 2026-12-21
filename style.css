@@ -633,3 +633,52 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
 @media (min-width:900px){ #pdoc{ bottom:calc(206px + var(--safe-b)); } }
 @media (max-width:620px){ .pd-row{ grid-template-columns:repeat(2, 1fr); } #pdoc{ bottom:calc(286px + var(--safe-b)); } }
 @media (max-height:520px){ #pdoc{ bottom:calc(196px + var(--safe-b)); padding:6px 10px; } .pd-d{ display:none; } .pd-b{ padding:5px 8px; } }
+
+/* =========================================================================
+   ROZKAZY GENERAŁA (ordersui.js) — cztery przyciski nad suwakiem linii.
+   Kreski nad nimi to punkty rozkazów; wypełnienie od dołu to odnowienie.
+   ========================================================================= */
+#orders{ left:50%; transform:translateX(-50%); bottom:calc(148px + var(--safe-b)); z-index:7; font-family:var(--ui);
+  display:flex; flex-direction:column; align-items:center; gap:4px; }
+#ord-pts{ display:flex; gap:3px; }
+#ord-pts i{ display:block; width:30px; height:4px; border:1px solid var(--line); background:linear-gradient(90deg, rgba(232,178,58,.55) var(--p,0%), rgba(8,12,15,.7) var(--p,0%)); }
+#ord-pts i.f{ background:var(--warn); border-color:var(--warn); }
+#ord-row{ display:flex; gap:4px; }
+.ord{ position:relative; width:70px; height:50px; padding:0; overflow:hidden; cursor:pointer; font-family:var(--ui); color:#dbe5e8;
+  background:rgba(28,40,48,.86); border:1px solid var(--warn); clip-path:var(--cutS); backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px); }
+.ord:hover{ background:rgba(60,44,12,.86); }
+.ord > *{ position:absolute; pointer-events:none; }
+.ord .cdn{ left:0; right:0; bottom:0; background:rgba(4,7,9,.62); }
+.ord .k{ left:6px; top:3px; font-size:9px; font-weight:800; color:#8496a0; }
+.ord .ic{ left:0; right:0; top:5px; font-size:17px; line-height:18px; text-align:center; color:var(--warn); }
+.ord .on{ left:0; right:0; bottom:13px; font-size:8px; font-weight:800; letter-spacing:.9px; text-align:center; }
+.ord .oc{ left:0; right:0; bottom:2px; font-size:8px; line-height:10px; font-weight:700; letter-spacing:1px; text-align:center; color:var(--warn); }
+.ord.no{ border-color:var(--line); color:#73858d; } .ord.no .ic, .ord.no .oc{ color:#73858d; }
+.ord.aim{ background:rgba(232,178,58,.34); border-color:#ffd97a; box-shadow:inset 0 0 0 1px #ffd97a; }
+.ord.hot{ border-color:var(--bad); background:rgba(90,22,18,.9); } .ord.hot .ic, .ord.hot .oc{ color:#ff9a80; }
+#ord-tip{ position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); width:max-content; max-width:min(440px,92vw);
+  padding:5px 11px; font-size:10.5px; text-align:center; color:#c8d4d6; background:rgba(8,12,15,.92); border:1px solid var(--lineHi); pointer-events:none; }
+#ord-tip b{ color:var(--warn); letter-spacing:1px; }
+#threat{ width:230px; padding:6px 10px 7px; background:rgba(50,12,10,.82); border:1px solid var(--bad); border-left-width:3px; font-family:var(--ui); }
+#threat b{ display:block; font-size:12px; letter-spacing:1px; color:#ff9a80; }
+#threat span{ display:block; margin-top:1px; font-size:9.5px; color:#d8c0ba; } #threat .cr{ color:var(--warn); }
+#threat.hot b{ animation:hot .6s infinite; } @keyframes hot{ 50%{ color:#fff; } }
+#flash{ position:absolute; inset:0; z-index:4; pointer-events:none; background:#fff3d8; opacity:0; }
+#flash.on{ animation:nuke 1.1s ease-out; } @keyframes nuke{ 0%{ opacity:.6; } 100%{ opacity:0; } }
+/* karta budynku siada nad rozkazami, nie na nich */
+#upgrade{ bottom:calc(222px + var(--safe-b)); }
+@media (min-width:900px){ #upgrade{ bottom:calc(216px + var(--safe-b)); } }
+/* wąski ekran: rozkazy siadają na suwaku, a minimapa, dziennik i drogi idą nad nie */
+@media (max-width:899px){
+  #orders{ bottom:calc(148px + var(--safe-b)); }
+  .orders-on #minimap{ bottom:calc(212px + var(--safe-b)); }
+  .orders-on #log, .orders-on #log-toggle, .orders-on #lanes{ bottom:calc(246px + var(--safe-b)); }
+  .orders-on #log.show{ bottom:calc(284px + var(--safe-b)); }
+}
+@media (max-width:720px){
+  .stat{ padding:4px 8px 5px; min-width:0; column-gap:6px; } .stat .big{ font-size:15px; } .stat .bar{ min-width:62px; } .stat .sub{ max-width:118px; }
+  .seg{ letter-spacing:0; font-size:8.5px; } .seg .sd{ display:none; }
+  #rightcol{ top:auto; bottom:calc(396px + var(--safe-b)); } #threat{ width:176px; padding:4px 8px 5px; } #threat b{ font-size:10.5px; } #threat span{ font-size:8.5px; }
+}
+@media (max-width:720px){ .ord{ width:56px; height:46px; } #ord-pts i{ width:26px; } .ord .on{ letter-spacing:.3px; font-size:7.5px; } }
+@media (prefers-reduced-motion:reduce){ #flash.on{ animation:none; } #threat.hot b{ animation:none; } }

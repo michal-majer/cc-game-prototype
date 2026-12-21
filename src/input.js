@@ -11,11 +11,12 @@ import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt, edge } f
 import { fits, unlocked, canUp, upCost, mkBuilding, recalcPower, clearCells,
          canMove, moveCost, moveBuilding, investedIn, fitsMoved } from './buildings.js';
 import { setStance, toggleStance, setArmyLane } from './sim.js';
-import { isCampaign } from './campaign.js';
+import { isCampaign, isWar } from './campaign.js';
 import { showMenu } from './menu.js';
 import { takeCard } from './cards.js';
 import { toast, syncOverlays } from './hud.js';
 import { newRun } from './game.js';
+import { pressOrder, aimTap, initOrders } from './ordersui.js';
 
 const qs = id => document.getElementById(id);
 
@@ -33,6 +34,7 @@ function doUpgrade(b){
 function worldTap(px,py){
   if (S.state!=='play') return;
   const w=screenToWorld(px,py);
+  if (aimTap(w.x,w.y)) return;                 // rozkaz w ręku: tapnięcie wskazuje cel, nie kratkę
   const cell=cellAt(w.x,w.y);
   if (!cell){ if (S.sel==='MOVE') S.moveSel=null; return; }
   const {c,r}=cell, g=S.grid[r][c];
@@ -141,6 +143,7 @@ function initPointer(){
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
   el.addEventListener('pointerdown', e=>{
+    if (e.button===2) return;                    // prawy tylko odkłada (contextmenu niżej)
     resumeAudio();
     el.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY});
@@ -174,6 +177,7 @@ function initPointer(){
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
   el.addEventListener('pointerleave', ()=>{ S.wmouse.over=false; });
+  el.addEventListener('contextmenu', e=>{ if (S.aim || S.sel){ e.preventDefault(); S.aim=null; S.sel=null; } });      // prawy przycisk: odłóż to, co w ręku
   el.addEventListener('wheel', e=>{
     e.preventDefault();
     freeCam();
@@ -219,7 +223,7 @@ function initButtons(){
     if (e.code==='Escape'){
       // Esc tylko odznacza. Wyjście do menu stawiało w tle pokaz i kasowało
       // partię bez pytania — w grze bez kampanii nie ma do czego wracać.
-      S.sel=null; S.upSel=null;
+      S.sel=null; S.upSel=null; S.aim=null;
     }
     if (e.code==='Space'){ e.preventDefault();
       if (S.state==='menu'){ resumeAudio(); newRun(); return; }
@@ -233,14 +237,17 @@ function initButtons(){
     if (e.code==='ArrowLeft')  setStance(S.si-1);
     const n=+({Digit1:1,Digit2:2,Digit3:3,Digit4:4,Digit5:5}[e.code]||0);
     if (n) setStance(n-1);
-    // tory: Q/W/E kierują całość na tor, R rozdziela po równo
-    const L={KeyQ:0, KeyW:1, KeyE:2, KeyR:-1}[e.code];
-    if (L!==undefined) setArmyLane(L);
+    // Q/W/E/R to rozkazy generała (orders.js). Drogi: Z/X/C kierują całość na drogę, V rozdziela
+    // po równo; w kampanii, gdzie rozkazów nie ma, zostają też pod starymi klawiszami.
+    const O={KeyQ:'nalot', KeyW:'desant', KeyE:'zryw', KeyR:'glowica'}[e.code];
+    if (O && isWar()){ if (!e.repeat) pressOrder(O); }
+    const L={KeyZ:0, KeyX:1, KeyC:2, KeyV:-1, ...(isWar() ? {} : {KeyQ:0, KeyW:1, KeyE:2, KeyR:-1})}[e.code];
+    if (L!==undefined && !e.ctrlKey && !e.metaKey) setArmyLane(L);
     // kamera: F = za frontem, B = na bazę (duża mapa, dwa punkty zainteresowania)
     if (e.code==='KeyF') setFollow(cam.follow==='front'?'':'front');
     if (e.code==='KeyB') setFollow(cam.follow==='base' ?'':'base');
   });
 }
 
-export function initInput(){ initPointer(); initButtons(); }
+export function initInput(){ initPointer(); initButtons(); initOrders(); }
 export { worldTap };

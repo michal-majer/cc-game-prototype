@@ -15,7 +15,7 @@
    silnik i dwa zestawy danych (FRONT.md §7).
    ========================================================================= */
 
-import { resetTables, DOCTRINES, BAS_HP, BAS_X, BASE_R, LANE_Y, START_MONEY,
+import { resetTables, tuneWar, WAR, DOCTRINES, BAS_HP, BAS_X, BASE_R, LANE_Y, START_MONEY,
          FRONT_MIN, FRONT_MAX, COLS, ROWS, cellAt, setGrid, GRID_MAX_COLS,
          CARRY_FRAC, CARRY_CAP, B, roadY, roadCount } from './config.js';
 import { S, say, SECT } from './state.js';
@@ -23,6 +23,7 @@ import { siren, setQuiet } from './audio.js';
 import { genOre, oreFromMap, checkOreLayout, oreTotal, ensureRefinerySpot } from './economy.js';
 import { resetSect } from './sectors.js';
 import { resetTwists } from './twists.js';
+import { resetOrders } from './orders.js';
 import { loadPdoc } from './doctrine.js';
 import { mkBuilding, recalcPower, resetIds, fits } from './buildings.js';
 import { openDraft, OPEN, DECK } from './cards.js';
@@ -42,6 +43,7 @@ import { initMenu, showMenu, showBrief, showMissionEnd, hideMenu } from './menu.
    baza przechodzi MIĘDZY MISJAMI W ŚWIECIE, nie między światami).           */
 function buildField(m, carry){
   resetTables();
+  if (m.war && !S.demo) tuneWar();
   resetIds();
   resetSect();
   applyRoadObjectives();          // cele biorą się z DANYCH DRÓG misji
@@ -66,7 +68,8 @@ function buildField(m, carry){
   S.oreStart=Math.max(1, oreTotal());
 
   S.buildings=[]; S.units=[]; S.fx=[]; S.corpses=[]; S.deaths=[]; S.tracers=[]; S.projs=[]; S.harv=[]; S.booms=[];
-  resetTwists();
+  resetTwists(); resetOrders();
+  S.queue=[]; S.pops=[]; S.supCap=WAR.CAP; S.eMain=-1; S.hqPhase=0; S.hqShield=0; S.bounty=1;
   S.pdoc = (m.feats.doctrine && !S.demo) ? loadPdoc() : 'linia';      // doktryna gracza: ostatni wybór albo punkt odniesienia
   clearViews();
 
@@ -77,7 +80,7 @@ function buildField(m, carry){
 
   S.money = m.money != null ? m.money : START_MONEY;
   S.wave=0; S.frontX=(FRONT_MIN+FRONT_MAX)/2;
-  S.deck=[...DECK]; S.draft=null;
+  S.deck=DECK.filter(c=>!c.war || m.war); S.draft=null;
   S.shake=0; S.state='play'; S.endReason=''; S.sel=null; S.upSel=null; S.moveSel=null; S.hadRadar=0; S.offBrown=0;
   S.alertCd=0; S.ecoCd=0; S.fieldDead=false; S.newArm=0; S.fullCd=0;
   S.hintT=0; S.hintsDone={};                                 // podpowiedzi misji od nowa
@@ -132,7 +135,8 @@ function buildField(m, carry){
                 hp:basHp, maxHp:basHp, side:'e', cd:0, flash:0, dead:false,
                 // bastion jest CELEM tylko tam, gdzie misja o niego gra; indziej to
                 // punkt startu fal (mini-baza), którego nie da się bić
-                target: (m.goal||{}).kind === 'bastion' };
+                target: (m.goal||{}).kind === 'bastion', phase:0, shield:0 };
+  S.eSupCap = WAR.CAP + (S.run.esc||0)*4; S.eHp = 1 + (m.war ? (S.run.esc||0)*WAR.ESC_HP : 0);
   recalcPower();
 
   // Dziennik prowadzi POJEDYNCZYMI linijkami w reakcji na to, co się dzieje —
@@ -146,6 +150,7 @@ function buildField(m, carry){
     say('PRZECIWNIK: '+S.doc.name,'intel');
     say(S.doc.tag,'intel');
     say(S.doc.hint,'warn');
+    if (m.war) say('ROZKAZY [Q W E R] — nalot, desant, zryw, głowica','good');
     for (const mod of S.run.mods) say('WARIANT · '+mod.name+' — '+mod.desc, mod.tag==='boon'?'good':'warn');
     openDraft(OPEN, 'WYBIERZ OTWARCIE', 'przeciwnik ma doktryne — Ty masz to');
   }

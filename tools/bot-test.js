@@ -14,19 +14,23 @@
 
    Zmienne:
      RUNS      ile prób (domyślnie 4); w kampanii: ile prób KAŻDEJ misji
-     MISJA     m1…m6 — jedna misja od zera; bez niej gra dowolna
+     MISJA     m1…m6 — jedna misja od zera; skirmish1 (JEDNA DROGA) albo skirmish (ROZWIDLENIA, domyślnie)
      KAMPANIA  1 — cała kampania prawdziwą ścieżką: baza, karty i wypalone
                złoża przechodzą między misjami, a każda misja jest powtarzana
                RUNS razy z tego samego punktu kontrolnego. OD=m3 DO=m5 zawęża
                pomiar (wcześniejsze misje gra raz, żeby mieć co przenieść).
      STYL      natarcie (domyślnie w kampanii) | obrona — jak bot ustawia linię
-     BUDOWA    auto (domyślnie) | stary | obrona | pole — kolejność budowy, patrz niżej
+     BUDOWA    auto (domyślnie) | stary | obrona | pole | gracz — kolejność budowy, patrz niżej;
+               w grze dowolnej „auto" to „gracz": ekonomia, potem kontry na skład wroga
+     ROZKAZY   0 — bot nie używa rozkazów generała (NALOT/DESANT/ZRYW/GŁOWICA)
      DOKTRYNA  linia (domyślnie) | masa | gwardia | saperzy — doktryna gracza (src/doctrine.js);
                działa w misjach, które ją dają (3–6 i gra dowolna)
      PATCH     poprawki planu fal w locie, bez ruszania plików:
                PATCH="m2.5.inf=22;m2.3.t=34;m3.goal.after=5" (misja.fala-od-zera.pole
                albo misja.goal.pole)
+     WOJNA     pokrętła gry dowolnej w locie: WOJNA="GROW0=0.8;BAS.dmg=60;ORD.EVERY=20"
      MASA      przeskaluj liczebność fal całej misji: MASA="m4=0.7;m5=0.8"
+     ESC       poziom eskalacji gry dowolnej (0–15); ustawiany od nowa przed każdą partią
      TRACE     1 — stan bazy i sił na początku każdej fali
      WOLNO     1 — gra w tempie klatek (SPEED podkroków na klatkę) zamiast liczyć
                symulację wprost; do oglądania, nie do mierzenia
@@ -57,6 +61,7 @@ const fs = require('fs'), path = require('path');
 const E = process.env;
 const RUNS = +(E.RUNS || 4), SPEED = +(E.SPEED || 10), MAXGRA = +(E.MAXGRA || 2700);
 const KAMPANIA = !!E.KAMPANIA, MISJA = E.MISJA || '', TRACE = !!E.TRACE, WOLNO = !!E.WOLNO;
+const ESC = E.ESC == null ? null : +E.ESC;
 const STYL = E.STYL || (KAMPANIA ? 'natarcie' : 'obrona'), BUDOWA = E.BUDOWA || 'auto';
 const ROOT = path.resolve(E.KATALOG || path.join(__dirname, '..'));
 const ORIGIN = 'http://front.local';
@@ -96,6 +101,13 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
     return out.join(' | ');
   }, E.PATCH));
 
+  // WOJNA="GROW0=0.8;BAS.dmg=60;ORD.EVERY=20" — strojenie gry dowolnej w locie (config.WAR i ORD)
+  if (E.WOJNA) await page.evaluate(async spec => {
+    const { WAR, ORD } = await import('/src/config.js');
+    for (const it of spec.split(';').filter(Boolean)){ const [w, v] = it.split('='), p = w.split('.'); let o = WAR; if (p[0] === 'ORD'){ o = ORD; p.shift(); }
+      while (p.length > 1) o = o[p.shift()]; if (o[p[0]] == null) throw new Error('nie ma pokrętła ' + w); o[p[0]] = JSON.parse(v); }
+  }, E.WOJNA);
+
   // MASA="m4=0.7;m5=0.8" — przeskaluj liczebność fal całej misji (odstępy zostają)
   if (E.MASA) console.log('MASA:', await page.evaluate(async spec => {
     const { MISSIONS } = await import('/src/missions.js'); const out = [];
@@ -108,11 +120,12 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
   }, E.MASA));
 
   // ----------------------------- bot (w stronie) -----------------------------
-  await page.evaluate(async ({ SPEED, STYL, BUDOWA, WOLNO }) => {
+  await page.evaluate(async ({ SPEED, STYL, BUDOWA, WOLNO, ROZKAZY }) => {
     const b = await import('/src/buildings.js'), e = await import('/src/economy.js');
     const { S } = await import('/src/state.js'), cfg = await import('/src/config.js'), { B } = cfg;
+    const ord = await import('/src/orders.js').catch(() => null);
     const sim = await import('/src/sim.js'), en = await import('/src/enemy.js'), cards = await import('/src/cards.js');
-    const M = window.__m = { gt: 0, hqMin: 1, peakE: 0, peakP: 0, trace: [], lw: -1 };
+    const M = window.__m = { gt: 0, hqMin: 1, peakE: 0, peakP: 0, trace: [], lw: -1, side: 0, swing: 0, n: 0, fight: 0 };
     const count = t => S.buildings.filter(x => x.type === t).length;
     // `front`: stawiaj przy wylocie korytarza (prawa kolumna), a nie przy sztabie
     function place(t, front){
@@ -129,14 +142,16 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       if (!best) return false;
       S.money -= B[t].cost; b.mkBuilding(t, best[0], best[1]); b.recalcPower(); return true;
     }
-    function upgrade(){
+    function upgrade(woj){
+      if (woj){ const u = S.buildings.filter(x => b.canUp(x) && B[x.type].unit).sort((x, y) => b.upCost(x) - b.upCost(y))[0];
+        if (u){ if (S.money >= b.upCost(u)){ S.money -= b.upCost(u); u.lvl++; b.recalcPower(); } return; } }
       const c = S.buildings.filter(x => b.canUp(x) && x.type !== 'hq').sort((x, y) => b.upCost(x) - b.upCost(y))[0];
       if (c && S.money >= b.upCost(c) + 150){ S.money -= b.upCost(c); c.lvl++; b.recalcPower(); return; }
       if (S.hq && b.canUp(S.hq) && S.money >= b.upCost(S.hq) + 300 && !b.roomFor('barracks')){ S.money -= b.upCost(S.hq); S.hq.lvl++; }
     }
     function build(){
       const feats = (S.mission && S.mission.feats) || {};
-      const profil = BUDOWA === 'auto' ? (S.mission && S.mission.id !== 'skirmish' && !feats.stance ? 'obrona' : 'pole') : BUDOWA;
+      const profil = BUDOWA === 'auto' ? (S.mission && S.mission.skirmish ? 'gracz' : S.mission && !feats.stance ? 'obrona' : 'pole') : BUDOWA;
       // prąd: gdy brakuje, albo gdy bez niego nie ma rafinerii (misja 1)
       if (count('power') < 6 && (S.supply < S.drain + 2 || (!count('power') && !b.unlocked('refinery')))) place('power');
       if (profil === 'obrona'){
@@ -146,6 +161,28 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
         if (count('bunker') <= count('barracks')){ if (!place('bunker', true)) place('barracks'); }
         else if (!place('barracks')) place('bunker', true);
         return;
+      }
+      if (profil === 'gracz'){
+        /* GRACZ, KTÓRY ZNA GRĘ: najpierw ruda, potem wojsko pod to, co widzi na polu.
+           Nie jest optymalny (nie przestawia, nie naprawia), ale nie traci czasu.   */
+        const eco = [['refinery',1], ['barracks',2], ['refinery',2], ['workshop',1], ['barracks',3]];
+        for (const [t, n] of eco){
+          if (count(t) >= n || !b.roomFor(t)) continue;
+          if (!place(t)) { if (S.money >= B[t].cost) continue; } return; }
+        const ref = S.buildings.filter(x => x.type === 'refinery' && x.lvl < (S.wave < 6 ? 2 : 3) && b.canUp(x)).sort((x, y) => x.lvl - y.lvl)[0];
+        if (ref){ if (S.money >= b.upCost(ref)){ S.money -= b.upCost(ref); ref.lvl++; b.recalcPower(); } return; }
+        // kontra na najcięższy składnik ich wojska
+        const w = {}; for (const u of S.units) if (u.side === 'e') w[u.type] = (w[u.type] || 0) + cfg.U[u.type].hp;
+        const top = Object.keys(w).sort((x, y) => w[y] - w[x])[0];
+        const kontra = { inf:'factory', rkt:'barracks', lazik:'rocket', tank:'rocket', kolos:'rocket', arty:'workshop' }[top];
+        const tree = [['radar',1], ['factory',1], ['rocket',1], ['bunker',1,1], ['factory',2], ['lab',1], ['heavy',1], ['silo',1], ['arty',1], ['heavy',2]];
+        if (kontra && b.unlocked(kontra) && count(kontra) < 3 && S.wave >= 4 && S.wave % 2 === 0 && b.roomFor(kontra)){ if (S.money < B[kontra].cost || place(kontra)) return; }
+        for (const [t, n, front] of tree){
+          if (!B[t] || count(t) >= n || !b.unlocked(t) || !b.roomFor(t)) continue;
+          if (S.money >= B[t].cost){ if (!place(t, !!front)) continue; } else if (S.money > 260 && Math.random() < 0.25) upgrade(true);
+          return;
+        }
+        upgrade(true); return;
       }
       if (profil === 'pole'){
         /* Gracz, który IDZIE PO DRZEWKU: kupuje pierwszą brakującą pozycję z listy,
@@ -180,6 +217,16 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       for (const t of order) if (place(t)) break;
       upgrade();
     }
+    // ROZKAZY: nalot na skupisko, desant za plecy, zryw przy zwarciu, głowica gdy naładowana
+    function rozkazy(){
+      if (!ord || !ord.cluster || !S.ord || !ROZKAZY) return;
+      const g = ord.siloState(), c = ord.cluster('e', 90);
+      if (g && g.left <= 0){ const t = c && c.n >= 8 ? c : S.bastion; ord.fireOrder('glowica', t.x - (t === S.bastion ? 60 : 0), t.y); }
+      if (c && c.n >= 7 && ord.fireOrder('nalot', c.x, c.y) === '') return;
+      const zwarcie = S.units.filter(u => u.side === 'p' && u.fireT > 0).length;
+      if (S.ord.pts >= 3 && zwarcie >= 10 && ord.fireOrder('zryw') === '') return;
+      if (S.ord.pts >= 5) ord.fireOrder('desant', Math.max(cfg.BASE_R + 80, Math.min(S.bastion.x - 260, S.frontX + 20)), cfg.LANE_Y);
+    }
     window.__botTick = function(){
       if (S.state === 'draft'){ const pick = (S.draft || []).find(c => c.repeat) || (S.draft || [])[S.draft.length - 1]; if (pick) cards.takeCard(pick); return; }
       if (S.state !== 'play') return;
@@ -191,9 +238,14 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       if (S.wave !== M.lw){
         M.lw = S.wave; const c = {}; for (const x of S.buildings) c[x.type] = (c[x.type] || 0) + 1;
         M.trace.push('f' + S.wave + ' ' + Math.round(M.gt) + 's · kr ' + Math.round(S.money) + ' · sztab ' + Math.round(100 * S.hq.hp / S.hq.maxHp) + '% · ['
-          + Object.entries(c).map(([k, v]) => k + '×' + v).join(' ') + '] · my ' + np + ' / oni ' + ne + ' · cele ' + window.__front.SECT.filter(q => q.own === 1).length + '/' + window.__front.SECT.length + ' · linia ' + S.si);
+          + Object.entries(c).map(([k, v]) => k + '×' + v).join(' ') + '] · my ' + np + ' / oni ' + ne + ' · cele ' + window.__front.SECT.filter(q => q.own === 1).length + '/' + window.__front.SECT.length + ' · linia ' + S.si
+          + ' · bastion ' + Math.round(100*S.bastion.hp/S.bastion.maxHp) + '% · front ' + Math.round(100*(S.frontX - cfg.BASE_R)/(S.bastion.x - cfg.BASE_R)) + '% · ich baza ' + S.eBase.length);
       }
-      build();
+      build(); rozkazy();
+      // przebieg liny: ile razy front przeszedł przez środek pola i jaka część czasu to walka obu stron
+      const f = (S.frontX - cfg.BASE_R)/(S.bastion.x - cfg.BASE_R), side = f > 0.6 ? 1 : f < 0.4 ? -1 : 0;
+      if (side && side !== M.side){ if (M.side) M.swing++; M.side = side; }
+      M.n++; if (np >= 10 && ne >= 10) M.fight++;
       const r = en.eRatio(), bas = S.bastion.hp / S.bastion.maxHp;
       let want = 2;
       if (STYL === 'natarcie'){ if (S.wave < 2) want = 1; if (r < 0.9) want = 3; if (r < 0.6 || bas < 0.5 || S.wave >= 12) want = 4; if (r > 1.8) want = 0; }
@@ -208,9 +260,14 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
         if (S.state === 'play' && S.ready){ sim.update(0.05); M.gt += 0.05; }
       }
     };
+    // Bez WOLNO nikt nie ogląda obrazu, a programowe WebGL zjada wszystkie rdzenie: 4 klatki/s wystarczą,
+    // żeby pętla gry domknęła stan (raport, przejście do następnej misji).
+    const tick = (await import('/src/render.js')).app.ticker;
+    if (!WOLNO) tick.maxFPS = 4;
+    window.__obraz = on => { if (!WOLNO) on ? tick.start() : tick.stop(); };
     if (WOLNO){ const { app } = await import('/src/render.js');
       app.ticker.add(() => { if (S.state === 'play' && S.ready) M.gt += Math.min(0.05, app.ticker.deltaMS / 1000) * S.speed; }); }
-  }, { SPEED, STYL, BUDOWA, WOLNO });
+  }, { SPEED, STYL, BUDOWA, WOLNO, ROZKAZY: E.ROZKAZY !== '0' });
 
   // ------------------------------ sterowanie ---------------------------------
   const go = async () => {          // odprawa misji: kliknij „naprzód", jeśli wisi
@@ -218,24 +275,28 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
     await page.evaluate(() => { const g = document.querySelector('[data-act="go"]'); if (g && !document.getElementById('menu').classList.contains('hidden')) g.click(); });
     await page.waitForTimeout(150);
   };
-  const reset = () => page.evaluate(() => { const M = window.__m; M.gt = 0; M.hqMin = 1; M.peakE = 0; M.peakP = 0; M.trace = []; M.lw = -1; });
+  const reset = () => page.evaluate(() => { const M = window.__m; M.gt = 0; M.hqMin = 1; M.peakE = 0; M.peakP = 0; M.trace = []; M.lw = -1; M.side = M.swing = M.n = M.fight = 0; });
   const snap = () => page.evaluate(() => { const S = window.__front.S, M = window.__m;
     return { id: S.mission ? S.mission.id : 'skirmish', st: S.state, wave: S.wave, gt: M.gt, hq: Math.round(M.hqMin * 100),
              lost: S.stat ? S.stat.lost : 0, pk: S.stat ? S.stat.pKill : 0, pe: M.peakE, pp: M.peakP, bld: S.buildings.length, why: S.endReason || '',
              bas: S.bastion && S.bastion.maxHp ? Math.round(100 * (1 - Math.max(0, S.bastion.hp) / S.bastion.maxHp)) : 0,
+             inc: S.stat ? Math.round(Object.values(S.stat.inc).reduce((a, v) => a + v, 0) / Math.max(1, M.gt) * 60) : 0, ek: S.stat ? S.stat.eKill : 0,
+             sw: M.swing, fi: Math.round(100*M.fight/Math.max(1, M.n)), ord: S.ord ? Object.entries(S.ord.used).map(([k, v]) => k[0] + v).join('') : '',
+             mods: S.run ? S.run.mods.map(m => m.id).join('+') : '', eb: S.eBase.length,
              target: !!(S.bastion && S.bastion.target), doc: S.doc ? S.doc.name : '', trace: M.trace.join('\n     ') }; });
   // Jedna próba: graj do końca misji albo do limitu czasu gry.
   async function play(id){
     await reset();
+    if (id.startsWith('skirmish')) await page.evaluate(() => window.__obraz(false));     // w grze dowolnej obraz w ogóle stoi
     for (;;){
       const s = await page.evaluate(n => { if (n) window.__run(n); else window.__botTick();
         const S = window.__front.S; return { st: S.state, id: S.mission ? S.mission.id : 'skirmish', gt: window.__m.gt }; }, WOLNO ? 0 : 400);
       if (s.id !== id){ const r = await snap(); return { ...r, id, st: 'win', auto: true, gt: s.gt }; }   // misja 1 sama przechodzi do drugiej
       if (s.st === 'win' || s.st === 'over') break;
-      if (s.gt > MAXGRA){ const r = await snap(); r.st = 'limit'; return r; }
-      await page.waitForTimeout(WOLNO ? 250 : 20);                                                       // klatka: pętla gry domyka stan
+      if (s.gt > MAXGRA){ const r = await snap(); r.st = 'limit'; await page.evaluate(() => window.__obraz(true)); return r; }
+      await page.waitForTimeout(WOLNO ? 250 : id.startsWith('skirmish') ? 0 : 300);                                                       // klatka: pętla gry domyka stan
     }
-    await page.waitForTimeout(150);
+    await page.evaluate(() => window.__obraz(true)); await page.waitForTimeout(WOLNO ? 150 : 450);
     const r = await snap();
     // Misja z odjazdem kamery (m1) po wygranej SAMA przechodzi do następnej —
     // trzeba to przeczekać, inaczej odjazd dokończy się w środku kolejnej próby.
@@ -246,11 +307,13 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
   }
   const line = (tag, r) => `${tag}: ${r.st === 'win' ? 'WYGRANA' : r.st === 'over' ? 'porażka' : 'limit czasu'} · fala ${r.wave} · ${fmt(r.gt)} · sztab min ${r.hq}% · stracone ${r.lost}`
     + ` · polegli ${r.pk} · szczyt wróg/my ${r.pe}/${r.pp} · budynki ${r.bld}` + (r.target ? ` · bastion zniszczony w ${r.bas}%` : '')
-    + (r.id === 'skirmish' ? ` · ${r.doc}` : '') + (r.st === 'over' && r.why ? ` · ${r.why}` : '');
+    + (r.id.startsWith('skirmish') ? ` · ${r.doc} [${r.mods}] · zabici ${r.ek} · ${r.inc} kr/min · ich baza ${r.eb} · wahnięcia ${r.sw} · walka ${r.fi}% czasu · rozkazy ${r.ord || '—'}` : '') + (r.st === 'over' && r.why ? ` · ${r.why}` : '');
   const summary = (tag, res) => { const w = res.filter(r => r.st === 'win'), hq = res.map(r => r.hq);
     console.log(`== ${tag}: ${w.length}/${res.length} · czas ${w.length ? fmt(w.reduce((a, r) => a + r.gt, 0) / w.length) : '—'}`
       + ` · sztab min ${Math.min(...hq)}–${Math.max(...hq)}% · stracone śr. ${Math.round(res.reduce((a, r) => a + r.lost, 0) / res.length)}`); };
-  const start = async id => { await page.evaluate(m => window.__front.startMission(m), id); await go(); };
+  const start = async id => {
+    if (ESC != null) await page.evaluate(e => localStorage.setItem('front.meta', JSON.stringify({ v:2, runs:0, wins:0, esc:e, history:[] })), ESC);
+    await page.evaluate(m => window.__front.startMission(m), id); await go(); };
 
   if (!KAMPANIA){
     const id = MISJA || 'skirmish', res = [];

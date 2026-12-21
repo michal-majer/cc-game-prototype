@@ -636,7 +636,7 @@ export const missionAt = (w, i) => MISSIONS[w.missions[i]];
    gra dowolna i kampania to JEDEN silnik ramki, a nie dwa tryby — każda misja
    napisana raz służy obu. Odblokowywana po przejściu Świata I.               */
 export const SKIRMISH = {
-  id:'skirmish', skirmish:true, n:0, code:'ROZWIDLENIA',
+  id:'skirmish', skirmish:true, war:true, n:0, code:'ROZWIDLENIA',
   teach:'Wszystko naraz.', gen:'Front jak zawsze. Reszta losowa.',
   brief:['Losowa doktryna, losowe warianty pola, pełna eskalacja.'],
   grid:[7,6], shape:'1-3-1', len:3200, money:null,
@@ -652,7 +652,7 @@ export const SKIRMISH = {
   feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true,
                 upgrade:true, terrIncome:true }),
   goal:{ kind:'bastion' },
-  enemy:{ doc:null, base:null, grow:1, spawnF:0.97, bastion:2200 },
+  enemy:{ doc:null, base:null, grow:1, spawnF:0.97, bastion:5200 },
   waveT:null,
   par:{ sec:900, loss:30 },
 };

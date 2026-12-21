@@ -10,6 +10,9 @@ export const S = {
   // pole / obiekty
   grid:null, buildings:[], hq:null, bastion:null,
   units:[], fx:[], corpses:[], tracers:[], projs:[], harv:[],
+  // wojna mas (config.WAR) i rozkazy (orders.js)
+  queue:[], pops:[], eMain:-1, hqPhase:0, hqShield:0, supCap:100, eSupCap:100, eHp:1, bounty:1,
+  ord:null, aim:null, rally:0, strikes:[], drops:[], planes:[], eAir:0, eSilo:null, basHurtT:0, nuke:0,
   booms:[], demo:false,                 // wybuchy zgłoszone renderowi (tylko obraz: błysk, dym, ślad)
   // ekonomia / czas
   money:0, wave:0, timer:0, frontX:0,

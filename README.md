@@ -49,7 +49,10 @@ To wszystko. Zero zależności do instalowania.
 - **Kamera:** `⌖ FRONT` jedzie za linią styku, `⌂ BAZA` wraca na siatkę, przeciągnięcie
   pola zwalnia prowadzenie. **Minimapa** nad suwakiem linii: klik = przewiń tam.
 - **Klawiatura:** `1–5` linia, `←/→` linia, `Spacja` GOTÓW / natarcie / odwrót,
-  `+/−` prędkość, `1/2/3` wybór karty, `Q/W/E/R` tory, `F/B` kamera, `Esc` odznacz / menu.
+  `+/−` prędkość, `1/2/3` wybór karty, `Z/X/C/V` drogi, `F/B` kamera, `Esc` odznacz / menu.
+- **Rozkazy generała** (gra dowolna, przyciski nad suwakiem linii): `Q` nalot, `W` desant,
+  `E` zryw, `R` głowica z silosu. Rozkaz celowany wskazujesz tapnięciem w pole; `Esc` albo
+  prawy przycisk myszy go odkłada.
 
 ## Struktura
 
@@ -69,11 +72,13 @@ src/
   enemy.js        AI wroga, bastion, wywiad, kontry
   cards.js        talia (ulepszenia ze sztabu) + otwarcia
   sim.js          rdzeń: obrażenia, spawn, fala, krok update(dt), linia
+  orders.js       rozkazy generała, silos i lotnictwo wroga (zasady)
   render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
   scene3d.js      SCENA 3D: światła, cienie, instancje jednostek, dym i ogień, postprocess
   mesh3d.js       BRYŁY Z KODU: budynki, jednostki, twierdza, drzewa, ruda (klocki → siatki)
   ground.js       TEREN Z KODU: grunt liczony per piksel + rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
+  ordersui.js     panel rozkazów, celowanie, limit armii, zegar głowicy wroga (DOM)
   input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
   meta.js         warianty pola (modyfikatory) + eskalacja między runami
                   (localStorage) + metryki i RAPORT KOŃCOWY do analizy
@@ -95,7 +100,7 @@ Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 Każdy run to nie tylko losowa doktryna wroga — na starcie losują się **warianty
 pola** (modyfikatory: twardszy bastion, szybsze fale, mgła wojny, cięższe
 pancerze, żyzne złoża…), więc dwa runy tej samej doktryny grają inaczej.
-**Eskalacja** rośnie o 1 z każdą **wygraną** (porażka jej nie podnosi), do sufitu 6
+**Eskalacja** rośnie o 1 z każdą **wygraną** (porażka jej nie podnosi), do sufitu 15
 (trzymana w `localStorage` pod `front.meta`): front stopniowo się zaostrza, a wariantów
 losuje się więcej naraz (1 → 2 → 3). Dorzuć nowe warianty do tablicy `MODIFIERS`
 w `src/meta.js`. Początek partii to walka piechoty: pierwsze trzy budynki każdej
@@ -165,8 +170,8 @@ src/menu.js       EKRANY: menu · wybór misji · odprawa · ocena sztabu
 ```
 
 Pełny projekt gry — kształt pola 1/3/1, treść każdej misji, co odrzucone i dlaczego,
-kolejność robót: **`FRONT.md`**. Rozkazy generała (aktywne moce; pomysł, nie kod,
-wycięte z v1): `docs/rozkazy.md`.
+kolejność robót: **`FRONT.md`**. Rozkazy generała (aktywne moce) są w grze dowolnej:
+opis niżej, pierwotny pomysł z generałami w `docs/rozkazy.md`.
 
 ### Misja kampanii jest autorska, nie losowana
 
@@ -286,9 +291,40 @@ pod kątem trzy drogi zlewały się w jedno pole. Bot po zmianie: misja 4 — 7/
 i 6 — 8/8, czyli jak przedtem.)
 
 **Przydział do drogi jest rozkazem** — zmieniasz go dowolnie i w każdej chwili
-(przyciski dróg, klawisze `Q/W/E/R`). Przerzut kosztuje czas przeprawy, nie kredyty.
+(przyciski dróg, klawisze `Z/X/C/V`). Przerzut kosztuje czas przeprawy, nie kredyty.
 Skupienie armii na jednej drodze przestawia też kamerę na tę drogę. Przy kształcie
 `'1'` droga jest jedna i cały mechanizm jest niewidoczny.
+
+## Gra dowolna: wojna mas, rozkazy, silos
+
+Obie mapy gry dowolnej (`war:true` w `missions.js`) grają na osobnym zestawie liczb `WAR`
+i `ORD` w `config.js`. Kampania i demo w menu go nie używają. Wzór: masa z Nexus Wars,
+a do tego lotnictwo i superbroń z C&C.
+
+- **Masa z limitem.** Budynek daje dwa razy więcej wojska, a ludzie wychodzą strumieniem.
+  Na polu mieści się 100 zaopatrzenia (piechur 1, czołg 2, kolos 4), nadwyżka czeka w odwodzie.
+  Przy pełnym limicie opłaca się technika i ulepszenia (+12% HP i ognia za poziom budynku).
+- **Zabici płacą.** 3 kr. za piechura, 14 za czołg, 32 za kolosa.
+- **Główne uderzenie.** Na ROZWIDLENIACH 65% fali idzie jedną drogą i co dwie fale ją zmienia.
+  Droga jest zapowiedziana.
+- **Rozkazy** (`orders.js`). Punkt przybywa co 22 s, szybciej za sektory i gdy wróg ma przewagę:
+
+  | Klawisz | Rozkaz | Punkty | Odnowienie | Co robi |
+  |---|---|---|---|---|
+  | Q | NALOT | 3 | 14 s | osiem bomb wzdłuż drogi, przebija pancerz |
+  | W | DESANT | 2 | 22 s | siedmiu ludzi na spadochronach, także za linią wroga |
+  | E | ZRYW | 2 | 20 s | +25% HP od razu, przez 9 s szybszy marsz i ogień |
+  | R | GŁOWICA | 0 | 100 s | z SILOSU (1200 kr., wymaga laboratorium); kasuje koło, swoich też |
+
+- **Wróg ma to samo.** Od 5. fali robi naloty na największe skupisko Twoich, z zapowiedzią na
+  ziemi. Od 17. fali ładuje głowicę; ostrzał bastionu zatrzymuje jego zegar.
+- **Bastion ma progi** przy 66% i 33%: na 9 s osłona i odwody ruszają zza muru. Oblegany zbiera
+  siły i robi wypad całą kupą. Twój sztab działa tak samo, a Ty dostajesz wtedy 3 punkty rozkazów.
+- **Mury pękają** od 12. fali: bastion i sztab dostają z każdą falą +16% obrażeń. To kończy
+  partie, które inaczej stałyby w miejscu.
+
+Pomiar botem, 21.12.2026 (małe próby, bot jest dolną granicą gracza): eskalacja 0 daje 8 wygranych
+z 11, eskalacja 6 daje 5 z 12, eskalacja 12 daje 0 z 10. Partie trwają 4–21 minut.
 
 ## Pole walki w 3D, rysowane przez kod
 
@@ -326,7 +362,7 @@ Jak to jest zrobione:
 - **Ruda to plantacja**: grządka z bruzdami i kryształy w rzędach. Stoi ich tyle, ile
   żyła ma zasobów — wydobycie ją przerzedza, odrost widać jako dorastanie.
 - **Rozkaz drogowy widać w polu**: droga, na którą posłałeś całą armię (przyciski po
-  prawej albo `Q/W/E`), świeci żółtym obrysem i ma dopisek przy nazwie.
+  prawej albo `Z/X/C`), świeci żółtym obrysem i ma dopisek przy nazwie.
 - **Obraz** — scena → tekstura w rozdzielczości pikseli CSS (na ekranie o podwójnej
   gęstości wychodzi z tego gruby piksel), potem poświata w dwóch skalach (ciasna wokół
   lamp i szeroka łuna), tilt-shift (ostro tylko w pasie gry), krzywa tonalna, barwienie
@@ -470,7 +506,7 @@ Bastion po prawej **jest bazą wroga** — im bardziej go rozbijesz, tym słabsz
 fale. Żyły rudy odrastają, ale kratka pod budynkiem to martwa kratka. Zajęty teren
 (sektory) płaci Ci kredyty — a oddany płaci wrogowi. Bez radaru wroga widzisz
 dopiero w zwarciu; radar I pokazuje jego kształty na całym polu (typ rozpoznasz
-w zwarciu), radar II daje pełną widoczność. Co 3 fale dostajesz rozkaz ze sztabu —
+w zwarciu), radar II daje pełną widoczność. Co 3 fale (w grze dowolnej co 4) dostajesz kartę ze sztabu —
 jedną z trzech kart (zawsze co najmniej jedna ulepsza armię: dmg/pancerz). Sam sztab
 ulepszasz bez limitu, ale jego bonus podbija **działa bazy**, nie polową armię —
 skalowanie jednostek idzie właśnie kartami.

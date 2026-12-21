@@ -24,9 +24,12 @@ import {
   corridorHalf, shapeId, fieldX1,
   roadY, roadHalf, roadCount, roadName, splitX, mergeX, fieldHalf, sectKind, ROAD_GAP, ROAD_W,
   FRONT_MAX
+, WAR, ORD
 } from './config.js';
+import { orderById, dropRange } from './orders.js';
+import { isWar } from './campaign.js';
 import { S, SECT, lineX } from './state.js';
-import { shellMark } from './sim.js';
+import { shellMark, crack } from './sim.js';
 import { radarLvl, canUp, maxLvl, fits, canMove, fitsMoved, moveCost } from './buildings.js';
 import { eTerrCtrl } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
@@ -477,7 +480,7 @@ function drawWorld(){
 /* Krawędź przejezdnego pola. Grunt niesie malowany teren, ale kształt pola ma
    być WIDAĆ (gracz czyta przepustowość z terenu, nie z komunikatu), więc zostaje
    cienki, przygaszony obrys każdej drogi.                                    */
-// `on` — droga, na którą gracz posłał całą armię (przyciski po prawej, Q/W/E/R): świeci, żeby rozkaz było widać w polu
+// `on` — droga, na którą gracz posłał całą armię (przyciski po prawej, Z/X/C/V): świeci, żeby rozkaz było widać w polu
 function drawBand(g, poly, on){ if (on) g.poly(poly).stroke({width:2.5, color:CO.warn, alpha:0.7}); }
 // cztery narożniki prostokąta (ramię L) — lekka ramka strefy
 function brackets(g, x, y, w, h, L, st){
@@ -540,6 +543,7 @@ function drawBuildingsUi(){
     let label='', lcol=CO.warn;
     if (building) label='W BUDOWIE '+Math.ceil(b.build)+'s';
     else if (b.brown){ label='PRZECIĄŻENIE'; lcol=CO.red; }
+    else if (b.type==='silo' && b.powered){ const left=ORD.SILO-(b.charge||0); label = left>0 ? '☢ '+Math.ceil(left)+' s' : '☢ GOTOWA [R]'; lcol = left>0 ? CO.warn : '#ff9a80'; }
     else if (b.type==='hq' && b.lvl>1){ label='SZTAB +'+Math.round((b.lvl-1)*BAL.HQ_STEP*100)+'%'; lcol='#c8d4d6'; }
     else if (b.type==='refinery'){
       let seams=0; for (const [cc,rr] of ringOf(b.type,b.c,b.r)) if (S.grid[rr][cc].seam) seams++;
@@ -583,8 +587,12 @@ function drawBastionUi(){
   const hf=Math.max(0,b.hp/b.maxHp);
   sRect(g,P,-41,-5,82,9).fill('#000000');
   sRect(g,P,-40,-4,80*hf,7).fill(CO.red);
+  const war=isWar();
+  if (war) for (const th of WAR.PHASES) sRect(g,P,-40+80*th-0.5,-5,1.4,9).fill('#000000');       // progi, na których rzucą odwody
   const eff=Math.round(bEff()*100);
-  if (eff<100) put(basEff, 'PRODUKCJA '+eff+'%', CO.ok, -12);       // rozbijany bastion słabnie — to jest nagroda, więc ją widać
+  if (war && b.shield>0){ sRect(g,P,-41,-5,82,9).stroke({width:1.5,color:'#8fd0ff'}); put(basEff,'OSŁONA '+Math.ceil(b.shield)+' s','#8fd0ff',-12); }
+  else if (war && crack()>1) put(basEff,'MURY PĘKAJĄ ×'+crack().toFixed(1),CO.warn,-12);
+  else if (eff<100) put(basEff, 'PRODUKCJA '+eff+'%', CO.ok, -12);       // rozbijany bastion słabnie — to jest nagroda, więc ją widać
   if (S.raidPay>0.5){ S.raidShow=Math.min(90, S.raidShow+S.raidPay); S.raidPay=0; }
   S.raidShow*=0.965;
 }
@@ -636,8 +644,36 @@ function drawTwistsUi(){
     wt('KONWÓJ',lead.x,lead.y,8,CO.warn,{h:40,dy:-14,bold:true});
   }
 }
+/* ROZKAZY W DRODZE: pas nalotu i koło głowicy leżą na ziemi, zanim cokolwiek
+   spadnie. Nasze bursztynowe, ich czerwone; obrys zbiega się do chwili uderzenia. */
+const NAL_W = 260, NAL_H = 126;                     // tyle naprawdę trafia: 8 bomb co 25 px, każda r 42 (orders.js)
+function strikeShape(g, kind, x, y, k=1){ if (kind==='nalot') g.roundRect(x-NAL_W*k/2, y-NAL_H*k/2, NAL_W*k, NAL_H*k, 30*k); else g.circle(x, y, orderById(kind).r*k); return g; }
+function drawStrikes(g){
+  const pulse=0.55+0.35*Math.sin(now()/80);
+  for (const q of (S.strikes||[])){
+    const col=q.side==='p'?CO.warn:CO.red, f=Math.max(0, q.t/(q.T||1));
+    strikeShape(g,q.kind,q.x,q.y).fill({color:col, alpha:q.side==='p'?0.12:0.2}).stroke({width:2.5, color:col, alpha:pulse});
+    if (f>0) strikeShape(g,q.kind,q.x,q.y,1+0.7*f).stroke({width:1.5, color:col, alpha:0.7*(1-f)});
+    if (q.t>0 && (q.side==='e' || q.kind==='glowica')) wt((q.kind==='glowica'?'☢ ':'✈ ')+q.t.toFixed(1), q.x, q.y, 13, q.side==='p'?CO.warn:'#ff8a7a', {bold:true});
+  }
+  // zapłata za zabitych: „+3" nad poległym, tylko z bliska
+  if (cam.zoom>=0.75) for (const p of S.pops) wt('+'+p.n, p.x, p.y, 7, CO.warn, {bold:true, h:14+p.t*26, alpha:1-p.t/0.9});
+}
+// CELOWANIE: kształt rozkazu pod kursorem; desant pokazuje też, dokąd sięga
+function drawAim(g){
+  const o=orderById(S.aim); if (!o) return;
+  const x=S.wmouse.x, y=S.wmouse.y, H=fieldHalf();
+  let ok=true;
+  if (o.id==='desant'){ const [x0,x1]=dropRange(); ok = x>=x0 && x<=x1;
+    g.rect(x0, LANE_Y-H, x1-x0, H*2).fill({color:CO.blue, alpha:0.06}).stroke({width:1.5, color:CO.blue, alpha:0.5}); }
+  if (!S.wmouse.over) return;
+  const col = !ok ? CO.red : o.id==='desant' ? CO.blue : CO.warn;
+  strikeShape(g,o.id,x,y).fill({color:col, alpha:0.18}).stroke({width:2, color:col, alpha:0.95});
+  g.moveTo(x-9,y).lineTo(x+9,y).moveTo(x,y-9).lineTo(x,y+9).stroke({width:1.5, color:col, alpha:0.95});
+}
 function drawOver(){
   const g=gOver; g.clear();
+  drawStrikes(g);
   const sm=shellMark();
   if (!sm) return;
   const pulse=0.35+0.35*Math.sin(now()/90);
@@ -652,6 +688,7 @@ function drawOver(){
 function drawGhost(){
   const g=ghostG; g.clear();
   if (S.state!=='play') return;
+  if (S.aim){ drawAim(g); return; }
   const cell = S.wmouse.over ? cellAt(S.wmouse.x,S.wmouse.y) : null;
   /* PRZESUŃ: chwycony budynek świeci, a pod kursorem widać, czy się zmieści.
      Bez tego „dwa tapnięcia" byłyby zgadywaniem, co jest w ręku.            */

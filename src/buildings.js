@@ -5,10 +5,10 @@
 import {
   B, U, CO, BASE_X, BASE_Y, CELL, COLS, ROWS, MAXLVL, NOUP, HQ_COST, ORE_RATE,
   MOVE_FRAC, MOVE_SEC,
-  BUILD_DIV, BUILD_MIN, BUILD_MAX, BAL, clamp, cellsOf, ringOf, fpOf, plObj
+  BUILD_DIV, BUILD_MIN, BUILD_MAX, BAL, WAR, clamp, cellsOf, ringOf, fpOf, plObj
 } from './config.js';
 import { S, say } from './state.js';
-import { allows, missionReq } from './campaign.js';
+import { allows, missionReq, isWar } from './campaign.js';
 import { sectSupply, sectRadar } from './sectors.js';
 import { boom } from './audio.js';
 import { explode } from './effects.js';
@@ -54,7 +54,7 @@ export const pBuff  = () => S.hq ? 1 + (S.hq.lvl-1)*BAL.HQ_STEP : 1;
 export function upText(b){
   const d=B[b.type];
   if (b.type==='hq') return 'działa bazy +'+Math.round(b.lvl*BAL.HQ_STEP*100)+'%';
-  if (d.unit) return (bCount(b)+1)+'× '+U[d.unit].name;
+  if (d.unit) return (bCount(b)+1)*(isWar() ? WAR.MASS : 1)+'× '+U[d.unit].name+' co falę';
   if (d.sup)  return '+'+(bSup(b)+4)+' mocy';
   if (b.type==='refinery') return '+1 harvester (razem '+(bHarv(b)+1)+')';
   if (d.atk)  return 'obrażenia '+Math.round(d.atk.dmg*(1+b.lvl*0.5));

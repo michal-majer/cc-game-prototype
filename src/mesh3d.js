@@ -252,6 +252,18 @@ const BLD3 = {
     m.cyl(16, 33.6, 40, 5, 34, ST[5], 6, 4.4, 0x15191d); m.cyl(88, 33.6, 40, 5, 34, ST[5], 6, 4.4, 0x15191d);
     return { lights: [[52, 16, 108, 150, 0xff8a40, 1.3], [30, 44, 60, 90, 0xffc08a, 0.4]], smoke: [[16, 69, 40], [88, 69, 40]], h: 68 };
   },
+  // SILOS: betonowa studnia, głowica wystaje z otwartej klapy, obok kratownica z czerwonym światłem
+  silo(m, e, W, D, A){
+    slab(m, W, D);
+    m.cyl(56, 1.6, 52, 40, 9, 0x5b6670, 14, 36, 0x3a444d); m.cyl(56, 10.6, 52, 27, 3, 0x7a8792, 14, 26, 0x14181c);
+    for (let i = 0; i < 14; i++){ const a = i*0.4488 + 0.22; m.box(56 + Math.cos(a)*33 - 2.5, 10.4, 52 + Math.sin(a)*33 - 2.5, 5, 1.4, 5, i % 2 ? 0x16191d : 0xe8b23a); }
+    m.box(18, 10.6, 34, 14, 3, 36, 0x4a5660, 0x5c6974); m.box(80, 10.6, 34, 14, 3, 36, 0x4a5660, 0x5c6974);     // rozsunięta klapa
+    m.cyl(56, 12, 52, 11, 34, 0xc9d2d8, 10, 11); m.cyl(56, 24, 52, 11.4, 4, 0x20262c, 10, 11.4); m.cyl(56, 46, 52, 11, 22, A, 10, 0);
+    for (const y of [12, 26, 40, 54]) m.box(84, y, 18, 10, 1.4, 10, ST[4]); for (const [x, z] of [[84, 18], [93, 18], [84, 27], [93, 27]]) m.box(x, 1.6, z, 1.4, 56, 1.4, ST[5]);
+    m.beam([84, 42, 26], [66, 42, 44], 2, ST[5]); e.box(87.5, 57.6, 21.5, 3, 3, 3, 0xff3a24);
+    m.box(8, 1.6, 76, 26, 14, 20, ST[3], ST[4]); m.box(8, 15.6, 76, 26, 1.6, 4, A); winS(e, 12, 6, 96, 3, 5, 5, 2.4, 0xff9a70); winW(e, 8, 6, 79, 2, 5, 5, 3, 0xff9a70);
+    return { lights: [[56, 20, 100, 120, 0xff7a50, 1.0], [88, 62, 24, 70, 0xff3a24, 0.7]], h: 70 };
+  },
 };
 
 const cache = {};
@@ -353,6 +365,40 @@ export function crateModel(){
   c.cyl(0, 30, 0, 17, 8, 0xd9d3bf, 8, 5, 0xf0ead6); c.cyl(0, 28.6, 0, 17.6, 1.6, 0xb8452e, 8, 17.2);
   for (const [x, z] of [[-6.5, -6.5], [6.5, -6.5], [-6.5, 6.5], [6.5, 6.5]]) c.beam([x, 10, z], [x*2.3, 29, z*2.3], 0.5, 0xcfc8b4);
   return _crate = { lit: m.geometry(), glow: e.geometry(), chute: c.geometry() };
+}
+/* LOTNICTWO I GŁOWICA (rozkazy generała). Samolot leci dziobem do +x, w dwóch
+   barwach; skoczek to żołnierz pod czaszą; głowica stoi pionowo, dziobem w dół. */
+const _air = {};
+export function planeModel(side){
+  if (_air[side]) return _air[side];
+  const T = TEAM[side], m = new MB(), e = new MB(3);
+  m.box(-26, -3, -3.4, 44, 6.4, 6.8, T.main, T.lite); m.cyl(0, 0, 0, 0.1, 0.1, T.main, 4);
+  m.quad([18, -3, -3.4], [18, 3.4, -3.4], [32, -0.6, 0], [32, -0.6, 0], T.lite, [18, 0, 0]); m.quad([18, -3, 3.4], [18, 3.4, 3.4], [32, -0.6, 0], [32, -0.6, 0], T.lite, [18, 0, 0]);
+  m.quad([18, 3.4, -3.4], [18, 3.4, 3.4], [32, -0.6, 0], [32, -0.6, 0], 0x9fd0ee, [18, -4, 0]);
+  for (const s of [-1, 1]){
+    m.quad([8, 0, s*3], [-12, 0, s*3], [-20, 0, s*34], [-10, 0, s*34], T.lite, [0, -5, s*15]); m.quad([8, -1, s*3], [-12, -1, s*3], [-20, -1, s*34], [-10, -1, s*34], T.dark, [0, 5, s*15]);
+    m.quad([-18, 1, s*3], [-26, 1, s*3], [-32, 1, s*14], [-26, 1, s*14], T.main, [-24, -5, s*8]);
+    m.box(-6, -5, s*14 - 2, 12, 3.4, 4, GUN); e.box(-20, -0.4, s*34 - 1, 2, 1.6, 2, side === 'p' ? 0x70d0ff : 0xff5040);
+  }
+  m.quad([-14, 3, 0.5], [-26, 3, 0.5], [-32, 16, 0.5], [-24, 16, 0.5], T.mark, [-24, 8, -4]); m.quad([-14, 3, -0.5], [-26, 3, -0.5], [-32, 16, -0.5], [-24, 16, -0.5], T.mark, [-24, 8, 4]);
+  e.box(-28, -1.6, -2, 2, 4, 4, 0xffb060);
+  return _air[side] = { lit: m.geometry(), glow: e.geometry() };
+}
+export function paraModel(){
+  if (_air.para) return _air.para;
+  const m = new MB(), T = TEAM.p;
+  m.box(-1.6, 0, -2.4, 3.2, 4, 4.8, GUN); m.box(-2, 4, -2.8, 4, 5, 5.6, T.main, T.lite); m.ball(0, 11, 0, 2.2, T.helm, 6, 4);
+  m.cyl(0, 27, 0, 13, 6, 0xc8d6e0, 8, 4, 0xe4edf2); m.cyl(0, 26, 0, 13.4, 1.2, T.mark, 8, 13.2);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) m.beam([x*1.6, 9, z*2], [x*9, 26.5, z*9], 0.45, 0xcfd6d8);
+  return _air.para = m.geometry();
+}
+export function missileModel(){
+  if (_air.mis) return _air.mis;
+  const m = new MB(), e = new MB(3.4);
+  m.cyl(0, 22, 0, 9, 46, 0xc9d2d8, 10, 9); m.cyl(0, 40, 0, 9.4, 5, 0x20262c, 10, 9.4); m.cyl(0, 0, 0, 0.5, 22, 0xe0604a, 10, 9);
+  for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m.box(x*12 - (x ? 4 : 0.8), 58, z*12 - (z ? 4 : 0.8), x ? 8 : 1.6, 14, z ? 8 : 1.6, 0x4a5660);
+  e.cyl(0, 68, 0, 7, 10, 0xffb060, 8, 2);
+  return _air.mis = { lit: m.geometry(), glow: e.geometry() };
 }
 // zawał na drodze: głazy, belki i dwie czerwone lampy; scena rozciąga go na szerokość traktu
 let _barr;

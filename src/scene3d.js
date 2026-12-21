@@ -25,11 +25,12 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
 import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf } from './config.js';
-import { buildingModel, unitModel, harvModel, propModels, fortressModel, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, crateModel, barricadeModel, UNIT_DIM } from './mesh3d.js';
+import { buildingModel, unitModel, harvModel, propModels, fortressModel, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, crateModel, planeModel, paraModel, missileModel, barricadeModel, UNIT_DIM } from './mesh3d.js';
 import { heightAt } from './ground.js';
 import { radarLvl } from './buildings.js';
 import { wavePlan } from './enemy.js';
 import { CRATE_FALL, barrPos } from './twists.js';
+import { DROP_FALL } from './orders.js';
 
 const Q = new URLSearchParams(location.search);
 const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2';      // fx=2: pełna jakość bez automatycznego obniżania
@@ -42,7 +43,7 @@ let renderer, scene, camera, hemi, moon, rtScene, rtA, rtB, postScene, postCam, 
 let matLit, matOff, matBuild, matGlow, matGlowRed, matOre, matGround;
 let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, harvMesh = [], bastion = null;
 let plotMesh, plotGlow, scorch, rings, objGroup, objKey = '', quality = FX ? 2 : 0, slow = 0;
-let harvG, mist, clouds, rtC, rtD, genv = null, crateLit, crateGlow, crateChute, barrG = null, sky = 0;
+let harvG, mist, clouds, rtC, rtD, genv = null, crateLit, crateGlow, crateChute, air = {}, paras, barrG = null, sky = 0;
 const uglow = {}, streaks = [], drift = [];
 const beams = [], decals = [], shocks = [], objs = [];
 const plights = [], lreq = [], units = {}, bviews = new Map(), wrecks = [], flashes = [], burns = [];
@@ -178,6 +179,9 @@ export function init3d(host){
     units[k] = inst(md.lit, matLit, MAXU); uglow[k] = inst(md.glow, matGlow, MAXU, false); uglow[k].instanceMatrix = units[k].instanceMatrix; }
   harvG = inst(harvGlow(), matGlow, 48, false);
   { const CM = crateModel(); crateLit = inst(CM.lit, matLit, 6); crateGlow = inst(CM.glow, matGlow, 6, false); crateChute = inst(CM.chute, matLit, 6); }
+  // lotnictwo, skoczkowie i głowice (rozkazy generała)
+  for (const s of ['p', 'e']){ const md = planeModel(s); air[s] = [inst(md.lit, matLit, 4), inst(md.glow, matGlow, 4, false)]; }
+  { const md = missileModel(); air.m = [inst(md.lit, matLit, 3), inst(md.glow, matGlow, 3, false)]; paras = inst(paraModel(), matLit, 40); }
   // mgła w dolinach i cienie chmur: wielkie, miękkie plamy sunące nad polem
   mist = inst(pg, new THREE.MeshBasicMaterial({ map: discTex([[0, 'rgba(112,134,180,.50)'], [0.45, 'rgba(112,134,180,.24)'], [1, 'rgba(112,134,180,0)']]), transparent: true, depthWrite: false, opacity: 0.17 }), 28, false);
   mist.renderOrder = 2;
@@ -287,7 +291,21 @@ function fireAt(x, y, z, size, dt){
   if (Math.random() < dt*2.4) puff(x, y + size, z, { s0: size*1.2, s1: size*4.2, life: R(1.8, 3), a: 0.5 });
   lamp(x, y + size, z, size*16, 0xff7a30, 0.9 + 0.3*Math.sin(time*23 + x), 2);
 }
+/* GŁOWICA: oślepiające jądro, trzy fale po ziemi, trzon i kapelusz grzyba z dymu,
+   żar spadający dookoła i wielkie osmalenie.                                  */
+function nuke(x, z){
+  flashes.push({ x, h: 60, z, range: 900, color: 0xffe0a0, k: 6, t: 0, dur: 0.9 }); flashes.push({ x, h: 20, z, range: 420, color: 0xff8030, k: 4, t: 0, dur: 2.4 });
+  for (const [r, d] of [[420, 0.9], [300, 0.7], [520, 1.5]]) shocks.push({ x, z, r, t: 0, dur: d, c: [3, 2.1, 1.2] });
+  spark(x, 40, z, { life: 0.35, s: 420, c: 0xfff6e0, k: 6 });
+  for (let i = 0; i < 26; i++) spark(x + R(-60, 60), R(6, 50), z + R(-40, 40), { vy: R(40, 120), vx: R(-20, 20), life: R(0.7, 1.5), s: R(60, 120), c: i % 2 ? 0xff7a20 : 0xffb648, k: 2.8 });
+  for (let i = 0; i < 46; i++){ const a = R(0, 6.28), sp = R(80, 260); spark(x, 8, z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(60, 200), life: R(0.8, 1.8), s: R(5, 11), c: i % 3 ? 0xffa030 : 0xfff0b0, k: 3, g: 150 }); }
+  for (let i = 0; i < 16; i++) puff(x + R(-16, 16), i*11, z + R(-10, 10), { s0: 44, s1: 90, life: R(4, 6), a: 0.6, tone: 0.16, vx: R(-3, 3), vy: R(20, 30) });
+  for (let i = 0; i < 20; i++){ const a = i*0.314; puff(x + Math.cos(a)*46, 170 + R(-10, 14), z + Math.sin(a)*32, { s0: 60, s1: 130, life: R(4.5, 6.5), a: 0.6, tone: 0.22, vx: Math.cos(a)*13, vz: Math.sin(a)*9, vy: R(14, 22) }); }
+  for (let i = 0; i < 22; i++){ const a = i*0.2856; puff(x + Math.cos(a)*40, 5, z + Math.sin(a)*28, { s0: 30, s1: 80, life: R(1.8, 3), a: 0.4, tone: 0.32, vx: Math.cos(a)*130, vz: Math.sin(a)*92, vy: R(3, 9) }); }
+  if (decals.length >= MAXD) decals.shift(); decals.push({ x, z, r: 130, t: 0 });
+}
 function burst(x, z, n, c, kind){
+  if (kind === 'nuke'){ nuke(x, z); return; }
   const s = Math.max(5, Math.min(90, n));
   if (kind === 'shock'){                                   // WSTRZĄS: zimna fala po ziemi i garść iskier, bez ognia
     shocks.push({ x, z, r: s*1.5, t: 0, dur: 0.5, c: [0.9, 1.5, 2.2] }); shocks.push({ x, z, r: s*0.9, t: 0, dur: 0.32, c: [1.6, 1.9, 2.2] });
@@ -474,6 +492,43 @@ function syncBastion(dt){
   if (b.target){ const hf = Math.max(0, b.hp/b.maxHp), n = md.fires.length;
     for (let i = 0; i < n; i++) if (1 - hf > (i + 0.6)/(n + 0.6)) fireAt(X + md.fires[i][0], md.fires[i][1], Z + md.fires[i][2], 6, dt); }
 }
+/* Rozkazy w powietrzu: samoloty, skoczkowie na spadochronach, spadająca głowica.
+   Symulacja trzyma tylko pozycje i czasy (orders.js) — wysokość jest z obrazu. */
+const ALT = 150, MIS_T = 1.25;
+function syncAir(dt){
+  const n = { p: 0, e: 0 }; let nm = 0, np = 0;
+  for (const q of (S.planes || [])){
+    if (n[q.side] >= 4) continue;
+    const dir = q.v > 0 ? 1 : -1, bank = Math.sin(time*2 + q.y)*0.06;
+    dummy.position.set(q.x, ALT, q.y); dummy.rotation.set(bank, dir > 0 ? 0 : Math.PI, 0); dummy.scale.setScalar(1.5); dummy.updateMatrix();
+    for (const k of air[q.side]) k.setMatrixAt(n[q.side], dummy.matrix); n[q.side]++;
+    puff(q.x - dir*44, ALT - 2, q.y, { s0: 5, s1: 16, life: 0.7, a: 0.22, tone: 0.7, vy: 0, vx: 0 });
+    glow(q.x, q.y, 90, q.side === 'p' ? 0x60a8ff : 0xff6040, 0.35);
+  }
+  for (const k of (S.strikes || [])){
+    const c = k.side === 'p' ? [1.4, 1.0, 0.35] : [1.8, 0.35, 0.25], pulse = 0.6 + 0.4*Math.sin(time*12);
+    ring(k.x, k.y, k.r*(k.kind === 'glowica' ? 1 : 0.55)*(1 + 0.5*Math.max(0, k.t)/(k.T || 1)), c[0]*pulse, c[1]*pulse, c[2]*pulse);
+    if (k.kind !== 'glowica' || k.t > MIS_T || nm >= 3) continue;
+    const h = 20 + 900*Math.max(0, k.t)/MIS_T;
+    dummy.position.set(k.x, h, k.y); dummy.rotation.set(0, time*3, 0); dummy.scale.setScalar(1.3); dummy.updateMatrix();
+    for (const q of air.m) q.setMatrixAt(nm, dummy.matrix); nm++;
+    for (let i = 0; i < 2; i++) spark(k.x + R(-5, 5), h + 100, k.y + R(-5, 5), { vy: R(20, 60), life: R(0.3, 0.6), s: R(14, 26), c: 0xffa040, k: 3 });
+    lamp(k.x, 30, k.y, 260, 0xffb060, 1.4, 2);
+  }
+  for (const d of (S.drops || [])){
+    if (np >= 40 || d.t < 0) continue;
+    const f = Math.max(0, 1 - d.t/DROP_FALL), sway = Math.sin(time*2.6 + d.x)*0.16*f;
+    dummy.position.set(d.x + sway*30, f*ALT, d.y); dummy.rotation.set(0, 0, sway); dummy.scale.setScalar(1.25); dummy.updateMatrix(); paras.setMatrixAt(np++, dummy.matrix);
+    glow(d.x, d.y, 22, 0x60a8ff, 0.25);
+  }
+  for (const s of ['p', 'e']) for (const k of air[s]){ k.count = n[s]; k.instanceMatrix.needsUpdate = true; }
+  for (const k of air.m){ k.count = nm; k.instanceMatrix.needsUpdate = true; }
+  paras.count = np; paras.instanceMatrix.needsUpdate = true;
+  // osłona bastionu na progu fazy: zimny pierścień wokół murów
+  if (S.bastion && S.bastion.shield > 0) ring(S.bastion.x, S.bastion.y, 150 + 10*Math.sin(time*6), 0.4, 1.0, 1.6);
+  if (S.hqShield > 0 && S.hq) ring(S.hq.x, S.hq.y, 100 + 8*Math.sin(time*6), 0.4, 1.0, 1.6);
+  if (S.rally > 0) for (const u of S.units) if (u.side === 'p' && Math.random() < dt*3) spark(u.x + R(-4, 4), 3, u.y + R(-4, 4), { vy: R(16, 34), life: 0.5, s: 3, c: 0xffe08a, k: 2.6 });
+}
 function syncField(dt){
   /* RUDA JAKO PLANTACJA: grządka 3×3. Kryształów stoi tyle, ile żyła ma zasobów,
      i wschodzą po kolei (każda kratka w innej kolejności) — wydobycie widać jako
@@ -657,7 +712,7 @@ export function frame3d(v, dt){
   moon.target.position.set(v.gx, 0, v.gy); moon.position.set(v.gx - 1300 + 2700*dk, 1050 - 500*dk, v.gy + 900 - 300*dk);
   const sc = moon.shadow.camera; sc.left = -rv; sc.right = rv; sc.top = rv; sc.bottom = -rv; sc.near = 100; sc.far = 4500; sc.updateProjectionMatrix();
 
-  syncBuildings(dt); syncUnits(dt); syncBastion(dt); syncField(dt); syncShots(dt);
+  syncBuildings(dt); syncUnits(dt); syncBastion(dt); syncField(dt); syncAir(dt); syncShots(dt);
   // poświata nad bazą i flary nad frontem — żeby dało się budować i patrzeć na walkę
   glow(BASE_X + COLS*CELL/2, BASE_Y + ROWS*CELL/2, 420, 0x5a74b0, 0.34);
   if (S.wave > 0 && !S.bastion.dead) glow(S.frontX, LANE_Y, 380, 0x8c7c68, 0.28);

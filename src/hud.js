@@ -5,7 +5,7 @@
 
 import {
   CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, ORE_SIP, EPATIENCE, EPAT_MASS, pl,
-  beats, fears, bBeats, fighters
+  beats, fears, bBeats, fighters, WAR
 } from './config.js';
 import { S, say, SECT } from './state.js';
 import { isMuted } from './audio.js';
@@ -15,7 +15,8 @@ import { radarLvl, unlocked, reqText, canUp, upCost, upText } from './buildings.
 import { eComp, eCompN, eRatio, wavePlan } from './enemy.js';
 import { takeCard } from './cards.js';
 import { setStance, setArmyLane, waveInterval } from './sim.js';
-import { MIS, feat, isCampaign, goalText, goalNow, goalDone } from './campaign.js';
+import { MIS, feat, isCampaign, isWar, goalText, goalNow, goalDone } from './campaign.js';
+import { updateOrders } from './ordersui.js';
 import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
          fieldX1, CAP_R, roadCount, roadName, roadY, roadHalf, fieldHalf,
          sectKind, splitX, mergeX } from './config.js';
@@ -52,7 +53,7 @@ const uico = (t, sd = 'e') => `<i class="ui ui-${t}-${sd}" title="${U[t].name}">
 const bico = t => `<i class="ui bi-${t}" title="${B[t].name}"></i>`;
 
 const qs = id => document.getElementById(id);
-const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red};
+const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red, ROZKAZY:CO.warn};
 let logShown='', compShown='';
 
 /* --------------------------- pasek budowy -------------------------------- */
@@ -164,7 +165,7 @@ function updateBar(){
       // Budynek wystawiający jednostki mówi wprost, że jego KRATKA to szyk —
       // inaczej reguła istnieje tylko w zachowaniu armii, czyli nie istnieje.
       let sub=d.desc||'';
-      if (d.unit) sub='co falę: '+(d.count||1)+'× '+U[d.unit].name+' · kratka = miejsce w szyku';
+      if (d.unit) sub='co falę: '+(d.count||1)*(isWar()?WAR.MASS:1)+'× '+U[d.unit].name+' · kratka = miejsce w szyku';
       descEl.textContent=sub;
     }
   }
@@ -216,7 +217,7 @@ export function renderCards(){
   syncOverlays();
 }
 // elementy HUD-a, które w menu mają zniknąć razem z polem walki
-const CHROME = ['topbar','intel','log','log-toggle','stance-slider','buildbar','objective','waveplan','lanes','minimap'];
+const CHROME = ['topbar','intel','log','log-toggle','stance-slider','buildbar','objective','waveplan','lanes','minimap','orders','threat'];
 export function syncOverlays(){
   const inMenu = S.state==='menu';
   for (const id of CHROME){ const el=qs(id); if (el) el.classList.toggle('off', inMenu); }
@@ -563,6 +564,7 @@ export function updateHUD(){
   // „0 / 0" i „kontakt 0:00" to napisy o czymś, czego w tej misji nie ma.
   const bezFal = plan && plan.length === 0;
   qs('wave-stat').classList.toggle('hidden', bezFal);
+  if (S.nuke){ S.nuke=0; const f=qs('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }      // błysk głowicy
   if (S.waveFlash){ waveBanner(S.waveFlash.n, S.waveFlash.sub, S.waveFlash.title); S.waveFlash=null; }
   updatePdoc();
   qs('wave').textContent = plan ? S.wave+' / '+plan.length : S.wave;
@@ -598,7 +600,7 @@ export function updateHUD(){
   else if (S.eStance==='push'){ intent.textContent='▲ SZTURM — IDĄ · '+eN+' · ×'+r.toFixed(2); intent.style.color=CO.bad; }
   else if (eN<6 && !S.bastion.dead){ intent.textContent='▶ OKNO — ICH STRONA PUSTA · NACIERAJ'; intent.style.color=CO.ok; }
   else if (r<0.75 && !S.bastion.dead){ intent.textContent='▶ PRZEWAGA ×'+(1/r).toFixed(1)+' — NACIERAJ'; intent.style.color=CO.ok; }
-  else { const pat=EPATIENCE*Math.max(0.25,1-eN/EPAT_MASS);
+  else { const pat=EPATIENCE*Math.max(0.25,1-eN/(EPAT_MASS*(isWar()?WAR.MASS:1)));
     intent.textContent='masują '+eN+' · ×'+r.toFixed(2)+' · RUSZAJĄ ZA '+Math.max(0,Math.ceil(pat-S.eHoldT))+' s';
     intent.style.color=S.eHoldT>pat*0.6?CO.warn:CO.dim; }
   // bieżące ulepszenia Twojej armii (karty)
@@ -627,6 +629,7 @@ export function updateHUD(){
   updateObjective();
   updateWavePlan();
   updateLanes();
+  updateOrders();
   updateCamBtns();
   drawMinimap();
 }

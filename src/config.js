@@ -409,7 +409,7 @@ export const BAS_RANGE = 150;
 export const BAS_RATE  = 0.8;
 export const BAS_SPL_R = 35;
 export const BAS_SPL_N = 3;
-export const WAVE_TIME = 30;     // rzadsze fale → mniej jednostek naraz, każda znaczy więcej (patrz waveInterval)
+export const WAVE_TIME = 24;     // 30 → 24 (21.12.2026): armia ma płynąć, a limit zaopatrzenia (WAR.CAP) pilnuje, żeby nie zalała pola
 export const TERR_MAX  = 9;      // 3/sektor (było 5): teren to DODATEK do rudy — trzy sektory = jeden harvester; sektory dalej się opłacają przez karę dla wroga
 // ETERR_SEC — co ile sekund WSZYSTKIE trzy zajęte sektory dokładają wrogowi budynek
 // (jeden sektor: 3× wolniej). 65 → 120 (14.09.2026): przy 65 s wróg dostawał budynek
@@ -493,6 +493,59 @@ export const CAP_RATE  = 6;   // wolniejsze przejmowanie (~17 s) → sektor to t
 // 0.85 domyka pętlę: wróg wciąż rośnie od startu, ale gracz nadąża torem kart.
 export const BAL = { ORE_MAX:450, CLEAR_SALV:0.4, HQ_STEP:0.07, EBUILD_EVERY:0.85 };
 
+/* ============================ WOJNA MAS (gra dowolna) =====================
+   Pomiar z 21.12.2026 (bot, 24 partie): każda była jednostronna. W wygranych
+   wróg miał szczytowo 5–7 jednostek i sztab stał na 100%, w przegranych baza
+   znikała cała. Powód: kto wygrał pierwsze starcie, ten zachowywał wojsko i już
+   tylko rósł. Cztery rzeczy trzymają teraz linę napiętą:
+     · MASS i CAP — wojska jest dwa razy więcej, ale obie strony mają SUFIT
+       zaopatrzenia; przy pełnym liczy się skład, kontry i rozkazy, nie liczba,
+     · wróg ZBROI SIĘ POD CIEBIE (GROW, ARMS) — buduje szybciej, gdy masz więcej,
+       i zwalnia, gdy leżysz,
+     · bastion pada w FAZACH — na każdym progu wypuszcza odwody,
+     · zapłata za zabitych (BOUNTY) — broniący się pod własną bazą też zarabia.
+   Kampania tego nie widzi: wszystko pyta o `isWar()` (campaign.js).          */
+export const WAR = {
+  MASS:2,                                                // jednostek z budynku na jedną z tabeli
+  CAP:100, RESERVE:40, E_RESERVE:70,                                   // limit zaopatrzenia na polu · ile czeka w odwodzie
+  SUP:{ inf:1, rkt:1, lazik:1.5, tank:2, arty:2, kolos:4 },   // ciężki sprzęt daje WIĘCEJ siły na punkt: przy pełnym limicie opłaca się technika
+  VET:0.12,                                              // poziom budynku: +12% HP i ognia jego ludzi (bez tego przy limicie ulepszenia nic by nie dawały)
+  GAP:0.4,                                               // s między żołnierzami z jednego budynku: strumień, nie salwa
+  BOUNTY:{ inf:3, rkt:5, lazik:8, tank:14, arty:14, kolos:32 },
+  GROW0:0.85, GROW1:0.12, GROW_ESC:0.04,                               // budynków wroga na falę: baza + przyrost z numerem fali
+  ARMS:[0.6, 2.6],                                       // widełki wyścigu zbrojeń (√ z ilorazu wartości armii)
+  EHP:0.05,                                              // co rozkaz ze sztabu (od DRAFT) wróg: +5% wytrzymałości
+  DRAFT:4,                                               // karta co tyle fal
+  PHASES:[0.66, 0.33], SHIELD:9, SHIELD_K:0.15,          // progi bastionu · s osłony · ile obrażeń wtedy przechodzi
+  BAS:{ dmg:44, range:215, splR:44, splN:5 },            // działa bastionu: obrońca ma przewagę u siebie
+  SALLY:{ near:460, min:10, k:0.5, max:60 },             // oblegany zbiera siły za murem i wychodzi KUPĄ: min + k × zaopatrzenie oblegających
+  COMEBACK:{ base:14, k:0.6 },                           // odwody na progu bastionu: base + k × zaopatrzenie gracza
+  HOME:{ base:12, k:0.35, pts:3 },                       // to samo dla Twojego sztabu: garnizon rusza na odsiecz, a Ty dostajesz punkty rozkazów
+  /* MURY PĘKAJĄ: od tej fali bastion i sztab dostają z każdą falą więcej obrażeń.
+     Jednakowo dla obu stron — kto wtedy prowadzi, ten kończy, zamiast stać pod
+     bramą kwadrans (pomiar: 90 naszych pod murami od 4. do 17. minuty).      */
+  CRACK:{ from:12, per:0.16 },
+  MAIN:0.65, MAIN_FROM:3,                                // rozwidlenia: tyle fali idzie JEDNĄ drogą (zmienia ją co 2 fale)
+  ESC_HP:0.02,                                           // eskalacja: +2% wytrzymałości wroga za stopień (sama liczba kończy się na limicie)
+  RAID:0.12,                                             // kredyty za obrażenia bastionu (kampania: RAID_PAY)
+};
+// Budynki muszą nadążyć za dwukrotnie większym wojskiem. Woła game.js PO resetTables,
+// więc nic nie przecieka do kampanii ani do następnej partii.
+export function tuneWar(){
+  for (const k in B) if (k!=='hq') B[k].hp = Math.round(B[k].hp*1.4);
+  B.hq.hp = 2600; B.hq.atk.dmg = 42;
+  B.bunker.atk.dmg = 11; B.rnest.atk.dmg = 42;
+}
+
+// --- rozkazy generała (orders.js) ---
+export const ORD = {
+  START:2, MAX:6, EVERY:22,                              // punkty: na start, sufit, co ile sekund przybywa jeden
+  SECT:0.2, BEHIND:0.6,                                  // +20% tempa za sektor · +60%, gdy wróg ma wyraźną przewagę
+  SILO:100,                                              // s ładowania głowicy
+  E_FROM:5, E_EVERY:64, E_WARN:2.6,                      // naloty wroga: od fali · co ile s · zapowiedź
+  E_SILO_FROM:17, E_SILO:110,                            // jego silos: od fali · ładowanie (staje, gdy bijesz bastion)
+};
+
 // --- budynki ---
 export const B = {
   hq:      {name:'SZTAB',        short:'SZTAB', fp:[2,2], cost:0,   hp:1500, col:'#7fb3d9', ico:'★', sup:4, req:[],
@@ -546,12 +599,15 @@ export const B = {
             unit:'arty', count:1, desc:'odłamki ×3 · 60–175 px'},
   heavy:   {name:'CIĘŻKA FABR.', short:'C.FAB.',fp:[2,2], cost:700, hp:420,  col:'#3a7fc0', ico:'K', drn:5, req:['lab'],
             unit:'kolos', count:1},
+  // SUPERBROŃ: nie strzela sama — ładuje głowicę, którą odpalasz rozkazem [R] (orders.js)
+  silo:    {name:'SILOS',        short:'SILOS', fp:[2,2], cost:1200,hp:500,  col:'#e0604a', ico:'☢', drn:6, req:['lab'],
+            desc:'głowica co 100 s · odpalasz rozkazem [R]'},
 };
 // KOLEJNOŚĆ NA PASKU = KOLEJNOŚĆ, W JAKIEJ SIĘ TO POZNAJE. Prąd, ruda, ludzie,
 // działko — dopiero potem rzeczy z wymaganiami. Rakiety (wyrzutnia i gniazdo
 // rakietowe) stoją obok siebie, bo jedno odblokowuje drugie.
 export const BAR = ['power','refinery','barracks','bunker','workshop','rocket','rnest',
-             'radar','factory','reactor','lab','arty','heavy'];
+             'radar','factory','reactor','lab','arty','heavy','silo'];
 
 // --- jednostki ---
 export const U = {
@@ -633,7 +689,7 @@ export const HOLD_MIN = 30, HOLD_PER = 1.5, HOLD_MAX = 180;
 export const BACK_MUL  = 0.4;
 export const CONTACT = 125;
 export const SEEN_HOLD = 2;
-export const NOUP = ['lab'];
+export const NOUP = ['lab','silo'];
 // klasy dla osobnych ulepszeń gracza (karty): żołnierze vs opancerzeni
 /* KONTRY — jedno źródło prawdy dla walki i dla interfejsu. `strong` w tabeli U
    daje ×COUNTER; to samo pole karmi ikony na kaflach i w planie szturmu, więc
@@ -691,7 +747,7 @@ const U0 = JSON.parse(JSON.stringify(U));
 const B0 = JSON.parse(JSON.stringify(B));
 export function resetTables(){
   for (const k in U0){ for (const f in U[k]) delete U[k][f]; Object.assign(U[k], U0[k]); }
-  for (const k in B0){ for (const f in B[k]) delete B[k][f]; Object.assign(B[k], B0[k]); }
+  for (const k in B0){ for (const f in B[k]) delete B[k][f]; Object.assign(B[k], JSON.parse(JSON.stringify(B0[k]))); }   // głęboko: tuneWar rusza zagnieżdżone `atk`
   BAL.ORE_MAX=450; BAL.CLEAR_SALV=0.4; BAL.HQ_STEP=0.07; BAL.EBUILD_EVERY=0.85;
 }
 

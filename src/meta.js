@@ -129,7 +129,7 @@ export function newStat(){
     // dochód wg źródła (do balansu ekonomii): ruda = harvestery, sektory = teren,
     // baza = darmowy trickle, łupy = zapłata za obrażenia bastionu, złom = rozbiórka
     // i zaoranie żył, karty = otwarcia/karty/warianty (może być ujemne: GARNIZON zeruje kasę)
-    inc:{ ruda:0, sektory:0, baza:0, lupy:0, zlom:0, karty:0 },
+    inc:{ ruda:0, sektory:0, baza:0, lupy:0, zlom:0, karty:0, zabici:0 },
   };
   return S.stat;
 }
@@ -175,7 +175,7 @@ export function finishRun(){
   const eBase = {}; for (const t of S.eBase) eBase[t] = (eBase[t]||0)+1;
   const inc0 = st.inc || {};
   const income = {}; let incomeTotal = 0;
-  for (const k of ['ruda','sektory','baza','lupy','zlom','karty']){ income[k] = Math.round(inc0[k]||0); incomeTotal += income[k]; }
+  for (const k of ['ruda','sektory','baza','lupy','zabici','zlom','karty']){ income[k] = Math.round(inc0[k]||0); incomeTotal += income[k]; }
   const spent = Math.round(START_MONEY + incomeTotal - S.money);   // wszystko, co wyszło z kasy: budynki, ulepszenia, naprawy
   const pct = k => incomeTotal>0 ? Math.round(100*Math.max(0,income[k])/incomeTotal) : 0;
 
@@ -198,6 +198,7 @@ export function finishRun(){
     enemyKilled: st.eKill||0, playerKilled: st.pKill||0, peakEnemyOnField: st.peakE||0,
     enemyBase: eBase, enemyBuildings: S.eBase.length,
     army: { atkS:S.pBonus.atkS, armS:S.pBonus.armS, atkA:S.pBonus.atkA, armA:S.pBonus.armA },
+    orders: st.orders||{}, bastionPhase: S.bastion.phase||0, hqPhase: S.hqPhase||0,
     sectorsOwned: SECT.filter(s=>s.own===1).length,
     oreStart: Math.round(S.oreStart), oreLeft: Math.round(oreTotal()), seamsLeft: seamsAlive(),
   };
@@ -243,8 +244,9 @@ export function finishRun(){
     'BUDYNKI: postawione '+report.buildingsBuiltTotal+' · stracone '+report.buildingsLost+' · ich baza '+report.enemyBuildings+' ob.',
     'ARMIA: żoł. ⚔+'+report.army.atkS+' ⛊+'+report.army.armS+' · panc. ⚔+'+report.army.atkA+' ⛊+'+report.army.armA,
     'KARTY: '+(report.cards.join(', ') || '—'),
+    'ROZKAZY: '+(Object.entries(report.orders).map(([k,v])=>k+' ×'+v).join(' · ') || '—'),
     'DOCHÓD '+incomeTotal+': ruda '+income.ruda+' ('+pct('ruda')+'%) · sektory '+income.sektory+' ('+pct('sektory')+'%) · baza '+income.baza
-      +' · łupy '+income.lupy+' · złom '+income.zlom+' · karty '+income.karty+' · WYDANE '+spent+' · W KASIE '+report.money,
+      +' · łupy '+income.lupy+' · zabici '+income.zabici+' · złom '+income.zlom+' · karty '+income.karty+' · WYDANE '+spent+' · W KASIE '+report.money,
     'ESKALACJA '+report.esc+' · runów '+meta.runs+' · zwycięstw '+meta.wins,
     'Pełny raport w konsoli (F12) · historia: localStorage „front.meta"',
   ];
