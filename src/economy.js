@@ -5,6 +5,7 @@
 
 import { COLS, ROWS, BASE_INCOME, ORE, BAL, ringOf, hqZone } from './config.js';
 import { S, SECT, say } from './state.js';
+import { shaftRate } from './harvesters.js';
 
 /* ============================ UKŁAD ZŁÓŻ =================================
    Misja kampanii ma STAŁY, AUTORSKI układ pól. Losowa ruda znaczy, że każdy
@@ -229,7 +230,7 @@ export function oreTotal(){
   return n;
 }
 // kr./s z tego, co wozy właśnie wożą (szacunek kursu, nie skoki przy zrzutach)
-export const incomeRate = () => BASE_INCOME + S.harv.reduce((v,h)=> v + h.rate, 0);
+export const incomeRate = () => BASE_INCOME + S.harv.reduce((v,h)=> v + h.rate, 0) + shaftIncome();
 /* Stan rudy dla HUD-u: ile zostało w bazie, na jak długo (s, Infinity = odrost
    nadąża) i ile wozów pracuje na froncie.                                       */
 export function oreStat(){
@@ -239,6 +240,7 @@ export function oreStat(){
   const total=oreTotal(), net=drain-cells*ORE.REGEN;
   return { total, front, trucks:S.harv.length, left: net>0.3 ? total/net : Infinity };
 }
+export const shaftIncome = () => SECT.reduce((v,q)=> v + shaftRate(q), 0);      // szyby na dalekich złożach
 export const fieldsOwned = () => SECT.filter(q=>q.oreMax && q.own===1);
 export function seamsAlive(){
   let n=0;

@@ -34,7 +34,7 @@ export const S = {
   eTerrBank:0, eCounterCd:0, eArmCd:0, eBuildN:0, eBuildDebt:0,
   // linia / draft / wejście
   si:0, fieldDead:false, deck:[], draft:null, draftT:'ROZKAZ ZE SZTABU', draftS:'',
-  ready:false, wmouse:{x:0,y:0,over:false},
+  ready:false, wmouse:{x:0,y:0,over:false}, touch:false, place:null, tier:1,      // place: duch budynku pod palcem (place.js) · tier: próg technologii
 };
 
 // trzy mini-sztaby na korytarzu (pozycje z config, cap/own to stan runtime)

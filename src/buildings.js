@@ -5,7 +5,7 @@
 import {
   B, U, CO, BASE_X, BASE_Y, CELL, COLS, ROWS, MAXLVL, NOUP, HQ_COST, ORE,
   MOVE_FRAC, MOVE_SEC,
-  BUILD_DIV, BUILD_MIN, BUILD_MAX, BAL, WAR, clamp, cellsOf, ringOf, fpOf, plObj
+  BUILD_DIV, BUILD_MIN, BUILD_MAX, BAL, WAR, TECH, clamp, cellsOf, ringOf, fpOf, plObj
 } from './config.js';
 import { S, say } from './state.js';
 import { allows, missionReq, isWar } from './campaign.js';
@@ -33,7 +33,11 @@ export const radarLvl = () => {
 // dowolnej `allows` przepuszcza wszystko i zostaje samo drzewko `req`.
 export const unlocked = t => allows(t) && missionReq(t).every(hasTech);
 export const reqText  = t => missionReq(t).map(x=>B[x].name).join(' + ');
-export const maxLvl   = () => hasTech('lab') ? MAXLVL+1 : MAXLVL;
+// Próg technologii (gra dowolna): 1 na start, 2 z radarem, 3 z laboratorium. Wyznacza też sufit poziomów.
+export const tier     = () => hasTech('lab') ? 3 : hasTech('radar') ? 2 : 1;
+export const maxLvl   = () => isWar() ? tier()+1 : hasTech('lab') ? MAXLVL+1 : MAXLVL;
+// czemu budynek nie idzie wyżej: '' = to już naprawdę koniec
+export const lvlGate  = b => isWar() && !NOUP.includes(b.type) && b.lvl < 4 ? 'poziom '+'I'.repeat(b.lvl+1).replace('IIII','IV')+' wymaga: '+B[TECH.GATE[tier()+1] || 'lab'].name : '';
 
 export const bSup   = b => B[b.type].sup ? B[b.type].sup + (b.lvl-1)*4 : 0;
 export const bDrn   = b => B[b.type].drn ? B[b.type].drn + (b.lvl-1)   : 0;
@@ -41,7 +45,7 @@ export const bCount = b => (B[b.type].count||0) + (b.lvl-1);
 export const bHarv  = b => 1 + b.lvl + (S.harvBonus||0);      // wozy rafinerii: dwa na starcie, każdy poziom i karta dokłada jeden
 export const bDmg   = b => B[b.type].atk ? Math.round(B[b.type].atk.dmg*(1+(b.lvl-1)*0.5)*pmod('bdmg')) : 0;   // bdmg: doktryna SAPERZY
 export const bReady = b => (b.build||0) <= 0;                 // budowa ukończona?
-export const buildSec = t => clamp(Math.round(B[t].cost/BUILD_DIV*pmod('build')), Math.round(BUILD_MIN*pmod('build')), BUILD_MAX);
+export const buildSec = t => B[t].bt && isWar() ? Math.round(B[t].bt*pmod('build')) : clamp(Math.round(B[t].cost/BUILD_DIV*pmod('build')), Math.round(BUILD_MIN*pmod('build')), BUILD_MAX);
 export function canUp(b){
   if (!b || !bReady(b) || NOUP.includes(b.type)) return false;
   if (b.type==='hq') return true;

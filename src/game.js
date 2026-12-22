@@ -150,7 +150,7 @@ function buildField(m, carry){
     say('PRZECIWNIK: '+S.doc.name,'intel');
     say(S.doc.tag,'intel');
     say(S.doc.hint,'warn');
-    if (m.war) say('ROZKAZY [Q W E R] — nalot, desant, zryw, głowica','good');
+    if (m.war) say('ROZKAZY PRZYCHODZĄ Z TECHNOLOGIĄ — barak: zryw · radar: desant · laboratorium: nalot','good');
     for (const mod of S.run.mods) say('WARIANT · '+mod.name+' — '+mod.desc, mod.tag==='boon'?'good':'warn');
     openDraft(OPEN, 'WYBIERZ OTWARCIE', 'przeciwnik ma doktryne — Ty masz to');
   }

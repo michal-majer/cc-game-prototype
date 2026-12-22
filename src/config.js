@@ -410,6 +410,7 @@ export const ORE = {
   REGEN:0.6,                       // odrost żyły w bazie /s — podłoga, z której da się wrócić
   START:0.7,                       // z jaką częścią ORE_MAX startuje żyła
   F_REGEN:5, F_SLOTS:3, F_SAFE:170,// złoże na froncie: odrost /s · ile wozów naraz · wróg bliżej = odwrót
+  SHAFT:1.2,                       // dalekie złoże kopie szyb na miejscu: krotność `rate` złoża w kr./s
   HP:260, HIT:70, DPS:11,          // wóz w polu: wytrzymałość · z ilu px wróg go razi · obrażenia/s na jednego wroga
   RESPAWN:14,                      // s, zanim rafineria wystawi nowy wóz za zniszczony
 };
@@ -548,11 +549,11 @@ export const WAR = {
   BAS:{ dmg:44, range:215, splR:44, splN:5 },            // działa bastionu: obrońca ma przewagę u siebie
   SALLY:{ near:460, min:10, k:0.5, max:60 },             // oblegany zbiera siły za murem i wychodzi KUPĄ: min + k × zaopatrzenie oblegających
   COMEBACK:{ base:14, k:0.6 },                           // odwody na progu bastionu: base + k × zaopatrzenie gracza
-  HOME:{ base:12, k:0.35, pts:3 },                       // to samo dla Twojego sztabu: garnizon rusza na odsiecz, a Ty dostajesz punkty rozkazów
+  HOME:{ base:12, k:0.35 },                              // to samo dla Twojego sztabu: garnizon rusza na odsiecz, a odblokowane rozkazy są od razu gotowe
   /* MURY PĘKAJĄ: od tej fali bastion i sztab dostają z każdą falą więcej obrażeń.
      Jednakowo dla obu stron — kto wtedy prowadzi, ten kończy, zamiast stać pod
      bramą kwadrans (pomiar: 90 naszych pod murami od 4. do 17. minuty).      */
-  CRACK:{ from:12, per:0.16 },
+  CRACK:{ from:15, per:0.2 },
   MAIN:0.65, MAIN_FROM:3,                                // rozwidlenia: tyle fali idzie JEDNĄ drogą (zmienia ją co 2 fale)
   ESC_HP:0.02,                                           // eskalacja: +2% wytrzymałości wroga za stopień (sama liczba kończy się na limicie)
   RAID:0.12,                                             // kredyty za obrażenia bastionu (kampania: RAID_PAY)
@@ -563,17 +564,38 @@ export function tuneWar(){
   for (const k in B) if (k!=='hq') B[k].hp = Math.round(B[k].hp*1.4);
   B.hq.hp = 2600; B.hq.atk.dmg = 42;
   B.bunker.atk.dmg = 11; B.rnest.atk.dmg = 42;
+  for (const k in TECH.COST) B[k].cost = TECH.COST[k];
+  for (const k in TECH.BUILD) B[k].bt = TECH.BUILD[k];
+  for (const k in TECH.REQ) B[k].req = TECH.REQ[k];
 }
 
 // --- rozkazy generała (orders.js) ---
 export const ORD = {
-  START:2, MAX:6, EVERY:22,                              // punkty: na start, sufit, co ile sekund przybywa jeden
-  SECT:0.2, BEHIND:0.6,                                  // +20% tempa za sektor · +60%, gdy wróg ma wyraźną przewagę
-  SILO:100,                                              // s ładowania głowicy
-  E_FROM:5, E_EVERY:64, E_WARN:2.6,                      // naloty wroga: od fali · co ile s · zapowiedź
-  E_BASE_FROM:9, E_BASE_DMG:55, AA:0.4, AA_R:210,        // co drugi nalot idzie na bazę: od fali · obrażenia bomby · ile bomb strąca gniazdo rakietowe (do dwóch) i z jakiej odległości
-  E_SILO_FROM:17, E_SILO:110,                            // jego silos: od fali · ładowanie (staje, gdy bijesz bastion)
+  FIRST:0.4,                                             // z jakim naładowaniem startuje rozkaz świeżo odblokowany budynkiem
+  SECT:0.12, BEHIND:0.5,                                 // +12% tempa ładowania za sektor · +50%, gdy wróg ma wyraźną przewagę
+  SILO:160,                                              // s ładowania głowicy
+  E_FROM:8, E_EVERY:72, E_WARN:2.6,                      // naloty wroga: od fali · co ile s · zapowiedź
+  E_BASE_FROM:12, E_BASE_DMG:55, AA:0.4, AA_R:210,       // co drugi nalot idzie na bazę: od fali · obrażenia bomby · ile bomb strąca gniazdo rakietowe (do dwóch) i z jakiej odległości
+  E_SILO_FROM:22, E_SILO:120,                            // jego silos: od fali · ładowanie (staje, gdy bijesz bastion)
 };
+
+/* TECHNOLOGIA (gra dowolna). Pomiar z 22.12.2026: laboratorium stało w 3:25,
+   kolosy w 4:13 — całe drzewko mijało, zanim T1 zdążyło coś znaczyć. Teraz są
+   trzy progi, każdy otwiera JEDEN budynek, drogi i długo stawiany:
+     T1  start       piechota, rakiety, łaziki, gniazdo KM    poziom budynków do II
+     T2  RADAR       czołgi, reaktor, gniazdo rakietowe       poziom do III
+     T3  LABORATORIUM  artyleria, kolosy, silos               poziom do IV
+   Każdy próg daje też rozkaz (orders.js). Wróg idzie tą samą drabiną, tylko
+   liczoną falami (E_T2, E_T3), więc żadna strona nie wyprzedza drugiej o epokę. */
+export const TECH = {
+  TIER:{ rnest:2, factory:2, reactor:2, lab:2, arty:3, heavy:3, silo:3 },      // reszta to T1; radar i lab stoją na końcu SWOJEGO progu
+  GATE:{ 2:'radar', 3:'lab' },
+  COST:{ radar:450, factory:450, lab:1200, arty:600, heavy:850, silo:1500 },
+  BUILD:{ radar:36, factory:22, reactor:20, lab:70, arty:26, heavy:30, silo:42 },   // s budowy; reszta liczy się z ceny (BUILD_DIV)
+  REQ:{ rnest:['radar'] }                             ,
+  E_T2:6, E_T3:13,                                       // fale, od których wróg stawia fabryki i baterie · ciężkie fabryki
+};
+export const tierOf = t => TECH.TIER[t] || 1;
 
 // --- budynki ---
 export const B = {
@@ -630,7 +652,7 @@ export const B = {
             unit:'kolos', count:1},
   // SUPERBROŃ: nie strzela sama — ładuje głowicę, którą odpalasz rozkazem [R] (orders.js)
   silo:    {name:'SILOS',        short:'SILOS', fp:[2,2], cost:1200,hp:500,  col:'#e0604a', ico:'☢', drn:6, req:['lab'],
-            desc:'głowica co 100 s · odpalasz rozkazem [R]'},
+            desc:'głowica co 160 s · odpalasz rozkazem [R]'},
 };
 // KOLEJNOŚĆ NA PASKU = KOLEJNOŚĆ, W JAKIEJ SIĘ TO POZNAJE. Prąd, ruda, ludzie,
 // działko — dopiero potem rzeczy z wymaganiami. Rakiety (wyrzutnia i gniazdo

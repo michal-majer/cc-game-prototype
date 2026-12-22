@@ -645,9 +645,9 @@ export const SKIRMISH = {
     { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
                                           { kind:'bateria', n:'BATERIA', f:0.76 }] },
     // ZŁOŻA: `ore` = zasób, `rate` = kr./s, które daje tam jeden wóz (patrz ORE w config).
-    // Bliższe jest bezpieczniejsze, dalsze bogatsze i na drodze, którą wróg lubi iść.
+    // Bliższe obsługują harvestery (`trucks`), dalsze ma szyb na miejscu: bogatsze, ale na drodze, którą wróg lubi iść.
     { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'zloze',   n:'KOPALNIA',f:0.50, ore:5200, rate:8 }] },
-    { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'zloze',   n:'ODKRYWKA',f:0.30, ore:3600, rate:6.5 },
+    { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'zloze',   n:'ODKRYWKA',f:0.12, ore:3600, rate:6.5, trucks:true },
                                           { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
   ],
   unlock:null,                       // null = pełne drzewko z tabeli B (req jak dotąd)
@@ -669,7 +669,7 @@ export const SKIRMISH_1 = {
   shape:'1', len:1500,
   roadGap:undefined, roadW:undefined,
   roads:[
-    { n:'TRAKT', y:0, bow:0, sect:[{ kind:'zloze',   n:'PRZEDPOLE', f:0.28, ore:3200, rate:6.5 },
+    { n:'TRAKT', y:0, bow:0, sect:[{ kind:'zloze',   n:'PRZEDPOLE', f:0.28, ore:3200, rate:6.5, trucks:true },
                                    { kind:'most',    n:'ŚRODEK',    f:0.52, ore:4600, rate:8 },
                                    { kind:'bateria', n:'NACISK',    f:0.76 }] },
   ],

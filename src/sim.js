@@ -159,15 +159,15 @@ function bastionPhase(b){
 }
 /* To samo działa w drugą stronę: sztab też ma progi. Jedno przegrane starcie
    kończyło partię w piątej minucie (pomiar) — teraz na progu wychodzi garnizon,
-   a generał dostaje punkty na nalot albo desant. Dwa razy na partię.          */
+   a rozkazy generała są od razu gotowe. Dwa razy na partię.          */
 function hqPhase(b){
   const th = WAR.PHASES[S.hqPhase];
   if (th==null || b.hp > b.maxHp*th) return;
   b.hp = b.maxHp*th; S.hqPhase++; S.hqShield = WAR.SHIELD;
   const need = Math.round(WAR.HOME.base + supply('e')*WAR.HOME.k);
   for (let i=0;i<need;i++) S.queue.push({ side:'p', type:i%4===3?'rkt':'inf', x:b.x+30+Math.random()*30, y:b.y+Math.random()*90-45, lane:null, t:i*0.08, force:true });
-  S.ord.pts = Math.min(ORD.MAX, S.ord.pts+WAR.HOME.pts);
-  S.waveFlash = { title:'GARNIZON NA ODSIECZ', sub:'sztab pęka · '+need+' żołnierzy wychodzi z rezerwy · +'+WAR.HOME.pts+' pkt rozkazów' };
+  for (const k in S.ord.ch) S.ord.ch[k] = 1;              // sztab krzyczy o pomoc: wszystko, co masz odblokowane, jest gotowe
+  S.waveFlash = { title:'GARNIZON NA ODSIECZ', sub:'sztab pęka · '+need+' żołnierzy wychodzi z rezerwy · rozkazy gotowe' };
   say('▲ SZTAB PĘKA — GARNIZON DO BRONI','bad'); siren(); boom(0.8); S.shake=Math.max(S.shake,18);
 }
 /* WYŚCIG ZBROJEŃ: wartość budynków, które wystawiają wojsko, po obu stronach. */
@@ -197,6 +197,11 @@ export function distTo(u, o){
    przez bazę jak dotąd. To nie jest oszczędność — wypychanie idącego zaklinuje
    go na ścianie rafinerii i zostawi tam do końca misji, bo w bazie nie ma
    szukania drogi. Stojący nigdzie nie idzie, więc nie ma czego zaklinować.   */
+/* Czy ze SWOJEJ drogi da się tego sięgnąć? Jednostka trzyma się osi drogi, więc cel na
+   sąsiedniej (przy rozwidleniu w polu widzenia, ale poza zasięgiem) ciągnął ją w bok,
+   a droga z powrotem — i stała między nimi do końca partii, zwykle w parze
+   z przeciwnikiem, który miał ten sam kłopot. Kto stoi w zasięgu, jest celem zawsze. */
+const naDrodze = (u,o,range) => o.x < BASE_R || Math.abs(o.y - roadY(u.lane|0,o.x)) < roadHalf(o.x) + range*0.8;
 function pushOutOfBuildings(u){
   const sz = U[u.type].sz;
   for (const b of S.buildings){
@@ -466,6 +471,7 @@ export function update(dt){
   const pAim = !S.bastion.dead && S.bastion.target ? eU.concat(S.bastion) : eU, eAim = pU.concat(S.buildings);
   for (const u of S.units){
     const d=U[u.type];
+    let idzie=false;                      // zamiar marszu w tym kroku — patrz wypychanie z budynków niżej
     u._sx=u.x; u._sy=u.y;                 // pozycja przed ruchem — do oceny REALNEGO postępu (patrz niżej)
     if (d.cargo){ cargoStep(u,d,dt); continue; }      // ciężarówka konwoju nie walczy — jedzie do celu
     let list;
@@ -480,7 +486,7 @@ export function update(dt){
       if (o.hp<=0) continue;
       const ddx=o.x-u.x; if (ddx>nb+90 || ddx<-nb-90) continue;      // za daleko po samym X (90 = zapas na bryłę budynku)
       const dist=distTo(u,o);
-      if (dist<nb){ nb=dist; near=o; }
+      if (dist<nb && (dist<=d.range || o===S.bastion || naDrodze(u,o,d.range))){ nb=dist; near=o; }
     }
     if (d.hunt){
       // Łowca (łazik→arty) tropi swoją zwierzynę na CAŁYM polu, ale NIE daje się
@@ -491,7 +497,7 @@ export function update(dt){
       // najpierw tępi to, co go okłada, a zwierzynę dobija, gdy droga jest wolna.
       let hb=1e9, prey=null;
       for (const o of list){
-        if (o.hp<=0 || o.type!==d.hunt) continue;
+        if (o.hp<=0 || o.type!==d.hunt || !naDrodze(u,o,d.range)) continue;
         const dist=distTo(u,o);
         if (dist<hb){ hb=dist; prey=o; }
       }
@@ -607,7 +613,7 @@ export function update(dt){
       // SPD_MUL — jedyne miejsce, w którym mapa wpływa na prędkość. Skaluje
       // wszystkich jednakowo, więc relacje i kontry zostają (patrz config).
       const sp = d.spd * SPD_MUL * (S.rally>0 && u.side==='p' ? RALLY.spd : 1);      // ZRYW (orders.js)
-      u.x += vx*sp*sMul*dt; u.y += vy*sp*sMul*dt;
+      u.x += vx*sp*sMul*dt; u.y += vy*sp*sMul*dt; idzie = vx!==0 || vy!==0;
     }
     // TOR jako rozkaz: jednostka dojeżdża do środka SWOJEGO toru i tam trzyma pas.
     // Zmiana u.lane (rozkaz gracza) natychmiast przestawia cel — przerzut kosztuje
@@ -635,7 +641,10 @@ export function update(dt){
     }
     // Tylko przy bazie (w polu nie ma budynków) i tylko dla STOJĄCYCH: idący
     // przez bazę ma przez nią przejść, a nie zakleszczyć się na ścianie.
-    if (u.x < BASE_R + 60 && Math.abs(u.x - u._sx) < 0.5) pushOutOfBuildings(u);
+    // Liczy się ZAMIAR, nie przebyte piksele: próg „mniej niż 0,5 px na krok" zależał od
+    // długości klatki, więc przy 60 kl./s artyleria, a przy 120 kl./s całe wojsko uchodziło
+    // za stojące i klinowało się na ścianach własnej bazy.
+    if (u.x < BASE_R + 60 && !idzie) pushOutOfBuildings(u);
     if (u.flash>0) u.flash-=dt*6;
     if (u.fireT>0) u.fireT-=dt;
     if (u.moveT>0) u.moveT-=dt;

@@ -21,12 +21,12 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
-import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf } from './config.js';
+import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf, cellAt } from './config.js';
 import { fieldPos } from './harvesters.js';
 import { MB, buildingModel, unitModel, harvModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, crateModel, planeModel, paraModel, missileModel, barricadeModel, UNIT_DIM } from './mesh3d.js';
 import { TEX, U3, initSurfaces, surfMat, leafMat, groundMat } from './surface3d.js';
 import { HSTEP } from './ground.js';
-import { radarLvl } from './buildings.js';
+import { radarLvl, fits, fitsMoved } from './buildings.js';
 import { wavePlan } from './enemy.js';
 import { CRATE_FALL, barrPos } from './twists.js';
 import { DROP_FALL } from './orders.js';
@@ -413,7 +413,28 @@ function searchlight(x, h, z, yaw, tilt, len, color){
   const b = beams[nbeam]; if (!b || quality < 1) return;
   nbeam++; b.visible = true; b.position.set(x, h, z); b.rotation.set(0, yaw, -tilt); b.scale.setScalar(reach*1.05); b.material.color.set(color).multiplyScalar(night);
 }
+/* DUCH BUDYNKU: półprzezroczysta bryła tam, gdzie stanie — pod kursorem albo
+   pod palcem (place.js). Zielonkawa = można, czerwona = zajęte.               */
+let ghost = null, matGhost = null;
+function syncGhost(){
+  const p = S.place, mv = S.sel === 'MOVE' && S.moveSel, t = S.state !== 'play' ? null : p ? p.t : mv ? mv.type : B[S.sel] ? S.sel : null;
+  const q = p || (t && S.wmouse.over && !S.touch ? cellAt(S.wmouse.x, S.wmouse.y) : null);
+  if (!t || !q){ if (ghost) ghost.g.visible = false; return; }
+  if (!ghost || ghost.t !== t){
+    if (ghost) scene.remove(ghost.g);
+    matGhost = matGhost || new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, depthWrite: true });
+    const md = buildingModel(t), g = new THREE.Group(); if (!md) return;
+    g.add(new THREE.Mesh(md.lit, matGhost)); if (md.glow) g.add(new THREE.Mesh(md.glow, matGhost));
+    if (md.tur){ const m = new THREE.Mesh(md.tur, matGhost); m.position.set(...md.piv); g.add(m); }
+    if (md.dish){ const m = new THREE.Mesh(dishModel(), matGhost); m.position.set(...md.dish); g.add(m); }
+    scene.add(g); ghost = { t, g };
+  }
+  const ok = p ? p.ok : mv ? fitsMoved(mv, q.c, q.r) : fits(t, q.c, q.r), k = 1.9 + 0.35*Math.sin(time*5);
+  ghost.g.visible = true; ghost.g.position.set(BASE_X + q.c*CELL, 2, BASE_Y + q.r*CELL);
+  if (ok) matGhost.color.setRGB(k*0.85, k*1.15, k*0.95); else matGhost.color.setRGB(k*1.6, k*0.35, k*0.30);
+}
 function syncBuildings(dt){
+  syncGhost();
   for (const v of bviews.values()) v.seen = false;
   for (const b of S.buildings){
     let v = bviews.get(b);
@@ -632,6 +653,7 @@ function syncField(dt){
       richMesh.setMatrixAt(rn, dummy.matrix); richMesh.setColorAt(rn, col.setRGB(v*(0.85 + 0.35*hue), v*(0.8 + 0.4*hue), v)); rn++;
     }
     lamp(p.x, 12, p.y, 120, 0xa050ff, (0.35 + 0.65*f)*(0.9 + 0.1*Math.sin(time*2 + p.x)), 0.7);
+    if (q.dig && Math.random() < dt*5) puff(p.x + R(-22, 22), 5, p.y + R(-10, 10), { s0: 6, s1: 24, life: 1.6, a: 0.32, tone: DUST, vy: R(8, 15) });      // szyb pracuje
     if (f > 0.1 && Math.random() < dt*3*f) spark(p.x + R(-50, 50), R(8, 18), p.y + R(-20, 20), { vy: R(5, 12), life: R(0.5, 1.2), s: 5, c: 0xc890ff, k: 2.8, f: 1 });
   }
   richMesh.count = rn; richMesh.instanceMatrix.needsUpdate = true; if (richMesh.instanceColor) richMesh.instanceColor.needsUpdate = true;

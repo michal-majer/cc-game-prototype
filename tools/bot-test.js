@@ -30,7 +30,7 @@
      PATCH     poprawki planu fal w locie, bez ruszania plików:
                PATCH="m2.5.inf=22;m2.3.t=34;m3.goal.after=5" (misja.fala-od-zera.pole
                albo misja.goal.pole)
-     WOJNA     pokrętła gry dowolnej w locie: WOJNA="GROW0=0.8;BAS.dmg=60;ORD.EVERY=20"
+     WOJNA     pokrętła gry dowolnej w locie: WOJNA="GROW0=0.8;BAS.dmg=60;ORD.SILO=120"
      MASA      przeskaluj liczebność fal całej misji: MASA="m4=0.7;m5=0.8"
      ESC       poziom eskalacji gry dowolnej (0–15); ustawiany od nowa przed każdą partią
      TRACE     1 — stan bazy i sił na początku każdej fali
@@ -103,7 +103,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
     return out.join(' | ');
   }, E.PATCH));
 
-  // WOJNA="GROW0=0.8;BAS.dmg=60;ORD.EVERY=20" — strojenie gry dowolnej w locie (config.WAR i ORD)
+  // WOJNA="GROW0=0.8;BAS.dmg=60;ORD.SILO=120" — strojenie gry dowolnej w locie (config.WAR i ORD)
   if (E.WOJNA) await page.evaluate(async spec => {
     const { WAR, ORD } = await import('/src/config.js');
     for (const it of spec.split(';').filter(Boolean)){ const [w, v] = it.split('='), p = w.split('.'); let o = WAR; if (p[0] === 'ORD'){ o = ORD; p.shift(); }
@@ -241,8 +241,8 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       if (g && g.left <= 0){ const t = c && c.n >= 8 ? c : S.bastion; ord.fireOrder('glowica', t.x - (t === S.bastion ? 60 : 0), t.y); }
       if (c && c.n >= 7 && ord.fireOrder('nalot', c.x, c.y) === '') return;
       const zwarcie = S.units.filter(u => u.side === 'p' && u.fireT > 0).length;
-      if (S.ord.pts >= 3 && zwarcie >= 10 && ord.fireOrder('zryw') === '') return;
-      if (S.ord.pts >= 5) ord.fireOrder('desant', Math.max(cfg.BASE_R + 80, Math.min(S.bastion.x - 260, S.frontX + 20)), cfg.LANE_Y);
+      if (zwarcie >= 10 && ord.fireOrder('zryw') === '') return;
+      ord.fireOrder('desant', Math.max(cfg.BASE_R + 80, Math.min(S.bastion.x - 260, S.frontX + 20)), cfg.LANE_Y);
     }
     window.__botTick = function(){
       if (S.state === 'draft'){ const pick = (S.draft || []).find(c => c.repeat) || (S.draft || [])[S.draft.length - 1]; if (pick) cards.takeCard(pick); return; }

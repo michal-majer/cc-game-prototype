@@ -6,8 +6,11 @@
    się wszystkie decyzje o rudzie:
      · rafineria dalej od żyły zarabia mniej (dłuższy kurs),
      · więcej wozów = szybciej, ale żyły w bazie są skończone,
-     · trzymany cel ze złożem (`q.ore`) przyciąga wozy na front, gdzie kurs jest
-       wart więcej — i gdzie wóz można stracić.
+     · trzymane złoże TUŻ PRZED BAZĄ (`trucks` w missions.js) przyciąga wozy: kurs jest
+       wart więcej, ale wóz można stracić,
+     · złoże DALEKO na froncie kopie szyb na miejscu: płaci, dopóki trzymasz cel
+       i nie ma przy nim wroga. Do 22.12.2026 jeździły tam wozy — kurs płacił za
+       długość, więc cała kolumna jechała pod bastion i tam ginęła.
    Wóz sam wybiera najlepszy kurs (kr./s), sam zawraca przed wrogiem i sam
    szuka następnej żyły. Gracz decyduje o miejscu, poziomie i o froncie.
    ========================================================================= */
@@ -25,10 +28,12 @@ export function fieldPos(q){
   const x = q.x + 40, i = Math.max(0, q.road);
   return { x, y: roadY(i, x) + roadHalf(x)*0.80 };      // skraj drogi: środkiem idzie wojsko, dalej są już drzewa i skarpa
 }
+// wozy jeżdżą tylko na złoże przed bramą; dalsze ma własny szyb
+export const truckField = q => !!q.oreMax && !!q.trucks;
 const enemyNear = (x, y, r) => S.units.some(u => u.side==='e' && u.hp>0 && Math.abs(u.x-x)<r && Math.hypot(u.x-x, u.y-y)<r);
 // Czy na złoże wolno wysłać wóz: cel nasz, wrogów nie ma przy złożu ani na drodze do niego.
 export function fieldOpen(q){
-  if (!q.oreMax || q.own!==1 || q.ore < 60) return false;
+  if (!truckField(q) || q.own!==1 || q.ore < 60) return false;
   const p = fieldPos(q), lim = p.x + ORE.F_SAFE + 60;
   return !S.units.some(u => u.side==='e' && u.hp>0 && u.x < lim && (q.road<0 || u.lane===q.road || u.x < BASE_R+60));
 }
@@ -84,6 +89,11 @@ function best(ref, R, taken, skipFields){
   if (top && !top.path) top.path = R.path(top.k);
   return top;
 }
+// Szyb na dalekim złożu: ile kr./s daje teraz (0 = nie nasz, pusty albo pod ostrzałem).
+export function shaftRate(q){
+  if (!q.oreMax || q.own!==1 || q.ore < 5 || truckField(q)) return 0;
+  const p = fieldPos(q); return enemyNear(p.x, p.y, ORE.F_SAFE) ? 0 : q.rate*ORE.SHAFT;
+}
 function takenNow(skip){
   const m = new Map();
   for (const h of S.harv) if (h!==skip && (h.state==='toVein' || h.state==='mining')){ const t = h.g || h.q; if (t) m.set(t, (m.get(t)||0)+1); }
@@ -119,6 +129,11 @@ function drive(h, dt){
 export function updHarvesters(dt){
   let base = 0, front = 0;
   const refs = S.buildings.filter(b => b.type==='refinery');
+  for (const q of SECT){
+    const take = Math.min(q.ore||0, shaftRate(q)*dt); q.dig = take > 0; if (!take) continue;
+    q.ore -= take; front += take; q.bag = (q.bag||0) + take;
+    if (q.bag >= 50){ const p = fieldPos(q); if (S.pops.length<30) S.pops.push({ x:p.x, y:p.y, n:Math.round(q.bag), t:0, ore:1 }); q.bag = 0; }
+  }
   S.harv = S.harv.filter(h => refs.includes(h.ref));
   for (const b of refs){
     const mine = S.harv.filter(h => h.ref===b), want = b.powered ? bHarv(b) : mine.length;
