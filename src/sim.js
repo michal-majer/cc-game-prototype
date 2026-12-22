@@ -549,11 +549,11 @@ export function update(dt){
       if (u.cd<=0 && u.abT<=0){
         if (d.proj){
           // pocisk leci — obrażenia dopiero na trafieniu (patrz updProj)
-          S.projs.push({ x:u.x, y:u.y, tx:t.x, ty:t.y, tgt:t,
+          S.projs.push({ by:u, x:u.x, y:u.y, tx:t.x, ty:t.y, tgt:t,
                          spd:d.proj, side:u.side, src:u.type, dmg:out });
         } else {
           const m=dmgTo(t,out,u.type);
-          S.tracers.push({x1:u.x,y1:u.y,x2:t.x,y2:t.y,t:m>1?0.13:0.07,
+          S.tracers.push({by:u,x1:u.x,y1:u.y,x2:t.x,y2:t.y,t:m>1?0.13:0.07,
                         c:m>1?'#ffe680':(u.side==='p'?CO.blue:CO.red), w:m>1?2.8:1});
           if (m>1) for (let k=0;k<4;k++){
             const a=Math.random()*6.283, sp=45+Math.random()*70;
@@ -731,7 +731,7 @@ export function update(dt){
     S.corpses.push({x:u.x,y:u.y,s:U[u.type].sz,c:u.side==='p'?CO.blueD:CO.redD});
     if (S.corpses.length>500) S.corpses.shift();
     // zgłoś zgon do animacji śmierci (render odegra klip „die" tam, gdzie istnieje)
-    S.deaths.push({type:u.type, x:u.x, y:u.y, p:u.side==='p'});
+    S.deaths.push({type:u.type, x:u.x, y:u.y, p:u.side==='p', u});
     if (u.pay && u.side==='e'){                              // przechwycona ciężarówka konwoju
       S.money+=u.pay; if (S.stat) S.stat.inc.lupy+=u.pay;
       say('CIĘŻARÓWKA KONWOJU ZNISZCZONA · +'+u.pay+' kr.','good');
@@ -848,7 +848,7 @@ export function shellMark(){
 function cast(u,t,d,out){
   const id=d.ab.id, a=AB[id], col=u.side==='p'?CO.blue:CO.red;
   u.ab=d.ab.cd; u.cd=d.rate*TTK_MUL; u.fireT=0.5; u.muzT=0.22; u.castT=0.3;
-  const P = (o) => S.projs.push({ x:u.x, y:u.y, x0:u.x, y0:u.y, tgt:t, side:u.side, src:u.type, ...o });
+  const P = (o) => S.projs.push({ by:u, x:u.x, y:u.y, x0:u.x, y0:u.y, tgt:t, side:u.side, src:u.type, ...o });
   if (id==='granat'){
     P({ tx:t.x, ty:t.y, spd:a.spd, dmg:out*a.mul, spl:a.spl, splR:a.splR, arc:1 });
   } else if (id==='salwa'){
@@ -858,7 +858,7 @@ function cast(u,t,d,out){
     const pool=(u.side==='p'?S.units.filter(o=>o.side==='e'):S.units.filter(o=>o.side==='p'))
       .filter(o=>o!==t && o.hp>0 && Math.hypot(o.x-t.x,o.y-t.y)<=a.r).slice(0,a.max);
     for (const o of pool) dmgTo(o,out*a.side,u.type);
-    S.tracers.push({x1:u.x,y1:u.y,x2:t.x,y2:t.y,t:0.14,c:'#ffd9a0',w:3.6});
+    S.tracers.push({by:u,x1:u.x,y1:u.y,x2:t.x,y2:t.y,t:0.14,c:'#ffd9a0',w:3.6});
     explode(t.x,t.y,24,CO.warn); boom(0.12);
   } else if (id==='seria'){
     u.rapidT=a.dur; u.cd=0;
@@ -868,7 +868,7 @@ function cast(u,t,d,out){
   } else if (id==='wstrzas'){
     dmgTo(t,out*a.mul,u.type);
     for (const o of S.units) if (o.side!==u.side && o.hp>0 && Math.hypot(o.x-t.x,o.y-t.y)<=a.r) o.stunT=Math.max(o.stunT||0,a.stun);
-    for (const dy of [-3,3]) S.tracers.push({x1:u.x,y1:u.y+dy,x2:t.x,y2:t.y+dy,t:0.14,c:col,w:3.2});
+    for (const dy of [-3,3]) S.tracers.push({by:u,side:dy,x1:u.x,y1:u.y+dy,x2:t.x,y2:t.y+dy,t:0.14,c:col,w:3.2});
     explode(t.x,t.y,a.r,'#bfe4ff','shock'); boom(0.16);
   }
 }

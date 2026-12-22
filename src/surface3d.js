@@ -76,6 +76,12 @@ void main(){ float i1, i2; vec2 a = plate(vUv, vec2(4., 6.), 3., i1), b = plate(
   float streak = vn(vec2(vUv.x*70., vUv.y*5.), vec2(70., 5.))*.55 + fbm(vUv, 5., 6)*.6 - .08;
   float wear = fbm(vUv + .3, 22., 5)*.7 + fbm(vUv, 5., 3)*.3;
   gl_FragColor = vec4(line, clamp(streak, 0., 1.), wear, clamp(.5 + (i1 - .5)*.55 + (fbm(vUv, 60., 3) - .5)*.35 + riv*.4, 0., 1.)); }`;
+/* Rzeźba pancerza jednostek: normalna z tych samych szczelin i nitów co L_SURF, żeby
+   łączenie blach nie tylko było ciemniejsze, ale naprawdę łapało światło.          */
+const L_ARMN = L_SURF.slice(0, L_SURF.indexOf('void main')) + `
+float H(vec2 uv){ float i1, i2; vec2 a = plate(uv, vec2(4., 6.), 3., i1), b = plate(uv + .13, vec2(10., 8.), 11., i2); float da = min(a.x, a.y)*512., db = min(b.x, b.y)*512.;
+  float riv = 1. - smoothstep(1.2, 3., length(vec2(abs(a.x*512. - 9.), abs(a.y*512. - 9.)))); return smoothstep(.6, 4., da)*.55 + mix(1., smoothstep(.4, 3., db), step(.62, i1))*.25 + riv*.45 + fbm(uv, 40., 4)*.10 + (i1 - .5)*.06; }
+void main(){ float e = 1./512., h = H(vUv); vec2 n = vec2(h - H(vUv + vec2(e, 0.)), h - H(vUv + vec2(0., e)))*3.2; gl_FragColor = vec4(clamp(n*.5 + .5, 0., 1.), h, 1.); }`;
 /* Kłęby: 2×2 odmiany. r — gęstość, gb — normalna, a — strzępy (nimi dym się rozprasza). */
 const L_PUFF = `
 float D(vec2 p, float s){ vec2 w = vec2(fbm(p*.5 + s, 5., 5), fbm(p*.5 + s + .37, 5., 5)) - .5; vec2 q = p + w*.42; float r = length(q)*2.15; float b = 0.;
@@ -113,10 +119,24 @@ export function initSurfaces(renderer){
   TEX.asphalt = bake(renderer, 512, 512, L_ASPHALT, { aniso: a });
   TEX.puff = bake(renderer, 512, 512, L_PUFF, { clamp: true }); TEX.decal = bake(renderer, 1024, 512, L_DECAL, { clamp: true });
   TEX.conc = bake(renderer, 512, 512, L_CONC, { aniso: a });
+  TEX.armn = bake(renderer, 512, 512, L_ARMN, { aniso: a }); TEX.mark = markTex();
   TEX.leaf = leafTex();
   TEX.env = envTex(renderer);
 }
 
+/* Kalkomanie: cyfry 0–9 z szablonu, godła obu stron, pasy, strzałki, ostrzeżenie i gwiazda. */
+function markTex(){
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const cell = (i, f) => { x.save(); x.translate((i % 4)*128 + 64, (i >> 2)*128 + 64); x.beginPath(); x.rect(-62, -62, 124, 124); x.clip(); x.fillStyle = x.strokeStyle = '#fff'; f(); x.restore(); }, poly = L => { x.beginPath(); L.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.closePath(); x.fill(); };
+  for (let d = 0; d < 10; d++) cell(d, () => { x.font = '900 118px "Arial Narrow", Impact, "Helvetica Neue", Arial, sans-serif'; x.scale(1.12, 1.06); x.fillText(String(d), 0, 6); x.fillStyle = '#000'; x.fillRect(-4, -64, 7, 128); });   // przerwa szablonu
+  cell(10, () => { poly([[0, -58], [50, -34], [50, 14], [0, 58], [-50, 14], [-50, -34]]); x.fillStyle = '#000'; poly([[0, -44], [39, -26], [39, 9], [0, 43], [-39, 9], [-39, -26]]); x.fillStyle = '#fff'; poly([[-28, 12], [0, -30], [28, 12], [14, 12], [0, -8], [-14, 12]]); poly([[-16, 24], [0, 0], [16, 24], [0, 34]]); });
+  cell(11, () => { poly([[0, -60], [16, -20], [56, -34], [30, 4], [48, 44], [10, 28], [0, 60], [-10, 28], [-48, 44], [-30, 4], [-56, -34], [-16, -20]]); x.fillStyle = '#000'; x.beginPath(); x.arc(0, 2, 15, 0, 7); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(0, 2, 7, 0, 7); x.fill(); });
+  cell(12, () => { for (let i = -3; i < 4; i++) poly([[i*36 - 22, 64], [i*36 - 4, 64], [i*36 + 40, -64], [i*36 + 22, -64]]); });
+  cell(13, () => { for (const o of [-34, 0, 34]) poly([[-46, o + 18], [0, o - 18], [46, o + 18], [46, o + 30], [0, o - 4], [-46, o + 30]]); });
+  cell(14, () => { poly([[0, -52], [56, 46], [-56, 46]]); x.fillStyle = '#000'; poly([[0, -30], [38, 36], [-38, 36]]); x.fillStyle = '#fff'; x.fillRect(-5, -12, 10, 28); x.fillRect(-5, 21, 10, 9); });
+  cell(15, () => { const L = []; for (let i = 0; i < 10; i++){ const a = -1.5708 + i*0.62832, r = i % 2 ? 24 : 58; L.push([Math.cos(a)*r, Math.sin(a)*r]); } poly(L); });
+  const t = new THREE.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
+}
 /* Liście: kępa listowia (lewa połowa) i gałąź świerku (prawa). Krawędzie są
    strzępiaste, bo to one robią sylwetkę korony.                               */
 function leafTex(){
@@ -148,18 +168,12 @@ function envTex(renderer){
 export const U3 = {                       // wspólne wielkości shaderów
   uPx: { value: 1 },                      // ile jednostek świata ma piksel ekranu
   uTime: { value: 0 }, uDust: { value: new THREE.Color(0x8a7256) },
+  uGlow: { value: 1 }, uRim: { value: new THREE.Color(0.30, 0.40, 0.56) },   // jednostki: moc lamp i światło nieba na obrysie
 };
 const VHEAD = `
 attribute vec4 aE; attribute vec4 aS; varying vec4 vE; varying vec4 vS; varying vec3 vWp;
-#ifdef LIMBS
-attribute vec2 iPh;
-#endif
 `;
 const VBODY = `
-#ifdef LIMBS
-  // noga (aS.w = ±1) kołysze się wokół biodra, reszta ciała lekko podąża
-  if (abs(aS.w) > .5){ float la = sin(iPh.x)*iPh.y*sign(aS.w); vec2 lp = transformed.xy - vec2(0., 5.6); transformed.xy = vec2(lp.x*cos(la) - lp.y*sin(la), lp.x*sin(la) + lp.y*cos(la)) + vec2(0., 5.6); }
-#endif
   vE = aE; vS = aS;
   { vec4 w4 = vec4(transformed, 1.);
   #ifdef USE_INSTANCING
@@ -206,7 +220,7 @@ if (zly(outgoingLight)) outgoingLight = diffuseColor.rgb*.25; outgoingLight = mi
 `;
 export function surfMat(o = {}, ex = {}){
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
-  m.defines = { ...m.defines, ...(ex.limbs ? { LIMBS: 1 } : {}), ...(ex.build ? { BUILDING: 1 } : {}) };
+  m.defines = { ...m.defines, ...(ex.build ? { BUILDING: 1 } : {}) };
   m.userData.uBuild = { value: 1e4 };
   m.onBeforeCompile = s => {
     s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild;
@@ -218,6 +232,145 @@ export function surfMat(o = {}, ex = {}){
       .replace('#include <emissivemap_fragment>', ex.build ? '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(3.2, 1.5, .35)*(1. - smoothstep(0., 2.2, uBuild - vWp.y)); if (!gl_FrontFacing) diffuseColor.rgb *= .25;' : '#include <emissivemap_fragment>');
   };
   m.customProgramCacheKey = () => 'surf' + JSON.stringify(ex);
+  return m;
+}
+/* ---------------------------- MATERIAŁ JEDNOSTEK ---------------------------
+   Modele z units3d.js. Ruch części liczy się w shaderze, z trzech wektorów na
+   egzemplarz, więc trzysta jednostek to dalej kilkanaście wywołań rysowania:
+     piechota  iA: faza kroku, wykrok, skręt tułowia, odrzut   iB.x: broń przy oku
+     kadłub    iA: droga lewej i prawej gąsienicy, skręt kół, rozłożenie podpór
+     wieża     iA: odrzut lufy 1 i 2, podniesienie lufy, obrót luf kartacza
+     pojazdy   iB: przechył w przód i na bok, ugięcie zawieszenia
+     wszystkie iC: los egzemplarza, rozjaśnienie, uszkodzenia, śmierć (0–1)
+   Rodzaje części (aA.x): 1 ogniwo gąsienicy, 2 koło, 3 koło skrętne, 5 lufy
+   kartacza, 6 antena, 7 obrót wokół pionu, 8 lufa, 9 podpora; piechur: 10 udo,
+   11 goleń, 12 stopa, 13 biodra, 20 tułów, 21 głowa, 22 ręce z bronią.
+   Ten sam kod liczy cień, więc cień nóg i gąsienic rusza się razem z nimi.    */
+const POSE = `
+attribute vec4 aA;
+#ifdef USE_INSTANCING
+attribute vec4 iA; attribute vec4 iB; attribute vec4 iC;
+#else
+  #define iA vec4(0.)
+  #ifdef FOOT
+    #define iB vec4(1., 0., 0., 0.)
+  #else
+    #define iB vec4(0.)
+  #endif
+  #define iC vec4(.37, 1., 0., 0.)
+#endif
+uniform float uTime;
+vec2 rt(vec2 v, float a){ float c = cos(a), s = sin(a); return vec2(v.x*c - v.y*s, v.x*s + v.y*c); }
+void rz(inout vec3 p, inout vec3 n, vec2 o, float a){ p.xy = rt(p.xy - o, a) + o; n.xy = rt(n.xy, a); }
+void ry(inout vec3 p, inout vec3 n, vec2 o, float a){ p.xz = rt(p.xz - o, -a) + o; n.xz = rt(n.xz, -a); }
+void rx(inout vec3 p, inout vec3 n, vec2 o, float a){ p.yz = rt(p.yz - o, a) + o; n.yz = rt(n.yz, a); }
+void pose(inout vec3 p, inout vec3 n){
+  float k = floor(aA.x + .001);
+#ifdef FOOT
+  float ph = iA.x, am = iA.y, aim = iB.x, rc = iA.w, dead = iC.w, tm = uTime + iC.x*40., st = aim*(1. - min(1., am*2.4))*(1. - dead), cyc = ph/6.28319;
+  float fs = fract(cyc*2.)*.5, drop = 6.2*(1. - cos(am*(1. - 4.*fs))) + st*.42 + dead*.8;
+  if (k < 12.5){
+    /* KROK: noga podporowa cofa się ze stałą prędkością (stopa stoi w miejscu na ziemi),
+       druga zgina kolano i wraca do przodu. W pozycji strzeleckiej stoi się w rozkroku.  */
+    float f = fract(cyc + (aA.y > 0. ? 0. : .5)), th, kn, g = (f - .5)*2.;
+    if (f < .5){ th = am*(1. - 4.*f); kn = -.10*am; } else { th = -am*cos(g*3.14159); kn = -am*2.2*sin(g*3.14159); }
+    th += st*(aA.y > 0. ? -.30 : .48) + dead*(aA.y > 0. ? .95 : .2); kn += st*(aA.y > 0. ? -.24 : -.72) - dead*(aA.y > 0. ? 1.5 : .45);
+    if (k > 11.5) rz(p, n, vec2(-.1, 1.), -(th + kn)*(1. - dead) - (f > .5 ? am*.5*sin(g*3.14159) : 0.));
+    if (k > 10.5) rz(p, n, vec2(.2, 3.5), kn);
+    rz(p, n, vec2(0., 6.2), th);
+  } else if (k > 19.5){
+    float br = sin(tm*1.9), calm = 1. - min(1., am*2.4);
+    if (k > 21.5){ p.x -= rc*1.15; rz(p, n, vec2(0., 9.7), aA.y*(1. - aim)*(1. - dead) + rc*.07 + br*.022*calm + dead*1.2 + sin(ph*2.)*.05*am); }
+    else if (k > 20.5){ ry(p, n, vec2(.1, 0.), (1. - aim)*calm*(sin(tm*.43) + sin(tm*.71 + 2.))*.38 + sin(ph)*.12*am); rz(p, n, vec2(0., 10.6), dead*.6 - rc*.03); }
+    p.y += br*.07*calm*smoothstep(6.5, 10., p.y);
+    rz(p, n, vec2(0., 6.6), -am*.24 - st*.10 + rc*.06 + dead*.55); rx(p, n, vec2(6.6, 0.), sin(ph)*.07*am);
+    ry(p, n, vec2(0.), iA.z - sin(ph)*.24*am);
+  }
+  p.y -= drop;
+#else
+  if (k > .5 && k < 1.5) p.xy += aA.yz*fract((p.z < 0. ? iA.x : iA.y)/aA.w);
+  else if (k > 1.5 && k < 3.5){ rz(p, n, aA.yz, -(p.z < 0. ? iA.x : iA.y)/aA.w); if (k > 2.5) ry(p, n, vec2(aA.y, fract(aA.x)*100. - 50.), iA.z); }
+  else {
+    if (k > 4.5 && k < 5.5) rx(p, n, aA.yz, iA.w);
+    if (k > 5.5 && k < 6.5){ float h = max(0., p.y - aA.y); p.x += h*h*.012*sin(uTime*2.3 + iC.x*30. + h*.12) - h*h*.10*iB.x; p.z += h*h*.007*sin(uTime*1.7 + iC.x*50.) + h*h*.08*iB.y; }
+    if (k > 6.5 && k < 7.5) ry(p, n, aA.yz, uTime*aA.w*(1. - iC.w));
+    if (k > 7.5 && k < 8.5){ p.x -= aA.w < 1. ? iA.x : aA.w < 2. ? iA.y : 0.; rz(p, n, aA.yz, iA.z + fract(aA.w)); }   // ułamek: podniesienie lufy w spoczynku
+    if (k > 8.5) rz(p, n, aA.yz, iA.w*aA.w);
+    p.y += iB.z; rz(p, n, vec2(0., 3.), iB.x); rx(p, n, vec2(3., 0.), iB.y);
+  }
+#endif
+}
+`;
+const U_VHEAD = 'attribute vec4 aE; attribute vec4 aS; varying vec4 vE; varying vec4 vS; varying vec4 vI; varying vec3 vWp; varying vec3 vOp;' + POSE;
+const U_FHEAD = `
+varying vec4 vE; varying vec4 vS; varying vec4 vI; varying vec3 vWp; varying vec3 vOp; uniform sampler2D tSurf, tArm, tMark; uniform float uGlow; uniform vec3 uDust, uRim; float gR, gM, gK; vec2 gN; vec3 gEm;
+`;
+const U_COL = `
+#include <color_fragment>
+{ vec3 c = diffuseColor.rgb; float kp = max(vS.z, 0.), gl = step(vS.z, -.01), ao = vS.w, dec = step(.5, vE.w); gR = vS.x; gM = vS.y; gK = kp;
+  vec2 suv = mix(vE.xy*.052, vOp.xz*.052, dec) + fract(vI.x*vec2(7.31, 3.77)); vec4 dt = texture2D(tSurf, suv); gN = texture2D(tArm, suv).rg*2. - 1.;
+  vec2 no = fract(vI.x*vec2(3.1, 5.7)); float nz = clamp((texture2D(tSurf, vOp.xz*.014 + no).b + texture2D(tSurf, vOp.xy*vec2(.014, .018) + no.yx).b - 1.)*1.5 + .5, 0., 1.);      // plamy na całą bryłę: sadza, żar
+  // kalkomania: numer boczny losuje się na egzemplarz (pola 21 i 22 to dziesiątki i jedności)
+  float q = floor(vE.w + .5) - 1., num = floor(10. + fract(vI.x*17.3)*89.); q = q > 20.5 ? mod(num, 10.) : q > 19.5 ? floor(num*.1) : q; float mk = texture2D(tMark, (vec2(mod(q, 4.), 3. - floor(q*.25)) + clamp(vE.xy, .02, .98))*.25).r*dec;
+  // blacha: ton płyt, ciemne szczeliny, jaśniejsza góra
+  c *= mix(1., .82 + .36*dt.a, kp)*mix(1., .58 + .42*dt.r, kp*.9)*mix(.84, 1.10, smoothstep(1., 15., vOp.y));
+  c = mix(c, vec3(.78, .78, .74), mk*(.95 - .5*smoothstep(.52, .66, dt.b)));
+  // brud siada w zakamarkach, farba schodzi z krawędzi do gołej stali
+  float gr = smoothstep(.30, .95, (1. - ao)*1.1 + (dt.g - .5)*.55)*(1. - gl); c *= 1. - .50*gr; gR += .22*gr; gM *= 1. - .5*gr;
+  float w = vE.z*step(.04, kp)*smoothstep(.40, .60, dt.b + .04*ao); c = mix(c, vec3(.46, .47, .49), w*.72); gM = mix(gM, .88, w*.8); gR = mix(gR, .34, w*.7);
+  float low = 1. - smoothstep(0., 7.5, vWp.y + (dt.g - .5)*8.); c = mix(c, uDust*.62, low*.50*(1. - gl)); gR = mix(gR, .95, low*.6); gM *= 1. - low*.7;
+  // uszkodzenia: sadza rozchodzi się łatami; wrak jest spalony i przez chwilę się żarzy
+  float dm = smoothstep(.0, .14, nz*.75 + dt.g*.25 - 1.02 + vI.z*.66); c *= 1. - .82*dm; gR = mix(gR, .92, dm); gM *= 1. - .8*dm;
+  float bd = min(1., vI.w*9.); c = mix(c, vec3(.030, .026, .024)*(.55 + dt.a) + vec3(.11, .040, .014)*smoothstep(.5, .7, dt.b)*.8, bd); gR = mix(gR, .9, bd); gM *= 1. - .7*bd;
+  gEm = diffuseColor.rgb*max(-vS.z, 0.)*uGlow*(1. - bd) + c*max(0., vI.y - 1.)*.7;
+#ifndef FOOT
+  // żar: świeci w szczelinach płyt i w kilku przepalonych miejscach, stygnie od żółtego do ciemnej czerwieni
+  float ht = max(0., 1. - vI.w*2.1), em = (smoothstep(.56, .80, nz)*smoothstep(.70, .25, dt.r) + smoothstep(.68, .98, nz)*.32)*bd*ht; gEm += vec3(2.6, .62*ht, .05*ht)*em;
+#endif
+  diffuseColor.rgb = c*(1. - gl)*vI.y; }
+`;
+const U_NORM = `
+#include <normal_fragment_maps>
+{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vE.xy), s1 = dFdy(vE.xy); float dt2 = s0.x*s1.y - s1.x*s0.y; vec3 T = q0*s1.y - q1*s0.y, Bt = q1*s0.x - q0*s1.x; float lT = dot(T, T), lB = dot(Bt, Bt);
+  if (abs(dt2) > 1e-9 && lT > 1e-18 && lB > 1e-18){ float sg = sign(dt2); normal = normalize(normal + (T*inversesqrt(lT)*sg*gN.x + Bt*inversesqrt(lB)*sg*gN.y)*gK*.9*(1. - vE.z)); } }
+`;
+const U_AO = `
+{ float ao = vS.w; reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao*min(1., ao + .15); reflectedLight.directDiffuse *= .40 + .60*ao; reflectedLight.directSpecular *= .25 + .75*ao; }
+`;
+// obrys w świetle nieba: odkleja sylwetkę od gruntu, mocniej od góry
+const U_OUT = `
+{ vec3 vn = normalize(normal); float up = clamp(dot(vn, normalize((viewMatrix*vec4(0., 1., 0., 0.)).xyz))*.5 + .5, 0., 1.), fr = pow(1. - clamp(vn.z, 0., 1.), 2.6); outgoingLight += uRim*fr*(.25 + .75*up)*vS.w*(1. - min(1., vI.w*9.)*.8); }
+if (zly(outgoingLight)) outgoingLight = diffuseColor.rgb*.25; outgoingLight = min(outgoingLight, vec3(12.));
+#include <opaque_fragment>
+`;
+const poseIn = 'vec3 transformed = position; { vec3 nn = normal; pose(transformed, nn); }';
+export function unitMat(foot){
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true }); if (foot) m.defines = { ...m.defines, FOOT: 1 };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { tSurf: { value: TEX.surf }, tArm: { value: TEX.armn }, tMark: { value: TEX.mark }, uGlow: U3.uGlow, uDust: U3.uDust, uRim: U3.uRim, uTime: U3.uTime });
+    s.vertexShader = U_VHEAD + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 poseP = position, objectNormal = normal; pose(poseP, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = poseP;')
+      .replace('#include <project_vertex>', `vE = aE; vS = aS; vI = iC; vOp = position;
+      #ifdef FOOT
+        vI.w *= .035;                                        // poległy piechur przygasa, ale się nie zwęgla
+      #endif
+      { vec4 w4 = vec4(transformed, 1.);
+      #ifdef USE_INSTANCING
+        w4 = instanceMatrix*w4;
+      #endif
+        vWp = (modelMatrix*w4).xyz; }
+      #include <project_vertex>`);
+    s.fragmentShader = U_FHEAD + GUARD + s.fragmentShader.replace('#include <color_fragment>', U_COL).replace('#include <normal_fragment_maps>', U_NORM).replace('#include <aomap_fragment>', U_AO).replace('#include <opaque_fragment>', U_OUT)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(gR + (texture2D(tSurf, vOp.xz*.05 + vOp.yy*.03).g - .5)*.26, .05, 1.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(gM, 0., 1.);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += gEm;');
+  };
+  m.customProgramCacheKey = () => 'unit' + (foot ? 'F' : 'V');
+  return m;
+}
+export function unitDepth(foot){
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); if (foot) m.defines = { ...m.defines, FOOT: 1 };
+  m.onBeforeCompile = s => { s.uniforms.uTime = U3.uTime; s.vertexShader = POSE + s.vertexShader.replace('#include <begin_vertex>', poseIn); };
+  m.customProgramCacheKey = () => 'unitd' + (foot ? 'F' : 'V');
   return m;
 }
 /* LISTOWIE: normalne są już policzone „od środka korony", więc nie wolno ich

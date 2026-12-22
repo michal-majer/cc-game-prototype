@@ -9,10 +9,11 @@
 
    Wierzchołek niesie trzy rzeczy ponad kolor:
      aE — położenie na ścianie i jej wymiary (u, v, szer., wys.) → krawędzie,
-     aS — szorstkość, metaliczność, ile płyt pancernych, noga piechura (±1).
+     aS — szorstkość, metaliczność, ile płyt pancernych.
 
-   Jeden obiekt = siatka OŚWIETLANA i ŚWIECĄCA (okna, lampy, żar). Pojazdy mają
-   trzecią i czwartą: WIEŻĘ, która obraca się za celem.
+   Jeden obiekt = siatka OŚWIETLANA i ŚWIECĄCA (okna, lampy, żar). Wieżyczki mają
+   trzecią: działo, które obraca się za celem. Jednostki, harwester i samoloty
+   powstają osobno, z gładszych brył (kit3d.js i units3d.js).
 
    Układ: x w prawo (na wschód, ku wrogowi), z ku graczowi (na południe), y w górę.
    Kamera patrzy z południowego zachodu, więc widać dachy oraz ściany południowe
@@ -27,9 +28,8 @@ const MATS = { paint: [0.50, 0.28, 1], plate: [0.42, 0.55, 1], metal: [0.34, 0.9
 const FREE = 1e4;                              // wymiar „bez krawędzi" (gładkie boki rur i kul)
 const _c = new THREE.Color();
 export class MB {
-  constructor(gain = 1){ this.p = []; this.n = []; this.c = []; this.e = []; this.s = []; this.gain = gain; this.M = MATS.paint; this.limb = 0; this.o = null; }
+  constructor(gain = 1){ this.p = []; this.n = []; this.c = []; this.e = []; this.s = []; this.gain = gain; this.M = MATS.paint; this.o = null; }
   mat(k){ this.M = MATS[k]; return this; }
-  leg(k){ this.limb = k; return this; }
   // przestaw początek układu (i obróć wokół pionu) dla podzespołu
   at(x, y, z, a = 0){ this.o = [x, y, z, Math.cos(a), Math.sin(a)]; return this; }
   end(){ this.o = null; return this; }
@@ -37,7 +37,7 @@ export class MB {
     _c.set(col); const o = this.o, g = this.gain;
     if (o){ this.p.push(o[0] + a[0]*o[3] + a[2]*o[4], o[1] + a[1], o[2] - a[0]*o[4] + a[2]*o[3]); this.n.push(nx*o[3] + nz*o[4], ny, -nx*o[4] + nz*o[3]); }
     else { this.p.push(a[0], a[1], a[2]); this.n.push(nx, ny, nz); }
-    this.c.push(_c.r*g, _c.g*g, _c.b*g); this.e.push(u, v, w, h); this.s.push(this.M[0], this.M[1], this.M[2], this.limb);
+    this.c.push(_c.r*g, _c.g*g, _c.b*g); this.e.push(u, v, w, h); this.s.push(this.M[0], this.M[1], this.M[2], 0);
   }
   // trójkąt i czworokąt o płaskiej normalnej; `mid` — środek bryły, ściana ma patrzeć OD niego
   tri(a, b, c, col, mid, E){
@@ -339,98 +339,6 @@ export function buildingModel(type){
   return cache[type] = { lit: m.geometry(), glow: e.empty ? null : e.geometry(), tur: t.empty ? null : t.geometry(), piv: meta.piv || null, lights: meta.lights || [], smoke: meta.smoke || [], h: meta.h || 30, dish: meta.dish || null };
 }
 
-/* ------------------------------ JEDNOSTKI -------------------------------
-   Przodem do +x. Kadłub i WIEŻA to osobne siatki; wieża ma początek układu
-   w osi obrotu, a `piv` mówi, gdzie ta oś siedzi na kadłubie. Barwa strony jest
-   w kolorach bryły: gracz stalowo-niebieski, wróg grafit z karminem.          */
-const TEAM = {
-  p: { main: 0x74796f, lite: 0x8f9386, dark: 0x454b4f, team: 0x1a5cbc, teamL: 0x4a94ea, mark: 0x6cc0ff, helm: 0x3a72ba, cloth: 0x5f6a70 },
-  e: { main: 0x5a5052, lite: 0x75696b, dark: 0x332c2e, team: 0xae1f16, teamL: 0xe04a3c, mark: 0xff6252, helm: 0xb0342a, cloth: 0x63483f },
-};
-const GUN = 0x23272c, TRK = 0x25241f, LAMP = 0xfff0c8;
-// gąsienica: pas o ściętym profilu, koła na zewnątrz, płyty osłony u góry; s = strona (−1/+1)
-function track(m, T, x0, x1, zc, w, h, n, s, skirt = true){
-  const L = x1 - x0, zo = zc + s*w/2;
-  m.mat('rubber').prism([[x0+h*0.42, 0], [x1-h*0.55, 0], [x1, h*0.46], [x1-h*0.12, h*0.86], [x1-h*0.5, h], [x0+h*0.4, h], [x0, h*0.6], [x0+h*0.06, h*0.34]], zc-w/2, zc+w/2, TRK, 0x33312b);
-  m.mat('metal'); for (let i = 0; i <= Math.round(L/2.2); i++){ const x = x0 + h*0.4 + i*(L - h*0.95)/Math.round(L/2.2); m.box(x-0.35, h-0.1, zc-w/2-0.15, 0.7, 0.45, w+0.3, 0x3d3a33); } for (const [a, b] of [[0.9, 0.62], [0.72, 0.32], [0.98, 0.9]]) m.box(x1-h*(1-a)*1.4-0.5, h*b*0.7, zc-w/2-0.2, 0.8, 0.8, w+0.4, 0x3d3a33);
-  for (let i = 0; i < n; i++){ const x = x0 + h*0.62 + i*(L - h*1.3)/(n-1), r = i === 0 || i === n-1 ? h*0.30 : h*0.35, y = i === 0 || i === n-1 ? h*0.52 : h*0.37; m.mat('dark').tube([x, y, zo-s*0.4], [x, y, zo+s*0.5], r, 0x4a4b49, 12, r, 0x6b6c68); m.mat('metal').tube([x, y, zo], [x, y, zo+s*0.85], r*0.36, S3, 8); }
-  if (skirt){ m.mat('paint'); const k = Math.max(2, Math.round(L/8)); for (let i = 0; i < k; i++) m.box(x0+0.6 + i*(L-2.4)/k, h*0.56, zo + (s > 0 ? 0.2 : -1), (L-2.4)/k-0.5, h*0.52, 0.8, i % 2 ? T.main : T.lite); }
-}
-const wheel = (m, x, z, r, w, s) => { m.mat('rubber').tube([x, r, z-s*w/2], [x, r, z+s*w/2], r, 0x1d1c1a, 14, r*0.96, 0x26241f); m.mat('metal').tube([x, r, z+s*w/2-0.1], [x, r, z+s*(w/2+0.3)], r*0.52, S3, 10, r*0.42); m.mat('dark').tube([x, r, z+s*w/2], [x, r, z+s*(w/2+0.6)], r*0.18, S0, 6); };
-const lamps = (m, e, x, y, z, w = 1.6, h = 1.2) => { for (const s of [-1, 1]){ m.mat('dark').box(x-0.8, y-0.3, s*z-w/2-0.3, 1.2, h+0.6, w+0.6, S0); e.box(x+0.2, y, s*z-w/2, 0.4, h, w, LAMP); } };
-const tails = (e, x, y, z) => { for (const s of [-1, 1]) e.box(x-0.3, y, s*z-0.8, 0.3, 0.9, 1.6, 0xff4030); };
-const ant = (m, x, y, z, h, lean = -2) => { m.mat('metal').tube([x, y, z], [x+lean, y+h, z], 0.22, S3, 5, 0.1); };
-function body(m, T, e, rocket){
-  // nogi (osobno, bo maszerują), tułów w kamizelce, hełm z wizjerem, plecak
-  for (const s of [-1, 1]){ m.leg(s); m.mat('cloth').tube([0.1, 5.9, s*1.45], [0.3, 3.0, s*1.55], 1.35, T.cloth, 8, 1.1); m.tube([0.3, 3.1, s*1.55], [-0.1, 0.9, s*1.55], 1.05, T.cloth, 8, 0.85); m.mat('rubber').box(-1.1, 0, s*1.55-1, 3.1, 1.3, 2, GUN, GUN, 0.2); m.mat('paint').box(0.7, 2.6, s*1.55-0.9, 0.9, 1.5, 1.8, T.dark, T.dark, 0.2); } m.leg(0);
-  m.mat('cloth').loft([[-1.5, -2.4], [1.4, -2.4], [1.9, 0], [1.4, 2.4], [-1.5, 2.4]], 5.4, 7, 1.08, T.cloth); m.mat('paint').loft([[-1.9, -2.7], [1.7, -2.7], [2.4, 0], [1.7, 2.7], [-1.9, 2.7]], 6.8, 9.6, 0.94, T.main, T.lite); m.box(1.5, 7.2, -1.7, 1, 1.9, 3.4, T.team, T.teamL, 0.2);
-  for (const s of [-1, 1]) m.ball(-0.1, 9.1, s*3.2, 1.45, T.team, 8, 5, 0.85); m.box(-3.9, 6.2, -1.8, 2.1, 3.7, 3.6, T.dark, T.main, 0.3); m.mat('metal').tube([-3.4, 9.6, 1], [-3.9, 14.2, 1], 0.14, S3, 4);
-  m.mat('paint').ball(0.1, 11.4, 0, 1.95, T.helm, 12, 8, 0.96); m.cyl(0.1, 10.4, 0, 2.15, 0.7, T.dark, 12); e.box(1.55, 10.9, -1.15, 0.55, 0.9, 2.3, T.mark);
-  if (rocket){ m.mat('cloth').tube([0, 8.9, 3.1], [1.8, 8.4, 3.9], 0.85, T.cloth, 6).tube([1.8, 8.4, 3.9], [2.6, 10, 3.4], 0.8, T.cloth, 6).tube([0, 8.9, -3.1], [2.6, 7.7, -1.4], 0.85, T.cloth, 6).tube([2.6, 7.7, -1.4], [4.4, 9.8, 2.6], 0.75, T.cloth, 6); }
-  else { m.mat('cloth').tube([0, 8.8, 3.1], [1.6, 6.6, 3.6], 0.85, T.cloth, 6).tube([1.6, 6.6, 3.6], [3, 7, 2.4], 0.75, T.cloth, 6).tube([0, 8.8, -3.1], [2.4, 6.8, -1.9], 0.85, T.cloth, 6).tube([2.4, 6.8, -1.9], [5, 7.4, 1.4], 0.75, T.cloth, 6); }
-}
-const UNIT3 = {
-  inf(m, T, e){ body(m, T, e, false); m.mat('metal').box(0.8, 6.6, 1.5, 5, 1.5, 1.1, GUN, 0x353b42); m.tube([5.6, 7.5, 2.05], [9, 7.6, 2.05], 0.34, GUN, 6); m.box(2.9, 5.2, 1.65, 1, 1.6, 0.8, GUN); m.box(2.2, 8, 1.7, 2, 0.8, 0.7, S1); m.box(-1.2, 6.5, 1.6, 2, 1.1, 0.9, 0x353b42); },
-  rkt(m, T, e){ body(m, T, e, true); m.mat('metal').tube([-5.6, 10.6, 3.2], [7, 11.3, 3.2], 1.25, 0x3f464a, 10); m.tube([6.4, 11.25, 3.2], [8.2, 11.35, 3.2], 1.7, T.team, 10, 1.9, DK); m.tube([-6.8, 10.5, 3.2], [-5.4, 10.6, 3.2], 1.9, GUN, 10, 1.4); m.box(0.6, 12, 2.9, 2.4, 1.5, 0.9, S1); e.box(8.25, 10.8, 2.7, 0.3, 1.1, 1.1, 0xffb060); },
-  tank(m, T, e, t){
-    for (const s of [-1, 1]) track(m, T, -13.5, 13.5, s*6.3, 4.4, 5.6, 6, s);
-    m.mat('paint').prism([[-12.6, 3], [11.6, 3], [14, 5.2], [7.6, 8.2], [-12, 8.2], [-13.2, 6.4]], -4.7, 4.7, T.main, T.lite); for (const s of [-1, 1]) m.box(-13, 6, s*6.5 - 2.4, 25.5, 0.7, 4.8, T.dark, T.main, 0.15);
-    m.mat('dark').box(-12, 8.2, -4, 6.4, 0.7, 8, S0); for (let i = 0; i < 4; i++) m.mat('metal').box(-11.4 + i*1.5, 8.7, -3.5, 0.6, 0.5, 7, S2); m.mat('dark').tube([-13.4, 5.4, -3], [-14.6, 5.4, -3], 0.9, S0, 8).tube([-13.4, 5.4, 3], [-14.6, 5.4, 3], 0.9, S0, 8);
-    m.mat('paint').quad([13.1, 5.75, -4.5], [13.1, 5.75, -1.6], [8.4, 8.0, -1.6], [8.4, 8.0, -4.5], T.team, [5, 0, 0]).quad([13.1, 5.75, 1.6], [13.1, 5.75, 4.5], [8.4, 8.0, 4.5], [8.4, 8.0, 1.6], T.team, [5, 0, 0]); lamps(m, e, 13.4, 5.7, 6.4, 1.6, 1.1); tails(e, -13.6, 5.6, 6.2);
-    // wieża: klin z przodu, kosz z tyłu, działo z hamulcem
-    t.mat('dark').cyl(0, 0, 0, 5, 0.6, S0, 18); t.mat('paint').loft([[-8, -4.4], [2.4, -5.6], [7.4, -2.6], [7.4, 2.6], [2.4, 5.6], [-8, 4.4]], 0.5, 4.8, 0.76, T.main, T.lite, -0.6, 0); t.box(-6.4, 4.75, -3.1, 4, 0.4, 6.2, T.team); for (const s of [-1, 1]) t.box(1.4, 1.2, s*4.6 - 0.6, 5, 2.3, 1.2, T.dark, T.team, 0.3);
-    t.mat('dark').box(-11, 1, -3.8, 3, 2.6, 7.6, S0, T.cloth, 0.2); t.box(6, 1.2, -1.9, 2.6, 2.8, 3.8, T.dark, T.main, 0.4); t.mat('metal').tube([7, 2.6, 0], [21, 3.0, 0], 0.95, GUN, 12, 0.85); t.tube([11, 2.7, 0], [15, 2.85, 0], 1.35, 0x3a4046, 12); t.tube([19.4, 2.95, 0], [22, 3.05, 0], 1.45, GUN, 12, 1.3);
-    t.mat('plate').cyl(-1.4, 4.7, 2, 1.7, 0.9, T.dark, 12, 1.5); t.cyl(-1, 4.7, -2, 1.3, 1.2, T.dark, 10); t.mat('metal').tube([-0.4, 6.2, 2], [4.2, 6.5, 2], 0.3, GUN, 6); t.box(-1.8, 5.6, 1.5, 2, 1, 1, GUN); ant(t, -6.6, 4.6, 3, 9); ant(t, -6.6, 4.6, -3, 6);
-    return { piv: [-0.8, 8.2] }; },
-  lazik(m, T, e, t){
-    for (const x of [-6.6, 6.6]) for (const s of [-1, 1]) wheel(m, x, s*5.1, 2.9, 2.6, s);
-    m.mat('paint').prism([[-10, 3.4], [9.4, 3.4], [10.8, 5], [6.4, 6.8], [-9.6, 7.2], [-10.8, 5.6]], -3.8, 3.8, T.main, T.lite); for (const x of [-6.6, 6.6]) for (const s of [-1, 1]) m.box(x-3.3, 5.7, s*5 - 1.6, 6.6, 0.8, 3.2, T.team, T.team, 0.2);
-    m.prism([[-3.4, 6.9], [4.4, 6.7], [2.6, 10.2], [-2.8, 10.2]], -3.4, 3.4, T.lite, T.team); m.mat('glass').quad([4.35, 7.1, -2.9], [4.35, 7.1, 2.9], [2.85, 9.8, 2.6], [2.85, 9.8, -2.6], 0x1d3444, [0, 8, 0]); for (const s of [-1, 1]) m.quad([-2.2, 7.6, s*3.5], [3, 7.6, s*3.5], [2, 9.5, s*3.5], [-1.9, 9.5, s*3.5], 0x1d3444, [0, 8, 0]);
-    m.mat('dark').tube([10.6, 3.8, -3.6], [10.6, 3.8, 3.6], 0.6, S0, 8); m.beam([10.6, 3.8, -2], [9.8, 6, -2], 0.6, S0); m.beam([10.6, 3.8, 2], [9.8, 6, 2], 0.6, S0); m.mat('rubber').tube([-10.6, 7.2, 0], [-9.2, 7.2, 0], 2.3, 0x1d1c1a, 12, 2.3, S2); m.mat('paint').box(-8.4, 7, -3.3, 2.6, 2.2, 2.2, 0x5c6b46).box(-8.4, 7, 1, 2.6, 2.2, 2.2, 0x5c6b46); lamps(m, e, 10.4, 4.7, 2.8, 1.5, 1.1); tails(e, -10.8, 4.8, 3); ant(m, -8, 7, -3, 9);
-    t.mat('plate').cyl(0, 0, 0, 2, 0.9, S1, 12); t.mat('paint').box(0.4, 0.8, -2, 0.7, 2.6, 4, T.main, T.team, 0.2); t.mat('metal').box(-1.8, 1.2, -0.7, 3.4, 1.5, 1.4, GUN); for (const z of [-0.55, 0.55]) t.tube([1.2, 2, z], [8.4, 2.3, z], 0.36, GUN, 7); t.mat('dark').box(-1.4, 0.9, 0.9, 1.8, 1.6, 1.2, 0x5c6b46);
-    return { piv: [-0.4, 10.2] }; },
-  arty(m, T, e, t){
-    for (const s of [-1, 1]) track(m, T, -13, 12, s*5.6, 3.8, 4.8, 6, s, false);
-    m.mat('paint').prism([[-12, 2.8], [10.6, 2.8], [12.8, 4.6], [6, 7.4], [-12.4, 7.4]], -4.4, 4.4, T.main, T.lite); for (const s of [-1, 1]) m.box(-12.4, 5, s*5.8 - 2.1, 24, 0.7, 4.2, T.dark, T.team, 0.15); m.mat('dark').box(3, 7.4, -3.6, 4, 0.6, 3, S0); for (const s of [-1, 1]) m.beam([-12.4, 5, s*3], [-17, 0.8, s*4], 1.3, S1); m.box(-18, 0, -5.4, 1.6, 2.4, 10.8, S1, S2, 0.2); lamps(m, e, 12.2, 5, 5, 1.4, 1.1); tails(e, -12.6, 5.2, 4);
-    t.mat('dark').cyl(0, 0, 0, 5, 0.6, S0, 16); t.mat('paint').loft([[-8, -5], [5, -5], [7.6, -3], [7.6, 3], [5, 5], [-8, 5]], 0.5, 7.4, 0.86, T.main, T.lite, -1, 0); t.box(-6.4, 7.35, -4, 3.4, 0.4, 8, T.team); for (const s of [-1, 1]) t.box(-6, 2.4, s*4.6 - 0.5, 8, 3, 1, T.dark, T.team, 0.3); t.mat('dark').box(6, 2, -2.2, 3, 4, 4.4, T.dark, T.main, 0.5);
-    t.mat('metal').tube([6.6, 4.6, 0], [23, 12.6, 0], 1.25, GUN, 12, 1); t.tube([7, 4.9, 0], [14, 8.3, 0], 1.8, 0x3a4046, 12, 1.6); t.tube([21.4, 11.8, 0], [24.6, 13.4, 0], 1.75, GUN, 12); t.tube([8, 7, 0], [14.6, 10.2, 0], 0.6, S3, 8); t.mat('plate').cyl(-2, 7.4, 2.4, 1.5, 0.8, T.dark, 10); ant(t, -6.8, 7.4, -3.4, 8);
-    return { piv: [-3.6, 7.4] }; },
-  // ciężarówka konwoju: bez broni, z plandeką — cel do przechwycenia, nie przeciwnik
-  ciez(m, T, e){
-    for (const x of [-8.6, -3.6, 7]) for (const s of [-1, 1]) wheel(m, x, s*4.7, 2.3, 2.2, s); m.mat('dark').box(-11.4, 2.6, -3.6, 23, 1.4, 7.2, S0);
-    m.mat('paint').box(-11.6, 4, -4.6, 14.4, 2.2, 9.2, T.dark, T.main); m.mat('cloth'); for (let i = 0; i < 6; i++){ const a0 = Math.PI*i/6, a1 = Math.PI*(i+1)/6; m.quad([-11.4, 6.2+Math.sin(a0)*6.4, -Math.cos(a0)*4.6], [2.6, 6.2+Math.sin(a0)*6.4, -Math.cos(a0)*4.6], [2.6, 6.2+Math.sin(a1)*6.4, -Math.cos(a1)*4.6], [-11.4, 6.2+Math.sin(a1)*6.4, -Math.cos(a1)*4.6], 0x7d7857, [-4, 6, 0]); m.tri([-11.4, 6.2, 0], [-11.4, 6.2+Math.sin(a0)*6.4, -Math.cos(a0)*4.6], [-11.4, 6.2+Math.sin(a1)*6.4, -Math.cos(a1)*4.6], 0x5f5b41, [0, 8, 0]); }
-    m.mat('paint').prism([[3.6, 3.6], [11, 3.6], [11.4, 6.6], [9, 7.2], [7.8, 11], [3.6, 11]], -4.2, 4.2, T.main, T.team); m.mat('glass').quad([9.1, 7.4, -3.7], [9.1, 7.4, 3.7], [8, 10.6, 3.5], [8, 10.6, -3.5], 0x1d3444, [0, 8, 0]); lamps(m, e, 11.2, 4.8, 3, 1.4, 1.1); tails(e, -11.6, 4.6, 3.4); e.box(4.6, 11, -0.6, 1.2, 0.6, 1.2, 0xffb030); },
-  kolos(m, T, e, t){
-    for (const s of [-1, 1]){ track(m, T, -21, -1.4, s*9.2, 6, 7.4, 4, s); track(m, T, 1.4, 21, s*9.2, 6, 7.4, 4, s); }
-    m.mat('paint').prism([[-19.6, 4], [17.6, 4], [21.4, 7], [14, 11.4], [-18.6, 11.4], [-20.6, 8.6]], -6.8, 6.8, T.main, T.lite); for (const s of [-1, 1]){ m.box(-20.6, 7.6, s*9.4 - 3.2, 19, 1, 6.4, T.dark, T.main, 0.3); m.box(1.6, 7.6, s*9.4 - 3.2, 18.6, 1, 6.4, T.dark, T.main, 0.3); m.box(-19, 8.6, s*9.4 - 2.4, 8, 0.4, 4.8, T.team); m.box(9, 8.6, s*9.4 - 2.4, 8, 0.4, 4.8, T.team); }
-    m.quad([20.3, 7.7, -6.4], [20.3, 7.7, -2.4], [14.8, 10.95, -2.4], [14.8, 10.95, -6.4], T.team, [5, 0, 0]).quad([20.3, 7.7, 2.4], [20.3, 7.7, 6.4], [14.8, 10.95, 6.4], [14.8, 10.95, 2.4], T.team, [5, 0, 0]); m.mat('dark').box(-18.4, 11.4, -5.8, 7.4, 1, 11.6, S0); for (let i = 0; i < 4; i++) m.mat('metal').box(-17.8 + i*1.8, 12.2, -5.2, 0.8, 0.5, 10.4, S2); for (const s of [-1, 1]) m.mat('metal').tube([-19, 10, s*5], [-20.4, 16, s*5], 1, S1, 10, 1, DK); lamps(m, e, 20.6, 7, 9.2, 2.6, 1.8); tails(e, -20.9, 7.4, 8.6); for (const z of [-3.2, 0, 3.2]) e.box(21, 5.6, z-0.7, 0.4, 1.1, 1.4, T.mark);
-    // wieża z dwoma działami i wyrzutniami po bokach
-    t.mat('dark').cyl(0, 0, 0, 7.4, 0.8, S0, 22); t.mat('paint').loft([[-11.6, -6.4], [4, -8], [10.6, -5], [10.6, 5], [4, 8], [-11.6, 6.4]], 0.6, 7.6, 0.78, T.main, T.lite, -1, 0); t.box(-9.4, 7.55, -4.4, 5.4, 0.5, 8.8, T.team); t.mat('dark').box(8.4, 1.8, -5.2, 4, 4.6, 10.4, T.dark, T.main, 0.6);
-    t.mat('metal'); for (const s of [-1, 1]){ t.tube([11, 4.2, s*3], [29, 4.8, s*3], 1.45, GUN, 14, 1.3); t.tube([13.4, 4.3, s*3], [19.6, 4.5, s*3], 2, 0x3a4046, 14); t.tube([26.6, 4.7, s*3], [30.4, 4.85, s*3], 2.1, GUN, 14, 1.9); }
-    for (const s of [-1, 1]){ t.mat('paint').box(-7, 3.4, s*10 - 2.4, 11, 5.6, 4.8, T.main, T.team, 0.4); t.mat('dark'); for (const y of [4.4, 6.6]) for (const z of [-1.1, 1.1]) t.tube([3.8, y, s*10 + z], [4.6, y, s*10 + z], 0.8, DK, 8, 0.8, 0xb8382a); }
-    t.mat('plate').cyl(-3, 7.6, 3, 2.3, 1.2, T.dark, 14, 2); t.cyl(1.6, 7.6, -3, 1.7, 1.8, T.dark, 12); t.mat('metal').tube([-2, 9.4, 3], [4, 9.8, 3], 0.42, GUN, 7); t.cyl(-8.6, 8, 0, 0.7, 3, S3, 8); t.mat('plate').box(-9.4, 10.6, -2.6, 1, 2.4, 5.2, S2, S3, 0.2); ant(t, -10, 7.4, 4.6, 12); ant(t, -10, 7.4, -4.6, 8);
-    return { piv: [-1.6, 11.4] }; },
-};
-// wysokość (pod pasek zdrowia) i wylot lufy [w przód, w górę] każdego typu
-export const UNIT_DIM = { inf: [14, 9.2, 7.6], rkt: [14, 8.4, 11.3], tank: [20, 21, 11.2], lazik: [15, 8.2, 12.4], arty: [21, 21, 20.6], kolos: [27, 29, 16.2], ciez: [15, 11, 8] };
-const ucache = {};
-export function unitModel(type, side){
-  const k = type + side; if (ucache[k]) return ucache[k];
-  const m = new MB(), e = new MB(2.0), t = new MB(), r = UNIT3[type](m, TEAM[side], e, t) || {};
-  return ucache[k] = { lit: m.geometry(), glow: e.geometry(), tur: t.empty ? null : t.geometry(), piv: r.piv || null };
-}
-// harvester: opancerzona wywrotka z walcem na przedzie; skrzynia pełna bursztynu, gdy wiezie rudę
-const hcache = {};
-export function harvModel(loaded){
-  const k = loaded ? 1 : 0; if (hcache[k]) return hcache[k];
-  const m = new MB(), T = TEAM.p;
-  for (const x of [-7.4, -2.2, 5]) for (const s of [-1, 1]) wheel(m, x, s*4.5, 2.5, 2.4, s);
-  m.mat('dark').box(-9.6, 2.8, -3.4, 19, 1.6, 6.8, S0); m.mat('paint').box(-10, 4.4, -4.8, 13.4, 5.6, 9.6, W1, loaded ? 0xd9962a : DK, -0.9); m.box(-9, 6, 5, 11.4, 1.6, 0.6, T.team); m.box(-9, 6, -5.6, 11.4, 1.6, 0.6, T.team); m.mat('dark'); for (const x of [-7.6, -3.6, 0.4]) m.box(x, 4.4, -5.6, 1, 5.8, 11.2, S1, S2, -0.3);
-  if (loaded){ m.mat('ore'); for (let i = 0; i < 9; i++) m.rock(-8.4 + (i % 3)*4.4, 10, -3 + ((i/3) | 0)*3, 2.3, i % 2 ? 0xf0a828 : 0xc87a14, i, 0.8, 5, 4); }
-  m.mat('paint').prism([[3.6, 4.4], [9.4, 4.4], [9.8, 6.4], [8.2, 10.6], [3.6, 10.6]], -3.8, 3.8, W2, T.team); m.mat('glass').quad([9.75, 6.8, -3.2], [9.75, 6.8, 3.2], [8.4, 10.1, 3], [8.4, 10.1, -3], 0x1d3444, [5, 7, 0]); m.quad([4.6, 7.4, 3.9], [8, 7.4, 3.9], [7.4, 9.8, 3.9], [4.6, 9.8, 3.9], 0x1d3444, [5, 7, 0]);
-  m.mat('metal').tube([12, 2.2, -4.6], [12, 2.2, 4.6], 1.9, S2, 10); for (let i = 0; i < 5; i++) m.box(10, 1.6, -4.4 + i*2, 4, 1.2, 0.7, HZ); m.beam([9.4, 4.4, -3.4], [12, 2.6, -4], 1, S1).beam([9.4, 4.4, 3.4], [12, 2.6, 4], 1, S1);
-  return hcache[k] = m.geometry();
-}
 /* ZRZUT: skrzynia z zaopatrzeniem na spadochronie. Trzy siatki — skrzynia,
    zielona latarnia (żeby dało się ją znaleźć) i czasza z linkami, którą scena
    chowa po wylądowaniu.                                                      */
@@ -447,24 +355,10 @@ export function crateModel(){
 /* LOTNICTWO I GŁOWICA (rozkazy generała). Samolot leci dziobem do +x, w dwóch
    barwach; skoczek to żołnierz pod czaszą; głowica stoi pionowo, dziobem w dół. */
 const _air = {};
-export function planeModel(side){
-  if (_air[side]) return _air[side];
-  const T = TEAM[side], m = new MB(), e = new MB(3);
-  m.mat('paint').tube([-24, 0, 0], [6, 0.4, 0], 3.4, T.main, 16, 3.6).tube([6, 0.4, 0], [22, 0, 0], 3.6, T.main, 16, 1.9).tube([22, 0, 0], [33, -0.6, 0], 1.9, T.dark, 14, 0.12);
-  m.mat('glass').ball(12, 2.6, 0, 2.5, 0x1c3040, 14, 10, 1.05); m.mat('paint').box(-6, 2.6, -1.4, 16, 1.8, 2.8, T.main, T.lite, 0.6);
-  for (const s of [-1, 1]){
-    m.tube([-26, -0.6, s*3.6], [2, -0.6, s*4], 2.3, T.dark, 12, 2.6, DK); m.mat('dark').tube([-29, -0.6, s*3.6], [-25.6, -0.6, s*3.6], 1.9, S0, 12, 2.3); m.mat('paint');
-    const wing = (y, col, mid) => m.quad([9, y, s*5], [-13, y, s*5], [-20, y-0.4, s*36], [-12, y-0.4, s*36], col, mid); wing(0.6, T.lite, [-6, -6, s*18]); wing(-0.6, T.dark, [-6, 6, s*18]); m.quad([9, -0.6, s*5], [9, 0.6, s*5], [-12, 0.2, s*36], [-12, -1, s*36], T.main, [-12, 0, s*16]); m.quad([-15.4, 0.9, s*24], [-13, 0.9, s*18], [-2.6, 0.9, s*18], [-7, 0.9, s*24], T.team, [-9, -4, s*20]);
-    m.quad([-20, 0.5, s*4], [-28, 0.5, s*4], [-34, 0.5, s*15], [-28, 0.5, s*15], T.lite, [-26, -5, s*9]); m.quad([-20, -0.3, s*4], [-28, -0.3, s*4], [-34, -0.3, s*15], [-28, -0.3, s*15], T.dark, [-26, 5, s*9]);
-    for (const q of [0.3, -0.3]) m.quad([-14, 1.6, s*3.4 + q], [-27, 1.6, s*3.4 + q], [-33, 14, s*6.4 + q], [-26, 14, s*6.4 + q], T.team, [-24, 6, s*4 - q*20]);
-    m.mat('metal'); for (const z of [14, 21]) m.tube([-10, -2.4, s*z], [3, -2.4, s*z], 0.9, WH, 8, 0.8).tube([3, -2.4, s*z], [6, -2.4, s*z], 0.8, 0xb8382a, 8, 0.1); m.mat('paint');
-    e.box(-18, -0.6, s*36 - 0.6, 2.4, 1.4, 1.2, side === 'p' ? 0x70d0ff : 0xff5040); e.tube([-31, -0.6, s*3.6], [-28.6, -0.6, s*3.6], 0.7, 0xffb060, 10, 1.7);
-  }
-  return _air[side] = { lit: m.geometry(), glow: e.geometry() };
-}
-export function paraModel(){
+// czasza skoczka z linkami; sam skoczek to piechur z units3d.js
+export function chuteModel(){
   if (_air.para) return _air.para;
-  const m = new MB(), e = new MB(1); body(m, TEAM.p, e, false); chute(m, 27, 13.5, 8, 0xd8e2ea, 0x3f7fd0); for (let i = 0; i < 6; i++){ const a = i*1.047; m.beam([Math.cos(a)*1.6, 9.6, Math.sin(a)*2.4], [Math.cos(a)*12.8, 27, Math.sin(a)*12.8], 0.28, 0xcfd6d8); }
+  const m = new MB(); chute(m, 27, 13.5, 8, 0xd8e2ea, 0x3f7fd0); for (let i = 0; i < 6; i++){ const a = i*1.047; m.beam([Math.cos(a)*1.6, 9.6, Math.sin(a)*2.4], [Math.cos(a)*12.8, 27, Math.sin(a)*12.8], 0.28, 0xcfd6d8); }
   return _air.para = m.geometry();
 }
 export function missileModel(){
@@ -486,13 +380,6 @@ export function barricadeModel(){
   return _barr = { lit: m.geometry(), glow: e.geometry() };
 }
 // światła harvestera: reflektory i bursztynowy kogut na kabinie
-let _hglow;
-export function harvGlow(){
-  if (_hglow) return _hglow;
-  const e = new MB(2.4); for (const z of [-3, 1.6]) e.box(9.9, 4.9, z, 0.4, 1.1, 1.4, LAMP); e.box(5.2, 10.7, -0.7, 1.4, 1.1, 1.4, 0xffa820);
-  return _hglow = e.geometry();
-}
-
 /* ------------------------- OBIEKTY TERENU (instancje) -------------------
    Drzewo to pień i kilkanaście KART z kępą liści (TEX.leaf). Normalne kart
    patrzą od środka korony, więc korona cieniuje się jak kula, a nie jak plik
@@ -532,7 +419,6 @@ export function propModels(){
     // jersey: betonowe zapory; drut: kozły z zasiekami
     jersey: { lit: g(m => { m.mat('conc'); for (const [z, a] of [[-9.6, 0.1], [0, -0.06], [9.8, 0.16]]) m.at(0, 0, z, a).prism([[-2.8, 0], [2.8, 0], [1.4, 2.6], [1, 7], [-1, 7], [-1.4, 2.6]], -4.5, 4.5, CD, CN).end(); m.mat('dark').box(-1.2, 5, -4, 0.5, 1.4, 8, HZ); }) },
     wire: { lit: g(m => { for (const x of [-11, 0, 11]){ m.mat('stone').beam([x-2.4, 0, -2.4], [x+2.4, 5, 2.4], 0.8, 0x5c4638).beam([x-2.4, 0, 2.4], [x+2.4, 5, -2.4], 0.8, 0x5c4638); } m.mat('metal'); let q = null; for (let i = 0; i <= 44; i++){ const a = i*0.9, P = [-12 + i*0.545, 3 + Math.sin(a)*2.4, Math.cos(a)*2.4]; if (q) m.beam(q, P, 0.26, S3); q = P; } }) },
-    wreck: { lit: g(m => { const T = { main: 0x3a332c, lite: 0x463d34, dark: 0x1f1b18, team: 0x5a3a26 }; for (const s of [-1, 1]) track(m, T, -13, 13, s*6.2, 4.2, 5, 5, s, s > 0); m.mat('dark').prism([[-12, 2.6], [11, 2.6], [13, 4.6], [7, 7.4], [-12, 7.4]], -4.6, 4.6, 0x342d27, 0x3d342c); m.at(-2, 7.2, 2, 0.7).loft([[-7, -4.4], [2, -5.2], [7, -2.6], [7, 2.6], [2, 5.2], [-7, 4.4]], 0, 4.2, 0.76, 0x2e2822, 0x3a322a); m.mat('metal').tube([6, 2.2, 0], [18, 0.4, 0], 0.9, 0x1c1916, 10).end(); }) },
     /* RUDA TO UPRAWA: metalowa kuweta z czterema świecącymi korytami, w których
        rosną kryształy. Scena stawia ich tyle, ile żyła ma zasobów.              */
     plot: { lit: g(m => { m.mat('conc').box(-24, 0, -24, 48, 1.2, 48, CD, 0x4c4a45, 0.4); m.mat('dark').box(-21, 1.2, -21, 42, 0.5, 42, S0, 0x2a2521); m.mat('plate'); for (const [x, z, w, d] of [[-23, -23, 46, 2.6], [-23, 20.4, 46, 2.6], [-23, -23, 2.6, 46], [20.4, -23, 2.6, 46]]) m.box(x, 1.2, z, w, 2, d, S2, S3, 0.3); for (const [x, z] of [[-23.4, -23.4], [18.8, -23.4], [-23.4, 18.8], [18.8, 18.8]]) m.box(x, 1.2, z, 4.6, 4.2, 4.6, W0, W2, 0.5); pipe(m, [[-22, 4.4, -18], [-22, 4.4, 18]], 0.7); pipe(m, [[22, 4.4, -18], [22, 4.4, 18]], 0.7); }) },

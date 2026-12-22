@@ -83,7 +83,10 @@ src/
   orders.js       rozkazy generała, silos i lotnictwo wroga (zasady)
   render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
   scene3d.js      SCENA 3D: światła, cienie, instancje jednostek, dym i ogień, postprocess
-  mesh3d.js       BRYŁY Z KODU: budynki, jednostki, twierdza, drzewa, ruda (klocki → siatki)
+  mesh3d.js       BRYŁY Z KODU: budynki, twierdza, drzewa, ruda (klocki → siatki)
+  kit3d.js        WARSZTAT JEDNOSTEK: fazowane bryły, toczenie, gąsienice, wypiekany cień zakamarków
+  units3d.js      MODELE JEDNOSTEK, harwestera i samolotów (trzy stopnie szczegółu)
+  unitworker.js   wątek w tle, który te modele buduje, żeby bitwa się nie zacinała
   surface3d.js    POWIERZCHNIE Z KODU: tekstury pieczone na GPU + materiały pancerza, liści, gruntu
   ground.js       TEREN Z KODU: wysokości, mapa sterująca gruntu, rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
@@ -101,7 +104,7 @@ assets/           stare arkusze PNG (nieużywane) i miejsce na dźwięki — pat
 
 Zależności idą w jedną stronę:
 `config → state → (economy · sectors · buildings · enemy · cards · sim · meta) → render · hud · input → game`.
-Obraz ma własny łańcuszek obok: `surface3d → mesh3d → scene3d · ground → render`.
+Obraz ma własny łańcuszek obok: `surface3d → mesh3d · kit3d → units3d → scene3d · ground → render`.
 Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 
 ## Warianty runu, eskalacja i raport (meta.js)

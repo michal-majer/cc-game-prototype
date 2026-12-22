@@ -152,7 +152,7 @@ export function updHarvesters(dt){
       for (const u of S.units) if (u.side==='e' && u.hp>0 && Math.abs(u.x-h.x)<ORE.HIT && Math.hypot(u.x-h.x, u.y-h.y)<ORE.HIT){ n++; by = by||u; }
       if (n){
         h.hp -= n*ORE.DPS*dt; h.hitT = (h.hitT||0)-dt;
-        if (h.hitT<=0){ h.hitT = 0.3; h.flash = 1; S.tracers.push({ x1:by.x, y1:by.y, x2:h.x, y2:h.y, t:0.08, c:CO.red, w:1 }); }
+        if (h.hitT<=0){ h.hitT = 0.3; h.flash = 1; S.tracers.push({ by, x1:by.x, y1:by.y, x2:h.x, y2:h.y, t:0.08, c:CO.red, w:1 }); }
       }
       if (h.hp<=0){
         explode(h.x, h.y, 26, CO.warn); boom(0.3); S.shake = Math.max(S.shake, 4);

@@ -37,7 +37,8 @@ import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps } from './ground.js';
 import { init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
-import { buildingModel, UNIT_DIM } from './mesh3d.js';
+import { buildingModel } from './mesh3d.js';
+import { UNIT_DIM } from './units3d.js';
 
 export const app = new PIXI.Application();
 // Prostokąt świata — LICZONY PER MISJA (measureWorld), nie stała. Mapa jest
