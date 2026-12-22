@@ -25,7 +25,7 @@ import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, road
 import { fieldPos } from './harvesters.js';
 import { MB, buildingModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, crateModel, chuteModel, missileModel, barricadeModel } from './mesh3d.js';
 import { UNIT_DIM, isFoot, askModel, readyModel } from './units3d.js';
-import { TEX, U3, GUARD, initSurfaces, surfMat, unitMat, unitDepth, leafMat, groundMat } from './surface3d.js';
+import { TEX, U3, GUARD, initSurfaces, surfMat, glowMat, unitMat, unitDepth, leafMat, groundMat } from './surface3d.js';
 import { HSTEP } from './ground.js';
 import { radarLvl, fits, fitsMoved } from './buildings.js';
 import { wavePlan } from './enemy.js';
@@ -170,12 +170,12 @@ export function init3d(host){
   for (let i = 0; i < NL; i++){ const l = new THREE.PointLight(0xffffff, 0, 200, 1.2); scene.add(l); plights.push(l); }
 
   matLit   = surfMat(); matFoot = unitMat(true); matVeh = unitMat(false); depFoot = unitDepth(true); depVeh = unitDepth(false);
-  matOff   = surfMat({ color: 0x77706e }); matHurt = surfMat({ color: 0xa3978e });
+  matOff   = surfMat({ color: 0x77706e }, { still: true }); matHurt = surfMat({ color: 0xa3978e });
   matBuild = surfMat({ side: THREE.DoubleSide }, { build: true });
-  matGlow  = new THREE.MeshBasicMaterial({ vertexColors: true });
+  matGlow  = glowMat();
   matGlowRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.3, 0.2) });
-  matOre   = surfMat({ emissive: 0xc46a08, emissiveIntensity: 0.34 });
-  matRich  = surfMat({ emissive: 0x7a1fd0, emissiveIntensity: 0.62 });         // bogata ruda na froncie: fiolet, żeby nie myliła się z bazą
+  matOre   = surfMat({ emissive: 0xff8a10, emissiveIntensity: 0.50 }, { ore: true });
+  matRich  = surfMat({ emissive: 0x8a2cf0, emissiveIntensity: 0.66 }, { ore: true });         // bogata ruda na froncie: fiolet, żeby nie myliła się z bazą
   matLeaf  = leafMat(); matProp = surfMat({}, { snow: true });
 
   groundGroup = new THREE.Group(); scene.add(groundGroup);

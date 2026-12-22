@@ -183,21 +183,59 @@ const VBODY = `
     vWp = (modelMatrix*w4).xyz; }
 `;
 const FHEAD = `
-varying vec4 vE; varying vec4 vS; varying vec3 vWp; uniform sampler2D tSurf; uniform float uPx; uniform vec3 uDust; float gEd, gEu, gEv, gGr;
+varying vec4 vE; varying vec4 vS; varying vec3 vWp; uniform sampler2D tSurf; uniform float uPx, uTime; uniform vec3 uDust, uRim; float gEd, gEu, gEv, gGr, gBolt; vec2 gSm;
+float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 #ifdef BUILDING
 uniform float uBuild;
 #endif
 `;
+/* POSZYCIE. Ściana wie, jaka jest duża (vE.zw), więc shader sam dzieli ją na
+   płyty: szew z fazą, nity w narożnikach, każda płyta w odrobinę innym tonie.
+   Podział wynika z wymiarów, dlatego szwy zawsze kończą się na krawędzi, a nie
+   w pół płyty. Beton dostaje deskowanie i otwory po ściągach. Po ścianach ciekną
+   zacieki, w zakamarkach (vS.w — cień wypieczony w siatce) zbiera się brud.   */
 const FCOL = `
 #include <color_fragment>
-{ vec4 dt = texture2D(tSurf, vE.xy*.0235 + fract(vE.zw*.137)); float kp = vS.z; gGr = dt.g;
-  diffuseColor.rgb *= mix(1., .74 + .52*dt.a, .30 + .70*kp)*mix(1., .45 + .55*dt.r, kp);
+{ float kp = max(vS.z, 0.), ao = vS.w, stone = step(.9, vS.x)*step(kp, .01); vec4 dt = texture2D(tSurf, mix(vE.xy*.0235 + fract(vE.zw*.137), vWp.xz*.031 + vWp.y*vec2(.019, .027), stone)); gGr = dt.g; vec3 c = diffuseColor.rgb;
+  c *= mix(1., .70 + .55*smoothstep(.35, .70, dt.b) + .25*(texture2D(tSurf, vec2(vWp.x + vWp.z, vWp.y*3.)*.011).g - .5), stone);          // kamień: warstwy i odpryski
+  float conc = step(.9, vS.x)*step(.05, kp), pl = step(.9, kp), up = dot(normalize(vNormal), (viewMatrix*vec4(0., 1., 0., 0.)).xyz)*(gl_FrontFacing ? 1. : -1.), wall = 1. - smoothstep(.25, .6, abs(up));
+  c *= mix(1., .74 + .52*dt.a, .30 + .70*kp)*mix(1., .72 + .28*dt.r, kp);
+  // szwy płyt
+  vec2 wh = vE.zw, pit = mix(vec2(9.5, 7.5), vec2(13., 11.), conc), cs = mix(wh/max(vec2(1.), floor(wh/pit + .5)), pit, step(5e3, wh)), q = vE.xy/cs, id = floor(q), f = fract(q); gBolt = 0.; gSm = vec2(0.);
+  float use = max(pl, conc)*step(6.5, min(wh.x, wh.y)), h0 = h21(id + floor(wh*.31)), lw = max(.20, uPx*.85), fd = clamp(.55/uPx, 0., 1.);
+  vec2 dd = min(f, 1. - f)*cs; float jo = step(.5, h21(vec2(floor(id.x*.5 + (f.x > .5 ? .5 : 0.)), id.y*3.1 + wh.x)));                   // co drugi szew pionowy znika: płyty mają różne długości
+  if (mod(id.x + (f.x > .5 ? 1. : 0.), 2.) > .5 && conc < .5) dd.x += jo*99.;
+  vec2 sm = (1. - smoothstep(lw*.45, lw, dd))*use, hl = (smoothstep(lw*.8, lw*1.3, dd) - smoothstep(lw*1.6, lw*2.6, dd))*use;
+  sm.x *= step(1.5, wh.x/cs.x); sm.y *= step(1.5, wh.y/cs.y);
+  gSm = sm*fd*sign(f - .5);
+  c *= 1. + (h0 - .5)*.20*use; c *= 1. - .52*max(sm.x, sm.y)*fd*(1. - .35*conc); c *= 1. + .20*max(hl.x, hl.y)*fd*pl;
+  float bo = length(min(f, 1. - f)*cs - mix(vec2(1.05), cs*vec2(.22), conc)), br = mix(.25, .32, conc), bf = use*clamp(1.6 - uPx*4., 0., 1.); gBolt = (1. - smoothstep(br*.7, br*1.1, bo))*bf;
+  c *= 1. - .55*(smoothstep(br*1.7, br, bo) - gBolt)*bf - .32*gBolt*conc; c *= 1. + .28*gBolt*pl;
+  // zacieki po ścianach i rdza tam, gdzie woda stoi
+  float al = vWp.x*.86 + vWp.z, st = texture2D(tSurf, vec2(al*.050, vWp.y*.0045 + .3)).b, s2 = texture2D(tSurf, vec2(al*.021 + .4, vWp.y*.0070)).g;
+  float run = smoothstep(.50, .74, st)*wall*max(pl, conc); c *= 1. - .30*run; c = mix(c, c*vec3(.92, .66, .46), smoothstep(.62, .86, s2)*wall*pl*.55);
+  c = mix(c, c*vec3(.70, .72, .70), smoothstep(.52, .78, texture2D(tSurf, vWp.xz*.011).g)*(1. - wall)*max(pl, conc)*.7);
   float low = 1. - smoothstep(0., 15., vWp.y);
-  diffuseColor.rgb *= 1. - .30*smoothstep(.5, .9, dt.g);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uDust, clamp(low*low*.50*(.4 + dt.g), 0., .5));
+  c *= 1. - .24*smoothstep(.5, .9, dt.g);
+  float gr = smoothstep(.26, 1., (1. - ao)*1.1 + (dt.g - .5)*.5); c *= (1. - .40*gr)*(1. + .10*max(pl, conc));
+  c = mix(c, uDust, clamp(low*low*.50*(.4 + dt.g), 0., .5)*(1. - .62*(1. - wall)*max(pl, conc)));
   float bw = max(.36, uPx*1.0), du = min(vE.x, vE.z - vE.x), dv = min(vE.y, vE.w - vE.y);
   gEu = (1. - smoothstep(bw*.45, bw, du))*step(bw*2.6, vE.z); gEv = (1. - smoothstep(bw*.45, bw, dv))*step(bw*2.6, vE.w); gEd = max(gEu, gEv);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.34 + .018, gEd*(.25 + .60*smoothstep(.42, .62, dt.b))*(1. - vS.x*.45)); }
+  c = mix(c, c*1.34 + .018, gEd*(.25 + .60*smoothstep(.42, .62, dt.b))*(1. - vS.x*.45));
+  diffuseColor.rgb = c; }
+`;
+// cień wypieczony w siatce przygasza światło nieba, a trochę i słońce
+const FAO = `
+{ float ao = vS.w; reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao*min(1., ao + .15); reflectedLight.directDiffuse *= .52 + .48*ao; reflectedLight.directSpecular *= .3 + .7*ao; }
+`;
+/* KRYSZTAŁ: światło siedzi w środku. Rdzeń i czubek żarzą się mocniej, grań łapie
+   błysk, a w głębi widać żyły, które wolno pulsują.                           */
+const FORE = `
+{ float cr = 1. - step(.5, vS.x), fr = pow(1. - clamp(normalize(normal).z, 0., 1.), 2.2), t = clamp(vWp.y/15., 0., 1.);
+  float ve = texture2D(tSurf, vec2(vWp.x*.8 + vWp.z, vWp.y*1.7)*.028).b, v2 = texture2D(tSurf, vec2(vWp.z - vWp.x*.6, vWp.y*.8)*.017 + .37).g;
+  float puls = .88 + .12*sin(uTime*1.7 + vWp.x*.045 + vWp.z*.061);
+  totalEmissiveRadiance *= cr*puls*(.06 + .42*t*t + .75*fr + 1.7*smoothstep(.56, .78, ve)*(1. - t*.6) + .45*smoothstep(.5, .8, v2) + 1.2*gEd);
+  diffuseColor.rgb *= mix(1., .42 + .75*t + .35*v2, cr); }
 `;
 // ŚNIEG na tym, co leży w terenie: biel kładzie się na ściankach zwróconych w górę
 const FSNOW = `
@@ -209,34 +247,66 @@ const FNORM = `
 // jest nieokreślony, a karta oddaje śmieci (białe plamy na krawędziach, zrzut z 22.12.2026).
 { vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vE.xy), s1 = dFdy(vE.xy); float dt2 = s0.x*s1.y - s1.x*s0.y;
   vec3 T = q0*s1.y - q1*s0.y, Bt = q1*s0.x - q0*s1.x; float lT = dot(T, T), lB = dot(Bt, Bt);
-  if (gEd > .001 && abs(dt2) > 1e-9 && lT > 1e-18 && lB > 1e-18){ float sg = sign(dt2);
-    normal = normalize(normal + (T*inversesqrt(lT)*sg*(vE.x < vE.z*.5 ? -1. : 1.)*gEu + Bt*inversesqrt(lB)*sg*(vE.y < vE.w*.5 ? -1. : 1.)*gEv)*.75); } }
+  if (gEd + abs(gSm.x) + abs(gSm.y) > .001 && abs(dt2) > 1e-9 && lT > 1e-18 && lB > 1e-18){ float sg = sign(dt2);
+    normal = normalize(normal + (T*inversesqrt(lT)*sg*((vE.x < vE.z*.5 ? -1. : 1.)*gEu - gSm.x*.6) + Bt*inversesqrt(lB)*sg*((vE.y < vE.w*.5 ? -1. : 1.)*gEv - gSm.y*.6))*.75); } }
 `;
 /* Ostatnia bramka: poświata rozlewa każdy piksel, więc żaden nie wychodzi z materiału
    nieskończony ani błędny. Test na bitach, bo kompilator karty wycina `isnan`.        */
 export const GUARD = `bool zly(vec3 c){ return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))); }
 `;
 const FOUT = `
+{ vec3 vn = normalize(normal); float up = clamp(dot(vn, (viewMatrix*vec4(0., 1., 0., 0.)).xyz)*.5 + .5, 0., 1.), fr = pow(1. - clamp(vn.z, 0., 1.), 2.6); outgoingLight += uRim*fr*(.15 + .55*up)*vS.w*.7; }
 if (zly(outgoingLight)) outgoingLight = diffuseColor.rgb*.25; outgoingLight = min(outgoingLight, vec3(12.));
 #ifdef BUILDING
   if (vWp.y > uBuild) discard;
 #endif
 #include <opaque_fragment>
 `;
+// wirujące części (wentylatory, anteny): środek obrotu stoi w aE.xy, prędkość w −aS.z
+const SPIN = `
+vec2 spin(vec2 p, vec2 c){ float a = -uTime*aS.z*7. + aE.x, s = sin(a), k = cos(a); p -= c; return c + vec2(p.x*k + p.y*s, p.y*k - p.x*s); }
+`;
 export function surfMat(o = {}, ex = {}){
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   m.defines = { ...m.defines, ...(ex.build ? { BUILDING: 1 } : {}) };
   m.userData.uBuild = { value: 1e4 };
   m.onBeforeCompile = s => {
-    s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild; s.uniforms.uBio = U3.uBio;
-    s.vertexShader = VHEAD + s.vertexShader.replace('#include <project_vertex>', VBODY + '#include <project_vertex>');
+    s.uniforms.uTime = ex.still ? { value: 0 } : U3.uTime; s.uniforms.uRim = U3.uRim; s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild; s.uniforms.uBio = U3.uBio;
+    s.vertexShader = VHEAD + 'uniform float uTime;' + SPIN + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; if (aS.z < -.01) objectNormal.xz = spin(objectNormal.xz, vec2(0.));').replace('#include <begin_vertex>', 'vec3 transformed = position; if (aS.z < -.01) transformed.xz = spin(transformed.xz, aE.xy);')
+      .replace('#include <project_vertex>', VBODY + '#include <project_vertex>');
     s.fragmentShader = (ex.snow ? 'uniform float uBio;' : '') + FHEAD + GUARD + s.fragmentShader.replace('#include <color_fragment>', FCOL + (ex.snow ? FSNOW : '')).replace('#include <opaque_fragment>', FOUT)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vS.x + (gGr - .5)*.30 - gEd*.14, .05, 1.);')
+      .replace('#include <aomap_fragment>', FAO)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vS.x + (gGr - .5)*.30 - gEd*.14 - gBolt*.12 + (1. - vS.w)*.15, .05, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vS.y;')
       .replace('#include <normal_fragment_maps>', FNORM)
-      .replace('#include <emissivemap_fragment>', ex.build ? '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(3.2, 1.5, .35)*(1. - smoothstep(0., 2.2, uBuild - vWp.y)); if (!gl_FrontFacing) diffuseColor.rgb *= .25;' : '#include <emissivemap_fragment>');
+      .replace('#include <emissivemap_fragment>', ex.build ? '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(3.2, 1.5, .35)*(1. - smoothstep(0., 2.2, uBuild - vWp.y)); if (!gl_FrontFacing) diffuseColor.rgb *= .25;' : ex.ore ? FORE : '#include <emissivemap_fragment>');
   };
   m.customProgramCacheKey = () => 'surf' + JSON.stringify(ex);
+  return m;
+}
+/* ŚWIATŁA BUDYNKÓW. Mały prostokąt to OKNO: rama, szprosy, żaluzje, lampa pod
+   sufitem, a za dnia odbicie nieba w szybie; część pokoi jest ciemna. Reszta
+   (lampy, żar, neony) świeci równo. aS.w to los ściany, aS.z < 0 — lampa miga. */
+export function glowMat(){
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true });
+  m.onBeforeCompile = s => {
+    s.uniforms.uTime = U3.uTime; s.uniforms.uGlow = U3.uGlow; s.uniforms.uPx = U3.uPx; s.uniforms.tSurf = { value: TEX.surf };
+    s.vertexShader = 'attribute vec4 aE; attribute vec4 aS; varying vec4 vE; varying vec4 vS; varying vec4 vQ;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vE = aE; vS = aS; vQ = vec4(position, (normalMatrix*normal).z);');
+    s.fragmentShader = 'varying vec4 vE; varying vec4 vS; varying vec4 vQ; uniform sampler2D tSurf; uniform float uTime, uGlow, uPx;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    { vec3 c = diffuseColor.rgb; float lo = min(vE.z, vE.w), hi = max(vE.z, vE.w), h = vS.w; if (vS.z < -.01) c *= .16 + 1.5*pow(.5 + .5*sin(uTime*2.6 + h*40.), 10.);
+      if (vS.x > 3.5){ float b = texture2D(tSurf, vec2(vQ.x + vQ.z, vQ.y*1.3 - uTime*2.4)*.055).b, n = max(0., vQ.w); c *= (.16 + .75*n*n)*(.55 + 1.9*smoothstep(.55, .72, b)); c += vec3(.35, .42, .45)*pow(1. - n, 3.); }          // słój: płyn z bąblami za szkłem
+      else if (vS.x > 2.5){ float a = texture2D(tSurf, vQ.xz*.022 + uTime*.006).b, b = texture2D(tSurf, vQ.zx*.047 - uTime*.011).g; c *= .10 + 1.9*smoothstep(.42, .72, a*.65 + b*.45); }                                   // żar: skorupa i pęknięcia, przez które świeci
+      else if (lo > 2.05 && hi < 9.5 && hi > 2.9 && abs(vS.x - 1.) > .04){ vec2 q = vE.xy/vE.zw, d = min(vE.xy, vE.zw - vE.xy); float day = clamp((1.2 - uGlow)/.5, 0., 1.), w = max(.16, uPx*.45);
+        float fr = 1. - smoothstep(.30, .30 + w, min(d.x, d.y)), mu = max((1. - smoothstep(.10, .10 + w, abs(vE.x - vE.z*.5)))*step(3.4, vE.z), (1. - smoothstep(.10, .10 + w, abs(vE.y - vE.w*.64)))*step(3.4, vE.w));
+        float lit = h > .82 ? .10 : h > .60 ? .55 : .95, bl = step(.45, fract(h*7.))*step(.28 + .5*fract(h*13.), q.y); c *= lit*(.50 + .85*q.y*q.y); c *= 1. - bl*(.35 + .30*step(.5, fract(vE.y*1.5))*clamp(1.3 - uPx*2., 0., 1.));
+        vec3 sky = mix(vec3(.10, .14, .18), vec3(.46, .56, .66), smoothstep(.35, .75, q.y*.7 + q.x*.45 + (h - .5)*.25)); float red = step(c.g*3., c.r); c = mix(c, c*mix(.42, .80, red) + sky*mix(.50, .16, red), day*.85);
+        c *= 1. - .92*max(fr, mu*.9); }
+      else if (vS.x > 1.5){ vec2 n = max(vec2(1.), floor(vE.zw/vec2(4.6, 5.2) + .5)), cs = vE.zw/n, f = fract(vE.xy/cs), id = floor(vE.xy/cs), d = min(f, 1. - f)*cs, q = vE.xy/vE.zw; float w = max(.16, uPx*.45), r = fract(sin(dot(id + h*17., vec2(12.98, 78.23)))*43758.5), day = clamp((1.2 - uGlow)/.5, 0., 1.);   // świetlik: szprosy, każda szyba łapie inny kawałek nieba
+        vec3 sky = mix(vec3(.13, .19, .25), vec3(.62, .76, .88), smoothstep(.25, .85, f.y*.45 + f.x*.25 + r*.5)); c = mix(c*(.35 + .5*r), sky*.72, day*.86); c *= 1. - .88*(1. - smoothstep(.22, .22 + w, min(d.x, d.y))); }
+      else if (vS.x > .95){ float x = vE.x*.55 + h*20., k = fract(x), r = fract(sin(floor(x)*91.7)*43758.5), q = vE.y/vE.w; c *= (.30 + .85*q*q)*(1. - .62*step(.55, r)*step(.12, k)*step(k, .88)*step(q, .35 + .6*r)); }   // szczelina pod bramą: widać sylwetki w środku
+      diffuseColor.rgb = c; }`);
+  };
+  m.customProgramCacheKey = () => 'glowB';
   return m;
 }
 /* ---------------------------- MATERIAŁ JEDNOSTEK ---------------------------
