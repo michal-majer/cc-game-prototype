@@ -316,6 +316,10 @@ a do tego lotnictwo i superbroń z C&C.
 - **Masa z limitem.** Budynek daje dwa razy więcej wojska, a ludzie wychodzą strumieniem.
   Na polu mieści się do 100 zaopatrzenia (piechur 1, czołg 2, kolos 4), nadwyżka czeka w odwodzie.
   Przy pełnym limicie opłaca się technika i ulepszenia (+12% HP i ognia za poziom budynku).
+  Z odwodu najlepsi wychodzą pierwsi (`RANK`): kolos, czołg, artyleria, łazik, rakiety, piechota.
+  Miejsce na nich czeka, więc piechota nie blokuje czołgów, a z pełnego odwodu wypada najsłabszy.
+- **Wróg nie stoi w nieskończoność.** Gdy ma pełny limit i odwód, po 20 s rusza (`WAR.IDLE`),
+  nawet jeśli jest słabszy. Inaczej na szerokiej mapie obie armie patrzyły na siebie bez strzału.
 - **Zabici płacą.** 3 kr. za piechura, 14 za czołg, 32 za kolosa.
 - **Główne uderzenie.** Na ROZWIDLENIACH 65% fali idzie jedną drogą i co dwie fale ją zmienia.
   Droga jest zapowiedziana.
@@ -343,12 +347,12 @@ a do tego lotnictwo i superbroń z C&C.
 - **Bastion ma progi** przy 66% i 33%: na 9 s osłona i odwody ruszają zza muru. Oblegany zbiera
   siły i robi wypad całą kupą. Twój sztab działa tak samo, a wtedy wszystkie odblokowane rozkazy są od razu gotowe.
 - **Partia trwa 15–30 minut** i pilnuje tego pięć reguł:
-  - *Twierdze* (`CRACK`): na początku mury przyjmują 20% obrażeń, a działa sztabu i bastionu biją
-    ponad dwa razy mocniej. Słabnie to do 43. fali, a potem mury **pękają**: +35% obrażeń z każdą falą.
+  - *Twierdze* (`CRACK`): na początku mury przyjmują 12% obrażeń, a działa sztabu i bastionu biją
+    ponad dwa razy mocniej. Słabnie to do 43. fali, najszybciej pod koniec (`pow`), a potem mury **pękają**: +35% obrażeń z każdą falą.
   - *Rozciągnięte linie* (`LINE`): im dalej front od własnej bazy, tym mniejszy limit armii,
     do −40%. Obrońca ma więc z czego odepchnąć.
   - *Wyścig zbrojeń* (`GROW`, `ARMS`, `E_BASE`): wróg rozbudowuje się w tempie Twojej armii, do
-    24 budynków, i zwalnia, gdy leżysz. Ma więcej budynków niż Ty, ale limit armii o 28% niższy.
+    24 budynków, i zwalnia, gdy leżysz. Ma więcej budynków niż Ty, ale limit armii o 16% niższy.
   - *Ostatni szturm* (`FINAL`): od 51. fali wróg już się nie cofa.
   - *Ostrzał oblężniczy* (`SIEGE`): od 53. fali co falę obrywa baza, na której połowie stoi front,
     za każdym razem mocniej. To zamyka partie, w których nikt nie dochodzi do murów.
