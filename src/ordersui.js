@@ -67,7 +67,7 @@ export function updateOrders(){
   if (t){ const o = orderById(t); set(tip, 'html', S.aim ? `<b>${o.name}</b> — ${touch() ? 'przytrzymaj pole, przesuń znacznik i puść' : 'wskaż miejsce na polu'} · ${touch() ? 'przycisk odkłada' : '[Esc] anuluje'}` : `<b>${o.name}</b> · daje ${B[o.req].name} · ładuje się ${o.silo ? ORD.SILO : o.cd} s · ${o.d}`); }
 }
 function updateArmy(){
-  const n = supply('p'), cap = supCap('p'), r = reserve('p'), full = n >= cap - 1;
+  const n = supply('p'), cap = supCap('p'), r = reserve('p'), full = n >= cap - (r ? 4 : 1);      // na kolosa czekają 4 wolne miejsca, to też jest limit
   set(qs('army'), 'text', Math.floor(n) + ' / ' + cap);
   set(qs('army'), 'color', full ? 'var(--warn)' : '');
   set(qs('army-bar'), 'width', Math.min(100, 100*n/cap) + '%');

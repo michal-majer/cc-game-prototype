@@ -176,9 +176,6 @@ uniform float uBuild;
 `;
 const FCOL = `
 #include <color_fragment>
-#ifdef BUILDING
-  if (vWp.y > uBuild) discard;
-#endif
 { vec4 dt = texture2D(tSurf, vE.xy*.0235 + fract(vE.zw*.137)); float kp = vS.z; gGr = dt.g;
   diffuseColor.rgb *= mix(1., .74 + .52*dt.a, .30 + .70*kp)*mix(1., .45 + .55*dt.r, kp);
   float low = 1. - smoothstep(0., 15., vWp.y);
@@ -194,9 +191,23 @@ const FSNOW = `
 `;
 const FNORM = `
 #include <normal_fragment_maps>
-if (gEd > .001){ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vE.xy), s1 = dFdy(vE.xy); float dt2 = s0.x*s1.y - s1.x*s0.y;
-  if (abs(dt2) > 1e-9){ vec3 T = normalize((q0*s1.y - q1*s0.y)/dt2), Bt = normalize((q1*s0.x - q0*s1.x)/dt2);
-    normal = normalize(normal + (T*(vE.x < vE.z*.5 ? -1. : 1.)*gEu + Bt*(vE.y < vE.w*.5 ? -1. : 1.)*gEv)*.75); } }
+// Pochodne MUSZĄ stać poza warunkiem: w gałęzi, której nie liczy cały czworokąt pikseli, ich wynik
+// jest nieokreślony, a karta oddaje śmieci (białe plamy na krawędziach, zrzut z 22.12.2026).
+{ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vE.xy), s1 = dFdy(vE.xy); float dt2 = s0.x*s1.y - s1.x*s0.y;
+  vec3 T = q0*s1.y - q1*s0.y, Bt = q1*s0.x - q0*s1.x; float lT = dot(T, T), lB = dot(Bt, Bt);
+  if (gEd > .001 && abs(dt2) > 1e-9 && lT > 1e-18 && lB > 1e-18){ float sg = sign(dt2);
+    normal = normalize(normal + (T*inversesqrt(lT)*sg*(vE.x < vE.z*.5 ? -1. : 1.)*gEu + Bt*inversesqrt(lB)*sg*(vE.y < vE.w*.5 ? -1. : 1.)*gEv)*.75); } }
+`;
+/* Ostatnia bramka: poświata rozlewa każdy piksel, więc żaden nie wychodzi z materiału
+   nieskończony ani błędny. Test na bitach, bo kompilator karty wycina `isnan`.        */
+export const GUARD = `bool zly(vec3 c){ return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))); }
+`;
+const FOUT = `
+if (zly(outgoingLight)) outgoingLight = diffuseColor.rgb*.25; outgoingLight = min(outgoingLight, vec3(12.));
+#ifdef BUILDING
+  if (vWp.y > uBuild) discard;
+#endif
+#include <opaque_fragment>
 `;
 export function surfMat(o = {}, ex = {}){
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
@@ -205,7 +216,7 @@ export function surfMat(o = {}, ex = {}){
   m.onBeforeCompile = s => {
     s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild; s.uniforms.uBio = U3.uBio;
     s.vertexShader = VHEAD + s.vertexShader.replace('#include <project_vertex>', VBODY + '#include <project_vertex>');
-    s.fragmentShader = (ex.snow ? 'uniform float uBio;' : '') + FHEAD + s.fragmentShader.replace('#include <color_fragment>', FCOL + (ex.snow ? FSNOW : ''))
+    s.fragmentShader = (ex.snow ? 'uniform float uBio;' : '') + FHEAD + GUARD + s.fragmentShader.replace('#include <color_fragment>', FCOL + (ex.snow ? FSNOW : '')).replace('#include <opaque_fragment>', FOUT)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vS.x + (gGr - .5)*.30 - gEd*.14, .05, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vS.y;')
       .replace('#include <normal_fragment_maps>', FNORM)

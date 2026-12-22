@@ -640,7 +640,7 @@ export const SKIRMISH = {
   teach:'Wszystko naraz.', gen:'Front jak zawsze. Reszta losowa.',
   brief:['Losowa doktryna, losowe warianty pola, pełna eskalacja.'],
   grid:[10,8], shape:'1-3-1', len:3200, money:null,      // duży plac: miejsce budynku to droga, rząd w szyku i sąsiedzi (layout.js)
-  roadGap:390, roadW:200,
+  roadGap:440, roadW:300, halfH:225,                     // drogi i gardła szersze o połowę: armia ma się gdzie rozwinąć
   roads:[
     { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
                                           { kind:'bateria', n:'BATERIA', f:0.76 }] },
@@ -666,7 +666,7 @@ export const SKIRMISH_1 = {
   ...SKIRMISH,
   id:'skirmish1', code:'JEDNA DROGA',
   teach:'Jedna droga, krótki front.', gen:'Prosto przed siebie. Reszta losowa.',
-  shape:'1', len:1500,
+  shape:'1', len:1500, halfH:230,
   roadGap:undefined, roadW:undefined,
   roads:[
     { n:'TRAKT', y:0, bow:0, sect:[{ kind:'zloze',   n:'PRZEDPOLE', f:0.28, ore:3200, rate:6.5, trucks:true },

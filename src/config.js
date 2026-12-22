@@ -536,9 +536,11 @@ export const BAL = { ORE_MAX:650, CLEAR_SALV:0.4, HQ_STEP:0.07, EBUILD_EVERY:0.8
    Kampania tego nie widzi: wszystko pyta o `isWar()` (campaign.js).          */
 export const WAR = {
   MASS:2,                                                // jednostek z budynku na jedną z tabeli
-  CAP:100, E_CAP:0.72, CAP_ESC:0.01, RESERVE:40, E_RESERVE:70,                                   // limit zaopatrzenia na polu · jaką jego część ma wróg (+ za stopień eskalacji) · ile czeka w odwodzie
+  CAP:100, E_CAP:0.84, CAP_ESC:0.004, RESERVE:40, E_RESERVE:70,                                   // limit zaopatrzenia na polu · jaką jego część ma wróg (+ za stopień eskalacji) · ile czeka w odwodzie
   SUP:{ inf:1, rkt:1, lazik:1.5, tank:2, arty:2, kolos:4 },   // ciężki sprzęt daje WIĘCEJ siły na punkt: przy pełnym limicie opłaca się technika
+  RANK:{ inf:1, rkt:2, lazik:3, arty:4, tank:5, kolos:6 },       // kto pierwszy wychodzi z odwodu i kto w nim zostaje, gdy brak miejsca
   VET:0.12,                                              // poziom budynku: +12% HP i ognia jego ludzi (bez tego przy limicie ulepszenia nic by nie dawały)
+  IDLE:20,                                               // s: wróg z pełnym odwodem dłużej nie stoi, tylko rusza (enemy.js)
   GAP:0.4,                                               // s między żołnierzami z jednego budynku: strumień, nie salwa
   BOUNTY:{ inf:3, rkt:5, lazik:8, tank:14, arty:14, kolos:32 },
   GROW0:0.5, GROW1:0.012,  GROW_ESC:0.015,                               // budynków wroga na falę: baza + przyrost z numerem fali
@@ -549,7 +551,7 @@ export const WAR = {
   PHASES:[0.66, 0.33], SHIELD:9, SHIELD_K:0.15,          // progi bastionu · s osłony · ile obrażeń wtedy przechodzi
   BAS:{ dmg:44, range:215, splR:44, splN:5 },            // działa bastionu: obrońca ma przewagę u siebie
   SALLY:{ near:460, min:10, k:0.5, max:60 },             // oblegany zbiera siły za murem i wychodzi KUPĄ: min + k × zaopatrzenie oblegających
-  COMEBACK:{ base:14, k:0.6 },                           // odwody na progu bastionu: base + k × zaopatrzenie gracza
+  COMEBACK:{ base:22, k:0.8 },                           // odwody na progu bastionu: base + k × zaopatrzenie gracza
   HOME:{ base:12, k:0.35 },                              // to samo dla Twojego sztabu: garnizon rusza na odsiecz, a odblokowane rozkazy są od razu gotowe
   /* MURY PĘKAJĄ: od tej fali bastion i sztab dostają z każdą falą więcej obrażeń.
      Jednakowo dla obu stron — kto wtedy prowadzi, ten kończy, zamiast stać pod
@@ -559,7 +561,7 @@ export const WAR = {
      i wszystkie Twoje budynki) przyjmują tylko ułamek obrażeń — od `base` do pełnych
      — a działa sztabu i bastionu biją mocniej, od 1+`gun` w dół do zwykłej siły.
      Początek jest więc walką o pole, nie o szybkie ścięcie sztabu.             */
-  CRACK:{ from:43, per:0.35, base:0.2, gun:1.6 },
+  CRACK:{ from:43, per:0.35, base:0.12, pow:4, gun:1.6 },     // pow: mury miękną dopiero pod koniec — szersze pole i czołgi brały bastion w 10. minucie
   /* RUDA NA CAŁĄ PARTIĘ: żyły liczone pod kwadrans kończyły się w 12. minucie, dochód
      spadał z 18 do 7 kr./s i reszta partii była powolną porażką (pomiar 22.12.2026). */
   ORE_MAX:1200, REGEN:0.9,
@@ -769,7 +771,7 @@ export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,1
      E     — wróg: ułamek połowy drogi, na którym się rozkłada
      HALF  — jak blisko pobocza wolno zejść (ułamek połowy drogi)
      SIDE  — jak długo (s) zablokowany obchodzi kolegę, który już strzela          */
-export const LOOSE = { P:0.45, D:34, E:0.78, HALF:0.82, SIDE:0.7 };
+export const LOOSE = { P:0.70, D:34, E:0.78, HALF:0.82, SIDE:0.7 };
 // Pasmo walki: jak daleko ZA LINIĄ trzymana jednostka podejdzie, by dosięgnąć
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
