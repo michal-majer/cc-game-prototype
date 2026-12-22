@@ -21,6 +21,7 @@ import { loadProgress, resetProgress, missionOpen, fmtTime, goalText } from './c
 import { syncOverlays } from './hud.js';
 import { hasRun } from './runui.js';
 import { resumeAudio, boom } from './audio.js';
+import { ic } from './icons.js';
 
 const qs = id => document.getElementById(id);
 let API = {};                 // { startMission, restartMission, nextMission, newRun }
@@ -76,23 +77,19 @@ function render(){
     : mainScreen();
 }
 
-const opisWyprawy = () => { const r = hasRun(); return r ? `kontynuuj · front ${r.act + 1} z 3 · sztab ${Math.round(100*r.hp/r.max)}%` : 'roguelike · trzy fronty'; };
+const opisWyprawy = () => { const r = hasRun(); return r ? `Wróć na front ${r.act + 1} z 3. Sztab ${Math.round(100*r.hp/r.max)}%` : 'Trzy fronty, jeden sztab, rosnąca talia'; };
 /* ------------------------------- main ------------------------------------ */
 function mainScreen(){
   // Tylko GRA DOWOLNA (2026-11-30): kampania wyszła słabo, zostaje jeden tryb.
   // WYPRAWA (roguelike, 2026-12-22) stoi pierwsza: to główny tryb; partie z budową bazy pod nią.
   // Ekrany world/brief/end zostają w pliku, ale nic do nich nie prowadzi.
   return `
-    <div class="m-kick">WYPRAWA · PARTIE Z BUDOWĄ BAZY</div>
     <div class="m-title">FRONT</div>
-    <div class="m-rule"></div>
+    <p class="m-tag">Wysyłasz oddziały, one walczą same. Przesuń linię aż pod ich bastion.</p>
     <div class="m-btns">
-      <button class="m-big m-run" data-act="wyprawa"><b>WYPRAWA</b><i>${opisWyprawy()}</i></button>
-      <button class="m-big" data-act="freeplay" data-arg="skirmish1"><b>JEDNA DROGA</b><i>krótki front · spacja</i></button>
-      <button class="m-big" data-act="freeplay" data-arg="skirmish"><b>ROZWIDLENIA</b><i>trzy drogi · długi front</i></button>
-    </div>
-    <div class="m-foot">
-      <span class="m-live">bitwa w tle gra na żywo</span>
+      <button class="m-big m-run" data-act="wyprawa">${ic('mapa')}<span><b>${hasRun() ? 'Kontynuuj wyprawę' : 'Wyprawa'}</b><span>${opisWyprawy()}</span></span>${ic('dalej', 'strz')}</button>
+      <button class="m-big" data-act="freeplay" data-arg="skirmish1">${ic('baza')}<span><b>Jedna droga</b><span>Budujesz bazę, front jest krótki</span></span><kbd>Spacja</kbd></button>
+      <button class="m-big" data-act="freeplay" data-arg="skirmish">${ic('kratki')}<span><b>Rozwidlenia</b><span>Budujesz bazę, trzy drogi do obrony</span></span></button>
     </div>`;
 }
 
@@ -102,19 +99,19 @@ function worldScreen(){
   const rows = w.missions.map((id,i)=>{
     const m = MISSIONS[id], r = p.done[id], open = missionOpen(w.id, i);
     const badge = r ? `<span class="m-rate ${r.tag}">${r.word}</span>
-                       <span class="m-rnum">${fmtTime(r.sec)} · straty ${r.loss}</span>`
-                    : open ? `<span class="m-rate next">NASTĘPNA</span>` : '';
+                       <span class="m-rnum">${fmtTime(r.sec)}, straty ${r.loss}</span>`
+                    : open ? `<span class="m-rate next">Następna</span>` : '';
     return `<button class="m-row ${open?'':'lock'} ${r?'done':''}" ${open?`data-act="mission" data-arg="${id}"`:''}>
         <span class="m-n">${m.n}</span>
         <span class="m-col">
-          <span class="m-code">${open?m.code:'— — —'}</span>
-          <span class="m-teach">${open?m.teach:'zablokowane'}</span>
+          <span class="m-code">${open?m.code:'Zablokowana'}</span>
+          <span class="m-teach">${open?m.teach:'Najpierw ukończ poprzednią'}</span>
         </span>
         <span class="m-badge">${badge}</span>
       </button>`;
   }).join('');
   return `
-    <div class="m-head"><button class="m-back" data-act="menu">‹ MENU</button>
+    <div class="m-head"><button class="m-back" data-act="menu">Menu</button>
       <div class="m-h1">${w.name}</div><div class="m-h2">${w.sub}</div></div>
     <div class="m-list">${rows}</div>`;
 }
@@ -133,18 +130,18 @@ function briefScreen(){
   const m = S.brief || MISSIONS.m1;
   const lines = (m.brief||[]).map(t=>`<li>${t}</li>`).join('');
   return `
-    <div class="m-head"><button class="m-back" data-act="menu">‹ MENU</button>
-      <div class="m-h1">MISJA ${m.n} — ${m.code}</div>
+    <div class="m-head"><button class="m-back" data-act="menu">Menu</button>
+      <div class="m-h1">Misja ${m.n}: ${m.code}</div>
       <div class="m-h2">${m.teach}</div></div>
     <div class="m-brief">
       <div class="m-portrait">${EMBLEM}</div>
       <div class="m-say">
-        <div class="m-quote">„${m.gen}"</div>
+        <div class="m-quote">„${m.gen}”</div>
         <ul class="m-lines">${lines}</ul>
       </div>
     </div>
-    <div class="m-goal">CEL — <b>${briefGoal(m)}</b></div>
-    <button class="m-big go" data-act="go">DO BOJU ▶</button>`;
+    <div class="m-goal">Cel: <b>${briefGoal(m)}</b></div>
+    <button class="m-big go" data-act="go">Do boju</button>`;
 }
 // Cel na odprawie to DOKŁADNIE ten sam tekst, co w panelu celu w grze —
 // osobna kopia rozjechała się i obiecywała co innego, niż misja sprawdzała.
@@ -158,13 +155,13 @@ function endScreen(){
   const last = w.missions[w.missions.length-1] === m.id;
   const nextM = MISSIONS[w.missions[w.missions.indexOf(m.id)+1]];
   return `
-    <div class="m-sub">MISJA ${m.n} — ${m.code}</div>
+    <div class="m-sub">Misja ${m.n}: ${m.code}</div>
     <div class="m-word ${r.tag}">${r.word}</div>
     <div class="m-line">${r.line}</div>
     <div class="m-btns">
-      ${r.win && !last ? `<button class="m-big" data-act="next">DALEJ — MISJA ${nextM.n}: ${nextM.code} ▶</button>` : ''}
-      ${r.win && last  ? `<div class="m-won">ŚWIAT I ZAKOŃCZONY — GRA DOWOLNA OTWARTA</div>` : ''}
-      <button class="m-big ${r.win?'alt':''}" data-act="retry">${r.win?'POWTÓRZ':'POWTÓRZ MISJĘ'}</button>
-      <button class="m-mini" data-act="menu">MENU</button>
+      ${r.win && !last ? `<button class="m-big" data-act="next">Dalej: misja ${nextM.n}, ${nextM.code}</button>` : ''}
+      ${r.win && last  ? `<div class="m-won">Pierwszy świat ukończony</div>` : ''}
+      <button class="m-big ${r.win?'alt':''}" data-act="retry">Powtórz misję</button>
+      <button class="m-mini" data-act="menu">Menu</button>
     </div>`;
 }

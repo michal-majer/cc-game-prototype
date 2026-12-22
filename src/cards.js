@@ -14,53 +14,53 @@ import { oreAround, seedSeam } from './economy.js';
 import { renderCards, syncOverlays } from './hud.js';
 
 export const DECK = [
-  {n:'WETERANI',       k:'WOJSKO', d:'piechota +20% HP (60 → 72)',
+  {n:'Weterani',       k:'Wojsko', ico:'gwiazda', d:'Piechota wytrzymuje o 20% więcej.',
    f:()=>{ U.inf.hp=72; }},
   // --- osobne, POWTARZALNE tory ulepszeń (tylko Twoja armia) ---
-  {n:'DRYL BOJOWY',    k:'WOJSKO', d:'żołnierze (piech.+rak.) +2 atak · można wielokrotnie', repeat:true,
+  {n:'Dryl bojowy',    k:'Wojsko', ico:'amunicja', d:'Piechota i rakietowcy biją o 2 mocniej. Tę kartę można brać wiele razy.', repeat:true,
    f:()=>{ S.pBonus.atkS+=2; }},
-  {n:'KAMIZELKI',      k:'WOJSKO', d:'żołnierze (piech.+rak.) +2 pancerz · można wielokrotnie', repeat:true,
+  {n:'Kamizelki',      k:'Wojsko', ico:'helm', d:'Piechota i rakietowcy dostają 2 pancerza. Tę kartę można brać wiele razy.', repeat:true,
    f:()=>{ S.pBonus.armS+=2; }},
-  {n:'DZIAŁA GŁÓWNE',   k:'WOJSKO', d:'opancerzeni (czołg+kolos) +4 atak · można wielokrotnie', repeat:true,
+  {n:'Działa główne',   k:'Wojsko', ico:'pocisk', d:'Czołgi i kolosy biją o 4 mocniej. Tę kartę można brać wiele razy.', repeat:true,
    f:()=>{ S.pBonus.atkA+=4; }},
-  {n:'DODATKOWE PŁYTY', k:'WOJSKO', d:'opancerzeni (czołg+kolos) +2 pancerz · można wielokrotnie', repeat:true,
+  {n:'Dodatkowe płyty', k:'Wojsko', ico:'plyty', d:'Czołgi i kolosy dostają 2 pancerza. Tę kartę można brać wiele razy.', repeat:true,
    f:()=>{ S.pBonus.armA+=2; }},
-  {n:'ZAPALNIKI',      k:'WOJSKO', d:'artyleria: odłamki ×3 → ×4',
+  {n:'Zapalniki',      k:'Wojsko', ico:'wybuch', d:'Odłamki artylerii ranią cztery cele zamiast trzech.',
    f:()=>{ U.arty.spl=4; }},
-  {n:'BENZYNA 100',    k:'WOJSKO', d:'łazik: prędkość 55 → 72',
+  {n:'Benzyna 100',    k:'Wojsko', ico:'turbo', d:'Łaziki jeżdżą o 30% szybciej.',
    f:()=>{ U.lazik.spd=72; }},
-  {n:'CELOWNIKI',      k:'WOJSKO', d:'rakietowiec: zasięg 118 → 150',
+  {n:'Celowniki',      k:'Wojsko', ico:'rozpoznanie', d:'Rakietowcy strzelają o 27% dalej.',
    f:()=>{ U.rkt.range=150; }},
-  {n:'GŁĘBOKI ODWIERT',k:'RUDA',   d:'każda żyła w bazie +220 rudy, teraz',
+  {n:'Głęboki odwiert',k:'Ruda', ico:'ruda',   d:'Każda żyła w bazie od razu dostaje 220 rudy.',
    f:()=>{ BAL.ORE_MAX+=220; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
              const g=S.grid[r][c]; if(g.seam) g.ore=Math.min(BAL.ORE_MAX,g.ore+220); } }},
-  {n:'SPYCHACZE',      k:'RUDA',   d:'zaoranie żyły daje 70% zamiast 40%',
+  {n:'Spychacze',      k:'Ruda', ico:'mlot',   d:'Zaorana żyła zwraca 70% zamiast 40%.',
    f:()=>{ BAL.CLEAR_SALV=0.7; }},
-  {n:'NOWE ZŁOŻE',     k:'RUDA',   d:'świeża bogata żyła (~5 kratek) w wolnym miejscu',
+  {n:'Nowe złoże',     k:'Ruda', ico:'nowa',   d:'Nowa bogata żyła, około pięciu kratek, w wolnym miejscu.',
    f:()=>{ seedSeam(); }},
-  {n:'BRYGADY GÓRNICZE',k:'RUDA',  d:'każda rafineria +1 harvester za darmo',
+  {n:'Brygady górnicze',k:'Ruda', ico:'klucz',  d:'Każda rafineria dostaje dodatkowy harvester.',
    f:()=>{ S.harvBonus=(S.harvBonus||0)+1; }},
-  {n:'KOMPRESJA',      k:'RUDA',   d:'elektrownia +3 mocy (6 → 9)',
+  {n:'Kompresja',      k:'Ruda', ico:'moc',   d:'Elektrownia daje 9 mocy zamiast 6.',
    f:()=>{ B.power.sup=9; }},
-  {n:'MOBILIZACJA',    k:'KRATKI', d:'barak i wyrzutnia: jeden oddział więcej, na każdym poziomie',
+  {n:'Mobilizacja',    k:'Baza', ico:'koszary',   d:'Barak i wyrzutnia wystawiają o jeden oddział więcej na każdym poziomie.',
    f:()=>{ B.barracks.count=2; B.rocket.count=2; }},
-  {n:'SZTAB POLOWY',   k:'KRATKI', d:'sztab: +10% zamiast +7% na poziom',
+  {n:'Sztab polowy',   k:'Baza', ico:'baza',   d:'Poziom sztabu daje 10% zamiast 7%.',
    f:()=>{ BAL.HQ_STEP=0.10; }},
-  {n:'SABOTAŻ',        k:'WRÓG',   d:'bastion −10% HP natychmiast',
+  {n:'Sabotaż',        k:'Wróg', ico:'granat',   d:'Bastion od razu traci 10% wytrzymałości.',
    f:()=>{ const c=Math.round(S.bastion.maxHp*0.1); S.bastion.maxHp-=c; S.bastion.hp=Math.max(1,S.bastion.hp-c);
            explode(S.bastion.x,S.bastion.y,30,CO.warn); boom(0.9); S.shake=Math.max(S.shake,20); }},
-  {n:'BLOKADA',        k:'WRÓG',   d:'ich rozbudowa o jedną trzecią wolniejsza',
+  {n:'Blokada',        k:'Wróg', ico:'klodka',   d:'Wróg rozbudowuje się o jedną trzecią wolniej.',
    f:()=>{ BAL.EBUILD_EVERY*=1.5; }},
   // --- tylko gra dowolna (`war`): rozkazy generała i wojna mas (orders.js, config.WAR) ---
-  {n:'LOTNICTWO',      k:'ROZKAZY', war:true, d:'NALOT ładuje się o połowę szybciej',
+  {n:'Lotnictwo',      k:'Rozkazy', ico:'nalot', war:true, d:'Nalot ładuje się o połowę szybciej.',
    f:()=>{ S.ord.mul.nalot=1.5; }},
-  {n:'DESANT PANCERNY',k:'ROZKAZY', war:true, d:'w każdym DESANCIE dodatkowo dwa czołgi',
+  {n:'Desant pancerny',k:'Rozkazy', ico:'desant', war:true, d:'Z każdym desantem lądują dodatkowo dwa czołgi.',
    f:()=>{ S.ord.squad.push('tank','tank'); }},
-  {n:'SZTAB OPERACYJNY',k:'ROZKAZY', war:true, d:'wszystkie rozkazy ładują się o jedną trzecią szybciej',
+  {n:'Sztab operacyjny',k:'Rozkazy', ico:'radio', war:true, d:'Wszystkie rozkazy ładują się o jedną trzecią szybciej.',
    f:()=>{ S.ord.rate*=1.33; }},
-  {n:'POBÓR',          k:'WOJSKO', war:true, d:'limit zaopatrzenia armii +30',
+  {n:'Pobór',          k:'Wojsko', ico:'wojsko', war:true, d:'Limit armii rośnie o 30.',
    f:()=>{ S.supCap+=30; }},
-  {n:'NAGRODY ZA GŁOWY',k:'WRÓG',  war:true, d:'zabici wrogowie płacą dwa razy tyle',
+  {n:'Nagrody za głowy',k:'Wróg', ico:'elita',  war:true, d:'Za zabitych wrogów dostajesz dwa razy tyle.',
    f:()=>{ S.bounty=2; }},
 ];
 
@@ -76,11 +76,11 @@ export function gift(t){
 }
 export const OPEN = [
   // fabryka na start omijała próg T2 (radar), więc otwarcie daje pojazdy z T1
-  {n:'ZMOTORYZOWANI', k:'WOJSKO', d:'dwa warsztaty: laziki od fali 1 i 250 kredytow. Kosza piechote, na rakiety uwazaj.',
-   f:()=>{ gift('workshop'); gift('workshop'); S.money = 250; say('ZMOTORYZOWANI: laziki ruszaja od pierwszej fali.','warn'); }},
-  {n:'GARNIZON',     k:'WOJSKO', d:'elektrownia, dwa baraki i 200 kredytow. Zero rudy — bierz sektory.',
+  {n:'Zmotoryzowani', k:'Wojsko', ico:'tryby', d:'Dwa warsztaty i 250 kredytów. Łaziki od pierwszej fali koszą piechotę, ale boją się rakiet.',
+   f:()=>{ gift('workshop'); gift('workshop'); S.money = 250; say('Łaziki ruszają od pierwszej fali','warn'); }},
+  {n:'Garnizon',     k:'Wojsko', ico:'schron', d:'Elektrownia, dwa baraki i 200 kredytów. Rudy nie ma, zarabiasz na zajętym terenie.',
    f:()=>{ gift('power'); gift('barracks'); gift('barracks'); S.money = 200; }},
-  {n:'KWATERMISTRZ', k:'KRATKI', d:'450 kredytow i pusta siatka. Wolna reka, zero tempa.',
+  {n:'Kwatermistrz', k:'Baza', ico:'bank',   d:'450 kredytów i pusty plac. Pełna swoboda, żadnego tempa.',
    f:()=>{ S.money = 450; }},
 ];
 
@@ -96,8 +96,8 @@ export function openDraft(src, tytul, pod){
     const rep=pool.filter(c=>c.repeat);
     if (rep.length) pick[pick.length-1]=rep[(Math.random()*rep.length)|0];
   }
-  S.draft=pick; S.draftT=tytul||'KARTA ZE SZTABU';
-  S.draftS=pod||('fala '+S.wave+' · wybierz jedno · [1] [2] [3]');
+  S.draft=pick; S.draftT=tytul||'Karta ze sztabu';
+  S.draftS=pod||('Fala '+S.wave+'. Wybierz jedną kartę.');
   S.state='draft'; siren(); S.shake=Math.max(S.shake,8);
   renderCards();
 }
@@ -109,7 +109,7 @@ export function takeCard(c){
   recalcPower();               // karty stawiają budynki i ruszają moc
   if (!c.repeat) S.deck=S.deck.filter(x=>x!==c);   // powtarzalne tory zostają w talii
   S.draft=null; S.state='play';
-  say('◆ '+c.n+' — '+c.d,'good');
+  say(c.n+'. '+c.d,'good');
   boom(0.4);
   syncOverlays();
 }

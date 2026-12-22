@@ -48,11 +48,11 @@ export const RB = {
 
 /* Co daje punkt w WYPRAWIE (nazwa bryły z SECT_KINDS → premia). */
 export const PUNKT = {
-  sztab:   { n:'POSTERUNEK', ico:'$', d:'+3 kr./s' },
-  sklad:   { n:'SKŁAD',      ico:'▲', d:'oddziały wracają o 25% szybciej' },
-  wieza:   { n:'ŁĄCZNOŚĆ',   ico:'✦', d:'wsparcie o 60% szybciej' },
-  bateria: { n:'BATERIA',    ico:'☄', d:'ostrzeliwuje przeciwnika' },
-  most:    { n:'PRZEPRAWA',  ico:'♦', d:'+8 do limitu wojska' },
+  sztab:   { n:'Posterunek', ico:'kredyty', d:'+3 kr./s' },
+  sklad:   { n:'Skład',      ico:'sklad', d:'oddziały wracają o 25% szybciej' },
+  wieza:   { n:'Łączność',   ico:'lacznosc', d:'wsparcie o 60% szybciej' },
+  bateria: { n:'Bateria',    ico:'bateria', d:'ostrzeliwuje przeciwnika' },
+  most:    { n:'Przeprawa',  ico:'most', d:'+8 do limitu wojska' },
 };
 const owned = kind => { let n = 0; for (const q of SECT) if (q.kind === kind && q.own === 1) n++; return n; };
 
@@ -119,25 +119,25 @@ export function initBattle(spec, deck, mods, flags, over){
 
 /* Dowódca wroga ma STYL, widoczny na mapie przed bitwą — po to jest talia. */
 export const STYLE = {
-  fala:   { n:'FALA',      ico:['inf','ogn'],    d:'dużo piechoty, miotacze i medycy', w:{ inf:10, rkt:1, ogn:4, med:1.5, lazik:2, tank:1 },  c:'łaziki, czołgi, artyleria' },
-  pancer: { n:'PANCERNI',  ico:['tank','kolos'], d:'czołgi i kolosy, mało piechoty',   w:{ inf:3, lazik:4, tank:8, kolos:3, rkt:1 },          c:'rakietowcy i śmigłowce' },
-  ogien:  { n:'OGNIOWI',   ico:['arty','snip'],  d:'artyleria, snajperzy, rakiety',    w:{ inf:4, rkt:5, arty:4, snip:4, tank:1 },            c:'łaziki i szybkie natarcie' },
-  lot:    { n:'LOTNI',     ico:['heli','lazik'], d:'śmigłowce i łaziki',               w:{ inf:4, lazik:5, heli:5, rkt:2 },                   c:'rakietowcy i snajperzy' },
+  fala:   { n:'Fala',      ico:['inf','ogn'],    d:'dużo piechoty, miotacze i medycy', w:{ inf:10, rkt:1, ogn:4, med:1.5, lazik:2, tank:1 },  c:'łaziki, czołgi, artyleria' },
+  pancer: { n:'Pancerni',  ico:['tank','kolos'], d:'czołgi i kolosy, mało piechoty',   w:{ inf:3, lazik:4, tank:8, kolos:3, rkt:1 },          c:'rakietowcy i śmigłowce' },
+  ogien:  { n:'Ogniowi',   ico:['arty','snip'],  d:'artyleria, snajperzy, rakiety',    w:{ inf:4, rkt:5, arty:4, snip:4, tank:1 },            c:'łaziki i szybkie natarcie' },
+  lot:    { n:'Lotni',     ico:['heli','lazik'], d:'śmigłowce i łaziki',               w:{ inf:4, lazik:5, heli:5, rkt:2 },                   c:'rakietowcy i snajperzy' },
 };
 const GROUP = { inf:5, rkt:3, lazik:2, tank:1, arty:1, kolos:1, snip:2, ogn:3, med:1, heli:1 };
 const FROM = { rkt:1, lazik:1, ogn:2, tank:2, snip:4, med:3, arty:4, heli:7, kolos:9 };      // od której głębokości wyprawy typ w ogóle się pojawia
 
 export const AFFIX = {
-  pancerz: { n:'GRUBA BLACHA', d:'wojsko wroga wytrzymuje więcej', f:K => { K.eHp *= 1.14 + 0.08*K.spec.act; } },
-  furia:   { n:'FURIA',        d:'wojsko wroga bije mocniej i idzie szybciej', f:K => { K.eDmg *= 1.12 + 0.07*K.spec.act; K.eSpd *= 1.15; } },
-  roj:     { n:'RÓJ',          d:'przeciwnik wystawia więcej wojska', f:K => { K.eInc *= 1.14 + 0.07*K.spec.act; } },
-  niebo:   { n:'ICH NIEBO',    d:'regularne naloty na największe skupisko', f:K => { K.strikes = 27 - 3*K.spec.act; } },
+  pancerz: { n:'Gruba blacha', d:'Wojsko wroga wytrzymuje więcej.', f:K => { K.eHp *= 1.14 + 0.08*K.spec.act; } },
+  furia:   { n:'Furia',        d:'Wojsko wroga bije mocniej i idzie szybciej.', f:K => { K.eDmg *= 1.12 + 0.07*K.spec.act; K.eSpd *= 1.15; } },
+  roj:     { n:'Rój',          d:'Przeciwnik wystawia więcej wojska.', f:K => { K.eInc *= 1.14 + 0.07*K.spec.act; } },
+  niebo:   { n:'Ich niebo',    d:'Regularne naloty na największe skupisko.', f:K => { K.strikes = 27 - 3*K.spec.act; } },
 };
 
 export const BOSS = [
-  { t:'kolos', n:'TARAN',    sc:1.5,  hp:8.5, dmg:1.15, d:'opancerzony kolos; ogłusza wszystko wokół celu' },
-  { t:'heli',  n:'SZERSZEŃ', sc:1.75, hp:20,  dmg:1.7,  d:'ciężki śmigłowiec; czołgi i artyleria go nie dosięgną' },
-  { t:'kolos', n:'BEHEMOT',  sc:2.0,  hp:24,  dmg:1.6,  d:'ruchoma twierdza z osłoną lotniczą' },
+  { t:'kolos', n:'Taran',    sc:1.5,  hp:8.5, dmg:1.15, d:'Opancerzony kolos; ogłusza wszystko wokół celu.' },
+  { t:'heli',  n:'Szerszeń', sc:1.75, hp:20,  dmg:1.7,  d:'Ciężki śmigłowiec; czołgi i artyleria go nie dosięgną.' },
+  { t:'kolos', n:'Behemot',  sc:2.0,  hp:24,  dmg:1.6,  d:'Ruchoma twierdza z osłoną lotniczą.' },
 ];
 
 /* --------------------------------- GRACZ ---------------------------------- */
@@ -148,11 +148,11 @@ export const incomeK = () => (RB.INC + RB.FLAG*SECT.filter(q => q.own === 1).len
 const cdSpd = c => c.kind === 'sup' ? M('cdS')*(1 + 0.6*owned('wieza')) : M('cdU')*(1 + 0.25*owned('sklad'));
 
 export function cardBlock(c){
-  if (S.state !== 'play' || !S.ready || S.kr.endT > 0) return 'NIE TERAZ';
-  if (c.cd > 0) return 'GOTOWE ZA ' + Math.ceil(c.cd/cdSpd(c)) + ' s';
+  if (S.state !== 'play' || !S.ready || S.kr.endT > 0) return 'Nie teraz';
+  if (c.cd > 0) return 'Gotowe za ' + Math.ceil(c.cd/cdSpd(c)) + ' s';
   if (c.kind === 'sup') return '';
-  if (S.money < costOf(c)) return 'BRAK KREDYTÓW';
-  if (supplyK('p') + SUP[c.type]*c.n*0.5 > capK()) return 'LIMIT WOJSKA — ' + capK();
+  if (S.money < costOf(c)) return 'Za mało kredytów';
+  if (supplyK('p') + SUP[c.type]*c.n*0.5 > capK()) return 'Limit wojska: ' + capK();
   return '';
 }
 /* Skąd wychodzą posiłki: przedostatni punkt z CIĄGU zdobytego od własnej strony. */
@@ -188,20 +188,20 @@ export function useSupport(i, x, y){
 export function aimK(x, y){ const K = S.kr; return useSupport(K.aimI, clamp(x, BASE_R - 60, BAS_X + 30), clamp(y, LANE_Y - 190, LANE_Y + 190)); }
 
 const SUPPORT = {
-  nalot(x, y, k){ bombRun('p', x, y, 0.9, k); say('NALOT W DRODZE', 'good'); },
+  nalot(x, y, k){ bombRun('p', x, y, 0.9, k); say('Nalot w drodze', 'good'); },
   ostrzal(x, y, k){ for (let i = 0; i < 16; i++) S.kr.rain.push({ t:0.7 + i*0.17, x:x + (Math.random()*2 - 1)*88, y:y + (Math.random()*2 - 1)*62, dmg:34*k }); S.strikes.push({ kind:'krag', side:'p', x, y, r:92, t:3.5, T:3.5, n:0, ghost:true }); },
   napalm(x, y, k){ S.planes.push({ x:x - 860, y, v:950, side:'p', t:0 }); for (let i = 0; i < 5; i++) S.kr.fires.push({ x:x + (i - 2)*34, y:y + (i % 2 ? 14 : -14), r:42, t:7, wait:0.82 + i*0.06, dps:23*k }); },
   desant(x, y, k, c){ const L = c.lvl > 2 ? ['inf','inf','inf','rkt','rkt','ogn','ogn'] : c.lvl > 1 ? ['inf','inf','inf','inf','rkt','rkt'] : ['inf','inf','inf','rkt','rkt'];
     const X = clamp(x, BASE_R + 40, S.bastion.x - 190);
     L.forEach((t, i) => S.drops.push({ type:t, x:X + (i % 4)*18 - 27, y:LANE_Y + ((y - LANE_Y)*0.6) + ((i/4) | 0)*26 - 13, road:0, t:-i*0.09, vk:k }));
-    S.planes.push({ x:X - 820, y, v:900, side:'p', t:0 }); say('DESANT W DRODZE', 'good'); },
+    S.planes.push({ x:X - 820, y, v:900, side:'p', t:0 }); say('Desant w drodze', 'good'); },
   zryw(x, y, k){ S.rally = RALLY.t; for (const u of S.units) if (u.side === 'p'){ u.hp = Math.min(u.maxHp, u.hp + u.maxHp*0.3*k); u.flash = 1; } S.shake = Math.max(S.shake, 6); siren(); },
   oslona(x, y, k){ S.kr.shield = 7*k; for (const u of S.units) if (u.side === 'p') u.flash = 1; boom(0.2); },
 };
 
 /* TRZY ROZKAZY zamiast suwaka: cofnij · trzymaj · naprzód. Trzymanie i odwrót
    opierają się o PUNKTY, więc „linia" zawsze znaczy konkretne miejsce na mapie. */
-export const STAN = [ { n:'COFNIJ', ico:'◀' }, { n:'TRZYMAJ', ico:'■' }, { n:'NAPRZÓD', ico:'▶' } ];
+export const STAN = [ { n:'Cofnij', ico:'cofnij' }, { n:'Trzymaj', ico:'trzymaj' }, { n:'Naprzód', ico:'naprzod' } ];
 export function setStanceK(i){ if (!S.kr || S.kr.stance === i) return; S.kr.stance = i; setLine(); }
 function setLine(){
   const K = S.kr, L = SECT.slice().sort((a, b) => a.x - b.x); let k = 0;
@@ -217,14 +217,14 @@ export function runTick(dt){
   if (K.endT > 0){ K.endT -= dt; if (K.endT <= 0) K.won = true; }
   S.money = Math.min(999, S.money + incomeK()*dt);
   for (const c of K.cards) if (c.cd > 0) c.cd = Math.max(0, c.cd - dt*cdSpd(c));
-  for (const c of K.sup) if (c.cd > 0){ c.cd = Math.max(0, c.cd - dt*cdSpd(c)); if (!c.cd) say('GOTOWE: ' + c.n, 'good'); }
+  for (const c of K.sup) if (c.cd > 0){ c.cd = Math.max(0, c.cd - dt*cdSpd(c)); if (!c.cd) say('Gotowe: ' + c.n, 'good'); }
   if (K.shield > 0) K.shield -= dt;
   if (has('naprawa')) S.hq.hp = Math.min(S.hq.maxHp, S.hq.hp + dt*1.1);
   flags(dt); setLine(); batteries(dt);
   if (!K.endT){ director(dt); salwa(dt); odwody(); }
   /* OSTATNIA LINIA: gdy sztab straci w tej bitwie trzecią część siebie, raz strzela
      wszystkim, co ma. Przegrana ma boleć, ale jedno zachwianie nie kończy wyprawy. */
-  if (!K.last && S.hq.hp > 0 && S.hq.hp < K.hq0*0.66){ K.last = true; S.money += 90; S.waveFlash = { title:'OSTATNIA LINIA', sub:'sztab odrzuca atak · +90 kredytów' }; siren(); boom(1); S.shake = 22;
+  if (!K.last && S.hq.hp > 0 && S.hq.hp < K.hq0*0.66){ K.last = true; S.money += 90; S.waveFlash = { title:'Ostatnia linia', sub:'Sztab odrzuca atak. +90 kredytów' }; siren(); boom(1); S.shake = 22;
     for (const u of S.units) if (u.side === 'e' && u.x < BASE_R + 420){ u.hp -= u.boss ? 200 : 130; u.x += u.boss ? 0 : 46; u.stunT = 1.6; } for (let i = 0; i < 9; i++) explode(BASE_R + 40 + i*42, LANE_Y + (i % 3 - 1)*60, 34, CO.warn); for (const c of K.cards) c.cd = 0; }
   // wejścia na pole: jeden po drugim, każdy na swoje miejsce w szyku
   for (let i = 0; i < K.q.length; i++){ const q = K.q[i]; q.t -= dt; if (q.t > 0) continue;
@@ -250,7 +250,7 @@ function salwa(dt){
 }
 function odwody(){
   const K = S.kr, b = S.bastion, P = RB.ODWODY; if (!b.target || K.odw >= P.length || b.hp > b.maxHp*P[K.odw]) return;
-  K.odw++; wave(RB.ODW.bank + K.spec.depth*RB.ODW.vk, true); S.waveFlash = { title:'ODWODY', sub:'bastion pęka i rzuca wszystko, co ma' }; siren(); S.shake = Math.max(S.shake, 10);
+  K.odw++; wave(RB.ODW.bank + K.spec.depth*RB.ODW.vk, true); S.waveFlash = { title:'Odwody', sub:'Bastion pęka i rzuca wszystko, co ma' }; siren(); S.shake = Math.max(S.shake, 10);
 }
 function hitArea(x, y, r, dmg, max){
   let n = 0; for (const u of S.units) if (u.side === 'e' && Math.hypot(u.x - x, u.y - y) < r && n < max){ n++; u.hp -= dmg*(U[u.type].arm ? 0.8 : 1); u.flash = 1; }
@@ -274,9 +274,9 @@ function flags(dt){
     const o = q.cap >= 100 ? 1 : q.cap <= -100 ? -1 : (q.own === 1 && q.cap > 0) || (q.own === -1 && q.cap < 0) ? q.own : 0;
     if (o === q.own) continue;
     const was = q.own; q.own = o; const P = PUNKT[q.kind];
-    if (o === 1){ say('▶ PUNKT ZDOBYTY · ' + P.n + ': ' + P.d, 'good'); boom(0.35); siren(); q.pop = 1; gainXp(16); if (has('zdobycz')) S.money += 25; }
-    else if (was === 1) say('◄ PUNKT STRACONY · ' + P.n, 'bad');
-    else if (o === -1){ say('◄ WRÓG ZAJĄŁ PUNKT · ' + P.n, 'bad'); q.pop = 1; }
+    if (o === 1){ say('Zdobyte: ' + P.n + ', ' + P.d, 'good'); boom(0.35); siren(); q.pop = 1; gainXp(16); if (has('zdobycz')) S.money += 25; }
+    else if (was === 1) say('Stracone: ' + P.n, 'bad');
+    else if (o === -1){ say('Wróg zajął: ' + P.n, 'bad'); q.pop = 1; }
   }
 }
 function batteries(dt){
@@ -318,10 +318,10 @@ function director(dt){
   let ef = 0; for (const q of SECT) if (q.own === -1) ef++;
   K.eBank += (E.rate + sp.depth*E.depth + ef*E.flag)*Math.max(0.12, 1 + E.ramp*Math.min(1, K.t/E.t) - Math.max(0, K.t - E.tired)*E.drop)*K.eInc*dt;      // długa bitwa ich wykrwawia
   if (sp.kind === 'boss' && !K.bossSent && K.t > 14){ K.bossSent = true; const b = BOSS[sp.act];
-    K.q.push({ side:'e', type:b.t, t:4, x:BAS_X - 60, y:LANE_Y, boss:b }); S.waveFlash = { title:b.n, sub:b.d }; siren(); S.shake = 14; say('▲ ' + b.n + ' WCHODZI DO WALKI', 'bad'); }
+    K.q.push({ side:'e', type:b.t, t:4, x:BAS_X - 60, y:LANE_Y, boss:b }); S.waveFlash = { title:b.n, sub:b.d }; siren(); S.shake = 14; say(b.n + ' wchodzi do walki', 'bad'); }
   K.ePulse -= dt;
   const big = (K.eN + 1) % E.elite === 0;
-  if (big && !K.warned && K.ePulse < 5.5){ K.warned = true; S.waveFlash = { title:'SZTURM', sub:'za 5 sekund · trzymaj linię' }; say('◄ SZYKUJĄ SZTURM', 'bad'); siren(); }
+  if (big && !K.warned && K.ePulse < 5.5){ K.warned = true; S.waveFlash = { title:'Szturm', sub:'Za 5 sekund. Trzymaj linię!' }; say('Szykują szturm', 'bad'); siren(); }
   if (K.ePulse <= 0){ K.eN++; K.warned = false; K.eBank = wave(K.eBank*(big ? 1.55 : 1), big); K.ePulse = E.pulse*(0.85 + Math.random()*0.3)*(big ? 1.35 : 1)*(1 - 0.02*Math.min(12, sp.depth)); }
   const every = K.strikes || (sp.kind === 'boss' && sp.act === 2 ? 24 : 0);
   if (every){ K.eStrike -= dt; if (K.eStrike <= 0) K.eStrike = enemyStrike(2.6) ? every : 3; }
@@ -351,27 +351,27 @@ function gainXp(v){
 /* Awans zatrzymuje walkę na jedną decyzję. Ekran jest wspólny z kartami partii
    (hud.renderCards), więc klawisze 1–3 i dotyk działają bez osobnego kodu.      */
 export const AWANS = [
-  { n:'CELNE OKO',        k:'WOJSKO',  d:'całe wojsko +18% obrażeń',                     m:{ dmg:1.18 } },
-  { n:'KAMIZELKI',        k:'WOJSKO',  d:'żołnierze +30% wytrzymałości',                 m:{ 'hp:foot':1.3 }, c:'foot' },
-  { n:'NAWAŁA',           k:'WOJSKO',  d:'żołnierze strzelają o 22% szybciej',           m:{ 'rate:foot':1.22 }, c:'foot' },
-  { n:'PEŁNE DRUŻYNY',    k:'WOJSKO',  d:'każdy oddział żołnierzy o jednego większy',    m:{ 'n:foot':2 }, c:'foot', once:true },
-  { n:'KOMPOZYT',         k:'PANCERZ', d:'czołgi i kolosy +30% wytrzymałości',           m:{ 'hp:arm':1.3 }, c:'arm' },
-  { n:'POCISKI RDZENIOWE',k:'PANCERZ', d:'czołgi i kolosy +28% obrażeń',                 m:{ 'dmg:arm':1.28 }, c:'arm' },
-  { n:'TUNING',           k:'POJAZDY', d:'łaziki, haubice i śmigłowce +25% ognia i +15% marszu', m:{ 'rate:veh':1.25, 'spd:veh':1.15 }, c:'veh' },
-  { n:'KONTRAKT',         k:'ZAPLECZE',d:'dochód +25%',                                  m:{ inc:1.25 } },
-  { n:'KOLEJ POLOWA',     k:'ZAPLECZE',d:'oddziały wracają o 25% szybciej',              m:{ cdU:1.25 } },
-  { n:'ŁĄCZNOŚĆ',         k:'ZAPLECZE',d:'wsparcie wraca o 35% szybciej',                m:{ cdS:1.35 } },
-  { n:'POBÓR',            k:'ZAPLECZE',d:'limit wojska +25%',                            m:{ cap:1.25 } },
-  { n:'KASA WOJENNA',     k:'ZAPLECZE',d:'od razu 160 kredytów',                         f:() => { S.money += 160; } },
-  { n:'WSZYSCY NA FRONT', k:'WOJSKO',  d:'wszystkie karty od razu gotowe',               f:() => { for (const c of [...S.kr.cards, ...S.kr.sup]) c.cd = 0; } },
-  { n:'SAPERZY SZTURMOWI',k:'WRÓG',    d:'mury bastionu pękają o 35% szybciej',          m:{ siege:1.35 }, bas:true },
-  { n:'SANITARIUSZE',     k:'WOJSKO',  d:'całe wojsko leczy się od razu do pełna i +10% wytrzymałości', m:{ hp:1.1 }, f:() => { for (const u of S.units) if (u.side === 'p') u.hp = u.maxHp; } },
+  { n:'Celne oko',        k:'Wojsko', ico:'rozpoznanie',  d:'Całe wojsko +18% obrażeń.',                     m:{ dmg:1.18 } },
+  { n:'Kamizelki',        k:'Wojsko', ico:'helm',  d:'Żołnierze +30% wytrzymałości.',                 m:{ 'hp:foot':1.3 }, c:'foot' },
+  { n:'Nawała',           k:'Wojsko', ico:'amunicja',  d:'Żołnierze strzelają o 22% szybciej.',           m:{ 'rate:foot':1.22 }, c:'foot' },
+  { n:'Pełne drużyny',    k:'Wojsko', ico:'wojsko',  d:'Każdy oddział żołnierzy o jednego większy.',    m:{ 'n:foot':2 }, c:'foot', once:true },
+  { n:'Kompozyt',         k:'Pancerz', ico:'plyty', d:'Czołgi i kolosy +30% wytrzymałości.',           m:{ 'hp:arm':1.3 }, c:'arm' },
+  { n:'Pociski rdzeniowe',k:'Pancerz', ico:'pocisk', d:'Czołgi i kolosy +28% obrażeń.',                 m:{ 'dmg:arm':1.28 }, c:'arm' },
+  { n:'Tuning',           k:'Pojazdy', ico:'turbo', d:'Łaziki, haubice i śmigłowce +25% ognia i +15% marszu.', m:{ 'rate:veh':1.25, 'spd:veh':1.15 }, c:'veh' },
+  { n:'Kontrakt',         k:'Zaplecze', ico:'bank',d:'Dochód +25%.',                                  m:{ inc:1.25 } },
+  { n:'Kolej polowa',     k:'Zaplecze', ico:'czas',d:'Oddziały wracają o 25% szybciej.',              m:{ cdU:1.25 } },
+  { n:'Łączność',         k:'Zaplecze', ico:'lacznosc',d:'Wsparcie wraca o 35% szybciej.',                m:{ cdS:1.35 } },
+  { n:'Pobór',            k:'Zaplecze', ico:'koszary',d:'Limit wojska +25%.',                            m:{ cap:1.25 } },
+  { n:'Kasa wojenna',     k:'Zaplecze', ico:'kredyty',d:'Od razu 160 kredytów.',                         f:() => { S.money += 160; } },
+  { n:'Wszyscy na front', k:'Wojsko', ico:'trabka',  d:'Wszystkie karty od razu gotowe.',               f:() => { for (const c of [...S.kr.cards, ...S.kr.sup]) c.cd = 0; } },
+  { n:'Saperzy szturmowi',k:'Wróg', ico:'granat',    d:'Mury bastionu pękają o 35% szybciej.',          m:{ siege:1.35 }, bas:true },
+  { n:'Sanitariusze',     k:'Wojsko', ico:'krzyz',  d:'Całe wojsko leczy się od razu do pełna i +10% wytrzymałości.', m:{ hp:1.1 }, f:() => { for (const u of S.units) if (u.side === 'p') u.hp = u.maxHp; } },
 ];
 export function openAwans(){
   const K = S.kr; K.picks--;
   const cl = new Set(K.cards.map(c => cls(c.type))), pool = AWANS.filter(a => (!a.c || cl.has(a.c)) && !(a.once && K.taken && K.taken.has(a.n)) && !(a.bas && !(S.bastion.target && K.spec.kind !== 'boss'))), pick = [];
   while (pick.length < 3 && pool.length) pick.push(pool.splice((Math.random()*pool.length) | 0, 1)[0]);
   S.draft = pick.map(a => ({ ...a, repeat:true, f:() => { (K.taken ||= new Set()).add(a.n); if (a.m) addMods(a.m); if (a.f) a.f(); } }));
-  S.draftT = 'AWANS ' + 'I'.repeat(Math.min(3, K.lvl)) + (K.lvl > 3 ? '+' + (K.lvl - 3) : ''); S.draftS = 'działa do końca tej bitwy';
+  S.draftT = 'Awans ' + 'I'.repeat(Math.min(3, K.lvl)) + (K.lvl > 3 ? '+' + (K.lvl - 3) : ''); S.draftS = 'Działa do końca tej bitwy';
   S.state = 'draft'; siren();
 }

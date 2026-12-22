@@ -24,22 +24,22 @@ export const shuffle = L => { const a = [...L]; for (let i = a.length - 1; i > 0
    n — ilu wychodzi (na poziomach I, II, III) · cost, cd — cena i odnowienie.
    Poziom podnosi też wyszkolenie (+20% wytrzymałości i ognia za stopień).     */
 export const CARDS = {
-  inf:   { kind:'unit', n:[4,4,5], cost:30, cd:5,  name:'PIECHOTA',     d:'tani trzon frontu, zatrzymuje i zajmuje punkty', rar:1 },
-  rkt:   { kind:'unit', n:[3,3,4], cost:38, cd:8,  name:'RAKIETOWCY',   d:'z daleka rozbijają pancerz i śmigłowce', rar:1 },
-  lazik: { kind:'unit', n:[2,2,3], cost:42, cd:9,  name:'ŁAZIKI',       d:'szybkie; kosza piechotę, polują na artylerię', rar:1 },
-  ogn:   { kind:'unit', n:[3,3,4], cost:46, cd:9,  name:'MIOTACZE',     d:'z bliska palą całe grupy piechoty', rar:1 },
-  snip:  { kind:'unit', n:[2,2,3], cost:44, cd:11, name:'SNAJPERZY',    d:'jeden strzał, jeden żołnierz, ogromny zasięg', rar:2 },
-  med:   { kind:'unit', n:[1,2,2], cost:32, cd:12, name:'MEDYCY',       d:'idą za strzelcami i stawiają rannych na nogi', rar:2 },
-  tank:  { kind:'unit', n:[1,1,2], cost:44, cd:10, name:'CZOŁG',        d:'przyjmuje ogień, gniecie piechotę', rar:1 },
-  arty:  { kind:'unit', n:[1,1,2], cost:46, cd:14, name:'HAUBICE',      d:'biją przez pół pola, bezbronne z bliska', rar:2 },
-  heli:  { kind:'unit', n:[1,1,2], cost:62, cd:16, name:'ŚMIGŁOWIEC',   d:'leci nad frontem, poluje na czołgi i haubice', rar:3 },
-  kolos: { kind:'unit', n:[1,1,1], cost:110,cd:26, name:'KOLOS',        d:'żelazna ściana z dwoma działami', rar:3 },
-  zryw:   { kind:'sup', cd:42, name:'ZRYW',    ico:'»', d:'leczy wojsko o 30% i przyspiesza je na 9 s', rar:1 },
-  ostrzal:{ kind:'sup', cd:36, name:'OSTRZAŁ', ico:'☄', aim:true, r:92,  d:'szesnaście pocisków w okrąg', rar:1 },
-  nalot:  { kind:'sup', cd:46, name:'NALOT',   ico:'✈', aim:true, r:92,  d:'seria bomb wzdłuż drogi, przebija pancerz', rar:2 },
-  desant: { kind:'sup', cd:44, name:'DESANT',  ico:'▼', aim:true, r:46,  d:'drużyna na spadochronach, także za ich linię', rar:2 },
-  napalm: { kind:'sup', cd:44, name:'NAPALM',  ico:'♨', aim:true, r:88,  d:'pas ognia przez 7 s, nic pod nim nie przejdzie', rar:2 },
-  oslona: { kind:'sup', cd:40, name:'OSŁONA',  ico:'◈', d:'przez 7 s wojsko dostaje o połowę mniej obrażeń', rar:2 },
+  inf:   { kind:'unit', n:[4,4,5], cost:30, cd:5,  name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
+  rkt:   { kind:'unit', n:[3,3,4], cost:38, cd:8,  name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
+  lazik: { kind:'unit', n:[2,2,3], cost:42, cd:9,  name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
+  ogn:   { kind:'unit', n:[3,3,4], cost:46, cd:9,  name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
+  snip:  { kind:'unit', n:[2,2,3], cost:44, cd:11, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
+  med:   { kind:'unit', n:[1,2,2], cost:32, cd:12, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
+  tank:  { kind:'unit', n:[1,1,2], cost:44, cd:10, name:'Czołg',        d:'Przyjmuje ogień, gniecie piechotę.', rar:1 },
+  arty:  { kind:'unit', n:[1,1,2], cost:46, cd:14, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
+  heli:  { kind:'unit', n:[1,1,2], cost:62, cd:16, name:'Śmigłowiec',   d:'Leci nad frontem, poluje na czołgi i haubice.', rar:3 },
+  kolos: { kind:'unit', n:[1,1,1], cost:110,cd:26, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
+  zryw:   { kind:'sup', cd:42, name:'Zryw',    ico:'zryw', d:'Leczy wojsko o 30% i przyspiesza je na 9 s.', rar:1 },
+  ostrzal:{ kind:'sup', cd:36, name:'Ostrzał', ico:'ostrzal', aim:true, r:92,  d:'Szesnaście pocisków w okrąg.', rar:1 },
+  nalot:  { kind:'sup', cd:46, name:'Nalot',   ico:'nalot', aim:true, r:92,  d:'Seria bomb wzdłuż drogi, przebija pancerz.', rar:2 },
+  desant: { kind:'sup', cd:44, name:'Desant',  ico:'desant', aim:true, r:46,  d:'Drużyna na spadochronach, także za ich linię.', rar:2 },
+  napalm: { kind:'sup', cd:44, name:'Napalm',  ico:'napalm', aim:true, r:88,  d:'Pas ognia przez 7 s, nic pod nim nie przejdzie.', rar:2 },
+  oslona: { kind:'sup', cd:40, name:'Osłona',  ico:'oslona', d:'Przez 7 s wojsko dostaje o połowę mniej obrażeń.', rar:2 },
 };
 export const cardN = c => CARDS[c.id].kind === 'unit' ? CARDS[c.id].n[c.lvl - 1] : 0;
 export const cardVk = c => 1 + 0.2*(c.lvl - 1);
@@ -48,41 +48,41 @@ const battleCard = c => { const D = CARDS[c.id]; return { id:c.id, type:c.id, ki
 /* -------------------------------- TROFEA ----------------------------------
    m — mnożniki (battle.addMods) · f — flaga zmieniająca zasadę · hp/gold — od razu. */
 export const TROF = {
-  busola:   { n:'BUSOLA GENERAŁA',   ico:'✧', d:'zaczynasz bitwę z +60% kredytów',                      m:{ start:1.6 } },
-  bank:     { n:'BANK POLOWY',       ico:'$', d:'dochód w bitwie +20%',                                  m:{ inc:1.2 } },
-  chorag:   { n:'CHORĄGIEW',         ico:'⚑', d:'punkty płacą dwa razy tyle i zajmujesz je o 40% szybciej', m:{ flag:2, capt:1.4 } },
-  tryby:    { n:'NOWE TRYBY',        ico:'⚙', d:'oddziały wracają o 20% szybciej',                       m:{ cdU:1.2 } },
-  radio:    { n:'RADIOSTACJA',       ico:'✦', d:'wsparcie wraca o 35% szybciej',                         m:{ cdS:1.35 } },
-  koszary:  { n:'DRUGIE KOSZARY',    ico:'▤', d:'limit wojska +30%',                                     m:{ cap:1.3 } },
-  schron:   { n:'SCHRON SZTABOWY',   ico:'◘', d:'sztab dostaje o 30% mniej obrażeń, także od rakiet',     m:{ hqdef:0.7 } },
-  helmy:    { n:'STALOWE HEŁMY',     ico:'◓', d:'żołnierze +25% wytrzymałości',                          m:{ 'hp:foot':1.25 } },
-  amunicja: { n:'AMUNICJA SMUGOWA',  ico:'≣', d:'żołnierze +20% obrażeń',                                m:{ 'dmg:foot':1.2 } },
-  plyty:    { n:'PŁYTY REAKTYWNE',   ico:'▣', d:'czołgi i kolosy dostają o 22% mniej obrażeń',            m:{ 'take:arm':0.78 } },
-  silniki:  { n:'SILNIKI TURBO',     ico:'»', d:'całe wojsko maszeruje o 20% szybciej',                  m:{ spd:1.2 } },
-  polityka: { n:'TANIA PRODUKCJA',   ico:'%', d:'oddziały tańsze o 15%',                                 m:{ cost:0.85 } },
-  kronika:  { n:'KRONIKA WOJENNA',   ico:'✎', d:'doświadczenie w bitwie +35%',                           m:{ xp:1.35 } },
-  lupy:     { n:'ŁOWCY ŁUPÓW',       ico:'◆', d:'zabici zostawiają trzy razy więcej kredytów',           m:{ loot:3 } },
-  mlot:     { n:'MŁOT OBLĘŻNICZY',   ico:'⚒', d:'bastion dostaje o 50% więcej obrażeń',                  m:{ siege:1.5 } },
-  mapy:     { n:'MAPY SZTABOWE',     ico:'▦', d:'wsparcie o 30% silniejsze',                             m:{ sup:1.3 } },
+  busola:   { n:'Busola generała',   ico:'busola', d:'Zaczynasz bitwę z +60% kredytów.',                      m:{ start:1.6 } },
+  bank:     { n:'Bank polowy',       ico:'bank', d:'Dochód w bitwie +20%.',                                  m:{ inc:1.2 } },
+  chorag:   { n:'Chorągiew',         ico:'choragiew', d:'Punkty płacą dwa razy tyle i zajmujesz je o 40% szybciej.', m:{ flag:2, capt:1.4 } },
+  tryby:    { n:'Nowe tryby',        ico:'tryby', d:'Oddziały wracają o 20% szybciej.',                       m:{ cdU:1.2 } },
+  radio:    { n:'Radiostacja',       ico:'radio', d:'Wsparcie wraca o 35% szybciej.',                         m:{ cdS:1.35 } },
+  koszary:  { n:'Drugie koszary',    ico:'koszary', d:'Limit wojska +30%.',                                     m:{ cap:1.3 } },
+  schron:   { n:'Schron sztabowy',   ico:'schron', d:'Sztab dostaje o 30% mniej obrażeń, także od rakiet.',     m:{ hqdef:0.7 } },
+  helmy:    { n:'Stalowe hełmy',     ico:'helm', d:'Żołnierze +25% wytrzymałości.',                          m:{ 'hp:foot':1.25 } },
+  amunicja: { n:'Amunicja smugowa',  ico:'amunicja', d:'Żołnierze +20% obrażeń.',                                m:{ 'dmg:foot':1.2 } },
+  plyty:    { n:'Płyty reaktywne',   ico:'plyty', d:'Czołgi i kolosy dostają o 22% mniej obrażeń.',            m:{ 'take:arm':0.78 } },
+  silniki:  { n:'Silniki turbo',     ico:'turbo', d:'Całe wojsko maszeruje o 20% szybciej.',                  m:{ spd:1.2 } },
+  polityka: { n:'Tania produkcja',   ico:'metka', d:'Oddziały tańsze o 15%.',                                 m:{ cost:0.85 } },
+  kronika:  { n:'Kronika wojenna',   ico:'kronika', d:'Doświadczenie w bitwie +35%.',                           m:{ xp:1.35 } },
+  lupy:     { n:'Łowcy łupów',       ico:'lup', d:'Zabici zostawiają trzy razy więcej kredytów.',           m:{ loot:3 } },
+  mlot:     { n:'Młot oblężniczy',   ico:'mlot', d:'Bastion dostaje o 50% więcej obrażeń.',                  m:{ siege:1.5 } },
+  mapy:     { n:'Mapy sztabowe',     ico:'mapa', d:'Wsparcie o 30% silniejsze.',                             m:{ sup:1.3 } },
   // te zmieniają zasady, więc są rzadsze i to na nich stoi pomysł na talię
-  lancuch:  { n:'ŁAŃCUCH WYBUCHÓW',  ico:'✹', d:'zniszczony pojazd wroga wybucha i rani wszystkich obok', f:1, rar:2 },
-  ostatni:  { n:'OSTATNI GRANAT',    ico:'●', d:'Twój poległy zabiera ze sobą sąsiadów',                  f:1, rar:2 },
-  powrot:   { n:'SZPITAL POLOWY',    ico:'✚', d:'co piąty poległy wraca na pole',                         f:1, rar:2 },
-  trzeci:   { n:'PODWÓJNY ROZKAZ',   ico:'Ⅲ', d:'co trzecie użycie karty wystawia podwójny oddział',      f:1, rar:2 },
-  szarza:   { n:'TRĄBKA SZARŻY',     ico:'▶', d:'na rozkaz NAPRZÓD: +15% obrażeń i +20% tempa',           f:1, rar:2 },
-  okop:     { n:'WORKI Z PIASKIEM',  ico:'■', d:'na rozkaz TRZYMAJ wojsko dostaje o 25% mniej obrażeń',   f:1, rar:2 },
-  gotowe:   { n:'WCZESNE ROZPOZNANIE',ico:'◎', d:'wsparcie jest gotowe od pierwszej sekundy', f:1, rar:2 },
-  lowca:    { n:'ŁOWCA MASZYN',      ico:'✠', d:'całe wojsko +25% obrażeń przeciw pojazdom',              f:1, rar:2 },
-  rozpacz:  { n:'NI KROKU WSTECZ',   ico:'▥', d:'pod własną bazą wojsko bije o 35% mocniej',              f:1, rar:2 },
-  zdobycz:  { n:'ZDOBYCZNE SKŁADY',  ico:'▲', d:'każdy zdobyty punkt daje od razu 25 kredytów',           f:1, rar:2 },
-  naprawa:  { n:'EKIPA REMONTOWA',   ico:'⛭', d:'sztab powoli naprawia się w trakcie bitwy',              f:1, rar:2 },
+  lancuch:  { n:'Łańcuch wybuchów',  ico:'wybuch', d:'Zniszczony pojazd wroga wybucha i rani wszystkich obok.', f:1, rar:2 },
+  ostatni:  { n:'Ostatni granat',    ico:'granat', d:'Twój poległy zabiera ze sobą sąsiadów.',                  f:1, rar:2 },
+  powrot:   { n:'Szpital polowy',    ico:'krzyz', d:'Co piąty poległy wraca na pole.',                         f:1, rar:2 },
+  trzeci:   { n:'Podwójny rozkaz',   ico:'podwojny', d:'Co trzecie użycie karty wystawia podwójny oddział.',      f:1, rar:2 },
+  szarza:   { n:'Trąbka szarży',     ico:'trabka', d:'Na rozkaz „Naprzód” +15% obrażeń i +20% tempa.',           f:1, rar:2 },
+  okop:     { n:'Worki z piaskiem',  ico:'worki', d:'Na rozkaz „Trzymaj” wojsko dostaje o 25% mniej obrażeń.',   f:1, rar:2 },
+  gotowe:   { n:'Wczesne rozpoznanie',ico:'rozpoznanie', d:'Wsparcie jest gotowe od pierwszej sekundy.', f:1, rar:2 },
+  lowca:    { n:'Łowca maszyn',      ico:'lowca', d:'Całe wojsko +25% obrażeń przeciw pojazdom.',              f:1, rar:2 },
+  rozpacz:  { n:'Ni kroku wstecz',   ico:'mur', d:'Pod własną bazą wojsko bije o 35% mocniej.',              f:1, rar:2 },
+  zdobycz:  { n:'Zdobyczne składy',  ico:'zdobycz', d:'Każdy zdobyty punkt daje od razu 25 kredytów.',           f:1, rar:2 },
+  naprawa:  { n:'Ekipa remontowa',   ico:'klucz', d:'Sztab powoli naprawia się w trakcie bitwy.',              f:1, rar:2 },
 };
 
 /* ------------------------------- KORPUSY ---------------------------------- */
 export const KORPUS = [
-  { id:'piechota', n:'KORPUS PIECHOTY',  d:'Dużo ludzi. Dobry na początek.',              u:['inf','rkt','lazik','tank'], s:['ostrzal'], r:null,      need:0 },
-  { id:'pancerny', n:'KORPUS PANCERNY',  d:'Mniej kart, za to czołg na poziomie II.',     u:['inf','tank','rkt','med'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
-  { id:'desant',   n:'KORPUS DESANTOWY', d:'Szybkie uderzenia i niebo po Twojej stronie.',u:['ogn','lazik','snip','rkt'], s:['desant'],  r:'silniki', need:300, lvl:{ ogn:2 } },
+  { id:'piechota', n:'Korpus piechoty',  d:'Dużo ludzi. Dobry na początek.',              u:['inf','rkt','lazik','tank'], s:['ostrzal'], r:null,      need:0 },
+  { id:'pancerny', n:'Korpus pancerny',  d:'Mniej kart, za to czołg na poziomie II.',     u:['inf','tank','rkt','med'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
+  { id:'desant',   n:'Korpus desantowy', d:'Szybkie uderzenia i niebo po Twojej stronie.',u:['ogn','lazik','snip','rkt'], s:['desant'],  r:'silniki', need:300, lvl:{ ogn:2 } },
 ];
 /* SŁAWA: każda wyprawa, także przegrana, przybliża następne odblokowanie. */
 export const TOR = [
@@ -100,18 +100,18 @@ export const torName = t => t.t === 'karta' ? 'karta ' + CARDS[t.id].name : t.t 
 
 /* ---------------------------------- AKTY ---------------------------------- */
 export const AKT = [
-  { n:'ZIELONA DOLINA', biom:'dolina', len:1260, niebo:0 },
-  { n:'PIASKI',         biom:'pustynia', len:1340, niebo:0.45 },
-  { n:'BIAŁA PÓŁNOC',   biom:'zima', len:1420, niebo:-0.12 },
+  { n:'Zielona Dolina', biom:'dolina', len:1260, niebo:0 },
+  { n:'Piaski',         biom:'pustynia', len:1340, niebo:0.45 },
+  { n:'Biała Północ',   biom:'zima', len:1420, niebo:-0.12 },
 ];
 export const NODE = {
-  walka:   { n:'BITWA',      ico:'⚔', d:'Zdobądź bastion. Nagroda: karta i żołd.' },
-  elita:   { n:'ELITA',      ico:'☠', d:'Silniejszy przeciwnik z cechą. Nagroda: trofeum, karta i większy żołd.' },
-  obrona:  { n:'OBRONA',     ico:'⛨', d:'Utrzymaj sztab do końca czasu. Nagroda: karta i żołd.' },
-  sklep:   { n:'MAGAZYN',    ico:'$', d:'Karty, trofea i naprawa za żołd.' },
-  warsztat:{ n:'WARSZTAT',   ico:'⚒', d:'Napraw sztab albo podnieś poziom karty.' },
-  los:     { n:'ZDARZENIE',  ico:'?', d:'Coś się dzieje na drodze.' },
-  boss:    { n:'BOSS',       ico:'★', d:'Koniec frontu.' },
+  walka:   { n:'Bitwa',      ico:'walka', d:'Zdobądź bastion. Nagroda: karta i żołd.' },
+  elita:   { n:'Elita',      ico:'elita', d:'Silniejszy przeciwnik z cechą. Nagroda: trofeum, karta i większy żołd.' },
+  obrona:  { n:'Obrona',     ico:'obrona', d:'Utrzymaj sztab do końca czasu. Nagroda: karta i żołd.' },
+  sklep:   { n:'Magazyn',    ico:'magazyn', d:'Karty, trofea i naprawa za żołd.' },
+  warsztat:{ n:'Warsztat',   ico:'warsztat', d:'Napraw sztab albo podnieś poziom karty.' },
+  los:     { n:'Zdarzenie',  ico:'los', d:'Coś się dzieje na drodze.' },
+  boss:    { n:'Boss',       ico:'boss', d:'Koniec frontu.' },
 };
 export const isFight = k => k === 'walka' || k === 'elita' || k === 'obrona' || k === 'boss';
 const ROWS = 3;
@@ -174,12 +174,13 @@ export function offerCards(n = 3){
 export const offerTrof = (n = 3) => shuffle(Object.keys(TROF).filter(id => open(id) && !R.trof.includes(id))).slice(0, n);
 
 /* ------------------------------ BITWA Z WĘZŁA ----------------------------- */
-const NAZWY = ['CZARNY LAS','STARY MŁYN','WZGÓRZE 41','CEGIELNIA','ZIMNY BRÓD','ROZJAZD','KAMIENIOŁOM','LATARNIA','TARTAK','STACJA NR 6','WAPIENNIK','DWIE WIEŻE'];
+const NAZWY = ['Czarny Las','Stary Młyn','Wzgórze 41','Cegielnia','Zimny Bród','Rozjazd','Kamieniołom','Latarnia','Tartak','Stacja nr 6','Wapiennik','Dwie Wieże','Suchy Jar','Wysoki Brzeg','Stara Kopalnia','Młyńska Grobla','Pusta Karczma','Kolejowa'];
+export const miejsce = n => NAZWY[(n.c*3 + n.r + R.act*5) % NAZWY.length];
 export function mission(n){
   const A = AKT[R.act], boss = n.kind === 'boss', L = n.flags, k = L.length;
-  return { id:'wyprawa-' + R.act + '-' + n.c + '-' + n.r, wyprawa:true, n:'', code:boss ? BOSS[R.act].n : NAZWY[(n.c*5 + n.r*3 + R.act*7) % NAZWY.length], gen:'', biom:A.biom, niebo:n.kind === 'elita' ? -0.85 : A.niebo,
+  return { id:'wyprawa-' + R.act + '-' + n.c + '-' + n.r, wyprawa:true, n:'', code:boss ? BOSS[R.act].n : miejsce(n), gen:'', biom:A.biom, niebo:n.kind === 'elita' ? -0.85 : A.niebo,
     grid:[3, 6], shape:'1', len:A.len + (boss ? 160 : 0), halfH:142, feats:feats({ ore:false, stance:5 }), money:0,
-    roads:[{ n:'TRAKT', y:0, bow:0, sect:L.map((kind, i) => ({ kind, n:'', f:0.17 + 0.66*(k > 1 ? i/(k - 1) : 0.5) })) }],
+    roads:[{ n:'Trakt', y:0, bow:0, sect:L.map((kind, i) => ({ kind, n:'', f:0.17 + 0.66*(k > 1 ? i/(k - 1) : 0.5) })) }],
     enemy:{ base:[], bastion:Math.round(1700*(1 + n.depth*0.075)), doc:null, assault:true }, waves:null,
     goal:{ kind:n.kind === 'obrona' ? 'hold' : 'bastion', target:99 } };
 }
@@ -192,7 +193,7 @@ export function winFight(n, hp, kr){
   R.hp = Math.max(1, Math.round(hp)); R.stat.won++; R.stat.kills += kr.kills; R.stat.t += kr.t; R.fight = null;
   const g = n.kind === 'boss' ? 70 : n.kind === 'elita' ? 45 : 28, gold = g + rnd(9); R.gold += gold;
   R.reward = { gold, kind:n.kind, cards:offerCards(3), trof:n.kind === 'elita' || n.kind === 'boss' ? offerTrof(3) : null };
-  if (n.kind === 'boss'){ R.stat.boss++; R.reward.heal = heal(0.45); if (R.act === 0) { R.slotU = 5; R.reward.slot = 'piąte miejsce na oddział'; } if (R.act === 1){ R.slotS = 2; R.reward.slot = 'drugie miejsce na wsparcie'; } }
+  if (n.kind === 'boss'){ R.stat.boss++; R.reward.heal = heal(0.45); if (R.act === 0) { R.slotU = 5; R.reward.slot = 'piąty oddział w składzie'; } if (R.act === 1){ R.slotS = 2; R.reward.slot = 'drugie wsparcie w składzie'; } }
   else R.reward.heal = heal(0.04);
   save(); return R.reward;
 }
@@ -221,22 +222,22 @@ export function buy(kind, i){
    Krótka scena i wybór, który coś kosztuje. `t` zwraca zdanie o skutku.       */
 const lvlUp = () => { const L = R.cards.filter(c => c.lvl < 3); if (!L.length) return null; const c = pick(L); c.lvl++; return c; };
 export const LOS = [
-  { id:'wrak', n:'WRAK KONWOJU', d:'W rowie leży przewrócona ciężarówka z plombami intendentury. Słychać silniki, ktoś wraca po ładunek.', o:[
+  { id:'wrak', n:'Wrak konwoju', d:'W rowie leży przewrócona ciężarówka z plombami intendentury. Słychać silniki, ktoś wraca po ładunek.', o:[
     { n:'Bierz wszystko', d:'+45 żołdu, sztab −8%', f:() => { R.gold += 45; R.hp = Math.max(1, R.hp - 80); return 'Zdążyliście. Ostrzelali was na odchodnym.'; } },
     { n:'Weź, co pod ręką', d:'+18 żołdu', f:() => { R.gold += 18; return 'Skrzynia konserw i kasa pancerna bez klucza. Klucz się znalazł.'; } } ] },
-  { id:'mechanik', n:'STARY MECHANIK', d:'„Trzydzieści lat robiłem przy takich maszynach. Dajcie mi noc i coś ciepłego.”', o:[
+  { id:'mechanik', n:'Stary mechanik', d:'„Trzydzieści lat robiłem przy takich maszynach. Dajcie mi noc i coś ciepłego.”', o:[
     { n:'Zapłać mu', d:'−30 żołdu, losowa karta poziom wyżej', c:() => R.gold >= 30, f:() => { R.gold -= 30; const c = lvlUp(); return c ? CARDS[c.id].name + ' na poziomie ' + 'I'.repeat(c.lvl) + '.' : 'Obejrzał wszystko i oddał pieniądze. Nie było czego poprawiać.'; } },
     { n:'Niech załata sztab', d:'sztab +12%', f:() => { heal(0.12); return 'Do rana nie cieknie, nie skrzypi i nie dymi.'; } } ] },
-  { id:'jency', n:'JEŃCY Z DEPOZYTEM', d:'Pluton oddaje broń pod warunkiem, że puścicie ich wolno. W zamian mówią, gdzie leży magazyn.', o:[
+  { id:'jency', n:'Jeńcy z depozytem', d:'Pluton oddaje broń pod warunkiem, że puścicie ich wolno. W zamian mówią, gdzie leży magazyn.', o:[
     { n:'Zgoda', d:'losowe trofeum, następna bitwa trudniejsza', f:() => { const t = offerTrof(1)[0]; if (t) gainTrof(t); R.curse = 1; return t ? 'Magazyn był tam, gdzie mówili: ' + TROF[t].n + '. Oni też zdążyli do swoich.' : 'Magazyn był pusty.'; } },
     { n:'Odeślij na tyły', d:'+15 żołdu', f:() => { R.gold += 15; return 'Meldunek przyjęty, premia wypłacona.'; } } ] },
-  { id:'most', n:'ZERWANY MOST', d:'Saperzy mówią: dwie godziny albo objazd przez bagno.', o:[
+  { id:'most', n:'Zerwany most', d:'Saperzy mówią: dwie godziny albo objazd przez bagno.', o:[
     { n:'Budujemy', d:'−20 żołdu, sztab +10%', c:() => R.gold >= 20, f:() => { R.gold -= 20; heal(0.1); return 'Dwie godziny snu dla reszty zrobiły swoje.'; } },
     { n:'Przez bagno', d:'sztab −6%, +25 żołdu', f:() => { R.hp = Math.max(1, R.hp - 60); R.gold += 25; return 'Znaleźliście tam więcej sprzętu, niż zostawiliście.'; } } ] },
-  { id:'poligon', n:'OPUSZCZONY POLIGON', d:'Cele stoją, amunicja leży w skrzyniach, a do następnej bitwy jest pół dnia.', o:[
+  { id:'poligon', n:'Opuszczony poligon', d:'Cele stoją, amunicja leży w skrzyniach, a do następnej bitwy jest pół dnia.', o:[
     { n:'Ćwiczymy', d:'losowa karta poziom wyżej, sztab −7%', f:() => { R.hp = Math.max(1, R.hp - 70); const c = lvlUp(); return c ? CARDS[c.id].name + ' na poziomie ' + 'I'.repeat(c.lvl) + '. Jeden pocisk poszedł nie tam, gdzie miał.' : 'Wszyscy już umieją wszystko.'; } },
     { n:'Odpoczynek', d:'sztab +9%', f:() => { heal(0.09); return 'Cisza. Pierwszy raz od tygodnia.'; } } ] },
-  { id:'handlarz', n:'HANDLARZ BEZ MUNDURU', d:'Rozkłada na masce mapę i dwie skrzynie. „Bez pytań, bez rachunku.”', o:[
+  { id:'handlarz', n:'Handlarz bez munduru', d:'Rozkłada na masce mapę i dwie skrzynie. „Bez pytań, bez rachunku.”', o:[
     { n:'Kup w ciemno', d:'−40 żołdu, losowe trofeum', c:() => R.gold >= 40, f:() => { R.gold -= 40; const t = offerTrof(1)[0]; if (t) gainTrof(t); return t ? 'W skrzyni: ' + TROF[t].n + '.' : 'Skrzynia była pusta, a on już za zakrętem.'; } },
     { n:'Odejdź', d:'nic się nie dzieje', f:() => 'Zwinął mapę i zniknął między domami.' } ] },
 ];

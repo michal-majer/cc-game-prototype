@@ -28,14 +28,14 @@
 import { S } from './state.js';
 
 export const PDOC = [
-  { id:'linia', name:'WOJSKA LINIOWE', tag:'równowaga', m:{},
+  { id:'linia', name:'Wojska liniowe', tag:'równowaga', m:{},
     lines:['Wojska tyle i takiego, jak mówi budynek.', 'Najprostsza w prowadzeniu.'] },
-  { id:'masa', name:'MASA', tag:'liczebność', m:{ cnt:1.5, hp:0.62, dmg:0.85 },
-    lines:['Każdy budynek wystawia o połowę więcej wojska.', 'Żołnierz słabszy: −38% wytrzymałości, −15% ognia.', 'Straty nie bolą — linia stoi z przodu.'] },
-  { id:'gwardia', name:'GWARDIA', tag:'elita', m:{ cnt:0.67, hp:1.7, dmg:1.3, vet:0.12 },
-    lines:['O jedną trzecią mniej wojska, za to +70% wytrzymałości i +30% ognia.', 'Weterani: co dwie przeżyte fale belka, do trzech — każda +12%.', 'Każda strata boli — cofaj linię, zanim padną.'] },
-  { id:'saperzy', name:'SAPERZY', tag:'umocnienia', m:{ build:0.5, bdmg:1.4, repair:0.012, dmg:0.85 },
-    lines:['Budowa o połowę krótsza, obrona stała bije o 40% mocniej.', 'Budynki same się naprawiają.', 'Armia polowa −15% ognia — wygrywasz bazą i terenem.'] },
+  { id:'masa', name:'Masa', tag:'liczebność', m:{ cnt:1.5, hp:0.62, dmg:0.85 },
+    lines:['Każdy budynek wystawia o połowę więcej wojska.', 'Żołnierz słabszy: −38% wytrzymałości, −15% ognia.', 'Straty nie bolą, więc linia stoi z przodu.'] },
+  { id:'gwardia', name:'Gwardia', tag:'elita', m:{ cnt:0.67, hp:1.7, dmg:1.3, vet:0.12 },
+    lines:['O jedną trzecią mniej wojska, za to +70% wytrzymałości i +30% ognia.', 'Weterani: co dwie przeżyte fale dostają belkę, do trzech. Każda to +12%.', 'Każda strata boli. Cofaj linię, zanim padną.'] },
+  { id:'saperzy', name:'Saperzy', tag:'umocnienia', m:{ build:0.5, bdmg:1.4, repair:0.012, dmg:0.85 },
+    lines:['Budowa o połowę krótsza, obrona stała bije o 40% mocniej.', 'Budynki same się naprawiają.', 'Armia polowa ma o 15% słabszy ogień. Wygrywasz bazą i terenem.'] },
 ];
 const KEY = 'front.pdoc';
 const byId = id => PDOC.find(d => d.id === id) || PDOC[0];

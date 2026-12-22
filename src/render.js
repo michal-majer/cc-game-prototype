@@ -31,6 +31,7 @@ import { isWar } from './campaign.js';
 import { S, SECT, lineX } from './state.js';
 import { shellMark, crack } from './sim.js';
 import { siteRate } from './harvesters.js';
+import { I } from './icons.js';
 import { linkAt, linkTo, linkOf, linkVal, linkText, placeText, roadBands, rankAt, roadAt, LINK_ICO, LINK_COL } from './layout.js';
 import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost } from './buildings.js';
 import { eTerrCtrl, sectDesc } from './sectors.js';
@@ -116,7 +117,7 @@ export async function initPixi(){
   gBars     = add(uiRoot, new PIXI.Graphics());     // paski i poziomy budynków, bastion
   buildUi   = add(uiRoot, new PIXI.Container());    // etykiety stanu budynków
   worldText = add(uiRoot, new PIXI.Container());
-  const txt = (o) => { const t = new PIXI.Text({ text:'', style:{ fontFamily:'monospace', fontSize:9, ...o }, resolution:3 }); t.anchor.set(0.5); uiRoot.addChild(t); return t; };
+  const txt = (o) => { const t = new PIXI.Text({ text:'', style:{ fontFamily:KROJ, fontSize:12, fontWeight:'700', stroke:{ color:'#0a1115', width:3, join:'round' }, ...o }, resolution:3 }); t.anchor.set(0.5); uiRoot.addChild(t); return t; };
   basHp = txt({ fill:'#c8d4d6' }); basEff = txt({ fill:CO.dim, fontWeight:'700' });
 
   resizeCam();
@@ -436,31 +437,40 @@ function applyCam(){
    Napisy stoją na ekranie PROSTO (nie kładą się na ziemi), ale są zaczepione
    w punkcie świata: pozycję daje rzut, wielkość — zoom. `h` podnosi punkt
    zaczepienia nad ziemię, `dy` przesuwa napis w pikselach świata.            */
+const KROJ=['Saira Waska','Front Ikony','sans-serif'], SZAB=['Szablon','Saira Waska','sans-serif'];
 const wtPool=[]; let wtN=0;
 function wtBegin(){ wtN=0; }
+// skala opisów: idzie za kamerą, ale z daleka (telefon) napis i ikona nie schodzą poniżej czytelnego rozmiaru
+const uz = () => Math.max(cam.zoom, 0.85);
+/* Napis na polu: wąska Saira (albo szablon) z ciemnym obrysem, więc czyta się na
+   trawie, śniegu i betonie bez podkładki. Ikony z `I` idą w tym samym napisie.   */
 function wt(str,x,y,size,color,o={}){
-  let t=wtPool[wtN];
-  if (!t){ t=new PIXI.Text({text:'',style:{fontFamily:'monospace',fontSize:size,fill:color}, resolution:3});
+  let t=wtPool[wtN]; size=Math.round(size*13)/10;                      // liczby w kodzie są sprzed zmiany kroju: wąska Saira jest o tyle drobniejsza
+  if (!t){ t=new PIXI.Text({text:'',style:{fontFamily:KROJ,fontSize:size,fontWeight:'700',fill:color,stroke:{color:'#0a1115',width:size*0.26,join:'round'}}, resolution:3});
            worldText.addChild(t); wtPool.push(t); }
-  const st=t.style;
-  if (st.fontSize!==size) st.fontSize=size;
-  const f = o.bold?'700':'400'; if (st.fontWeight!==f) st.fontWeight=f;
+  const st=t.style, fam=o.szab?SZAB:KROJ;
+  if (st.fontFamily!==fam) st.fontFamily=fam;
+  if (st.fontSize!==size){ st.fontSize=size; st.stroke={color:'#0a1115',width:size*0.26,join:'round'}; }
   if (st.fill!==color) st.fill=color;
   if (t.text!==str) t.text=str;
   t.anchor.set(o.ax==null?0.5:o.ax, o.ay==null?0.5:o.ay);
-  const p=project(x,y,o.h||0), z=cam.zoom;
+  const p=project(x,y,o.h||0), z=uz();
   t.x=p.x+(o.dx||0)*z; t.y=p.y+(o.dy||0)*z; t.scale.set(z);
   t.alpha=o.alpha==null?1:o.alpha; t.visible=true;
-  wtN++;
+  wtN++; return t;
 }
 function wtEnd(){ for(let i=wtN;i<wtPool.length;i++) wtPool[i].visible=false; }
 // prostokąt PIONOWY na ekranie, zaczepiony w rzucie punktu P; wymiary w pikselach świata
 const sRect = (g, P, dx, dy, w, h) => g.rect(P.x + dx*cam.zoom, P.y + dy*cam.zoom, w*cam.zoom, h*cam.zoom);
 // napis z podkładką: czytelny na betonie, rudzie i dachach
 function tag(str, x, y, size, col, o={}){
-  const P=project(x,y,o.h||0), w=str.length*size*0.61+8;
-  sRect(gBars, P, -w/2, (o.dy||0)-size*0.75, w, size*1.5).fill({color:'#06090b', alpha:0.8});
-  wt(str, x, y, size, col, {bold:true, ...o});
+  const t=wt(str, x, y, size, col, o), P=project(x,y,o.h||0), w=t.width/uz()+7, h=size*1.75;
+  plyta(o.g||gBars, P, w, h, o.dy||0, o.fill||'#101a20', o.edge);
+}
+// tabliczka ze ściętymi rogami, ta sama sylwetka co panele: w pikselach świata, wyśrodkowana w P
+function plyta(g, P, w, h, dy, fill, edge, c=Math.min(w,h)*0.26, z=uz()){
+  const x0=P.x-w/2*z, x1=P.x+w/2*z, y0=P.y+(dy-h/2)*z, y1=P.y+(dy+h/2)*z, k=c*z;
+  g.poly([x0+k,y0, x1-k,y0, x1,y0+k, x1,y1-k, x1-k,y1, x0+k,y1, x0,y1-k, x0,y0+k]).fill({color:fill, alpha:0.88}).stroke({width:Math.max(1,1.1*z), color:edge||'#5d7683', alpha:edge?1:0.7});
 }
 
 /* ------------------------ świat: strefy/cele/linie ----------------------- */
@@ -508,34 +518,30 @@ function drawWorld(){
     const fx=S.frontX, ch=corridorHalf(fx);
     g.rect(fx-1, LANE_Y-ch, 2, ch*2).fill({color:CO.red, alpha:0.6});
     const P=project(fx, LANE_Y-ch, 34);
-    sRect(m,P,-15,-5.5,30,10).fill({color:'#0b0f10', alpha:0.8});
-    sRect(m,P,-15,4.5,30,1.2).fill({color:CO.red, alpha:0.95});
-    wt('FRONT', fx, LANE_Y-ch, 6.5, '#ffd9d2', {bold:true, h:34, dy:-0.5});
+    plyta(m, P, 42, 14, 0, '#5a1710', CO.red);
+    wt('FRONT', fx, LANE_Y-ch, 8, '#ffe3dc', {szab:true, h:34});
   }
 
   /* ZNACZNIK CELU: mała tarcza nad budowlą — ikona rodzaju, obrys w barwie
      właściciela, łuk postępu przejmowania. Nazwa i zysk pojawiają się dopiero
      z bliska; z daleka mówi za nie budowla i jej światło.                    */
-  const MH=74, z=cam.zoom;
+  const MH=74, z=uz();
   for (const q of SECT){
     // CEL JEST ZAWSZE ROZPOZNANY. Radar ukrywa SKŁAD FAL wroga, nie ukształtowanie
     // terenu — a wybór drogi ma być decyzją podjętą Z WIEDZĄ, co na której jest.
     const K = sectKind(q.kind);
     const col = q.own===1 ? CO.warn : q.own===-1 ? CO.red : K.col;
     const qy = objZ(q), P = project(q.x, qy, MH), f = Math.abs(q.cap)/100;
-    m.circle(P.x, P.y, 11*z).fill({color:'#0a0f12', alpha:0.84});
-    m.circle(P.x, P.y, 11*z).stroke({width:1.4*z, color:col, alpha:q.own?1:0.55});
+    plyta(m, P, 23, 23, 0, q.own===1?'#5c420c':q.own===-1?'#5a1710':'#131e25', col);
     if (f>0.01 && f<0.995){
       const a0=-Math.PI/2, a1=a0+f*Math.PI*2*(q.cap>=0?1:-1);
-      m.moveTo(P.x+Math.cos(a0)*14*z, P.y+Math.sin(a0)*14*z).arc(P.x, P.y, 14*z, a0, a1, q.cap<0)
+      m.moveTo(P.x+Math.cos(a0)*15.5*z, P.y+Math.sin(a0)*15.5*z).arc(P.x, P.y, 15.5*z, a0, a1, q.cap<0)
        .stroke({width:2.4*z, color:q.cap>=0?CO.warn:CO.red});
     }
-    wt(K.ico, q.x, qy, 11, col, {bold:true, h:MH});
-    if (z >= 0.8){
-      const sd=sectDesc(q), sw=sd.length*4.7+8;
-      m.rect(P.x-sw/2*z, P.y+13*z, sw*z, 11*z).fill({color:'#06090b', alpha:0.66});
-      wt(q.n, q.x, qy, 8, '#e4ecef', {bold:true, h:MH, dy:-19});
-      wt(sd, q.x, qy, 7.5, q.own===1?CO.warn:K.col, {bold:true, h:MH, dy:18.5});
+    wt(I[K.ico], q.x, qy, 12, q.own?'#ffffff':col, {h:MH});
+    if (cam.zoom >= 0.6){
+      wt(q.n, q.x, qy, 9, '#f2f6f2', {h:MH, dy:-20});
+      wt(sectDesc(q), q.x, qy, 8, q.own===1?CO.warn:K.col, {h:MH, dy:20});
     }
   }
 
@@ -543,20 +549,20 @@ function drawWorld(){
   if (ec>0.02){
     const ex=BAS_X-ec*(BAS_X-BASE_R);
     g.rect(ex-1,ly,2,lh).fill({color:CO.red, alpha:0.30});
-    wt('ICH TEREN '+Math.round(ec*100)+'%', ex, ly, 7, CO.red, {bold:true, h:14, alpha:0.9});
+    wt('Ich teren '+Math.round(ec*100)+'%', ex, ly, 8, '#ff9d8a', {h:14});
   }
 
   const massed = S.eStance==='hold' ? S.units.filter(u=>u.side==='e').length : 0;
   if (massed>0){
     const hx = eHoldX();
     dashV(g, hx, ly, ly+lh, CO.red, 0.4);
-    wt('TRZYMAJĄ TEREN · '+massed, hx, ly+lh, 7, CO.red, {dy:7, alpha:0.85});
+    wt('Zbierają siły: '+massed, hx, ly+lh, 8, '#ff9d8a', {dy:7});
   }
   const stN = (S.mission && S.mission.feats) ? (S.mission.feats.stance||0) : STANCES.length;
   if (stN >= 2 && S.si < stN-1){
     const LX=lineX();
     dashV(g, LX, ly, ly+lh, CO.ok, 0.5);
-    wt('LINIA · '+STANCES[S.si].n, LX, ly+lh, 7, CO.ok, {dy:7, alpha:0.85});
+    wt('Linia: '+STANCES[S.si].n.toLowerCase(), LX, ly+lh, 8, CO.ok, {dy:7});
   }
   drawBaseGrid(g);
 }
@@ -588,7 +594,7 @@ function drawCorridor(g){
   for (let i=0;i<roadCount();i++){
     const lx = x0 + (x1-x0)*0.10;
     const on = S.laneOrder === i;
-    wt(roadName(i) + (on ? ' ◀ CAŁOŚĆ' : ''), lx, roadY(i, lx) - roadHalf(lx), 8, on ? CO.warn : '#b4c2c6', {bold:true, alpha:on ? 1 : 0.5, dy:-7});
+    wt('Droga '+roadName(i).toLowerCase() + (on ? ': cała armia' : ''), lx, roadY(i, lx) - roadHalf(lx), 9, on ? CO.warn : '#e2eaea', {alpha:on ? 1 : 0.7, dy:-7});
   }
 }
 let siteKey='', siteVal=0;
@@ -602,16 +608,16 @@ function drawKr(g, m){
     g.rect(q.x-CAP_R*0.72, cy-hh, CAP_R*1.44, hh*2).fill({color:col, alpha:q.own?0.07:0.035});
     brackets(g, q.x-CAP_R*0.72, cy-hh, CAP_R*1.44, hh*2, 16, {width:2, color:col, alpha:q.own?0.7:0.4});
     if (q.pop>0){ q.pop=Math.max(0,q.pop-0.02); g.circle(q.x, cy, 40+240*(1-q.pop)).stroke({width:3*q.pop, color:col, alpha:q.pop*0.7}); }
-    const qy=objZ(q), P=project(q.x, qy, MH), f=Math.abs(q.cap)/100, r=10.5*z;
-    m.circle(P.x,P.y,r).fill({color:q.own===1?'#123a63':q.own===-1?'#5a1712':'#0a0f12', alpha:0.92}).stroke({width:1.6*z, color:col});
-    if (f>0.01 && f<0.995){ const a0=-Math.PI/2; m.moveTo(P.x, P.y-13.5*z).arc(P.x,P.y,13.5*z,a0,a0+f*Math.PI*2).stroke({width:2.6*z, color:q.cap>=0?CO.blue:CO.red}); }
-    wt(P0.ico, q.x, qy, 11, '#ffffff', {bold:true, h:MH});
-    if (z>=0.7) wt(P0.n, q.x, qy, 7.5, '#f2f6f7', {bold:true, h:MH, dy:-17});
-    if (q===L) wt('▼ POSIŁKI', q.x, qy, 7, '#a9d4ff', {bold:true, h:MH, dy:17});
+    const qy=objZ(q), P=project(q.x, qy, MH), f=Math.abs(q.cap)/100;
+    plyta(m, P, 23, 23, 0, q.own===1?'#154a80':q.own===-1?'#6b1c12':'#131e25', q.own===1?'#8cc6ff':q.own===-1?'#ff9a83':'#cfdcdf');
+    if (f>0.01 && f<0.995){ const a0=-Math.PI/2; m.moveTo(P.x, P.y-15.5*z).arc(P.x,P.y,15.5*z,a0,a0+f*Math.PI*2).stroke({width:2.6*z, color:q.cap>=0?CO.blue:CO.red}); }
+    wt(I[P0.ico], q.x, qy, 12, '#ffffff', {h:MH});
+    if (cam.zoom>=0.4) wt(P0.n, q.x, qy, 9, '#f2f6f2', {h:MH, dy:-20});
+    if (q===L) wt(I.wojsko+' stąd wychodzą', q.x, qy, 8, '#a9d8ff', {h:MH, dy:20});
   }
   if (S.kr.stance<2){ const x=lineX(), h=corridorHalf(x), c=S.kr.stance?CO.ok:CO.warn, d=(t/40)%12;
     for (let y=LANE_Y-h-d; y<LANE_Y+h; y+=12) g.moveTo(x,Math.max(LANE_Y-h,y)).lineTo(x,Math.max(LANE_Y-h,Math.min(LANE_Y+h,y+6)));
-    g.stroke({width:3, color:c, alpha:0.75}); wt(S.kr.stance?'TRZYMAMY':'ODWRÓT', x, LANE_Y+h, 8, c, {bold:true, dy:7}); }
+    g.stroke({width:3, color:c, alpha:0.75}); wt(S.kr.stance?'Trzymamy tu linię':'Cofamy się tutaj', x, LANE_Y+h, 9, c, {dy:8}); }
 }
 const aimShape = (g, x, y) => { const c=S.kr.sup[S.kr.aimI]; return c.id==='nalot' ? g.roundRect(x-NAL_W/2, y-NAL_H/2, NAL_W, NAL_H, 30) : c.id==='napalm' ? g.roundRect(x-110, y-56, 220, 112, 50) : g.circle(x, y, c.r); };
 function drawBaseGrid(g){
@@ -622,9 +628,9 @@ function drawBaseGrid(g){
     const x=BASE_X+c*CELL, y=BASE_Y+r*CELL, cell=S.grid[r][c];
     g.rect(x+0.5,y+0.5,CELL-1,CELL-1).stroke({width:1,color:'#9fb3ba', alpha:ga});
     // z budynkiem w ręku wolna kratka mówi, jaką premię daje sąsiad (layout.js)
-    if (S.sel && B[S.sel] && LINKED(S.sel) && !cell.b && !oreBlocks(cell)){ const e=linkAt(S.sel,c,r,null,true); let i=0; for (const k in LINK_ICO) if (e[k]>0) wt(LINK_ICO[k], x+CELL/2, y+CELL/2, 15, LINK_COL[k], {h:2, bold:true, dx:(i++)*15-4}); }
+    if (S.sel && B[S.sel] && LINKED(S.sel) && !cell.b && !oreBlocks(cell)){ const e=linkAt(S.sel,c,r,null,true); let i=0; for (const k in LINK_ICO) if (e[k]>0) wt(I[LINK_ICO[k]], x+CELL/2, y+CELL/2, 13, LINK_COL[k], {h:2, dx:(i++)*15-4}); }
     // Żyłę rysuje scena (kryształów tyle, ile zasobu); napis tylko wtedy, gdy kratka się zwolniła.
-    if (cell.seam && !cell.b && !oreBlocks(cell)) wt('WYCZERPANA', x+CELL/2, y+CELL/2, 5.5, '#c8d4d6', {h:4, alpha:0.75});
+    if (cell.seam && !cell.b && !oreBlocks(cell)) wt('wyczerpana', x+CELL/2, y+CELL/2, 6, '#e2eaea', {h:4, alpha:0.8});
   }
   g.rect(BASE_X-0.5,BASE_Y-0.5,COLS*CELL+1,ROWS*CELL+1).stroke({width:1.5,color:'#9fb3ba', alpha:(S.state==='play' && S.sel) ? 0.5 : 0.16});
 }
@@ -640,20 +646,18 @@ function drawBuildingsUi(){
     const d=B[b.type], md=buildingModel(b.type), H=(md?md.h:30)+7;
     const building=(b.build||0)>0, hf=Math.max(0,b.hp/b.maxHp), P=project(b.x, b.y, H);
     let label='', lcol=CO.warn;
-    if (building) label='W BUDOWIE '+Math.ceil(b.build)+'s';
-    else if (b.brown){ label='PRZECIĄŻENIE'; lcol=CO.red; }
-    else if (b.type==='silo' && b.powered){ const left=ORD.SILO-(b.charge||0); label = left>0 ? '☢ '+Math.ceil(left)+' s' : '☢ GOTOWA [R]'; lcol = left>0 ? CO.warn : '#ff9a80'; }
-    else if (b.type==='hq' && b.lvl>1){ label='SZTAB +'+Math.round((b.lvl-1)*BAL.HQ_STEP*100)+'%'; lcol='#c8d4d6'; }
+    if (building) label='Budowa '+Math.ceil(b.build)+' s';
+    else if (b.brown){ label=I.moc+' brak prądu'; lcol=CO.red; }
+    else if (b.type==='silo' && b.powered){ const left=ORD.SILO-(b.charge||0); label = I.glowica+(left>0 ? ' '+Math.ceil(left)+' s' : ' gotowa (R)'); lcol = left>0 ? CO.warn : '#ff9a80'; }
+    else if (b.type==='hq' && b.lvl>1){ label='Sztab +'+Math.round((b.lvl-1)*BAL.HQ_STEP*100)+'%'; lcol='#c8d4d6'; }
     else if (b.type==='refinery'){
       const w=S.harv.filter(h=>h.ref===b);
-      if (w.length && w.every(h=>h.state==='idle')){ label='HARVESTERY STOJĄ — BRAK RUDY'; lcol=(t%700<350)?CO.warn:'#8a6f2a'; }
+      if (w.length && w.every(h=>h.state==='idle')){ label='Harvestery stoją, brak rudy'; lcol=(t%700<350)?CO.warn:'#c39a3a'; }
     }
     let y=0;                                           // kolejne wiersze idą w górę od dachu
     if (label){
-      const lw=label.length*5.3+8;
-      sRect(g,P,-lw/2,-12,lw,12).fill({color:'#06090b', alpha:0.72});
-      wt(label, b.x, b.y, 8, lcol, {bold:true, h:H, dy:-6});
-      y=-14;
+      tag(label, b.x, b.y, 8.5, lcol, {h:H, dy:-7});
+      y=-17;
     }
     if (b.type!=='hq' && b.lvl>1){
       const n=maxLvl();
@@ -665,7 +669,7 @@ function drawBuildingsUi(){
     }
     // premie od sąsiadów: ikona nad dachem, żeby dobry układ było widać bez klikania
     if (!building && isWar()){ const e=linkOf(b), ks=Object.keys(LINK_ICO).filter(k=>e[k]>0);
-      ks.forEach((k,i)=>{ sRect(g,P,(i-(ks.length-1)/2)*15-6.5,y-13,13,13).fill({color:'#06090b', alpha:0.78}).stroke({width:1, color:LINK_COL[k], alpha:0.8}); wt(LINK_ICO[k], b.x, b.y, 10, LINK_COL[k], {bold:true, h:H, dx:(i-(ks.length-1)/2)*15, dy:y-6.5}); });
+      ks.forEach((k,i)=>{ plyta(g, {x:P.x+(i-(ks.length-1)/2)*15*uz(), y:P.y}, 13.5, 13.5, y-6.5, '#101a20', LINK_COL[k]); wt(I[LINK_ICO[k]], b.x, b.y, 7.5, LINK_COL[k], {h:H, dx:(i-(ks.length-1)/2)*15, dy:y-6.5}); });
       if (ks.length) y-=15; }
     if (b.hp<b.maxHp || building){
       const bw=Math.min(d.fp[0]*CELL-12, 64), f=building ? (b.buildMax>0 ? 1-b.build/b.buildMax : 1) : hf;
@@ -684,20 +688,21 @@ function drawBastionUi(){
   const P=project(b.x+(b.target?70:14), b.y, b.target?104:48);
   const put=(t,str,col,dy)=>{ t.visible=true; if (t.text!==str) t.text=str; if (t._c!==col){ t._c=col; t.style.fill=col; }
                               t.x=P.x; t.y=P.y+dy*z; t.scale.set(z); };
-  if (b.dead){ put(basEff,'ZDOBYTY',CO.ok,0); return; }
+  if (b.dead){ put(basEff,'Zdobyty',CO.ok,0); return; }
   if (S.kr && !b.target) return;
   // Misje 1–5: to nie bastion, tylko PRZYCZÓŁEK — punkt, z którego startują fale.
-  if (!b.target){ put(basEff,'ICH PRZYCZÓŁEK',CO.red,0); return; }
+  if (!b.target){ put(basEff,'Ich przyczółek',CO.red,0); return; }
   const hf=Math.max(0,b.hp/b.maxHp);
-  sRect(g,P,-41,-5,82,9).fill('#000000');
-  sRect(g,P,-40,-4,80*hf,7).fill(CO.red);
-  if (S.kr){ const k=crackK(); if (k>1.15) put(basEff,'MURY PĘKAJĄ ×'+k.toFixed(1),CO.warn,-12); return; }
+  plyta(g, P, 92, 13, -0.5, '#0b1216', '#ff8a70', 3, cam.zoom);
+  sRect(g,P,-43,-4,86,7).fill('#3a0f0a');
+  sRect(g,P,-43,-4,86*hf,7).fill(CO.red); sRect(g,P,-43,-4,86*hf,2.2).fill({color:'#ffffff', alpha:0.32});
+  if (S.kr){ const k=crackK(); if (k>1.15) put(basEff,'Mury pękają ×'+k.toFixed(1),CO.warn,-16); return; }
   const war=isWar();
-  if (war) for (const th of WAR.PHASES) sRect(g,P,-40+80*th-0.5,-5,1.4,9).fill('#000000');       // progi, na których rzucą odwody
+  if (war) for (const th of WAR.PHASES) sRect(g,P,-43+86*th-0.7,-5,1.6,9).fill('#000000');       // progi, na których rzucą odwody
   const eff=Math.round(bEff()*100);
-  if (war && b.shield>0){ sRect(g,P,-41,-5,82,9).stroke({width:1.5,color:'#8fd0ff'}); put(basEff,'OSŁONA '+Math.ceil(b.shield)+' s','#8fd0ff',-12); }
-  else if (war && crack()>1) put(basEff,'MURY PĘKAJĄ ×'+crack().toFixed(1),CO.warn,-12);
-  else if (eff<100) put(basEff, 'PRODUKCJA '+eff+'%', CO.ok, -12);       // rozbijany bastion słabnie — to jest nagroda, więc ją widać
+  if (war && b.shield>0){ sRect(g,P,-44,-6,88,11).stroke({width:1.5,color:'#8fd0ff'}); put(basEff,'Osłona '+Math.ceil(b.shield)+' s','#8fd0ff',-16); }
+  else if (war && crack()>1) put(basEff,'Mury pękają ×'+crack().toFixed(1),CO.warn,-16);
+  else if (eff<100) put(basEff, 'Produkcja '+eff+'%', CO.ok, -16);       // rozbijany bastion słabnie — to jest nagroda, więc ją widać
   if (S.raidPay>0.5){ S.raidShow=Math.min(90, S.raidShow+S.raidPay); S.raidPay=0; }
   S.raidShow*=0.965;
 }
@@ -736,18 +741,18 @@ function drawTwistsUi(){
   const g=gBars, z=cam.zoom;
   for (const c of (S.crates||[])){
     const P=project(c.x,c.y,58), r=11*Math.max(0.75,Math.min(1.3,z)), left=Math.max(0,1-(c.t-2.4)/42.6);
-    g.circle(P.x,P.y,r).fill({color:'#06120c',alpha:0.82}).stroke({width:1.5,color:'#58ff96',alpha:0.9});
-    g.moveTo(P.x,P.y-r-3).arc(P.x,P.y,r+3,-Math.PI/2,-Math.PI/2+6.283*left).stroke({width:2,color:'#58ff96',alpha:0.9});
+    plyta(g, P, 23, 23, 0, '#0f3a22', '#58ff96');
+    g.moveTo(P.x,P.y-r-5).arc(P.x,P.y,r+5,-Math.PI/2,-Math.PI/2+6.283*left).stroke({width:2,color:'#58ff96',alpha:0.9});
     g.moveTo(P.x,P.y+r+3).lineTo(P.x,P.y+r+16*z).stroke({width:1,color:'#58ff96',alpha:0.5});
-    wt('▼',c.x,c.y,10,'#58ff96',{h:58,bold:true});
-    if (z>=0.8) wt('ZRZUT · '+c.loot.n,c.x,c.y,7.5,'#9dffc4',{h:58,dy:-17,bold:true});
+    wt(I.desant,c.x,c.y,11,'#9dffc4',{h:58});
+    if (z>=0.8) wt('Zrzut: '+c.loot.n.toLowerCase(),c.x,c.y,9,'#c4ffdc',{h:58,dy:-21});
   }
   let lead=null;
   for (const u of S.units) if (U[u.type].cargo && (!lead || u.x<lead.x)) lead=u;
   if (lead){
     const P=project(lead.x,lead.y,40), pulse=0.6+0.4*Math.sin(now()/140);
     g.poly([P.x,P.y+7, P.x-7,P.y-5, P.x+7,P.y-5]).fill({color:CO.warn,alpha:pulse});
-    wt('KONWÓJ',lead.x,lead.y,8,CO.warn,{h:40,dy:-14,bold:true});
+    wt('Konwój',lead.x,lead.y,10,CO.warn,{h:40,dy:-14});
   }
 }
 /* ROZKAZY W DRODZE: pas nalotu i koło głowicy leżą na ziemi, zanim cokolwiek
@@ -761,10 +766,10 @@ function drawStrikes(g){
     if (q.kind==='krag'){ for (const s of [1, 1+0.5*f]) g.circle(q.x,q.y,q.r*s).stroke({width:2.2, color:col, alpha:pulse}); continue; }
     strikeShape(g,q.kind,q.x,q.y).fill({color:col, alpha:q.side==='p'?0.12:0.2}).stroke({width:2.5, color:col, alpha:pulse});
     if (f>0) strikeShape(g,q.kind,q.x,q.y,1+0.7*f).stroke({width:1.5, color:col, alpha:0.7*(1-f)});
-    if (q.t>0 && (q.side==='e' || q.kind==='glowica')) wt((q.kind==='glowica'?'☢ ':'✈ ')+q.t.toFixed(1), q.x, q.y, 13, q.side==='p'?CO.warn:'#ff8a7a', {bold:true});
+    if (q.t>0 && (q.side==='e' || q.kind==='glowica')) wt(I[q.kind==='glowica'?'glowica':'nalot']+' '+q.t.toFixed(1), q.x, q.y, 13, q.side==='p'?CO.warn:'#ff8a7a', {});
   }
   // zapłata: „+3" nad poległym tylko z bliska, „+36" z harvestera zawsze i większe
-  for (const p of S.pops) if (p.ore || cam.zoom>=0.75) wt('+'+p.n, p.x, p.y, p.ore ? 9.5 : 7, p.ore ? '#ffd257' : CO.warn, {bold:true, h:14+p.t*26, alpha:1-p.t/0.9});
+  for (const p of S.pops) if (p.ore || cam.zoom>=0.75) wt('+'+p.n, p.x, p.y, p.ore ? 9.5 : 7, p.ore ? '#ffd257' : CO.warn, {h:14+p.t*26, alpha:1-p.t/0.9});
   // wóz pod ogniem: pasek jak u jednostek
   for (const h of S.harv) if (h.hp<ORE.HP && h.x>BASE_R){ const P=project(h.x,h.y,20), f=Math.max(0,h.hp/ORE.HP); sRect(gBars,P,-12,0,24,4).fill('#000000'); sRect(gBars,P,-11,1,22*f,2).fill(f>0.5?CO.ok:f>0.25?CO.warn:CO.red); }
 }
@@ -805,7 +810,7 @@ function drawLinks(g, t, c, r, skip){
   for (const o of linkTo(t,c,r,skip)){ const L=LINK[t];
     g.moveTo(cx,cy).lineTo(o.x,o.y).stroke({width:3, color:LINK_COL[L.k], alpha:0.85});
     g.rect(BASE_X+o.c*CELL+3, BASE_Y+o.r*CELL+3, B[o.type].fp[0]*CELL-6, B[o.type].fp[1]*CELL-6).stroke({width:2, color:LINK_COL[L.k], alpha:0.9});
-    tag(LINK_ICO[L.k]+' '+linkVal(L.k,L.v), o.x, o.y, 9.5, LINK_COL[L.k], {h:30}); }
+    tag(I[LINK_ICO[L.k]]+' '+linkVal(L.k,L.v), o.x, o.y, 9.5, LINK_COL[L.k], {h:30}); }
 }
 
 /* --------------------------------- podgląd budowy ------------------------ */
@@ -871,7 +876,7 @@ function drawGhost(){
       const band=roadBands();
       if (band.length>2) for (let i=0;i<band.length-1;i++){ const y0=BASE_Y+band[i]*CELL, y1=BASE_Y+band[i+1]*CELL;
         if (i) g.moveTo(BASE_X, y0).lineTo(BASE_X+COLS*CELL, y0).stroke({width:2.5, color:CO.ok, alpha:0.7});
-        tag(roadName(i)+' ►', BASE_X+COLS*CELL+40, (y0+y1)/2, 9.5, hot && roadAt(S.sel,cell.r)===i ? CO.warn : CO.ok, {h:4}); }
+        tag(roadName(i)+' '+I.dalej, BASE_X+COLS*CELL+40, (y0+y1)/2, 9.5, hot && roadAt(S.sel,cell.r)===i ? CO.warn : CO.ok, {h:4}); }
     }
     g.rect(BASE_X+(COLS-1)*CELL+1, BASE_Y+1, CELL-2, ROWS*CELL-2)
      .stroke({width:2, color:CO.ok, alpha:0.75});

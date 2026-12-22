@@ -91,13 +91,13 @@ export const MISSIONS = {
 
      Nie ma: suwaka, sektorów, kart, radaru, rozbiórki, PRZESUŃ.             */
   m1: {
-    id:'m1', n:1, code:'PIERWSZY DZIEŃ',
+    id:'m1', n:1, code:'Pierwszy dzień',
     teach:'Skąd się biorą kredyty.',
     gen:'Prąd, rafineria, żyła. W tej kolejności.',
     brief:['Dziś nikt nie nadejdzie. Masz rozstawić bazę i zrozumieć wydobycie.',
-           'SZTAB daje 4 mocy na start. Każdy budynek ją zjada.',
-           'Najpierw ELEKTROWNIA — rafineria bez prądu nie ruszy.',
-           'Potem RAFINERIA, ale PRZYLEGAJĄCA do żyły. Nie „gdziekolwiek".',
+           'Sztab daje 4 mocy na start. Każdy budynek ją zjada.',
+           'Najpierw elektrownia. Rafineria bez prądu nie ruszy.',
+           'Potem rafineria, i to przy samej żyle.',
            'Z rafinerii wyjeżdża harvester: jeździ do żyły i wozi rudę do bazy.'],
     // Kamera startuje na samej bazie — w tej misji nie ma czego szukać w polu.
     // A gdy cel padnie, ODJEŻDŻA i odsłania korytarz: nagrodą za tutorial jest
@@ -108,13 +108,13 @@ export const MISSIONS = {
        ścianą tekstu na odprawie. Warunki są nazwane (patrz tutorTick
        w campaign.js), bo dane misji mają zostać danymi.                      */
     hints:[
-      { when:'start',      txt:'Żółte kratki to ŻYŁY RUDY. Zostaw je wolne — rafineria ma stać OBOK, nie na nich.', kind:'warn' },
-      { when:'noPower',    txt:'Zacznij od ELEKTROWNI. Bez prądu rafineria stoi martwa.', kind:'warn' },
-      { when:'power',      txt:'Prąd jest. Teraz RAFINERIA — postaw ją tak, żeby DOTYKAŁA żyły.', kind:'good' },
-      { when:'refDry',     txt:'Ta rafineria nie dotyka żadnej żyły — harvester nie ma dokąd jechać.', kind:'bad' },
-      { when:'mining',     txt:'Harvester ruszył. Wozi rudę z żyły do bazy — to są Twoje kredyty.', kind:'good' },
-      { when:'mining2',    txt:'Jeden harvester = jedna żyła. Ulepszenie rafinerii dokłada następnego.', kind:'info' },
-      { when:'oreLow',     txt:'Żyła się wyczerpuje. Odrasta, ale wolno — bogate złoża są policzone.', kind:'warn' },
+      { when:'start',      txt:'Żółte kratki to żyły rudy. Zostaw je wolne, rafineria ma stać obok.', kind:'warn' },
+      { when:'noPower',    txt:'Zacznij od elektrowni. Bez prądu rafineria nie ruszy.', kind:'warn' },
+      { when:'power',      txt:'Prąd jest. Teraz rafineria, tak żeby dotykała żyły.', kind:'good' },
+      { when:'refDry',     txt:'Ta rafineria nie dotyka żadnej żyły. Harvester nie ma dokąd jechać.', kind:'bad' },
+      { when:'mining',     txt:'Harvester ruszył. Wozi rudę z żyły do bazy. To są Twoje kredyty.', kind:'good' },
+      { when:'mining2',    txt:'Jeden harvester obsługuje jedną żyłę. Ulepszenie rafinerii dokłada następnego.', kind:'info' },
+      { when:'oreLow',     txt:'Żyła się wyczerpuje. Odrasta, ale wolno. Bogate złoża są policzone.', kind:'warn' },
     ],
     // NAJCIAŚNIEJ w całej kampanii: 18 kratek, z czego cztery bierze sztab,
     // a złoże kolejne dwa. Siatka rośnie z każdą misją razem z odsunięciem
@@ -146,7 +146,7 @@ export const MISSIONS = {
     // czyli za to, czego misja uczy. Bez `after`: nie ma fal, na które można by
     // czekać, a misja kończy się wtedy, gdy wydobycie NAPRAWDĘ działa.
     goal:{ kind:'money', target:600 },
-    enemy:{ doc:'CZERWONA FALA', spawnF:0.97, bastion:0 },
+    enemy:{ doc:'Czerwona fala', spawnF:0.97, bastion:0 },
     par:{ sec:180, loss:0 },
   },
 
@@ -161,12 +161,12 @@ export const MISSIONS = {
      zasadach. Cokolwiek tu wejdzie, musi mówić tym samym słownictwem co
      reszta gry, inaczej gracz nauczy się rzeczy, która zniknie w misji 3.    */
   m2: {
-    id:'m2', n:2, code:'ŚCIANA',
+    id:'m2', n:2, code:'Ściana',
     teach:'Kredyty trzeba zamienić w armię.',
     gen:'Sześć fal. Nie oddasz ani kratki.',
-    brief:['GNIAZDO zajmuje kratkę tak samo jak barak. Wybierasz, nie dokładasz.',
-           'Gniazdo KM kosi piechotę. Pancerz ledwo drapie — od tego są ludzie.',
-           'Postawione źle? PRZESUŃ przenosi budynek za ćwierć kosztu.',
+    brief:['Gniazdo zajmuje kratkę tak samo jak barak. Wybierasz, nie dokładasz.',
+           'Gniazdo KM kosi piechotę. Pancerz ledwo drapie, od tego są ludzie.',
+           'Postawione źle? „Przesuń” przenosi budynek za ćwierć kosztu.',
            'Pierwsze dwie są lekkie. Trzecia przyprowadza pojazdy.',
            'Czwarta uderzy ciasno. Piąta daje oddech. Szósta to wszystko, co mają.'],
     // Działko stoi na kratce — inaczej nie byłoby wyboru, tylko dokładanie.
@@ -244,7 +244,7 @@ export const MISSIONS = {
     goal:{ kind:'waves', target:6 },
     // `assault` — to nie front, tylko szturm na bazę: idą, nie stoją. Bez tego
     // przy porządnej obronie wróg w ogóle nie nacierał i misja nie miała końca.
-    enemy:{ doc:'CZERWONA FALA', assault:true, spawnF:0.97, bastion:0 },
+    enemy:{ doc:'Czerwona fala', assault:true, spawnF:0.97, bastion:0 },
     // Sam plan fal to 225 s, więc szybciej niż w ~240 s tej misji się nie kończy.
     // PRZEŁAMANIE (0.7 × par) wypada na 252 s: trzeba sprzątnąć ostatnią falę
     // od ręki i wyjść z niej z garstką strat. Bot kończy w 289 s.
@@ -259,7 +259,7 @@ export const MISSIONS = {
      Nowe kratki po przejęciu to nie ozdoba — pierwszy realny zlew na kredyty
      i odpowiedź na „siatka pełna, 1 700 kredytów bez zastosowania".          */
   m3: {
-    id:'m3', n:3, code:'PUNKT',
+    id:'m3', n:3, code:'Punkt',
     teach:'Teren płaci. Wywiad kosztuje.',
     gen:'Mini-sztab na przedpolu. Wejdź i odstój.',
     brief:['Pierwszy raz wychodzisz poza bazę.',
@@ -309,8 +309,8 @@ export const MISSIONS = {
     // Jedna droga, jeden cel — i stoi DOKŁADNIE na najdalszej linii, jaką ten
     // suwak daje (PRZEDPOLE, 1/4 pola). Cel, do którego misja nie pozwala dojść,
     // jest misją nieprzechodnią, nie trudną.
-    roads:[{ n:'TRAKT', y:0, bow:0,
-             sect:[{ kind:'sztab', n:'PRZEDPOLE', f:0.25 }] }],
+    roads:[{ n:'Trakt', y:0, bow:0,
+             sect:[{ kind:'sztab', n:'Przedpole', f:0.25 }] }],
     // `after` — nie da się wygrać, zanim radar i suwak zdążą cokolwiek znaczyć.
     // Bez tego misja kończyła się w 1:21 na drugiej fali, czyli zanim gracz
     // w ogóle zobaczył, po co był wywiad.
@@ -325,7 +325,7 @@ export const MISSIONS = {
     // HACZYK: dwa konwoje jadą do ich mini-sztabu. Dosięgnie ich tylko wysunięta linia —
     // suwak, którego ta misja uczy, dostaje powód inny niż „bo tak jest bezpieczniej”.
     twist:{ kind:'konwoj', waves:[3,6], n:3, pay:80 },
-    enemy:{ doc:'CZERWONA FALA', spawnF:0.97, bastion:0 },
+    enemy:{ doc:'Czerwona fala', spawnF:0.97, bastion:0 },
     par:{ sec:240, loss:25 },
   },
 
@@ -338,13 +338,13 @@ export const MISSIONS = {
      Odchudzona świadomie: pierwotnie miała czołg, radar, tory, budynki
      torowe, kartę i mini-bazę — sześć nowości naraz, nie do przetestowania. */
   m4: {
-    id:'m4', n:4, code:'ROZWIDLENIE',
+    id:'m4', n:4, code:'Rozwidlenie',
     teach:'Nie możesz być wszędzie naraz.',
     gen:'Trzy drogi. Wybierz, którą oddajesz.',
     brief:['Za gardłem korytarz rozchodzi się na trzy niezależne drogi.',
            'Każda ma co innego do wzięcia. Górna i dolna są dłuższe.',
-           'Opanuj dwie. Trzeciej nie obronisz — i o to chodzi.',
-           'Zajęcie to połowa roboty: masz je UTRZYMAĆ do ósmej fali.',
+           'Opanuj dwie. Trzeciej nie obronisz i o to chodzi.',
+           'Zajęcie to połowa roboty: masz je utrzymać do ósmej fali.',
            'Do czternastej albo trzymasz dwie, albo misja przepada.'],
     grid:[7,5], gridMax:[7,6], shape:'1-3-1', len:3200, money:600,   // zajęty cel = nowe kratki
     ore:['..##...',
@@ -358,11 +358,11 @@ export const MISSIONS = {
     // i to jest cała misja.
     roadGap:390, roadW:150,
     roads:[
-      { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',      f:0.40 },
-                                            { kind:'bateria', n:'BATERIA',   f:0.76 }] },
-      { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',     f:0.52 }] },
-      { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',     f:0.38 },
-                                            { kind:'wieza',   n:'WIEŻA',     f:0.72 }] },
+      { n:'Górna',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'Most',      f:0.40 },
+                                            { kind:'bateria', n:'Bateria',   f:0.76 }] },
+      { n:'Środkowa', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'Węzeł',     f:0.52 }] },
+      { n:'Dolna',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'Skład',     f:0.38 },
+                                            { kind:'wieza',   n:'Wieża',     f:0.72 }] },
     ],
     /* SZESNAŚCIE FAL. Pomiar przed planem: misja kończyła się w 1:54 na TRZECIEJ
        fali, ze szczytem dziesięciu wrogów na polu i zerem strat — armia startowa
@@ -424,7 +424,7 @@ export const MISSIONS = {
     twist:{ kind:'droga', road:2, wave:5, flank:{ inf:6, lazik:2 } },
     // `base` i `grow` są przy planie fal MARTWE (sim.js nie woła eBuild) —
     // zostają jako zapis, czym ten wróg jest, gdyby plan kiedyś zdjąć.
-    enemy:{ doc:'CZERWONA FALA', base:['barracks','barracks','barracks'], grow:0.85, spawnF:0.97, bastion:0 },
+    enemy:{ doc:'Czerwona fala', base:['barracks','barracks','barracks'], grow:0.85, spawnF:0.97, bastion:0 },
     par:{ sec:540, loss:16 },
   },
 
@@ -438,16 +438,16 @@ export const MISSIONS = {
      i terenem; karty są odpowiedzią na moment, gdy to przestaje wystarczać.
      JEŚLI COŚ MA WYPAŚĆ Z ZAKRESU — TO TA MISJA. Treść rozkłada się na 4 i 6. */
   m5: {
-    id:'m5', n:5, code:'POD OSTRZAŁEM',
+    id:'m5', n:5, code:'Pod ostrzałem',
     teach:'Utrzymanie jest trudniejsze niż zdobycie.',
     gen:'Będą bić w tory. Usłyszysz, zanim trafią.',
     brief:['Trzymasz środek. Oni ostrzeliwują tory po kolei.',
            'Ostrzał jest zapowiadany. Zdążysz ewakuować albo przyjąć i odbudować.',
-           'Sztab przysyła rozkazy — pierwsze karty do wyboru.',
-           'Cztery fale Z RZĘDU z dwiema drogami. Utrata zeruje licznik.',
-           'Pierwsze cztery fale są lekkie. Weź wtedy drogi — potem nie będzie kiedy.',
+           'Sztab przysyła pierwsze karty do wyboru.',
+           'Cztery fale z rzędu z dwiema drogami. Utrata zeruje licznik.',
+           'Pierwsze cztery fale są lekkie. Weź wtedy drogi, potem nie będzie kiedy.',
            'Seria musi żyć jeszcze na dziewiątej fali. Ósma i dziewiąta biją mocno.',
-           'Od siódmej fali sypią rakietowcami — pancerka przestaje wystarczać.'],
+           'Od siódmej fali sypią rakietowcami. Pancerka przestaje wystarczać.'],
     grid:[7,6], shape:'1-3-1', len:3200, money:650,
     ore:['..##...',
          '.......',
@@ -459,11 +459,11 @@ export const MISSIONS = {
     // tylko cena ich trzymania: ostrzał bije po drogach, z zapowiedzią.
     roadGap:390, roadW:150,
     roads:[
-      { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
-                                            { kind:'bateria', n:'BATERIA', f:0.76 }] },
-      { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',   f:0.52 }] },
-      { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
-                                            { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
+      { n:'Górna',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'Most',    f:0.40 },
+                                            { kind:'bateria', n:'Bateria', f:0.76 }] },
+      { n:'Środkowa', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'Węzeł',   f:0.52 }] },
+      { n:'Dolna',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'Skład',   f:0.38 },
+                                            { kind:'wieza',   n:'Wieża',   f:0.72 }] },
     ],
     /* SZESNAŚCIE FAL, cięższych niż w czwórce — bo baza jest już rozwinięta,
        a misja nie o zdobycie, tylko o CZTERY FALE Z RZĘDU z dwiema drogami
@@ -507,7 +507,7 @@ export const MISSIONS = {
     unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','rnest','factory','reactor'],
     feats:feats({ stance:4, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true, move:true, upgrade:true, terrIncome:true }),
     goal:{ kind:'hold', target:2, waves:4, after:9, before:14 },
-    enemy:{ doc:'CZERWONA FALA', base:['barracks','barracks','barracks','rocket'], grow:1,
+    enemy:{ doc:'Czerwona fala', base:['barracks','barracks','barracks','rocket'], grow:1,
             spawnF:0.97, bastion:0, shell:{ every:26, warn:5, dmg:26, r:52 } },
     par:{ sec:600, loss:22 },
   },
@@ -521,14 +521,14 @@ export const MISSIONS = {
      zaczyna nią być. Główne pokrętło tej misji to przepustowość leja —
      HP bastionu rusza się OSTATNIE.                                          */
   m6: {
-    id:'m6', n:6, code:'LEJ',
+    id:'m6', n:6, code:'Lej',
     teach:'Siła przestaje być odpowiedzią.',
     gen:'Wejście jest jedno. Kolejność ustalasz Ty.',
     brief:['Korytarz zwęża się przed bastionem. Wejdziecie po kilku.',
            'Bastion bije w gardło, nie w całe pole.',
-           'Bateria artylerii wymaga tylko FABRYKI. Ona jedna sięga bastionu.',
+           'Bateria artylerii wymaga tylko fabryki. Ona jedna sięga bastionu.',
            'Dziewiąta fala jest ich szczytem. Dziesiąta daje Ci okno.',
-           'Ich rezerwy są policzone — od dwunastej fali zaczną się kończyć.'],
+           'Ich rezerwy są policzone. Od dwunastej fali zaczną się kończyć.'],
     grid:[7,6], shape:'1-3-1', len:3600, money:700,
     ore:['..##...',
          '.......',
@@ -541,9 +541,9 @@ export const MISSIONS = {
     // ścina ich fale — bez nich gardło jest nie do przejścia.
     roadGap:350, roadW:180,
     roads:[
-      { n:'GÓRNA',    y:-1, bow:0, sect:[{ kind:'bateria', n:'BATERIA PN.', f:0.62 }] },
-      { n:'ŚRODKOWA', y: 0, bow:0, sect:[{ kind:'sztab',   n:'WĘZEŁ',      f:0.55 }] },
-      { n:'DOLNA',    y: 1, bow:0, sect:[{ kind:'bateria', n:'BATERIA PD.', f:0.62 }] },
+      { n:'Górna',    y:-1, bow:0, sect:[{ kind:'bateria', n:'Bateria północna', f:0.62 }] },
+      { n:'Środkowa', y: 0, bow:0, sect:[{ kind:'sztab',   n:'Węzeł',      f:0.55 }] },
+      { n:'Dolna',    y: 1, bow:0, sect:[{ kind:'bateria', n:'Bateria południowa', f:0.62 }] },
     ],
     unlock:['power','refinery','barracks','bunker','workshop','radar','rocket','rnest','factory',
             'reactor','lab','arty','heavy'],
@@ -611,7 +611,7 @@ export const MISSIONS = {
     // HACZYK FINAŁU: od czwartej fali noc (radar ślepnie, oni szturmują, widać ich w świetle
     // flar), od ósmej świt. Wcześnie, bo finał bywa krótki — a świt ma być widziany.
     twist:{ kind:'noc', from:4, to:8 },
-    enemy:{ doc:'CZERWONA FALA', base:['barracks','barracks','barracks','rocket','factory'], grow:1,
+    enemy:{ doc:'Czerwona fala', base:['barracks','barracks','barracks','rocket','factory'], grow:1,
             spawnF:0.97, bastion:2200, shell:{ every:22, warn:4, dmg:30, r:56 } },
     par:{ sec:900, loss:30 },
   },
@@ -622,9 +622,9 @@ export const MISSIONS = {
    inna doktryna, ta sama ramka. Jeśli dodanie świata wymaga dotknięcia kodu
    rozgrywki — ramka jest zepsuta (patrz „nudny świat kontrolny", FRONT.md §9.7). */
 export const WORLDS = [
-  { id:'s1', name:'PIERWSZY FRONT', tiles:'ziemia',
+  { id:'s1', name:'Pierwszy front', tiles:'ziemia',
     sub:'Sześć kroków do bastionu.',
-    shape:'1-3-1', doctrine:'CZERWONA FALA', win:'bastion',
+    shape:'1-3-1', doctrine:'Czerwona fala', win:'bastion',
     missions:['m1','m2','m3','m4','m5','m6'] },
 ];
 
@@ -636,19 +636,19 @@ export const missionAt = (w, i) => MISSIONS[w.missions[i]];
    gra dowolna i kampania to JEDEN silnik ramki, a nie dwa tryby — każda misja
    napisana raz służy obu. Odblokowywana po przejściu Świata I.               */
 export const SKIRMISH = {
-  id:'skirmish', skirmish:true, war:true, n:0, code:'ROZWIDLENIA',
+  id:'skirmish', skirmish:true, war:true, n:0, code:'Rozwidlenia',
   teach:'Wszystko naraz.', gen:'Front jak zawsze. Reszta losowa.',
   brief:['Losowa doktryna, losowe warianty pola, pełna eskalacja.'],
   grid:[10,8], shape:'1-3-1', len:3200, money:null,      // duży plac: miejsce budynku to droga, rząd w szyku i sąsiedzi (layout.js)
   roadGap:440, roadW:300, halfH:225,                     // drogi i gardła szersze o połowę: armia ma się gdzie rozwinąć
   roads:[
-    { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
-                                          { kind:'bateria', n:'BATERIA', f:0.76 }] },
+    { n:'Górna',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'Most',    f:0.40 },
+                                          { kind:'bateria', n:'Bateria', f:0.76 }] },
     // ZŁOŻA: `ore` = zasób, `rate` = kr./s, które daje tam jeden wóz (patrz ORE w config).
     // Bliższe obsługują harvestery (`trucks`), dalsze ma szyb na miejscu: bogatsze, ale na drodze, którą wróg lubi iść.
-    { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'zloze',   n:'KOPALNIA',f:0.50, ore:5200, rate:8 }] },
-    { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'zloze',   n:'ODKRYWKA',f:0.12, ore:3600, rate:6.5, trucks:true },
-                                          { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
+    { n:'Środkowa', y: 0, bow:0,    sect:[{ kind:'zloze',   n:'Kopalnia',f:0.50, ore:5200, rate:8 }] },
+    { n:'Dolna',    y: 1, bow:0.36, sect:[{ kind:'zloze',   n:'Odkrywka',f:0.12, ore:3600, rate:6.5, trucks:true },
+                                          { kind:'wieza',   n:'Wieża',   f:0.72 }] },
   ],
   unlock:null,                       // null = pełne drzewko z tabeli B (req jak dotąd)
   feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true, move:true,
@@ -664,14 +664,14 @@ export const SKIRMISH = {
    drodze (jak dawne PRZEDPOLE / ŚRODEK / NACISK). Reszta jak w ROZWIDLENIACH. */
 export const SKIRMISH_1 = {
   ...SKIRMISH,
-  id:'skirmish1', code:'JEDNA DROGA',
+  id:'skirmish1', code:'Jedna droga',
   teach:'Jedna droga, krótki front.', gen:'Prosto przed siebie. Reszta losowa.',
   shape:'1', len:1500, halfH:230,
   roadGap:undefined, roadW:undefined,
   roads:[
-    { n:'TRAKT', y:0, bow:0, sect:[{ kind:'zloze',   n:'PRZEDPOLE', f:0.28, ore:3200, rate:6.5, trucks:true },
-                                   { kind:'most',    n:'ŚRODEK',    f:0.52, ore:4600, rate:8 },
-                                   { kind:'bateria', n:'NACISK',    f:0.76 }] },
+    { n:'Trakt', y:0, bow:0, sect:[{ kind:'zloze',   n:'Przedpole', f:0.28, ore:3200, rate:6.5, trucks:true },
+                                   { kind:'most',    n:'Środek',    f:0.52, ore:4600, rate:8 },
+                                   { kind:'bateria', n:'Nacisk',    f:0.76 }] },
   ],
 };
 export const SKIRMISHES = { skirmish1: SKIRMISH_1, skirmish: SKIRMISH };

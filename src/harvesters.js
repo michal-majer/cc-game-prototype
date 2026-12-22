@@ -156,7 +156,7 @@ export function updHarvesters(dt){
       }
       if (h.hp<=0){
         explode(h.x, h.y, 26, CO.warn); boom(0.3); S.shake = Math.max(S.shake, 4);
-        say('◄ STRACONY HARVESTER — NASTĘPNY ZA '+ORE.RESPAWN+' s', 'bad');
+        say('Straciliśmy harvester. Następny za '+ORE.RESPAWN+' s.', 'bad');
         h.ref.lost.push(ORE.RESPAWN); h.dead = true; if (S.stat) S.stat.harvLost = (S.stat.harvLost||0)+1; continue;
       }
       if ((h.state==='toVein' || h.state==='mining') && h.q && (h.q.own!==1 || enemyNear(h.x, h.y, ORE.F_SAFE))){ if (h.state==='mining') h.pi = h.path.length-1; retreat(h); }
@@ -174,7 +174,7 @@ export function updHarvesters(dt){
       h.timer -= dt; if (h.timer>0) continue;
       const src = h.g || h.q, take = Math.min(src.ore, h.val);
       src.ore -= take; h.load = take; h.path = h.path.slice().reverse(); h.pi = 0; h.state = 'toBase';
-      if (h.g && src.ore < ORE.MIN && !src.dry){ src.dry = true; say('ŻYŁA WYCZERPANA — KRATKĘ MOŻESZ ZABUDOWAĆ', 'warn'); }
+      if (h.g && src.ore < ORE.MIN && !src.dry){ src.dry = true; say('Żyła wyczerpana. Możesz zabudować tę kratkę.', 'warn'); }
       continue;
     }
     if (h.state==='toBase'){ if (drive(h, dt)){ h.state = 'dumping'; h.timer = h.load>0 ? ORE.DUMP : 0.2; } continue; }

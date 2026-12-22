@@ -1067,13 +1067,13 @@ export function frame3d(v, dt){
 // krzywa tonalna i zapis w ośmiu bitach: bufora półzmiennoprzecinkowego nie każda karta pozwala odczytać
 let matThumb = null;
 const THUMB_FRAG = `uniform sampler2D tSrc; varying vec2 vUv; void main(){ vec4 t = texture2D(tSrc, vUv); float a = clamp(t.a, 0., 1.); vec3 x = a > 0. ? t.rgb/a : vec3(0.); x = clamp((x*(2.51*x + .03))/(x*(2.43*x + .59) + .14), 0., 1.); gl_FragColor = vec4(pow(x, vec3(1./2.2)), a); }`;
-function shot(obj, cx, cyv, cz, half, size){
+function shot(obj, cx, cyv, cz, half, size, kat = 40, obr = 15){
   const sc = new THREE.Scene(); sc.environment = TEX.env; sc.environmentIntensity = 0.75;
   sc.add(new THREE.HemisphereLight(0xa8c4ff, 0x6a5a48, 1.1));
   const s1 = new THREE.DirectionalLight(0xffe4be, 5.4); s1.position.set(cx - 900, cyv + 820, cz + 420); s1.target.position.set(cx, cyv, cz); sc.add(s1, s1.target);
   if (renderer.shadowMap.enabled){ s1.castShadow = true; s1.shadow.mapSize.setScalar(1024); s1.shadow.normalBias = half/110; s1.shadow.bias = -0.0006; const q = s1.shadow.camera; q.left = q.bottom = -half*1.5; q.right = q.top = half*1.5; q.near = 200; q.far = 2400; obj.traverse(o => { if (o.isMesh && o.material !== matGlow) o.castShadow = o.receiveShadow = true; }); }
   sc.add(obj);
-  const yaw = 15*Math.PI/180, pitch = 40*Math.PI/180, cp = Math.cos(pitch);
+  const yaw = obr*Math.PI/180, pitch = kat*Math.PI/180, cp = Math.cos(pitch);
   const c2 = new THREE.OrthographicCamera(-half, half, half, -half, 1, 4000);
   c2.position.set(cx - Math.sin(yaw)*cp*1500, cyv + Math.sin(pitch)*1500, cz + Math.cos(yaw)*cp*1500); c2.lookAt(cx, cyv, cz);
   const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4, type: THREE.HalfFloatType }), r8 = new THREE.WebGLRenderTarget(size, size), buf = new Uint8Array(size*size*4), px = U3.uPx.value, gc = matGlow.color.r, gu = U3.uGlow.value; U3.uPx.value = 2*half/size; matGlow.color.setScalar(0.8); U3.uGlow.value = 0.9;
@@ -1106,5 +1106,19 @@ export function unitThumb3d(type, side, size = 72){
   md.lit.computeBoundingBox(); const bb = md.lit.boundingBox, hh = UNIT_DIM[type][0];
   const half = foot ? hh*0.62 : Math.max(bb.max.x - bb.min.x, hh*1.2)*0.60;
   return shot(g, 0, hh*0.45, 0, half, size);
+}
+/* PORTRET NA KARTĘ: ten sam model, ale duży, widziany z wysokości żołnierza.
+   Piechota stoi drużyną, bo karta wysyła drużynę, a nie jednego człowieka.    */
+const DRUZYNA = { inf:3, rkt:3, ogn:2, med:2, snip:1 };
+export const isSquad = t => (DRUZYNA[t] || 1) > 1;
+export function unitArt3d(type, size = 288, ilu = DRUZYNA[type] || 1){
+  if (!renderer || !U[type]) return null;
+  const md = readyModel(type, 'p'), g = new THREE.Group(), foot = isFoot(type), hh = UNIT_DIM[type][0], n = ilu;
+  for (let i = 0; i < n; i++){ const k = new THREE.Group(), add = geo => { const m = new THREE.Mesh(geo, foot ? matFoot : matVeh); m.customDepthMaterial = foot ? depFoot : depVeh; k.add(m); return m; };
+    add(md.lit); if (md.tur) add(md.tur).position.set(md.piv[0], md.piv[1], 0);
+    k.rotation.y = -0.62 + (n > 1 ? (i - 1)*0.16 : 0); if (n > 1) k.position.set((i - (n - 1)/2)*hh*0.62, 0, i === 1 && n === 3 ? hh*0.42 : 0); g.add(k); }
+  md.lit.computeBoundingBox(); const bb = md.lit.boundingBox;
+  const half = foot ? hh*(n > 1 ? 0.92 : 0.62) : Math.max(bb.max.x - bb.min.x, hh*1.2)*0.52;
+  return shot(g, 0, hh*0.46, 0, half, size, foot ? 14 : 20, 8);
 }
 export function clear3d(){ for (const l of [streaks, wrecks, flashes, burns, decals, shocks, debris, P.d, SM.d]) l.length = 0; decT = 0; }

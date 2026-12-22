@@ -29,6 +29,7 @@ import { mkBuilding, recalcPower, resetIds, fits } from './buildings.js';
 import { openDraft, OPEN, DECK } from './cards.js';
 import { rollRun, finishRun, newStat, getMeta, resetMeta } from './meta.js';
 import { update, waveInterval, setStance, spawn } from './sim.js';
+import { initSkin } from './skin.js';
 import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, setFollow, outroStep } from './render.js';
 import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap, layoutSide } from './hud.js';
 import { initInput, worldTap } from './input.js';
@@ -147,16 +148,15 @@ function buildField(m, carry){
   // tylko zdanie generała i cel; reszta przychodzi z gry.
   if (m.wyprawa) say(m.code, 'good');
   else if (isCampaign()){
-    say('MISJA '+m.n+' — '+m.code, 'good');
+    say('Misja '+m.n+': '+m.code, 'good');
     say(m.gen, 'intel');
   } else {
-    say('KANAŁ 7 OTWARTY','good');
-    say('PRZECIWNIK: '+S.doc.name,'intel');
+    say('Przeciwnik: '+S.doc.name,'intel');
     say(S.doc.tag,'intel');
     say(S.doc.hint,'warn');
-    if (m.war) say('ROZKAZY PRZYCHODZĄ Z TECHNOLOGIĄ — barak: zryw · radar: desant · laboratorium: nalot','good');
-    for (const mod of S.run.mods) say('WARIANT · '+mod.name+' — '+mod.desc, mod.tag==='boon'?'good':'warn');
-    openDraft(OPEN, 'WYBIERZ OTWARCIE', 'przeciwnik ma doktryne — Ty masz to');
+    if (m.war) say('Rozkazy dają budynki: barak zryw, radar desant, laboratorium nalot','good');
+    for (const mod of S.run.mods) say(mod.name+'. '+mod.desc, mod.tag==='boon'?'good':'warn');
+    openDraft(OPEN, 'Wybierz otwarcie', 'Przeciwnik: '+S.doc.name+'. '+S.doc.tag);
   }
 }
 
@@ -282,6 +282,7 @@ function startRunBattle(m, spec, deck, mods, flags, hp, max){
 }
 
 async function main(){
+  await initSkin();                                         // ramy, ikony i kroje: napisy na polu biorą z nich tekstury
   await initPixi();
   // ?hud=0 — sama scena, bez interfejsu (zrzuty, zwiastun)
   if (new URLSearchParams(location.search).get('hud') === '0') document.body.classList.add('nohud');
@@ -324,8 +325,8 @@ async function main(){
       // ruchem kamery: „masz 600, bang, widzisz front, jedziemy dalej".
       if (S.state==='win' && MIS().outro){
         S.outro = { t:0, dur:3.0 };
-        say('▬ PIERWSZY DZIEŃ ZA NAMI ▬','good');
-        say('Tam jest front. Jutro stoisz na nim Ty.','warn');
+        say('Pierwszy dzień za nami','good');
+        say('Tam jest front. Jutro staniesz na nim Ty.','warn');
         siren(); S.shake=Math.max(S.shake,16);
       } else {
         const res = finishMission(S.state==='win');

@@ -36,14 +36,14 @@ import { explode } from './effects.js';
 import { boom, siren } from './audio.js';
 
 export const ORDERS = [
-  { id:'zryw',    key:'Q', ico:'»', name:'ZRYW',    cd:70,  req:'barracks',
-    d:'cała armia: +25% HP od razu, przez 9 s szybszy marsz i ogień' },
-  { id:'desant',  key:'W', ico:'▼', name:'DESANT',  cd:85,  req:'radar', aim:true, r:46,
-    d:'drużyna na spadochronach w dowolnym miejscu przed bastionem' },
-  { id:'nalot',   key:'E', ico:'✈', name:'NALOT',   cd:110, req:'lab',   aim:true, r:92,
-    d:'seria bomb wzdłuż drogi · przebija pancerz' },
-  { id:'glowica', key:'R', ico:'☢', name:'GŁOWICA', cd:0,   req:'silo',  aim:true, r:165, silo:true,
-    d:'z SILOSU · kasuje wszystko w kole, swoich też' },
+  { id:'zryw',    key:'Q', ico:'zryw', name:'Zryw',    cd:70,  req:'barracks',
+    d:'Cała armia odzyskuje ćwierć sił i przez 9 s szybciej idzie i strzela.' },
+  { id:'desant',  key:'W', ico:'desant', name:'Desant',  cd:85,  req:'radar', aim:true, r:46,
+    d:'Drużyna na spadochronach w dowolnym miejscu przed bastionem.' },
+  { id:'nalot',   key:'E', ico:'nalot', name:'Nalot',   cd:110, req:'lab',   aim:true, r:92,
+    d:'Seria bomb wzdłuż drogi, przebija pancerz.' },
+  { id:'glowica', key:'R', ico:'glowica', name:'Głowica', cd:0,   req:'silo',  aim:true, r:165, silo:true,
+    d:'Kasuje wszystko w kole, swoich też.' },
 ];
 export const orderById = id => ORDERS.find(o => o.id === id);
 // budynek, który daje rozkaz: 2 = stoi i ma prąd · 1 = stoi, ale nie działa (budowa, brak prądu) · 0 = nie ma go
@@ -71,15 +71,15 @@ export function siloState(){
 }
 // czemu NIE można teraz odpalić ('' = można) — jeden tekst dla przycisku, klawisza i bota
 export function orderBlock(o){
-  if (!isWar() || S.state !== 'play') return 'NIE TERAZ';
-  if (!S.ready) return 'NAJPIERW GOTÓW';
+  if (!isWar() || S.state !== 'play') return 'Nie teraz';
+  if (!S.ready) return 'Najpierw zacznij partię';
   if (o.silo){ const s = siloState();
-    if (!s) return 'POSTAW SILOS';
-    if (!s.b.powered) return 'SILOS BEZ PRĄDU';
-    return s.left > 0 ? 'GŁOWICA ZA ' + Math.ceil(s.left) + ' s' : ''; }
+    if (!s) return 'Najpierw postaw silos';
+    if (!s.b.powered) return 'Silos nie ma prądu';
+    return s.left > 0 ? 'Głowica za ' + Math.ceil(s.left) + ' s' : ''; }
   const src = orderSrc(o);
-  if (src < 2) return o.name + (src ? ': ' + B[o.req].name + ' NIE DZIAŁA' : ' WYMAGA: ' + B[o.req].name);
-  if ((S.ord.ch[o.id] || 0) < 1) return o.name + ' ZA ' + Math.ceil(leftOf(o)) + ' s';
+  if (src < 2) return (src ? B[o.req].name + ' jeszcze nie działa' : 'Najpierw postaw: ' + B[o.req].name.toLowerCase());
+  if ((S.ord.ch[o.id] || 0) < 1) return o.name + ' za ' + Math.ceil(leftOf(o)) + ' s';
   return '';
 }
 const nearestRoad = (x, y) => { let b = 0, bd = 1e9; for (let i = 0; i < roadCount(); i++){ const d = Math.abs(roadY(i, x) - y); if (d < bd){ bd = d; b = i; } } return b; };
@@ -88,27 +88,27 @@ export const dropRange = () => [BASE_R + 40, S.bastion.x - 250];
 
 // zwraca '' po odpaleniu albo powód odmowy
 export function fireOrder(id, x, y){
-  const o = orderById(id); if (!o) return 'NIE MA TAKIEGO ROZKAZU';
+  const o = orderById(id); if (!o) return 'Nie ma takiego rozkazu';
   const why = orderBlock(o); if (why) return why;
   if (id === 'nalot') bombRun('p', x, y, 1.0);
   if (id === 'desant'){
     const [x0, x1] = dropRange();
-    if (x < x0 || x > x1) return x < x0 ? 'ZA BLISKO WŁASNEJ BAZY' : 'ZA BLISKO BASTIONU';
+    if (x < x0 || x > x1) return x < x0 ? 'Za blisko własnej bazy' : 'Za blisko bastionu';
     const road = nearestRoad(x, y), cy = roadY(road, x);
     S.ord.squad.forEach((t, i) => S.drops.push({ type:t, x:x + (i % 4)*18 - 27, y:cy + ((i / 4) | 0)*26 - 13 + Math.random()*8, road, t:-i*0.09 }));
     S.planes.push({ x:x - 820, y:cy, v:900, side:'p', t:0 });
-    say('DESANT W DRODZE', 'good');
+    say('Desant w drodze', 'good');
   }
   if (id === 'zryw'){
     S.rally = RALLY.t;
     for (const u of S.units) if (u.side === 'p'){ u.hp = Math.min(u.maxHp, u.hp + u.maxHp*RALLY.heal); u.flash = 1; }
-    say('ZRYW — NAPRZÓD!', 'good'); S.shake = Math.max(S.shake, 6); siren();
+    say('Zryw! Cała armia naprzód.', 'good'); S.shake = Math.max(S.shake, 6); siren();
   }
   if (id === 'glowica'){
     const s = siloState(); s.b.charge = 0; s.b.flash = 1;
     explode(s.b.x, s.b.y, 40, CO.warn);
     warhead('p', x, y, 3.0);
-    say('☢ GŁOWICA W POWIETRZU', 'warn'); siren();
+    say('Głowica w powietrzu', 'warn'); siren();
   }
   S.ord.ch[id] = 0;
   S.ord.used[id] = (S.ord.used[id] || 0) + 1;
@@ -168,7 +168,7 @@ export function cluster(side, r, xMin = -1e9){
 export function enemyStrike(wait){
   const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < 5) return false;
   bombRun('e', c.x, c.y, wait || ORD.E_WARN);
-  say('◄ ICH NALOT — ROZPROSZ ALBO COFNIJ LINIĘ', 'bad'); siren();
+  say('Ich nalot! Cofnij linię.', 'bad'); siren();
   return true;
 }
 /* NALOT NA BAZĘ. Ciasna baza zbiera premie od sąsiadów (layout.js), ale jest też
@@ -186,15 +186,15 @@ export function baseStrike(){
   const aa = Math.min(2, S.buildings.filter(b => b.type === 'rnest' && b.powered && Math.hypot(b.x - c.x, b.y - c.y) < ORD.AA_R).length);
   bombRun('e', c.x, c.y, ORD.E_WARN + 1);
   const k = S.strikes[S.strikes.length - 1]; k.base = true; k.max = Math.ceil(BOMBS*(1 - ORD.AA*aa));
-  say('◄ NALOT NA BAZĘ — CEL: '+B[c.type].name+(aa ? ' · GNIAZDO RAKIETOWE STRĄCA CZĘŚĆ BOMB' : ' · GNIAZDO RAKIETOWE OBOK BY POMOGŁO'), aa ? 'warn' : 'bad'); siren();
+  say('Nalot na bazę, cel: '+B[c.type].name.toLowerCase()+(aa ? '. Gniazdo rakiet strąca część bomb.' : '. Pomogłoby gniazdo rakiet obok.'), aa ? 'warn' : 'bad'); siren();
   return true;
 }
 function eSiloTick(dt){
   if (!S.eSilo){
     if (S.wave < ORD.E_SILO_FROM) return;
     S.eSilo = { left:ORD.E_SILO };
-    say('☢ WRÓG ŁADUJE GŁOWICĘ — BIJ W BASTION, ŻEBY JĄ WSTRZYMAĆ', 'bad'); siren();
-    S.waveFlash = { title:'ICH SILOS', sub:'głowica za ' + ORD.E_SILO + ' s · ostrzał bastionu zatrzymuje zegar' };
+    say('Wróg ładuje głowicę. Bij w bastion, żeby ją wstrzymać.', 'bad'); siren();
+    S.waveFlash = { title:'Ich silos', sub:'Głowica za ' + ORD.E_SILO + ' s. Ostrzał bastionu zatrzymuje zegar.' };
     return;
   }
   if (S.basHurtT > 0) return;                       // pod ostrzałem nie ładują
@@ -204,7 +204,7 @@ function eSiloTick(dt){
   // cel: najcenniejsze skupisko w bazie, ale nie sam sztab — cios ma boleć, nie kończyć
   const best = richSpot(110);
   if (best) warhead('e', best.x, best.y, 5);
-  say('☢ GŁOWICA LECI NA TWOJĄ BAZĘ', 'bad'); siren(); S.shake = Math.max(S.shake, 12);
+  say('Głowica leci na Twoją bazę!', 'bad'); siren(); S.shake = Math.max(S.shake, 12);
 }
 
 /* ------------------------------- KROK ----------------------------------- */
@@ -213,21 +213,21 @@ export function tickOrders(dt){
   const o = S.ord;
   o.pace = pace();
   for (const d of ORDERS) if (!d.silo && orderSrc(d) === 2){
-    if (o.ch[d.id] == null){ o.ch[d.id] = ORD.FIRST; say('NOWY ROZKAZ [' + d.key + '] — ' + d.name, 'good'); }
+    if (o.ch[d.id] == null){ o.ch[d.id] = ORD.FIRST; say('Nowy rozkaz: ' + d.name + ' (' + d.key + ')', 'good'); }
     if (o.ch[d.id] < 1){ o.ch[d.id] = Math.min(1, o.ch[d.id] + dt/d.cd*(o.mul[d.id] || 1)*o.pace);
-      if (o.ch[d.id] >= 1) say(d.name + ' GOTOWY — [' + d.key + ']', 'good'); }
+      if (o.ch[d.id] >= 1) say('Gotowe: ' + d.name + ' (' + d.key + ')', 'good'); }
   }
   if (S.ready && S.tier !== tier()){                                    // nowy próg technologii: baner i spis tego, co doszło
     const t = tier(); if (t > (S.tier || 1) && !o.seen[t]){ o.seen[t] = 1;
-      S.waveFlash = { title:'TECHNOLOGIA ' + 'I'.repeat(t), sub:t === 2 ? 'czołgi · reaktor · gniazdo rakietowe · DESANT · poziom III' : 'artyleria · kolosy · silos · NALOT · poziom IV' };
+      S.waveFlash = { title:'Technologia ' + 'I'.repeat(t), sub:t === 2 ? 'Czołgi, reaktor, gniazdo rakiet, desant i budynki na poziomie III' : 'Artyleria, kolosy, silos, nalot i budynki na poziomie IV' };
       siren(); }
     S.tier = t; S.topTier = Math.max(S.topTier || 1, t); }
-  if (S.wave !== o.eW){ o.eW = S.wave; const t = eTier(); if (t > (o.eT || 1)) say('◄ WRÓG WCHODZI NA T' + t + ' — ' + (t === 2 ? 'BĘDĄ CZOŁGI I ARTYLERIA' : 'BĘDĄ KOLOSY'), 'bad'); o.eT = t; }
+  if (S.wave !== o.eW){ o.eW = S.wave; const t = eTier(); if (t > (o.eT || 1)) say('Wróg rozwija technologię. ' + (t === 2 ? 'Nadjadą czołgi i artyleria.' : 'Nadejdą kolosy.'), 'bad'); o.eT = t; }
   if (S.rally > 0) S.rally -= dt;
   if (S.basHurtT > 0) S.basHurtT -= dt;
   for (const b of silos()) if (b.powered && (b.charge || 0) < ORD.SILO){
     b.charge = (b.charge || 0) + dt;
-    if (b.charge >= ORD.SILO){ say('☢ GŁOWICA GOTOWA — [R]', 'good'); siren(); }
+    if (b.charge >= ORD.SILO){ say('Głowica gotowa (R)', 'good'); siren(); }
   }
   if (!S.bastion.dead){
     if (S.wave >= ORD.E_FROM){ S.eAir -= dt; if (S.eAir <= 0) S.eAir = (S.wave >= ORD.E_BASE_FROM && (S.eAirN = (S.eAirN||0) + 1) % 2 === 0 ? baseStrike() : enemyStrike()) ? ORD.E_EVERY*(1 - Math.min(0.4, (S.run.esc || 0)*0.025)) : 6; }

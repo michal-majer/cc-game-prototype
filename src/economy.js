@@ -203,7 +203,7 @@ export function seedSeam(){
   const empty = (c,r) => { const g=S.grid[r]&&S.grid[r][c]; return g && !g.b && !g.seam && g.ore<=0 && !hqZone(c,r); };
   const seeds=[];
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) if (empty(c,r)) seeds.push({c,r});
-  if (!seeds.length){ say('BRAK MIEJSCA NA NOWĄ ŻYŁĘ','warn'); return false; }
+  if (!seeds.length){ say('Nie ma miejsca na nową żyłę','warn'); return false; }
   const s = seeds[(Math.random()*seeds.length)|0];
   const cells=[{c:s.c,r:s.r}], size=4+(Math.random()*2|0);   // 4–5 kratek, jak pola startowe
   for (let t=0;t<40 && cells.length<size;t++){
@@ -216,7 +216,7 @@ export function seedSeam(){
   }
   // Świeże złoże z karty jest PEŁNE — to nagroda, ma od razu robić robotę.
   for (const x of cells){ S.grid[x.r][x.c].ore=Math.round(BAL.ORE_MAX); S.grid[x.r][x.c].seam=true; }
-  say('◆ NOWE ZŁOŻE — '+cells.length+' KRATEK RUDY','good');
+  say('Nowe złoże: '+cells.length+' kratek rudy','good');
   return true;
 }
 

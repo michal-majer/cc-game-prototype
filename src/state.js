@@ -33,16 +33,16 @@ export const S = {
   eBase:[], eIntel:[], eStance:'hold', ePush:0, eHoldT:0, eDmgWave:0, eThink:0,
   eTerrBank:0, eCounterCd:0, eArmCd:0, eBuildN:0, eBuildDebt:0,
   // linia / draft / wejście
-  si:0, fieldDead:false, deck:[], draft:null, draftT:'ROZKAZ ZE SZTABU', draftS:'',
+  si:0, fieldDead:false, deck:[], draft:null, draftT:'', draftS:'',
   kr:null, slow:1,                        // bitwa WYPRAWY (battle.js) albo null · slow: zwolnienie czasu na końcu bitwy
   ready:false, wmouse:{x:0,y:0,over:false}, touch:false, place:null, tier:1, topTier:1,      // place: duch budynku pod palcem (place.js) · tier: próg technologii
 };
 
 // trzy mini-sztaby na korytarzu (pozycje z config, cap/own to stan runtime)
 export const SECT = [
-  {n:'PRZEDPOLE', x:FRONT_MIN+186, cap:0, own:0},
-  {n:'SRODEK',    x:FRONT_MIN+373, cap:0, own:0},
-  {n:'NACISK',    x:FRONT_MIN+576, cap:0, own:0},
+  {n:'Przedpole', x:FRONT_MIN+186, cap:0, own:0},
+  {n:'Środek',    x:FRONT_MIN+373, cap:0, own:0},
+  {n:'Nacisk',    x:FRONT_MIN+576, cap:0, own:0},
 ];
 
 export const lineX = () => S.kr ? S.kr.lineX : STANCES[S.si].x;      // w wyprawie linię wyznaczają trzy rozkazy i punkty (battle.js)
