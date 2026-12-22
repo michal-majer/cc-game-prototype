@@ -44,10 +44,10 @@ function thumb(t){ return t in thumbs ? thumbs[t] : (thumbs[t] = crop(thumb3d(t)
    renderuje się raz z modelu 3D, a potem wstawia się go samą nazwą klasy —
    plan szturmu i dymki przerysowują się często, więc nie wozimy w nich danych. */
 let iconsReady = false;
-function ensureIcons(){
+export function ensureIcons(){
   if (iconsReady) return; iconsReady = true;
   let css = '';
-  for (const t of fighters()) for (const sd of ['p', 'e']){ const u = crop(unitThumb3d(t, sd, 72)); if (u) css += `.ui-${t}-${sd}{background-image:url(${u})}`; }
+  for (const t of Object.keys(U).filter(k => !U[k].cargo)) for (const sd of ['p', 'e']){ const u = crop(unitThumb3d(t, sd, 72)); if (u) css += `.ui-${t}-${sd}{background-image:url(${u})}`; }
   for (const t of BAR){ const u = thumb(t); if (u) css += `.bi-${t}{background-image:url(${u})}`; }
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 }
@@ -55,7 +55,7 @@ const uico = (t, sd = 'e') => `<i class="ui ui-${t}-${sd}" title="${U[t].name}">
 const bico = t => `<i class="ui bi-${t}" title="${B[t].name}"></i>`;
 
 const qs = id => document.getElementById(id);
-const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red, ROZKAZY:CO.warn};
+const KCOL = {WOJSKO:CO.blue, PANCERZ:'#8fb4d8', POJAZDY:'#5fd1c0', ZAPLECZE:CO.ore, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red, ROZKAZY:CO.warn};
 let logShown='', compShown='';
 
 /* --------------------------- PANEL DOWODZENIA ----------------------------
@@ -65,7 +65,10 @@ let logShown='', compShown='';
    szufladami, więc nasłuchy i odczyty nie wiedzą, w którym układzie są.      */
 const WIDE = matchMedia('(min-width:900px) and (min-height:521px)');
 const TALL = matchMedia('(min-height:690px)');
-export const sideOn = () => WIDE.matches;
+let plain = false, krHud = null;                          // wyprawa ma własny pasek (runui.js), więc klasyczny HUD i boczny panel schodzą z ekranu
+export const setKrHud = f => { krHud = f; };
+export function setPlainHud(on){ if (plain === on) return; plain = on; document.body.classList.toggle('run', on); layoutSide(); resizeCam(); }
+export const sideOn = () => WIDE.matches && !plain;
 export function layoutSide(){
   const on = sideOn(), app = qs('app'), tb = qs('topbar');
   document.body.classList.toggle('cc', on);
@@ -277,7 +280,7 @@ export function syncOverlays(){
   const over = (S.state==='win'||S.state==='over');
   // W kampanii ekran końca robi menu (OCENA SZTABU) — stary raport runu zostaje
   // grze dowolnej, gdzie mierzy warianty i eskalację.
-  qs('end').classList.toggle('hidden', !over || isCampaign());
+  qs('end').classList.toggle('hidden', !over || isCampaign() || !!S.kr);
   if (over && !isCampaign()){
     const win=S.state==='win';
     const t=qs('end-title'); t.textContent=win?'ZWYCIĘSTWO':'PRZEGRANA'; t.className=win?'win':'lose';
@@ -577,6 +580,9 @@ function syncTopH(){
 
 /* ------------------------------- pełny HUD ------------------------------- */
 export function updateHUD(){
+  if (S.kr && !S.demo){
+    if (S.waveFlash){ waveBanner(0, S.waveFlash.sub, S.waveFlash.title); S.waveFlash=null; }
+    if (krHud) krHud(); updateLog(); return; }
   syncTopH();
   // kredyty
   const ir=incomeRate(), ti=terrIncome();

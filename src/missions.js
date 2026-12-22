@@ -75,7 +75,7 @@
 // domyślne wyłączenie wszystkiego — misja włącza tylko to, czego uczy
 const OFF = { stance:0, sectors:0, cards:false, radar:0, sell:false, repair:false,
               move:false, upgrade:false, ore:true, terrIncome:false, crates:false, doctrine:false };
-const feats = o => ({ ...OFF, ...o });
+export const feats = o => ({ ...OFF, ...o });
 
 export const MISSIONS = {
 

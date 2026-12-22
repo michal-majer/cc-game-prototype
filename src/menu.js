@@ -19,6 +19,7 @@ import { S } from './state.js';
 import { WORLDS, MISSIONS, SKIRMISH } from './missions.js';
 import { loadProgress, resetProgress, missionOpen, fmtTime, goalText } from './campaign.js';
 import { syncOverlays } from './hud.js';
+import { hasRun } from './runui.js';
 import { resumeAudio, boom } from './audio.js';
 
 const qs = id => document.getElementById(id);
@@ -39,6 +40,7 @@ function act(what, arg){
   switch (what){
     case 'campaign': screen='world'; render(); break;
     case 'menu':     showMenu(); break;
+    case 'wyprawa':  API.wyprawa(); break;
     case 'freeplay': API.newRun(arg); break;
     case 'mission':  API.startMission(arg); break;
     case 'go':       hideMenu(); S.ready=false; syncOverlays(); break;   // odprawa → pole (czeka na GOTÓW)
@@ -74,15 +76,18 @@ function render(){
     : mainScreen();
 }
 
+const opisWyprawy = () => { const r = hasRun(); return r ? `kontynuuj · front ${r.act + 1} z 3 · sztab ${Math.round(100*r.hp/r.max)}%` : 'roguelike · trzy fronty'; };
 /* ------------------------------- main ------------------------------------ */
 function mainScreen(){
   // Tylko GRA DOWOLNA (2026-11-30): kampania wyszła słabo, zostaje jeden tryb.
+  // WYPRAWA (roguelike, 2026-12-22) stoi pierwsza: to główny tryb; partie z budową bazy pod nią.
   // Ekrany world/brief/end zostają w pliku, ale nic do nich nie prowadzi.
   return `
-    <div class="m-kick">STRATEGIA · WOJNA NA TRZY DROGI</div>
+    <div class="m-kick">WYPRAWA · PARTIE Z BUDOWĄ BAZY</div>
     <div class="m-title">FRONT</div>
     <div class="m-rule"></div>
     <div class="m-btns">
+      <button class="m-big m-run" data-act="wyprawa"><b>WYPRAWA</b><i>${opisWyprawy()}</i></button>
       <button class="m-big" data-act="freeplay" data-arg="skirmish1"><b>JEDNA DROGA</b><i>krótki front · spacja</i></button>
       <button class="m-big" data-act="freeplay" data-arg="skirmish"><b>ROZWIDLENIA</b><i>trzy drogi · długi front</i></button>
     </div>

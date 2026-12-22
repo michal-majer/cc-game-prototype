@@ -147,7 +147,8 @@ function envTex(renderer){
 /* ------------------------------ MATERIAŁ MODELI -------------------------- */
 export const U3 = {                       // wspólne wielkości shaderów
   uPx: { value: 1 },                      // ile jednostek świata ma piksel ekranu
-  uTime: { value: 0 }, uDust: { value: new THREE.Color(0x8a7256) },
+  uTime: { value: 0 }, uBio: { value: 0 },          // kraina: 0 dolina, 1 pustynia, 2 zima
+  uDust: { value: new THREE.Color(0x8a7256) },
 };
 const VHEAD = `
 attribute vec4 aE; attribute vec4 aS; varying vec4 vE; varying vec4 vS; varying vec3 vWp;
@@ -187,6 +188,10 @@ const FCOL = `
   gEu = (1. - smoothstep(bw*.45, bw, du))*step(bw*2.6, vE.z); gEv = (1. - smoothstep(bw*.45, bw, dv))*step(bw*2.6, vE.w); gEd = max(gEu, gEv);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*1.34 + .018, gEd*(.25 + .60*smoothstep(.42, .62, dt.b))*(1. - vS.x*.45)); }
 `;
+// ŚNIEG na tym, co leży w terenie: biel kładzie się na ściankach zwróconych w górę
+const FSNOW = `
+{ vec3 up = (viewMatrix*vec4(0., 1., 0., 0.)).xyz; float sn = step(1.5, uBio)*smoothstep(.45, .75, dot(normalize(vNormal), up) + (gGr - .5)*.3); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .85, .92), sn*.9); if (uBio > .5 && uBio < 1.5) diffuseColor.rgb *= vec3(1.30, 1.06, .80); }
+`;
 const FNORM = `
 #include <normal_fragment_maps>
 if (gEd > .001){ vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vE.xy), s1 = dFdy(vE.xy); float dt2 = s0.x*s1.y - s1.x*s0.y;
@@ -198,9 +203,9 @@ export function surfMat(o = {}, ex = {}){
   m.defines = { ...m.defines, ...(ex.limbs ? { LIMBS: 1 } : {}), ...(ex.build ? { BUILDING: 1 } : {}) };
   m.userData.uBuild = { value: 1e4 };
   m.onBeforeCompile = s => {
-    s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild;
+    s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild; s.uniforms.uBio = U3.uBio;
     s.vertexShader = VHEAD + s.vertexShader.replace('#include <project_vertex>', VBODY + '#include <project_vertex>');
-    s.fragmentShader = FHEAD + s.fragmentShader.replace('#include <color_fragment>', FCOL)
+    s.fragmentShader = (ex.snow ? 'uniform float uBio;' : '') + FHEAD + s.fragmentShader.replace('#include <color_fragment>', FCOL + (ex.snow ? FSNOW : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vS.x + (gGr - .5)*.30 - gEd*.14, .05, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vS.y;')
       .replace('#include <normal_fragment_maps>', FNORM)
@@ -213,12 +218,14 @@ export function surfMat(o = {}, ex = {}){
    odwracać na tylnych stronach kart; wiatr kołysze czubkami.                  */
 export function leafMat(){
   const m = new THREE.MeshLambertMaterial({ map: TEX.leaf, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
-  m.onBeforeCompile = s => { s.uniforms.uTime = U3.uTime;
+  m.onBeforeCompile = s => { s.uniforms.uTime = U3.uTime; s.uniforms.uBio = U3.uBio;
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       { float ph = instanceMatrix[3].x*.013 + instanceMatrix[3].z*.021; float k = position.y*position.y*.0011; transformed.x += sin(uTime*1.3 + ph)*k + sin(uTime*3.1 + ph*2. + position.y)*k*.3; transformed.z += cos(uTime*1.1 + ph)*k*.6; }
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.;'); };
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n { vec3 up = (viewMatrix*vec4(0., 1., 0., 0.)).xyz; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74, .80, .88), step(1.5, uBio)*smoothstep(-.1, .6, dot(normalize(vNormal), up))*.82); }')
+      .replace('void main() {', 'uniform float uBio;\nvoid main() {'); };
   return m;
 }
 
@@ -232,9 +239,9 @@ export function groundMat(ctrl){
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { tCtl: { value: tex }, tDirt: { value: TEX.dirt }, tGrass: { value: TEX.grass }, tRock: { value: TEX.rock }, tLitter: { value: TEX.litter }, tAsph: { value: TEX.asphalt },
-      uMap: { value: new THREE.Vector4(ctrl.x, ctrl.y, 1/(ctrl.w*ctrl.step), 1/(ctrl.h*ctrl.step)) }, uB: { value: new THREE.Vector4(ctrl.x, ctrl.y, ctrl.x + ctrl.w*ctrl.step, ctrl.y + ctrl.h*ctrl.step) }, uRoad: { value: ctrl.road }, uFade: { value: ctrl.fade } });
+      uMap: { value: new THREE.Vector4(ctrl.x, ctrl.y, 1/(ctrl.w*ctrl.step), 1/(ctrl.h*ctrl.step)) }, uB: { value: new THREE.Vector4(ctrl.x, ctrl.y, ctrl.x + ctrl.w*ctrl.step, ctrl.y + ctrl.h*ctrl.step) }, uRoad: { value: ctrl.road }, uFade: { value: ctrl.fade }, uBio: U3.uBio });
     s.vertexShader = 'varying vec3 vGw; varying vec3 vGn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGw = (modelMatrix*vec4(position, 1.)).xyz; vGn = normal;');
-    s.fragmentShader = `varying vec3 vGw; varying vec3 vGn; uniform sampler2D tCtl, tDirt, tGrass, tRock, tLitter, tAsph; uniform vec4 uMap, uB; uniform vec2 uRoad; uniform float uFade; vec2 gN; float gR;
+    s.fragmentShader = `varying vec3 vGw; varying vec3 vGn; uniform sampler2D tCtl, tDirt, tGrass, tRock, tLitter, tAsph; uniform vec4 uMap, uB; uniform vec2 uRoad; uniform float uFade; uniform float uBio; vec2 gN; float gR;
     ` + s.fragmentShader.replace('#include <map_fragment>', `
     { vec2 w = vGw.xz; vec4 c = texture2D(tCtl, (w - uMap.xy)*uMap.zw);
       float mac = texture2D(tDirt, w*.00083).g, mac2 = texture2D(tLitter, w*.0019 + .3).g;
@@ -247,6 +254,8 @@ export function groundMat(ctrl){
       vec3 cd = mix(vec3(.082, .054, .034), vec3(.415, .292, .186), clamp(d.r*.62 + d2.r*.34 - .02, 0., 1.)); cd *= .56 + .92*mac; cd = mix(cd, cd*vec3(.70, .72, .78), smoothstep(.50, .70, mac2)*.8);
       vec3 cg = mix(vec3(.028, .040, .012), vec3(.205, .228, .070), g.r); cg = mix(cg, cg*vec3(1.26, 1.05, .76), smoothstep(.42, .66, mac)); cg *= .75 + .6*mac2;
       vec3 cr = mix(vec3(.040, .033, .027), vec3(.315, .268, .212), r.r); cr *= .72 + .62*mac2; cr = mix(cr, cr*vec3(1.12, .92, .74), smoothstep(.4, .7, mac)); float st = sin(vGw.y*.55 + (d.g - .5)*3.4 + mac*9.); cr *= 1. + .11*st*slope; vec3 cl = mix(vec3(.030, .026, .014), vec3(.170, .138, .068), l.r);
+      if (uBio > 1.5){ vec3 sn = mix(vec3(.40, .46, .56), vec3(.80, .85, .92), clamp(.35 + d2.r*.5 + g.r*.3, 0., 1.))*(.86 + .26*mac); cg = sn; cl = mix(cl, sn, .82); cr = mix(cr*vec3(.85, .92, 1.05), sn, (1. - slope)*.75); cd = mix(cd*vec3(.80, .86, .98), sn, smoothstep(.40, .62, mac2*.6 + d2.g*.45)*.86); }
+      else if (uBio > .5){ float du = .5 + .5*sin(dot(w, vec2(.055, .025)) + mac*16. + (d2.g - .5)*5.); cg = mix(vec3(.330, .225, .122), vec3(.600, .440, .262), clamp(g.r*.35 + d2.r*.45 + du*.24, 0., 1.))*(.80 + .36*mac); cl = cg*.78; cd *= vec3(1.42, 1.22, 1.0); cr *= vec3(1.62, 1.18, .82); }
       vec3 col = cd*b.x + cg*b.y + cr*b.z + cl*b.w; gN = (d.ba*2. - 1. + (d2.ab*2. - 1.)*.4)*b.x*1.0 + (g.ba*2. - 1.)*b.y*.9 + (r.ba*2. - 1.)*b.z*1.25 + (l.ba*2. - 1.)*b.w*.9; gR = .96 - b.z*.12;
       // droga: odległość od osi w jednostkach; asfalt urywa się nierówno, miejscami go brak
       float ds = c.a*160., edge = (d2.g - .5)*15. + (d.g - .5)*9., as = 1. - smoothstep(uRoad.x - 1.2, uRoad.x + .8, ds + edge*.8); as *= smoothstep(.0, .05, .60 - mac2 + (d.g - .5)*.20) ;

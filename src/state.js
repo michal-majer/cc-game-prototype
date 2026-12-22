@@ -34,6 +34,7 @@ export const S = {
   eTerrBank:0, eCounterCd:0, eArmCd:0, eBuildN:0, eBuildDebt:0,
   // linia / draft / wejście
   si:0, fieldDead:false, deck:[], draft:null, draftT:'ROZKAZ ZE SZTABU', draftS:'',
+  kr:null, slow:1,                        // bitwa WYPRAWY (battle.js) albo null · slow: zwolnienie czasu na końcu bitwy
   ready:false, wmouse:{x:0,y:0,over:false}, touch:false, place:null, tier:1, topTier:1,      // place: duch budynku pod palcem (place.js) · tier: próg technologii
 };
 
@@ -44,7 +45,7 @@ export const SECT = [
   {n:'NACISK',    x:FRONT_MIN+576, cap:0, own:0},
 ];
 
-export const lineX = () => STANCES[S.si].x;
+export const lineX = () => S.kr ? S.kr.lineX : STANCES[S.si].x;      // w wyprawie linię wyznaczają trzy rozkazy i punkty (battle.js)
 
 // dziennik zdarzeń — zwija powtórki, trzyma ostatnie 7
 export function say(txt, kind){

@@ -372,6 +372,25 @@ function body(m, T, e, rocket){
 const UNIT3 = {
   inf(m, T, e){ body(m, T, e, false); m.mat('metal').box(0.8, 6.6, 1.5, 5, 1.5, 1.1, GUN, 0x353b42); m.tube([5.6, 7.5, 2.05], [9, 7.6, 2.05], 0.34, GUN, 6); m.box(2.9, 5.2, 1.65, 1, 1.6, 0.8, GUN); m.box(2.2, 8, 1.7, 2, 0.8, 0.7, S1); m.box(-1.2, 6.5, 1.6, 2, 1.1, 0.9, 0x353b42); },
   rkt(m, T, e){ body(m, T, e, true); m.mat('metal').tube([-5.6, 10.6, 3.2], [7, 11.3, 3.2], 1.25, 0x3f464a, 10); m.tube([6.4, 11.25, 3.2], [8.2, 11.35, 3.2], 1.7, T.team, 10, 1.9, DK); m.tube([-6.8, 10.5, 3.2], [-5.4, 10.6, 3.2], 1.9, GUN, 10, 1.4); m.box(0.6, 12, 2.9, 2.4, 1.5, 0.9, S1); e.box(8.25, 10.8, 2.7, 0.3, 1.1, 1.1, 0xffb060); },
+  // SNAJPER: długi karabin z lunetą i dwójnogiem, na plecach siatka maskująca w barwie strony
+  snip(m, T, e){ body(m, T, e, false); m.mat('metal').tube([0.6, 7.7, 2.05], [6, 7.8, 2.05], 0.62, 0x353b42, 7); m.tube([6, 7.8, 2.05], [15.5, 8, 2.05], 0.36, GUN, 7); m.tube([15.2, 8, 2.05], [17, 8.05, 2.05], 0.62, GUN, 7); m.tube([1.6, 9.2, 2.05], [4.8, 9.3, 2.05], 0.55, S1, 8, 0.7); e.box(4.85, 8.9, 1.7, 0.3, 0.8, 0.7, T.mark); for (const s of [-1, 1]) m.beam([10, 7.8, 2.05], [11.4, 4.4, 2.05 + s*1.6], 0.3, S1);
+    m.mat('cloth').box(-4.5, 5, -2.9, 0.8, 6.4, 5.8, T.team, T.dark, 0.2); m.cyl(0.1, 11.2, 0, 2.7, 0.4, T.dark, 12); for (const s of [-1, 1]) m.beam([-3.9, 10.6, s*2.4], [-5.4, 4.4, s*3.2], 0.7, T.cloth); },
+  // MIOTACZ: dwie butle na plecach, gruba lanca i palnik, który widać z daleka
+  ogn(m, T, e){ body(m, T, e, false); m.mat('paint'); for (const s of [-1, 1]){ m.cyl(-4.6, 5.2, s*1.65, 1.55, 6.6, 0xc4672a, 12); m.ball(-4.6, 11.9, s*1.65, 1.5, 0xc4672a, 10, 5, 0.7); m.mat('dark').cyl(-4.6, 7.8, s*1.65, 1.7, 0.6, S0, 12); m.mat('paint'); } m.mat('metal').tube([-4, 12.2, 0], [-1.6, 11.6, 2.6], 0.4, S1, 6).tube([-3.8, 5.6, 2.4], [2, 6.4, 3], 0.45, S0, 6);
+    m.tube([0.8, 7, 2.05], [9.4, 7.5, 2.05], 0.85, 0x3f464a, 9); m.tube([9.2, 7.5, 2.05], [11.6, 7.6, 2.05], 1.25, GUN, 10, 1.5); m.box(2.8, 5, 1.6, 1, 2, 0.9, GUN); e.ball(12, 7.6, 2.05, 0.95, 0xff8a30, 8, 5); m.mat('paint').box(1.9, 10, -1.6, 0.8, 1.2, 3.2, T.dark); },
+  // MEDYK: biały hełm i plecak z krzyżem; krzyż w barwie strony, nie czerwony
+  med(m, T, e){ body(m, T, e, false); m.mat('paint').ball(0.1, 11.5, 0, 2.12, 0xe9e7dd, 12, 8, 0.96); m.box(-6.4, 5.2, -2.9, 3, 5.8, 5.8, 0xe9e7dd, 0xf6f4ec, 0.3); m.box(-6.7, 6.2, -0.7, 0.5, 3.8, 1.4, T.team); m.box(-6.7, 7.4, -1.9, 0.5, 1.4, 3.8, T.team); m.box(-6.2, 11, -0.7, 2.6, 0.25, 1.4, T.team); m.box(-5.6, 11, -1.9, 1.4, 0.25, 3.8, T.team);
+    m.box(2.2, 4.2, 1.6, 3.6, 2.6, 2, 0xe9e7dd, T.team, 0.2); e.box(3.4, 6.9, 2.2, 1.2, 0.5, 0.8, 0x7dffa8); },
+  /* ŚMIGŁOWIEC: kadłub ze szklaną kabiną, belka ogonowa, skrzydełka z wyrzutniami.
+     „Wieżą" jest tu WIRNIK — scena kręci nim zamiast obracać go za celem.          */
+  heli(m, T, e, t){
+    m.mat('paint').loft([[-9, -3.4], [6, -3.8], [12, -2], [12, 2], [6, 3.8], [-9, 3.4]], 1.6, 7.4, 0.78, T.main, T.lite); m.prism([[-10, 7.2], [5, 7.2], [2, 10.2], [-8, 10.2]], -2.4, 2.4, T.dark, T.main);
+    m.mat('glass').prism([[4.4, 5], [13.2, 4], [11.6, 6.4], [6.4, 9.4], [3.4, 9.2]], -2.5, 2.5, 0x1d3444, 0x35586e); m.mat('paint').tube([-8, 6, 0], [-27, 8, 0], 2.2, T.main, 10, 1); m.prism([[-29, 7], [-25, 7], [-28, 15.5], [-31, 15.5]], -0.5, 0.5, T.team, T.teamL); m.box(-27, 7.4, -5.4, 3, 0.5, 10.8, T.dark, T.team);
+    m.mat('metal').tube([-28.6, 11.4, 0.6], [-28.6, 11.4, 1.6], 0.6, S2, 8); m.box(-29, 7.6, 1.5, 0.8, 7.6, 0.3, S1); m.box(-32.4, 11, 1.5, 7.6, 0.8, 0.3, S1);
+    for (const s of [-1, 1]){ m.mat('paint').box(-4, 4.4, s*6.4 - 3.2, 5, 0.8, 6.4, T.team, T.teamL); m.mat('dark').tube([-4.4, 3.4, s*8.4], [4, 3.4, s*8.4], 1.7, S0, 10); m.mat('metal').tube([4, 3.4, s*8.4], [4.6, 3.4, s*8.4], 1.3, 0xb8382a, 8); m.mat('metal').tube([-7, 0.2, s*3.8], [8, 0.2, s*3.8], 0.45, S1, 6); m.beam([-4, 0.2, s*3.8], [-3, 2.4, s*2.6], 0.5, S1).beam([5, 0.2, s*3.8], [4, 2.4, s*2.6], 0.5, S1); e.box(-2, 4.6, s*9.7 - 0.3, 1.4, 0.9, 0.6, T.mark); }
+    m.mat('metal').tube([9, 1.6, 0], [15.4, 0.9, 0], 0.7, GUN, 8); e.box(12.6, 3, -0.7, 0.5, 0.9, 1.4, LAMP); e.box(-31.2, 15.2, -0.4, 0.9, 0.8, 0.8, 0xff4030);
+    t.mat('metal').cyl(0, -1.4, 0, 0.8, 2.4, S2, 8); t.cyl(0, 0.6, 0, 1.7, 0.7, S1, 10); for (let i = 0; i < 4; i++) t.at(0, 0, 0, i*1.5708).box(1, 0.8, -0.95, 21, 0.28, 1.9, 0x3a3f44, 0x5a6066).box(20, 0.82, -0.95, 2.4, 0.3, 1.9, HZ).end();
+    return { piv: [-2, 11.2] }; },
   tank(m, T, e, t){
     for (const s of [-1, 1]) track(m, T, -13.5, 13.5, s*6.3, 4.4, 5.6, 6, s);
     m.mat('paint').prism([[-12.6, 3], [11.6, 3], [14, 5.2], [7.6, 8.2], [-12, 8.2], [-13.2, 6.4]], -4.7, 4.7, T.main, T.lite); for (const s of [-1, 1]) m.box(-13, 6, s*6.5 - 2.4, 25.5, 0.7, 4.8, T.dark, T.main, 0.15);
@@ -412,7 +431,7 @@ const UNIT3 = {
     return { piv: [-1.6, 11.4] }; },
 };
 // wysokość (pod pasek zdrowia) i wylot lufy [w przód, w górę] każdego typu
-export const UNIT_DIM = { inf: [14, 9.2, 7.6], rkt: [14, 8.4, 11.3], tank: [20, 21, 11.2], lazik: [15, 8.2, 12.4], arty: [21, 21, 20.6], kolos: [27, 29, 16.2], ciez: [15, 11, 8] };
+export const UNIT_DIM = { inf: [14, 9.2, 7.6], rkt: [14, 8.4, 11.3], tank: [20, 21, 11.2], lazik: [15, 8.2, 12.4], arty: [21, 21, 20.6], kolos: [27, 29, 16.2], ciez: [15, 11, 8], snip: [14, 17, 8], ogn: [14, 12, 7.6], med: [14, 6, 7], heli: [16, 14, 3] };
 const ucache = {};
 export function unitModel(type, side){
   const k = type + side; if (ucache[k]) return ucache[k];
