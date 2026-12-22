@@ -4,13 +4,17 @@
    Armia walczy sama, więc między falami gracz nie miał nic do roboty poza
    suwakiem linii. Rozkazy to jego ręka na polu bitwy (pomysł: docs/rozkazy.md):
 
-     [Q] NALOT    3 pkt — celujesz; po ~1 s seria bomb wzdłuż drogi
-     [W] DESANT   2 pkt — celujesz; drużyna na spadochronach, także za ich linię
-     [E] ZRYW     2 pkt — cała armia: leczenie, szybszy marsz i ogień
-     [R] GŁOWICA  0 pkt — z naładowanego SILOSU; kasuje wszystko w kole, swoich też
+     [Q] ZRYW     T1  BARAK          cała armia: leczenie, szybszy marsz i ogień
+     [W] DESANT   T2  RADAR          celujesz; drużyna na spadochronach, także za ich linię
+     [E] NALOT    T3  LABORATORIUM   celujesz; po ~1 s seria bomb wzdłuż drogi
+     [R] GŁOWICA  T3  SILOS          kasuje wszystko w kole, swoich też
 
-   Punkty przybywają z czasem, szybciej za trzymane sektory i szybciej, gdy
-   wróg ma wyraźną przewagę — rozkazy są więc też sposobem na powrót do gry.
+   ROZKAZ TRZEBA SOBIE ZBUDOWAĆ. Do 22.12.2026 wszystkie działały od pierwszej
+   sekundy i wracały po kilkunastu — były więc hałasem, nie decyzją. Teraz każdy
+   przychodzi z budynkiem swojego progu technologii (config.TECH), traci ważność,
+   gdy budynek padnie albo zgaśnie, i ładuje się OSOBNYM, długim zegarem — jak
+   wsparcia w C&C. Zegary przyspieszają trzymane sektory i wyraźna przewaga
+   wroga, więc rozkazy są też sposobem na powrót do gry.
 
    WRÓG MA TO SAMO, zawsze z zapowiedzią na ziemi: nalot na największe skupisko
    Twojej armii (kto trzyma wszystko w kupie, ten płaci) i własny silos, który
@@ -25,30 +29,35 @@ import { S, say } from './state.js';
 import { ORD, U, B, CO, BASE_R, roadCount, roadY, clamp } from './config.js';
 import { isWar } from './campaign.js';
 import { dmgTo, spawn } from './sim.js';
-import { eRatio } from './enemy.js';
+import { eRatio, eTier } from './enemy.js';
+import { tier } from './buildings.js';
 import { secP } from './sectors.js';
 import { explode } from './effects.js';
 import { boom, siren } from './audio.js';
 
 export const ORDERS = [
-  { id:'nalot',   key:'Q', ico:'✈', name:'NALOT',   cost:3, cd:14, aim:true, r:92,
-    d:'seria bomb wzdłuż drogi · przebija pancerz' },
-  { id:'desant',  key:'W', ico:'▼', name:'DESANT',  cost:2, cd:22, aim:true, r:46,
-    d:'drużyna na spadochronach w dowolnym miejscu przed bastionem' },
-  { id:'zryw',    key:'E', ico:'»', name:'ZRYW',    cost:2, cd:20,
+  { id:'zryw',    key:'Q', ico:'»', name:'ZRYW',    cd:70,  req:'barracks',
     d:'cała armia: +25% HP od razu, przez 9 s szybszy marsz i ogień' },
-  { id:'glowica', key:'R', ico:'☢', name:'GŁOWICA', cost:0, cd:0,  aim:true, r:165, silo:true,
+  { id:'desant',  key:'W', ico:'▼', name:'DESANT',  cd:85,  req:'radar', aim:true, r:46,
+    d:'drużyna na spadochronach w dowolnym miejscu przed bastionem' },
+  { id:'nalot',   key:'E', ico:'✈', name:'NALOT',   cd:110, req:'lab',   aim:true, r:92,
+    d:'seria bomb wzdłuż drogi · przebija pancerz' },
+  { id:'glowica', key:'R', ico:'☢', name:'GŁOWICA', cd:0,   req:'silo',  aim:true, r:165, silo:true,
     d:'z SILOSU · kasuje wszystko w kole, swoich też' },
 ];
 export const orderById = id => ORDERS.find(o => o.id === id);
-export const costOf = o => S.ord && S.ord.cost[o.id] != null ? S.ord.cost[o.id] : o.cost;      // karta LOTNICTWO tani nalot
+// budynek, który daje rozkaz: 2 = stoi i ma prąd · 1 = stoi, ale nie działa (budowa, brak prądu) · 0 = nie ma go
+export const orderSrc = o => S.buildings.some(b => b.type === o.req && b.powered) ? 2 : S.buildings.some(b => b.type === o.req) ? 1 : 0;
+// ile razy szybciej niż w tabeli ładuje się dziś rozkaz: sektory, przewaga wroga, karty
+const pace = () => S.ord.rate*(1 + secP()*ORD.SECT + (S.wave > 1 && eRatio() > 1.3 ? ORD.BEHIND : 0));
+export const leftOf = o => (1 - (S.ord.ch[o.id] || 0))*o.cd/((S.ord.mul[o.id] || 1)*S.ord.pace);
 export const DROP_FALL = 1.9;                       // tyle spada desant (render rysuje spadochrony)
 export const RALLY = { t:9, spd:1.4, rate:1.35, heal:0.25 };
 const BOMBS = 8, BOMB_DX = 25, BOMB_DT = 0.085;
 
 export function resetOrders(){
-  S.ord = { pts:ORD.START, acc:0, cd:{}, used:{}, cost:{}, rate:1, squad:['inf','inf','inf','inf','inf','rkt','rkt'] };
-  S.aim = null; S.rally = 0; S.strikes = []; S.drops = []; S.planes = [];
+  S.ord = { ch:{}, seen:{}, mul:{}, used:{}, rate:1, pace:1, squad:['inf','inf','inf','inf','inf','inf','rkt','rkt','rkt'] };   // ch: naładowanie 0..1
+  S.aim = null; S.tier = S.topTier = 1; S.rally = 0; S.strikes = []; S.drops = []; S.planes = [];
   S.eAirN = 0; S.eAir = ORD.E_EVERY*0.5; S.eSilo = null; S.basHurtT = 0; S.nuke = 0;
 }
 
@@ -68,8 +77,9 @@ export function orderBlock(o){
     if (!s) return 'POSTAW SILOS';
     if (!s.b.powered) return 'SILOS BEZ PRĄDU';
     return s.left > 0 ? 'GŁOWICA ZA ' + Math.ceil(s.left) + ' s' : ''; }
-  if ((S.ord.cd[o.id] || 0) > 0) return o.name + ' ZA ' + Math.ceil(S.ord.cd[o.id]) + ' s';
-  if (S.ord.pts < costOf(o)) return 'ZA MAŁO PUNKTÓW ROZKAZU';
+  const src = orderSrc(o);
+  if (src < 2) return o.name + (src ? ': ' + B[o.req].name + ' NIE DZIAŁA' : ' WYMAGA: ' + B[o.req].name);
+  if ((S.ord.ch[o.id] || 0) < 1) return o.name + ' ZA ' + Math.ceil(leftOf(o)) + ' s';
   return '';
 }
 const nearestRoad = (x, y) => { let b = 0, bd = 1e9; for (let i = 0; i < roadCount(); i++){ const d = Math.abs(roadY(i, x) - y); if (d < bd){ bd = d; b = i; } } return b; };
@@ -100,7 +110,7 @@ export function fireOrder(id, x, y){
     warhead('p', x, y, 3.0);
     say('☢ GŁOWICA W POWIETRZU', 'warn'); siren();
   }
-  S.ord.pts -= costOf(o); if (o.cd) S.ord.cd[id] = o.cd;
+  S.ord.ch[id] = 0;
   S.ord.used[id] = (S.ord.used[id] || 0) + 1;
   if (S.stat) S.stat.orders = S.ord.used;
   S.aim = null;
@@ -127,7 +137,7 @@ function dropBomb(k){
       if (Math.hypot(Math.max(0, Math.abs(b.x - bx) - hx), Math.max(0, Math.abs(b.y - by) - hy)) <= 24) dmgTo(b, b.type === 'hq' ? 60 : ORD.E_BASE_DMG, null, true); }
     explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7); return;
   }
-  const dmg = k.side === 'p' ? 58 : 46;
+  const dmg = k.side === 'p' ? 72 : 46;
   for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg, null, true);
   hitBastion(k.side, bx, by, 42, 45);
   explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7);
@@ -201,11 +211,18 @@ function eSiloTick(dt){
 export function tickOrders(dt){
   if (!isWar()) return;
   const o = S.ord;
-  if (o.pts < ORD.MAX){
-    o.acc += dt/ORD.EVERY*o.rate*(1 + secP()*ORD.SECT + (S.wave > 1 && eRatio() > 1.3 ? ORD.BEHIND : 0));
-    if (o.acc >= 1){ o.acc -= 1; o.pts++; }
-  } else o.acc = 0;
-  for (const k in o.cd) if (o.cd[k] > 0) o.cd[k] -= dt;
+  o.pace = pace();
+  for (const d of ORDERS) if (!d.silo && orderSrc(d) === 2){
+    if (o.ch[d.id] == null){ o.ch[d.id] = ORD.FIRST; say('NOWY ROZKAZ [' + d.key + '] — ' + d.name, 'good'); }
+    if (o.ch[d.id] < 1){ o.ch[d.id] = Math.min(1, o.ch[d.id] + dt/d.cd*(o.mul[d.id] || 1)*o.pace);
+      if (o.ch[d.id] >= 1) say(d.name + ' GOTOWY — [' + d.key + ']', 'good'); }
+  }
+  if (S.ready && S.tier !== tier()){                                    // nowy próg technologii: baner i spis tego, co doszło
+    const t = tier(); if (t > (S.tier || 1) && !o.seen[t]){ o.seen[t] = 1;
+      S.waveFlash = { title:'TECHNOLOGIA ' + 'I'.repeat(t), sub:t === 2 ? 'czołgi · reaktor · gniazdo rakietowe · DESANT · poziom III' : 'artyleria · kolosy · silos · NALOT · poziom IV' };
+      siren(); }
+    S.tier = t; S.topTier = Math.max(S.topTier || 1, t); }
+  if (S.wave !== o.eW){ o.eW = S.wave; const t = eTier(); if (t > (o.eT || 1)) say('◄ WRÓG WCHODZI NA T' + t + ' — ' + (t === 2 ? 'BĘDĄ CZOŁGI I ARTYLERIA' : 'BĘDĄ KOLOSY'), 'bad'); o.eT = t; }
   if (S.rally > 0) S.rally -= dt;
   if (S.basHurtT > 0) S.basHurtT -= dt;
   for (const b of silos()) if (b.powered && (b.charge || 0) < ORD.SILO){

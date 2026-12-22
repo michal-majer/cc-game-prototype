@@ -3,8 +3,10 @@
    wozy (harvesters.js), liczby i powód zmiany są przy ORE w config.js.
    ========================================================================= */
 
-import { COLS, ROWS, BASE_INCOME, ORE, BAL, ringOf, hqZone } from './config.js';
+import { COLS, ROWS, BASE_INCOME, ORE, BAL, WAR, ringOf, hqZone } from './config.js';
 import { S, SECT, say } from './state.js';
+import { shaftRate } from './harvesters.js';
+import { isWar } from './campaign.js';
 
 /* ============================ UKŁAD ZŁÓŻ =================================
    Misja kampanii ma STAŁY, AUTORSKI układ pól. Losowa ruda znaczy, że każdy
@@ -228,17 +230,19 @@ export function oreTotal(){
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) n+=S.grid[r][c].ore;
   return n;
 }
+const regen = () => isWar() ? WAR.REGEN : ORE.REGEN;
 // kr./s z tego, co wozy właśnie wożą (szacunek kursu, nie skoki przy zrzutach)
-export const incomeRate = () => BASE_INCOME + S.harv.reduce((v,h)=> v + h.rate, 0);
+export const incomeRate = () => BASE_INCOME + S.harv.reduce((v,h)=> v + h.rate, 0) + shaftIncome();
 /* Stan rudy dla HUD-u: ile zostało w bazie, na jak długo (s, Infinity = odrost
    nadąża) i ile wozów pracuje na froncie.                                       */
 export function oreStat(){
   let cells=0, drain=0, front=0;
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) if (S.grid[r][c].seam && S.grid[r][c].ore<BAL.ORE_MAX) cells++;
   for (const h of S.harv){ if (h.q) front++; else drain += h.rate; }
-  const total=oreTotal(), net=drain-cells*ORE.REGEN;
+  const total=oreTotal(), net=drain-cells*regen();
   return { total, front, trucks:S.harv.length, left: net>0.3 ? total/net : Infinity };
 }
+export const shaftIncome = () => SECT.reduce((v,q)=> v + shaftRate(q), 0);      // szyby na dalekich złożach
 export const fieldsOwned = () => SECT.filter(q=>q.oreMax && q.own===1);
 export function seamsAlive(){
   let n=0;
@@ -250,7 +254,7 @@ export const seamsTapped = () => S.harv.filter(h=>h.g).length;      // ile wozó
 export function regrow(dt){
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){
     const g=S.grid[r][c];
-    if (g.seam && !g.b && g.ore<BAL.ORE_MAX) g.ore = Math.min(BAL.ORE_MAX, g.ore + ORE.REGEN*dt);
+    if (g.seam && !g.b && g.ore<BAL.ORE_MAX) g.ore = Math.min(BAL.ORE_MAX, g.ore + regen()*dt);
   }
   for (const q of SECT) if (q.oreMax && q.ore<q.oreMax) q.ore = Math.min(q.oreMax, q.ore + ORE.F_REGEN*dt);
 }

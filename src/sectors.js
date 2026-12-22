@@ -12,7 +12,8 @@
    sily" nie znaczyloby nic.
    ========================================================================= */
 
-import { CAP_R, CAP_RATE, ETERR_ATK, sectKind, roadName } from './config.js';
+import { CAP_R, CAP_RATE, ETERR_ATK, ORE, sectKind, roadName } from './config.js';
+import { truckField } from './harvesters.js';
 import { S, SECT, say } from './state.js';
 import { boom, siren } from './audio.js';
 import { growGrid } from './campaign.js';
@@ -36,7 +37,7 @@ export function updSect(dt){
       const K = sectKind(q.kind);
       const where = q.road>=0 ? ' · '+roadName(q.road) : '';
       if (o===1){
-        say('▶ '+(K.name===q.n ? q.n : K.name+' '+q.n)+' ZAJĘTY'+where+' — '+sectDesc(q)+(q.oreMax ? ' · HARVESTERY RUSZAJĄ' : ''),'good'); boom(0.35);
+        say('▶ '+(K.name===q.n ? q.n : K.name+' '+q.n)+' ZAJĘTY'+where+' — '+sectDesc(q)+(q.oreMax ? truckField(q) ? ' · HARVESTERY RUSZAJĄ' : ' · SZYB: +'+Math.round(q.rate*ORE.SHAFT)+' kr./s' : ''),'good'); boom(0.35);
         /* KAZDY zajety cel daje NOWE KRATKI, raz (FRONT.md §4.3: „zdobyty sektor
            daje nowe kratki, nie tylko kredyty"). To jest ta sama zasada dla
            wszystkich rodzajow — rodzaj decyduje o zysku CIAGLYM (kredyty, moc,

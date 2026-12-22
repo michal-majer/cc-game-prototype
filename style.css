@@ -637,13 +637,10 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
 
 /* =========================================================================
    ROZKAZY GENERAŁA (ordersui.js) — cztery przyciski nad suwakiem linii.
-   Kreski nad nimi to punkty rozkazów; wypełnienie od dołu to odnowienie.
+   Zamknięty mówi, jaki budynek go daje; ciemne wypełnienie od dołu to ładowanie.
    ========================================================================= */
 #orders{ left:50%; transform:translateX(-50%); bottom:calc(148px + var(--safe-b)); z-index:7; font-family:var(--ui);
   display:flex; flex-direction:column; align-items:center; gap:4px; }
-#ord-pts{ display:flex; gap:3px; }
-#ord-pts i{ display:block; width:30px; height:4px; border:1px solid var(--line); background:linear-gradient(90deg, rgba(232,178,58,.55) var(--p,0%), rgba(8,12,15,.7) var(--p,0%)); }
-#ord-pts i.f{ background:var(--warn); border-color:var(--warn); }
 #ord-row{ display:flex; gap:4px; }
 .ord{ position:relative; width:70px; height:50px; padding:0; overflow:hidden; cursor:pointer; font-family:var(--ui); color:#dbe5e8;
   background:rgba(28,40,48,.86); border:1px solid var(--warn); clip-path:var(--cutS); backdrop-filter:blur(9px); -webkit-backdrop-filter:blur(9px); }
@@ -655,6 +652,8 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
 .ord .on{ left:0; right:0; bottom:13px; font-size:8px; font-weight:800; letter-spacing:.9px; text-align:center; }
 .ord .oc{ left:0; right:0; bottom:2px; font-size:8px; line-height:10px; font-weight:700; letter-spacing:1px; text-align:center; color:var(--warn); }
 .ord.no{ border-color:var(--line); color:#73858d; } .ord.no .ic, .ord.no .oc{ color:#73858d; }
+.ord.lock{ background:repeating-linear-gradient(135deg, #14191d 0 5px, #181e22 5px 10px) !important; } .ord.lock .on{ color:#5b6970; } .ord.lock .oc{ color:#8a7436; }
+.ord.go{ animation:ordgo .9s 2; } @keyframes ordgo{ 40%{ box-shadow:0 0 0 2px #ffd97a, 0 0 18px rgba(255,217,122,.75); } }
 .ord.aim{ background:rgba(232,178,58,.34); border-color:#ffd97a; box-shadow:inset 0 0 0 1px #ffd97a; }
 .ord.hot{ border-color:var(--bad); background:rgba(90,22,18,.9); } .ord.hot .ic, .ord.hot .oc{ color:#ff9a80; }
 #ord-tip{ position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%); width:max-content; max-width:min(440px,92vw);
@@ -681,7 +680,7 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
   .seg{ letter-spacing:0; font-size:8.5px; } .seg .sd{ display:none; }
   #rightcol{ top:auto; bottom:calc(396px + var(--safe-b)); } #threat{ width:176px; padding:4px 8px 5px; } #threat b{ font-size:10.5px; } #threat span{ font-size:8.5px; }
 }
-@media (max-width:720px){ .ord{ width:56px; height:46px; } #ord-pts i{ width:26px; } .ord .on{ letter-spacing:.3px; font-size:7.5px; } }
+@media (max-width:720px){ .ord{ width:56px; height:46px; } .ord .on{ letter-spacing:.3px; font-size:7.5px; } }
 @media (prefers-reduced-motion:reduce){ #flash.on{ animation:none; } #threat.hot b{ animation:none; } }
 
 /* =========================================================================
@@ -712,6 +711,8 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
 .btn.on, .btn.stance, .btn.cam.on{ box-shadow:var(--bev), inset 0 -2px 0 currentColor; }
 .ord{ background:var(--steelHi); border-color:var(--line); box-shadow:var(--bev), inset 0 -2px 0 var(--warn); }
 .ord:hover{ background:linear-gradient(180deg, #7d6420, #4a3c16 14%, #2d2611); } .ord.no{ box-shadow:var(--bev); }
+.ord.lock{ background:repeating-linear-gradient(135deg, #14191d 0 5px, #181e22 5px 10px) !important; } .ord.lock .on{ color:#5b6970; } .ord.lock .oc{ color:#8a7436; }
+.ord.go{ animation:ordgo .9s 2; } @keyframes ordgo{ 40%{ box-shadow:0 0 0 2px #ffd97a, 0 0 18px rgba(255,217,122,.75); } }
 .ord.aim{ background:linear-gradient(180deg, #d9a93a, #8a6618 14%, #57410f); } .ord.aim .ic, .ord.aim .oc{ color:#fff; }
 .ord.hot{ background:linear-gradient(180deg, #b8402f, #7a2018 14%, #4b120d); }
 #ready{ background:linear-gradient(180deg, #f3c552, #b8862a 12%, #7d5814); color:#1a1204; border-color:#1a1204; font-weight:800; text-shadow:0 1px 0 rgba(255,240,190,.5); box-shadow:inset 0 1px 0 rgba(255,250,220,.8), inset 0 -1px 0 rgba(0,0,0,.5); }
@@ -807,4 +808,45 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
   #orders{ left:calc(8px + var(--safe-l)); right:auto; transform:none; bottom:calc(115px + var(--safe-b)); } .ord{ width:50px; height:40px; } .ord .ic{ font-size:12px; line-height:1; margin-top:2px; } .ord .k, .ord .key, .ord .kb{ display:none; }
   #lanes, .orders-on #lanes{ bottom:calc(115px + var(--safe-b)); }
   #intel{ display:none; } #log-toggle, .orders-on #log-toggle{ bottom:auto; top:calc(42px + var(--safe-t)); }
+}
+
+/* =========================================================================
+   STAWIANIE PALCEM (place.js) i PANEL BUDYNKU z narzędziami
+   Przy duchu w ręku z ekranu schodzi wszystko, co nie pomaga stawiać: zostaje
+   plac, pasek budowy (zmiana zdania jednym stuknięciem) i pasek POSTAW.
+   ========================================================================= */
+#place{ left:calc(8px + var(--safe-l)); right:calc(8px + var(--safe-r)); bottom:calc(98px + var(--safe-b)); z-index:11; display:flex; align-items:stretch; gap:8px; font-family:var(--ui); }
+#place .pl-t{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:2px; padding:7px 11px; background:linear-gradient(180deg, #232a30, #12161a); border:1px solid #4a565f; box-shadow:var(--bev); }
+#place .pl-t b{ font-size:13px; letter-spacing:.8px; color:#eef5f8; } #place .pl-t span{ font-size:10.5px; line-height:1.3; }
+#pl-d{ color:#9fb0b8; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } #pl-d:empty{ display:none; } #pl-w{ font-weight:700; }
+#pl-x, #pl-ok{ font-family:inherit; border:1px solid var(--line); cursor:pointer; min-height:56px; }
+#pl-x{ flex:0 0 52px; font-size:20px; color:#dbe5e8; background:var(--steelHi); box-shadow:var(--bev); }
+#pl-ok{ flex:0 0 112px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; color:#07160c; background:linear-gradient(180deg, #8ff0b4, #37a563 14%, #1f7442); border-color:#0a1a10; }
+#pl-ok b{ font-size:16px; letter-spacing:1.6px; } #pl-ok small{ font-size:11px; font-weight:700; } #pl-ok:active{ filter:brightness(1.2); }
+#pl-ok.no{ color:#9aa9b0; background:linear-gradient(180deg, #4d5a63, #2e373e 14%, #181d21); }
+.placing #orders, .placing #stance-slider, .placing:not(.cc) #minimap, .placing #lanes, .placing #log, .placing #log-toggle, .placing:not(.cc) #intel, .placing #upgrade, .placing #ready, .placing #pdoc, .placing #tileinfo, .placing #rightcol{ display:none !important; }
+.cc #place{ left:50%; right:auto; width:min(560px, calc(100vw - var(--side) - 40px)); margin-left:calc(var(--side)/-2); transform:translateX(-50%); bottom:calc(14px + var(--safe-b)); }
+#buildbar{ touch-action:pan-x; } #buildbar .tile{ touch-action:inherit; }
+
+#upgrade{ flex-wrap:wrap; }
+#upgrade .up-info{ flex:1 1 150px; } #up-close{ order:2; } #up-btn{ order:1; }
+.up-more{ order:3; flex:1 0 100%; display:flex; gap:5px; } .up-more:not(:has(.up-t:not(.hidden))){ display:none; }
+.up-t{ flex:1 1 0; min-height:34px; padding:3px 6px; display:flex; align-items:center; justify-content:center; gap:5px; font-family:var(--ui); font-size:9.5px; font-weight:700; letter-spacing:.5px; color:#dbe5e8;
+  background:var(--steelHi); border:1px solid var(--line); box-shadow:var(--bev); cursor:pointer; white-space:nowrap; }
+.up-t.hidden{ display:none; } .up-t i{ font-style:normal; font-size:14px; color:var(--warn); } .up-t small{ font-size:9px; color:#9fb0b8; }
+#up-fix i{ color:var(--ok); } #up-sell i{ color:var(--bad); } #up-sell.arm{ background:linear-gradient(180deg, #e0604a, #8a2417); } #up-sell.arm i, #up-sell.arm small{ color:#fff; }
+.up-t:active{ filter:brightness(1.25); }
+@media (hover:none){ .up-t{ min-height:44px; font-size:10.5px; } #up-btn, #up-close{ min-height:44px; } #upgrade{ width:min(420px, 94vw); max-width:none; } }
+
+/* PROGI TECHNOLOGII na pasku budowy: T1 / T2 / T3 */
+.tier{ --p:0%; flex:0 0 25px; height:76px; position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; padding-top:5px; overflow:hidden; font-family:var(--ui); color:#7d8d96; background:#0c1013; border:1px solid var(--line); }
+.tier b{ position:relative; z-index:1; font-size:12px; } .tier span{ position:relative; z-index:1; writing-mode:vertical-rl; font-size:7.5px; font-weight:700; letter-spacing:.6px; white-space:nowrap; }
+.tier i{ position:absolute; left:0; right:0; bottom:0; height:var(--p); background:rgba(232,178,58,.30); transition:height .3s; }
+.tier.open{ color:#8ff0b4; } .tier.open i{ background:rgba(95,209,138,.16); } .tier.wip{ color:var(--warn); }
+.cc .tier{ grid-column:1/-1; height:auto; min-height:0; flex-direction:row; gap:7px; padding:0 7px; align-self:stretch; } .cc .tier b{ font-size:10px; } .cc .tier span{ writing-mode:horizontal-tb; font-size:8px; letter-spacing:1px; }
+.cc .tier i{ top:0; height:auto; right:auto; width:var(--p); transition:width .3s; }
+.cc #buildbar.tiers{ grid-auto-rows:auto; } .cc #buildbar.tiers .tile{ height:clamp(50px, calc((100vh - 372px)/6), 88px); } .cc-foot #buildbar.tiers .tile{ height:clamp(50px, calc((100vh - 464px)/6), 88px); }
+.cc #buildbar.tiers .tile.sell, .cc #buildbar.tiers .tile.move, .cc #buildbar.tiers .tile.repair{ height:28px; } .cc #buildbar.tiers .tier{ height:14px; }
+@media (max-height:520px) and (max-width:899px){
+  .tier{ height:62px; } #place{ bottom:calc(74px + var(--safe-b)); left:calc(8px + var(--safe-l)); right:auto; width:min(560px, calc(100vw - 16px)); } #pl-x, #pl-ok{ min-height:46px; } #pl-d{ -webkit-line-clamp:1; } .pl-t{ padding:4px 10px !important; }
 }

@@ -52,12 +52,12 @@ export const DECK = [
   {n:'BLOKADA',        k:'WRÓG',   d:'ich rozbudowa o jedną trzecią wolniejsza',
    f:()=>{ BAL.EBUILD_EVERY*=1.5; }},
   // --- tylko gra dowolna (`war`): rozkazy generała i wojna mas (orders.js, config.WAR) ---
-  {n:'LOTNICTWO',      k:'ROZKAZY', war:true, d:'NALOT kosztuje 2 punkty zamiast 3',
-   f:()=>{ S.ord.cost.nalot=2; }},
+  {n:'LOTNICTWO',      k:'ROZKAZY', war:true, d:'NALOT ładuje się o połowę szybciej',
+   f:()=>{ S.ord.mul.nalot=1.5; }},
   {n:'DESANT PANCERNY',k:'ROZKAZY', war:true, d:'w każdym DESANCIE dodatkowo dwa czołgi',
    f:()=>{ S.ord.squad.push('tank','tank'); }},
-  {n:'SZTAB OPERACYJNY',k:'ROZKAZY', war:true, d:'punkty rozkazów przybywają o połowę szybciej',
-   f:()=>{ S.ord.rate*=1.5; }},
+  {n:'SZTAB OPERACYJNY',k:'ROZKAZY', war:true, d:'wszystkie rozkazy ładują się o jedną trzecią szybciej',
+   f:()=>{ S.ord.rate*=1.33; }},
   {n:'POBÓR',          k:'WOJSKO', war:true, d:'limit zaopatrzenia armii +30',
    f:()=>{ S.supCap+=30; }},
   {n:'NAGRODY ZA GŁOWY',k:'WRÓG',  war:true, d:'zabici wrogowie płacą dwa razy tyle',
@@ -75,8 +75,9 @@ export function gift(t){
   if (best) mkBuilding(t, best[0], best[1], true);   // darowizny z kart stają natychmiast
 }
 export const OPEN = [
-  {n:'PANCERNI',      k:'WOJSKO', d:'fabryka bez radaru: czolgi od fali 1 i 250 kredytow. Okno do fali 4 — potem rakiety.',
-   f:()=>{ gift('factory'); S.money = 250; say('PANCERNI: masz 4 fale przewagi. Potem zobacza fabryke.','warn'); }},
+  // fabryka na start omijała próg T2 (radar), więc otwarcie daje pojazdy z T1
+  {n:'ZMOTORYZOWANI', k:'WOJSKO', d:'dwa warsztaty: laziki od fali 1 i 250 kredytow. Kosza piechote, na rakiety uwazaj.',
+   f:()=>{ gift('workshop'); gift('workshop'); S.money = 250; say('ZMOTORYZOWANI: laziki ruszaja od pierwszej fali.','warn'); }},
   {n:'GARNIZON',     k:'WOJSKO', d:'elektrownia, dwa baraki i 200 kredytow. Zero rudy — bierz sektory.',
    f:()=>{ gift('power'); gift('barracks'); gift('barracks'); S.money = 200; }},
   {n:'KWATERMISTRZ', k:'KRATKI', d:'450 kredytow i pusta siatka. Wolna reka, zero tempa.',
@@ -104,7 +105,7 @@ export function takeCard(c){
   if (S.stat) S.stat.cards.push(c.n);   // metryka runu (raport końcowy)
   const before=S.money;
   c.f();
-  if (S.stat) S.stat.inc.karty += S.money-before;   // KWATERMISTRZ +200, GARNIZON/PANCERNI −250 (zerują kasę)
+  if (S.stat) S.stat.inc.karty += S.money-before;   // KWATERMISTRZ +200, GARNIZON/ZMOTORYZOWANI −250 (zerują kasę)
   recalcPower();               // karty stawiają budynki i ruszają moc
   if (!c.repeat) S.deck=S.deck.filter(x=>x!==c);   // powtarzalne tory zostają w talii
   S.draft=null; S.state='play';

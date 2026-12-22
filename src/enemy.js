@@ -4,7 +4,7 @@
    ========================================================================= */
 
 import {
-  U, B, EB, WAR, EARTY_CAP, EPUSH_R, EHOLD_R, EPATIENCE, EPAT_MASS, ESCOUT,
+  U, B, EB, WAR, TECH, EARTY_CAP, EPUSH_R, EHOLD_R, EPATIENCE, EPAT_MASS, ESCOUT,
   ETHINK, ECOMMIT, ESHELLED, BAS_HP, EHOLD_X, EPUSH_MIN, ECOUNTER_FROM, narrowStart
 } from './config.js';
 import { S, SECT, say, lineX } from './state.js';
@@ -102,7 +102,9 @@ export function eDecide(){
      `enemy.assault` mówi: oni tu przyszli SZTURMOWAĆ. Idą i już.
      Tak samo po OSTATNIEJ fali skończonego szturmu — nie mają na co czekać. */
   const E = MIS().enemy || {};
-  if (E.assault || (E.waves && S.wave > E.waves)){
+  const final = isWar() && S.wave >= WAR.FINAL;
+  if (final && S.wave===WAR.FINAL && !S.finalSaid){ S.finalSaid=true; S.waveFlash={ title:'OSTATNI SZTURM', sub:'front na wrogiej połowie = ostrzał bazy' }; say('▲ OSTATNI SZTURM — NIE COFNĄ SIĘ','bad'); siren(); }
+  if (E.assault || final || (E.waves && S.wave > E.waves)){
     if (S.eStance!=='push'){ S.eStance='push'; S.ePush=ECOMMIT; }
     return;
   }
@@ -197,6 +199,14 @@ export function eComp(){
   }
   return out;
 }
+/* DRABINA WROGA: fabryki i baterie od T2, ciężkie fabryki od T3 (config.TECH).
+   Za wcześnie na daną pozycję z kolejki doktryny → stawia jej młodszy odpowiednik. */
+export const eTier = () => S.wave >= TECH.E_T3 ? 3 : S.wave >= TECH.E_T2 ? 2 : 1;
+const ETIER = { factory:2, arty:2, heavy:3 }, EARLY = { factory:['workshop','rocket'], arty:['rocket','barracks'], heavy:['factory'] };
+function inTier(t){
+  for (let i=0;i<2 && (ETIER[t]||1) > eTier();i++) t = EARLY[t][S.eBuildN % EARLY[t].length];
+  return t;
+}
 export function eBuild(){
   S.eArmCd--;
   const iIdx = S.eIntel.length-1-ESCOUT;
@@ -249,7 +259,7 @@ export function eBuild(){
   S.eCounterCd--;
   const pArty = I.arty;
   const eArty = S.eBase.filter(t=>t==='arty').length;
-  if (counters && pArty >= 2 && eArty < Math.ceil(pArty/2) && S.eCounterCd <= 0){
+  if (counters && (!isWar() || eTier() >= 2) && pArty >= 2 && eArty < Math.ceil(pArty/2) && S.eCounterCd <= 0){
     S.eBase.push('arty');
     S.eCounterCd = 3; S.eBuildN++;
     say(radarLvl()>=1 ? 'WYWIAD: ODPOWIADAJĄ KONTRBATERIĄ' : 'DALEKIE HUKI ZZA ICH LINII',
@@ -261,7 +271,8 @@ export function eBuild(){
   S.eBuildN++;
   if (list.includes('arty') && S.eBase.filter(t=>t==='arty').length >= EARTY_CAP)
     list = ['barracks'];
-  for (const t of list){
+  for (let t of list){
+    if (isWar()) t = inTier(t);
     S.eBase.push(t);
     if (radarLvl()>=2) say('WYWIAD: '+EB[t].name,'intel');
   }

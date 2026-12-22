@@ -103,6 +103,13 @@
   <!-- Podpowiedź / status pod kursorem (desktop) i przy budowie -->
   <div id="tip" class="hud hidden"></div>
 
+  <!-- Stawianie palcem (place.js): co, gdzie, za ile i dwa duże przyciski -->
+  <div id="place" class="hud hidden">
+    <button id="pl-x" aria-label="odłóż">✕</button>
+    <div class="pl-t"><b id="pl-n"></b><span id="pl-d"></span><span id="pl-w"></span></div>
+    <button id="pl-ok"><b id="pl-ok-t"></b><small id="pl-ok-c"></small></button>
+  </div>
+
   <!-- Panel ulepszenia (po tapnięciu w budynek: co da kolejny poziom + koszt) -->
   <div id="upgrade" class="hud hidden">
     <div class="up-info">
@@ -111,6 +118,11 @@
       <div id="up-link" class="up-link"></div>
     </div>
     <button id="up-btn" class="up-btn"></button>
+    <div class="up-more">
+      <button id="up-move" class="up-t"><i>✥</i>PRZESUŃ<small></small></button>
+      <button id="up-fix" class="up-t"><i>✚</i>NAPRAW<small></small></button>
+      <button id="up-sell" class="up-t"><i>✂</i><span>ROZBIERZ</span><small></small></button>
+    </div>
     <button id="up-close" class="up-close" aria-label="zamknij">✕</button>
   </div>
 

@@ -11,7 +11,7 @@ export const S = {
   grid:null, buildings:[], hq:null, bastion:null,
   units:[], fx:[], corpses:[], tracers:[], projs:[], harv:[],
   // wojna mas (config.WAR) i rozkazy (orders.js)
-  queue:[], pops:[], eMain:-1, hqPhase:0, hqShield:0, supCap:100, eSupCap:100, eHp:1, bounty:1,
+  queue:[], pops:[], eMain:-1, hqPhase:0, hqShield:0, supCap:100, eSupCap:1, eHp:1, bounty:1,
   ord:null, aim:null, rally:0, strikes:[], drops:[], planes:[], eAir:0, eSilo:null, basHurtT:0, nuke:0,
   booms:[], demo:false,                 // wybuchy zgłoszone renderowi (tylko obraz: błysk, dym, ślad)
   // ekonomia / czas
@@ -34,7 +34,7 @@ export const S = {
   eTerrBank:0, eCounterCd:0, eArmCd:0, eBuildN:0, eBuildDebt:0,
   // linia / draft / wejście
   si:0, fieldDead:false, deck:[], draft:null, draftT:'ROZKAZ ZE SZTABU', draftS:'',
-  ready:false, wmouse:{x:0,y:0,over:false},
+  ready:false, wmouse:{x:0,y:0,over:false}, touch:false, place:null, tier:1, topTier:1,      // place: duch budynku pod palcem (place.js) · tier: próg technologii
 };
 
 // trzy mini-sztaby na korytarzu (pozycje z config, cap/own to stan runtime)
