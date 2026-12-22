@@ -12,6 +12,7 @@ import { ORDERS, orderById, orderBlock, orderSrc, leftOf, fireOrder, siloState }
 import { supply, supCap, reserve, crack } from './sim.js';
 import { resumeAudio } from './audio.js';
 import { toast } from './hud.js';
+import { cam, setFollow } from './render.js';
 
 const qs = id => document.getElementById(id);
 const touch = () => matchMedia('(hover: none)').matches;
@@ -23,6 +24,7 @@ export function pressOrder(id){
   if (why){ toast(why); return; }
   if (!o.aim){ fireOrder(id); return; }
   S.sel = null; S.upSel = null; S.moveSel = null; S.aim = id;
+  if (S.touch && cam.follow === 'base') setFollow('front');      // na telefonie widać tylko bazę, a rozkaz prawie zawsze idzie na front
 }
 // tapnięcie w pole przy włączonym celowaniu; true = zjadło tapnięcie
 export function aimTap(x, y){
@@ -62,7 +64,7 @@ export function updateOrders(){
   }
   const tip = qs('ord-tip'), t = S.aim || el._h;
   tip.classList.toggle('hidden', !t);
-  if (t){ const o = orderById(t); set(tip, 'html', S.aim ? `<b>${o.name}</b> — wskaż miejsce na polu · ${touch() ? 'dotknij przycisku, żeby odłożyć' : '[Esc] anuluje'}` : `<b>${o.name}</b> · daje ${B[o.req].name} · ładuje się ${o.silo ? ORD.SILO : o.cd} s · ${o.d}`); }
+  if (t){ const o = orderById(t); set(tip, 'html', S.aim ? `<b>${o.name}</b> — ${touch() ? 'przytrzymaj pole, przesuń znacznik i puść' : 'wskaż miejsce na polu'} · ${touch() ? 'przycisk odkłada' : '[Esc] anuluje'}` : `<b>${o.name}</b> · daje ${B[o.req].name} · ładuje się ${o.silo ? ORD.SILO : o.cd} s · ${o.d}`); }
 }
 function updateArmy(){
   const n = supply('p'), cap = supCap('p'), r = reserve('p'), full = n >= cap - 1;

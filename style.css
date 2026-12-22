@@ -680,7 +680,7 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
   .seg{ letter-spacing:0; font-size:8.5px; } .seg .sd{ display:none; }
   #rightcol{ top:auto; bottom:calc(396px + var(--safe-b)); } #threat{ width:176px; padding:4px 8px 5px; } #threat b{ font-size:10.5px; } #threat span{ font-size:8.5px; }
 }
-@media (max-width:720px){ .ord{ width:56px; height:46px; } #ord-pts i{ width:26px; } .ord .on{ letter-spacing:.3px; font-size:7.5px; } }
+@media (max-width:720px){ .ord{ width:56px; height:46px; } .ord .on{ letter-spacing:.3px; font-size:7.5px; } }
 @media (prefers-reduced-motion:reduce){ #flash.on{ animation:none; } #threat.hot b{ animation:none; } }
 
 /* =========================================================================

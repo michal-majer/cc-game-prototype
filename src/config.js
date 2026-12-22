@@ -553,7 +553,7 @@ export const WAR = {
   /* MURY PĘKAJĄ: od tej fali bastion i sztab dostają z każdą falą więcej obrażeń.
      Jednakowo dla obu stron — kto wtedy prowadzi, ten kończy, zamiast stać pod
      bramą kwadrans (pomiar: 90 naszych pod murami od 4. do 17. minuty).      */
-  CRACK:{ from:15, per:0.2 },
+  CRACK:{ from:14, per:0.22 },
   MAIN:0.65, MAIN_FROM:3,                                // rozwidlenia: tyle fali idzie JEDNĄ drogą (zmienia ją co 2 fale)
   ESC_HP:0.02,                                           // eskalacja: +2% wytrzymałości wroga za stopień (sama liczba kończy się na limicie)
   RAID:0.12,                                             // kredyty za obrażenia bastionu (kampania: RAID_PAY)
@@ -590,9 +590,9 @@ export const ORD = {
 export const TECH = {
   TIER:{ rnest:2, factory:2, reactor:2, lab:2, arty:3, heavy:3, silo:3 },      // reszta to T1; radar i lab stoją na końcu SWOJEGO progu
   GATE:{ 2:'radar', 3:'lab' },
-  COST:{ radar:450, factory:450, lab:1200, arty:600, heavy:850, silo:1500 },
-  BUILD:{ radar:36, factory:22, reactor:20, lab:70, arty:26, heavy:30, silo:42 },   // s budowy; reszta liczy się z ceny (BUILD_DIV)
-  REQ:{ rnest:['radar'] }                             ,
+  COST:{ radar:450, factory:450, lab:1000, arty:600, heavy:850, silo:1500 },
+  BUILD:{ radar:36, factory:22, reactor:20, lab:60, arty:26, heavy:30, silo:42 },   // s budowy; reszta liczy się z ceny (BUILD_DIV)
+  REQ:{ rnest:['radar'] },
   E_T2:6, E_T3:13,                                       // fale, od których wróg stawia fabryki i baterie · ciężkie fabryki
 };
 export const tierOf = t => TECH.TIER[t] || 1;

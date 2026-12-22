@@ -323,7 +323,7 @@ a do tego lotnictwo i superbroń z C&C.
   |---|---|---|---|---|
   | T1 | start | piechota, rakiety, łaziki, gniazdo KM | II | start |
   | T2 | RADAR (450 kr., 36 s) | czołgi, reaktor, gniazdo rakietowe | III | 6. fala |
-  | T3 | LABORATORIUM (1200 kr., 70 s) | artyleria, kolosy, silos | IV | 13. fala |
+  | T3 | LABORATORIUM (1000 kr., 60 s) | artyleria, kolosy, silos | IV | 13. fala |
 
 - **Rozkazy** (`orders.js`) przychodzą z budynkami. Bez budynku albo bez prądu rozkaz nie
   działa. Każdy ładuje się osobno, szybciej za sektory i gdy wróg ma przewagę:
@@ -339,11 +339,12 @@ a do tego lotnictwo i superbroń z C&C.
   ziemi. Od 22. fali ładuje głowicę; ostrzał bastionu zatrzymuje jego zegar.
 - **Bastion ma progi** przy 66% i 33%: na 9 s osłona i odwody ruszają zza muru. Oblegany zbiera
   siły i robi wypad całą kupą. Twój sztab działa tak samo, a wtedy wszystkie odblokowane rozkazy są od razu gotowe.
-- **Mury pękają** od 15. fali: bastion i sztab dostają z każdą falą +20% obrażeń. To kończy
+- **Mury pękają** od 14. fali: bastion i sztab dostają z każdą falą +22% obrażeń. To kończy
   partie, które inaczej stałyby w miejscu.
 
-Pomiar botem, 21.12.2026 (małe próby, bot jest dolną granicą gracza): eskalacja 0 daje 8 wygranych
-z 11, eskalacja 6 daje 5 z 12, eskalacja 12 daje 0 z 10. Partie trwają 4–21 minut.
+Pomiar botem, 22.12.2026 (małe próby, bot jest dolną granicą gracza): eskalacja 0 daje 7 wygranych
+z 11, eskalacja 6 daje 4 z 11. Partie trwają 6–19 minut, radar stoi po 2–3,5 min, laboratorium
+zwykle po 4–6 min.
 
 ## Pole walki w 3D, rysowane przez kod
 
