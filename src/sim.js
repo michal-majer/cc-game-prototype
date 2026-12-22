@@ -259,7 +259,7 @@ function pushOutOfBuildings(u){
 // działo bastionu w wyprawie: krótszy zasięg i słabszy strzał niż w wojnie mas, bo atakujących jest kilkunastu
 const RB_BAS = { dmg:24, range:225, splR:30, splN:3 };
 // luźny szyk i obchodzenie kolegów: wojna mas i wyprawa
-const mass = () => isWar() || !!S.kr;
+const mass = () => isWar() || !!S.kr || !!S.demo;
 export function spawn(type,side,x,y,lane,form,vk=1){                // vk — wyszkolenie z poziomu budynku (WAR.VET)
   const d=U[type];
   // Sztab NIE mnoży już HP polowej armii — przetrwałość Twoich jednostek idzie z
@@ -737,17 +737,17 @@ export function update(dt){
   const SEP = Math.min(1, dt*12);
   // GAP: luz między bryłami (×1.3 śladu). Bez niego jednostki stały zderzak
   // w zderzak i oddział czytał się jak jedna plama. Każda para nadal mieści
-  // się w zasięgu broni (kolos: 2·24·1.3 = 62 < 92).
-  const GAP = 1.3, FOOT_MAX = 2*Math.max(...Object.values(FOOT).map(f=>f[0]))*GAP;
+  // się w zasięgu broni (kolos: 2·24·1.3 = 62 < 92). Swoi w wielkiej bitwie trzymają
+  // odstęp większy (LOOSE.GAP): oddział ma być linią i falą, a nie jedną bryłą.
   // Zamiatanie po X: posortowani, więc pętla urywa się na pierwszym za daleko (przy 200 na polu 10× mniej par).
-  const war = mass();
+  const war = mass(), GAP = 1.3, OWN = war ? LOOSE.GAP : GAP, FOOT_MAX = 2*Math.max(...Object.values(FOOT).map(f=>f[0]))*OWN;
   const byX = S.units.slice().sort((a,b)=>a.x-b.x);
   for (let i=0;i<byX.length;i++) for (let j=i+1;j<byX.length;j++){
     const a=byX[i], b=byX[j]; if (b.x-a.x > FOOT_MAX) break;
     if (a.air!==b.air) continue;                             // śmigłowiec wisi nad wojskiem, nie rozpycha się z nim
     const fa=FOOT[a.type], fb=FOOT[b.type];
-    const rx=(fa[0]+fb[0])*GAP, ry=(fa[1]+fb[1])*GAP, dx=b.x-a.x, dy=b.y-a.y;
-    if (war && a.side===b.side && dx<rx*1.35 && dy<ry && dy>-ry){      // tylny za strzelającym: zaraz go obejdzie (ruch wyżej)
+    const g=a.side===b.side ? OWN : GAP, rx=(fa[0]+fb[0])*g, ry=(fa[1]+fb[1])*g, dx=b.x-a.x, dy=b.y-a.y;
+    if (war && a.side===b.side && dx<rx*1.2 && dy<ry && dy>-ry){      // tylny za strzelającym: zaraz go obejdzie (ruch wyżej)
       const back=a.side==='p'?a:b, front=back===a?b:a;
       if (front.fireT>0 && back.fireT<=0 && !(back.blkT>0)){ const s=back.y-front.y; back.blkT=LOOSE.SIDE; back.blkV=Math.abs(s)>1.5 ? Math.sign(s) : (back.slot||0)>=0 ? 1 : -1; }
     }

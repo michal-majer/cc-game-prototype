@@ -770,8 +770,9 @@ export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,1
      D     — nasi: rozrzut w głąb (px)
      E     — wróg: ułamek połowy drogi, na którym się rozkłada
      HALF  — jak blisko pobocza wolno zejść (ułamek połowy drogi)
-     SIDE  — jak długo (s) zablokowany obchodzi kolegę, który już strzela          */
-export const LOOSE = { P:0.70, D:34, E:0.78, HALF:0.82, SIDE:0.7 };
+     SIDE  — jak długo (s) zablokowany obchodzi kolegę, który już strzela
+     GAP   — odstęp od swoich (× ślad z FOOT); od wroga zostaje mniejszy, żeby broń sięgała */
+export const LOOSE = { P:0.86, D:80, E:0.90, HALF:0.92, SIDE:0.7, GAP:1.7 };
 // Pasmo walki: jak daleko ZA LINIĄ trzymana jednostka podejdzie, by dosięgnąć
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
