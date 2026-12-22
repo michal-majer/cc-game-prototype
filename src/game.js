@@ -69,7 +69,7 @@ function buildField(m, carry){
 
   S.buildings=[]; S.units=[]; S.fx=[]; S.corpses=[]; S.deaths=[]; S.tracers=[]; S.projs=[]; S.harv=[]; S.booms=[];
   resetTwists(); resetOrders();
-  S.queue=[]; S.pops=[]; S.supCap=WAR.CAP; S.eMain=-1; S.hqPhase=0; S.hqShield=0; S.bounty=1;
+  S.queue=[]; S.pops=[]; S.supCap=WAR.CAP; S.eMain=-1; S.finalSaid=false; S.hqPhase=0; S.hqShield=0; S.bounty=1;
   S.pdoc = (m.feats.doctrine && !S.demo) ? loadPdoc() : 'linia';      // doktryna gracza: ostatni wybór albo punkt odniesienia
   clearViews();
 
@@ -136,7 +136,7 @@ function buildField(m, carry){
                 // bastion jest CELEM tylko tam, gdzie misja o niego gra; indziej to
                 // punkt startu fal (mini-baza), którego nie da się bić
                 target: (m.goal||{}).kind === 'bastion', phase:0, shield:0 };
-  S.eSupCap = WAR.CAP + (S.run.esc||0)*4; S.eHp = 1 + (m.war ? (S.run.esc||0)*WAR.ESC_HP : 0);
+  S.eSupCap = WAR.E_CAP + (S.run.esc||0)*WAR.CAP_ESC; S.eHp = 1 + (m.war ? (S.run.esc||0)*WAR.ESC_HP : 0);
   recalcPower();
 
   // Dziennik prowadzi POJEDYNCZYMI linijkami w reakcji na to, co się dzieje —
@@ -150,7 +150,7 @@ function buildField(m, carry){
     say('PRZECIWNIK: '+S.doc.name,'intel');
     say(S.doc.tag,'intel');
     say(S.doc.hint,'warn');
-    if (m.war) say('ROZKAZY [Q W E R] — nalot, desant, zryw, głowica','good');
+    if (m.war) say('ROZKAZY PRZYCHODZĄ Z TECHNOLOGIĄ — barak: zryw · radar: desant · laboratorium: nalot','good');
     for (const mod of S.run.mods) say('WARIANT · '+mod.name+' — '+mod.desc, mod.tag==='boon'?'good':'warn');
     openDraft(OPEN, 'WYBIERZ OTWARCIE', 'przeciwnik ma doktryne — Ty masz to');
   }

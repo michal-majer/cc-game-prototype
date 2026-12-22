@@ -40,8 +40,11 @@ To wszystko. Zero zależności do instalowania.
 ## Sterowanie
 
 - **Pole (Pixi):** przeciągnij palcem/myszą, żeby przewinąć. Pinch / kółko = zoom.
-- **Tap na kratkę** (gdy nic nie wybrane) → **ulepsz** budynek.
-- **Kafel budowy** (dół) → wybierz budynek → **tap na kratkę** = postaw.
+- **Budynek** (gdy nic nie trzymasz) → panel: ulepsz, przesuń, napraw, rozbierz.
+- **Budowanie myszą:** kafel → kratka.
+- **Budowanie palcem** (`src/place.js`): kafel → kamera najeżdża na bazę i kładzie ducha budynku
+  w rozsądnym miejscu → przeciągnij go albo stuknij kratkę → **POSTAW**. Kafel można też wyciągnąć
+  z paska wprost na pole. Duch sam dociąga do wolnych kratek, a po postawieniu kamera wraca.
 - **✂ ROZBIÓRKA** → tap na budynek (zwrot 50%) albo na żyłę (zaoranie).
 - **Suwak linii** (nazwy OBRONA…NATARCIE) → ustawia, jak daleko wychodzą Twoi.
 - **Rozkaz drogowy** (przyciski po prawej nad paskiem budowy): nazwa drogi ściąga na
@@ -52,9 +55,9 @@ To wszystko. Zero zależności do instalowania.
   pola zwalnia prowadzenie. **Minimapa** nad suwakiem linii: klik = przewiń tam.
 - **Klawiatura:** `1–5` linia, `←/→` linia, `Spacja` GOTÓW / natarcie / odwrót,
   `+/−` prędkość, `1/2/3` wybór karty, `Z/X/C/V` drogi, `F/B` kamera, `T` kąt kamery, `Esc` odznacz / menu.
-- **Rozkazy generała** (gra dowolna, przyciski nad suwakiem linii): `Q` nalot, `W` desant,
-  `E` zryw, `R` głowica z silosu. Rozkaz celowany wskazujesz tapnięciem w pole; `Esc` albo
-  prawy przycisk myszy go odkłada.
+- **Rozkazy generała** (gra dowolna, przyciski nad suwakiem linii): `Q` zryw, `W` desant,
+  `E` nalot, `R` głowica. Rozkaz celowany wskazujesz tapnięciem w pole; palcem możesz przytrzymać
+  i przesunąć znacznik, odpala puszczenie. `Esc` albo prawy przycisk myszy go odkłada.
 
 ## Struktura
 
@@ -70,6 +73,7 @@ src/
   effects.js      wybuchy (cząsteczki)
   economy.js      ruda: układ żył, odrost, liczby dla HUD-u
   harvesters.js   harwestery: kursy, wybór żyły albo złoża na froncie, odwrót, straty
+  place.js        STAWIANIE: akcje na budynkach i tryb palca (duch, przeciąganie, POSTAW)
   layout.js       USTAWIENIE: droga z wiersza, rząd z kolumny, premie od sąsiadów
   sectors.js      cele na drogach: przejmowanie i zysk każdego rodzaju
   buildings.js    stawianie, moc, poziomy, technologia, walidacja kratek
@@ -307,29 +311,48 @@ i `ORD` w `config.js`. Kampania i demo w menu go nie używają. Wzór: masa z Ne
 a do tego lotnictwo i superbroń z C&C.
 
 - **Masa z limitem.** Budynek daje dwa razy więcej wojska, a ludzie wychodzą strumieniem.
-  Na polu mieści się 100 zaopatrzenia (piechur 1, czołg 2, kolos 4), nadwyżka czeka w odwodzie.
+  Na polu mieści się do 100 zaopatrzenia (piechur 1, czołg 2, kolos 4), nadwyżka czeka w odwodzie.
   Przy pełnym limicie opłaca się technika i ulepszenia (+12% HP i ognia za poziom budynku).
 - **Zabici płacą.** 3 kr. za piechura, 14 za czołg, 32 za kolosa.
 - **Główne uderzenie.** Na ROZWIDLENIACH 65% fali idzie jedną drogą i co dwie fale ją zmienia.
   Droga jest zapowiedziana.
-- **Rozkazy** (`orders.js`). Punkt przybywa co 22 s, szybciej za sektory i gdy wróg ma przewagę:
+- **Trzy progi technologii** (`TECH` w `config.js`). Każdy otwiera jeden drogi i długo stawiany
+  budynek, a próg podnosi też sufit poziomów. Wróg idzie tą samą drabiną, liczoną falami.
 
-  | Klawisz | Rozkaz | Punkty | Odnowienie | Co robi |
+  | Próg | Co go otwiera | Co daje | Poziomy do | Wróg |
   |---|---|---|---|---|
-  | Q | NALOT | 3 | 14 s | osiem bomb wzdłuż drogi, przebija pancerz |
-  | W | DESANT | 2 | 22 s | siedmiu ludzi na spadochronach, także za linią wroga |
-  | E | ZRYW | 2 | 20 s | +25% HP od razu, przez 9 s szybszy marsz i ogień |
-  | R | GŁOWICA | 0 | 100 s | z SILOSU (1200 kr., wymaga laboratorium); kasuje koło, swoich też |
+  | T1 | start | piechota, rakiety, łaziki, gniazdo KM, armia do 60 | II | start |
+  | T2 | RADAR (1500 kr., 130 s) | czołgi, reaktor, gniazdo rakietowe, armia do 80 | III | 14. fala |
+  | T3 | LABORATORIUM (3000 kr., 200 s) | artyleria, kolosy, silos, armia do 100 | IV | 30. fala |
 
-- **Wróg ma to samo.** Od 5. fali robi naloty na największe skupisko Twoich, z zapowiedzią na
-  ziemi. Od 17. fali ładuje głowicę; ostrzał bastionu zatrzymuje jego zegar.
+- **Rozkazy** (`orders.js`) przychodzą z budynkami. Bez budynku albo bez prądu rozkaz nie
+  działa. Każdy ładuje się osobno, szybciej za sektory i gdy wróg ma przewagę:
+
+  | Klawisz | Rozkaz | Daje go | Ładowanie | Co robi |
+  |---|---|---|---|---|
+  | Q | ZRYW | BARAK | 70 s | +25% HP od razu, przez 9 s szybszy marsz i ogień |
+  | W | DESANT | RADAR | 85 s | dziewięciu ludzi na spadochronach, także za linią wroga |
+  | E | NALOT | LABORATORIUM | 110 s | osiem bomb wzdłuż drogi, przebija pancerz |
+  | R | GŁOWICA | SILOS (1800 kr.) | 160 s | kasuje koło, swoich też |
+
+- **Wróg ma to samo.** Od 14. fali robi naloty na największe skupisko Twoich, z zapowiedzią na
+  ziemi. Od 38. fali ładuje głowicę; ostrzał bastionu zatrzymuje jego zegar.
 - **Bastion ma progi** przy 66% i 33%: na 9 s osłona i odwody ruszają zza muru. Oblegany zbiera
-  siły i robi wypad całą kupą. Twój sztab działa tak samo, a Ty dostajesz wtedy 3 punkty rozkazów.
-- **Mury pękają** od 12. fali: bastion i sztab dostają z każdą falą +16% obrażeń. To kończy
-  partie, które inaczej stałyby w miejscu.
+  siły i robi wypad całą kupą. Twój sztab działa tak samo, a wtedy wszystkie odblokowane rozkazy są od razu gotowe.
+- **Partia trwa 15–30 minut** i pilnuje tego pięć reguł:
+  - *Twierdze* (`CRACK`): na początku mury przyjmują 20% obrażeń, a działa sztabu i bastionu biją
+    ponad dwa razy mocniej. Słabnie to do 43. fali, a potem mury **pękają**: +35% obrażeń z każdą falą.
+  - *Rozciągnięte linie* (`LINE`): im dalej front od własnej bazy, tym mniejszy limit armii,
+    do −40%. Obrońca ma więc z czego odepchnąć.
+  - *Wyścig zbrojeń* (`GROW`, `ARMS`, `E_BASE`): wróg rozbudowuje się w tempie Twojej armii, do
+    24 budynków, i zwalnia, gdy leżysz. Ma więcej budynków niż Ty, ale limit armii o 28% niższy.
+  - *Ostatni szturm* (`FINAL`): od 51. fali wróg już się nie cofa.
+  - *Ostrzał oblężniczy* (`SIEGE`): od 53. fali co falę obrywa baza, na której połowie stoi front,
+    za każdym razem mocniej. To zamyka partie, w których nikt nie dochodzi do murów.
 
-Pomiar botem, 21.12.2026 (małe próby, bot jest dolną granicą gracza): eskalacja 0 daje 8 wygranych
-z 11, eskalacja 6 daje 5 z 12, eskalacja 12 daje 0 z 10. Partie trwają 4–21 minut.
+Pomiar botem, 22.12.2026 (20 partii, bot jest dolną granicą gracza): eskalacja 0 daje 8 wygranych
+z 10, eskalacja 6 daje 4 z 10. Partie trwają od 14 do 27 minut, zwykle 21–26. T2 wchodzi ok. 5. minuty,
+T3 ok. 10.
 
 ## Pole walki w 3D, rysowane przez kod
 
@@ -513,11 +536,13 @@ dojazd, kopanie, powrót i zrzut, a kwota wpada dopiero przy rafinerii.
 
 - **Miejsce rafinerii** to jej cena: przy stawianiu widać, ile kr./s da w tym punkcie.
 - **Ulepszenie** dokłada wóz: rafineria I daje przy żyle ok. 10 kr./s, II ok. 15, III ok. 21.
-- **Żyły w bazie są skończone.** Dwie rafinerie III wybierają je w ok. 5 minut i zostaje
-  powolny odrost (ok. 8 kr./s). Wyczerpaną kratkę można zabudować. Kafelek rudy mówi, na jak
+- **Żyły w bazie są skończone**, ale w grze dowolnej starczają mniej więcej na całą partię:
+  dwie rafinerie III dają ok. 20 kr./s przez ponad 20 minut (`WAR.ORE_MAX`, `WAR.REGEN`). Wyczerpaną kratkę można zabudować. Kafelek rudy mówi, na jak
   długo jeszcze starczy.
-- **Bogate złoża na froncie** (KOPALNIA, ODKRYWKA, PRZEDPOLE, ŚRODEK): trzymasz cel, więc wozy
-  same tam jadą, do trzech na złoże. Wróg w pobliżu zawraca je albo niszczy.
+- **Bogate złoże przed bazą** (ODKRYWKA, PRZEDPOLE): trzymasz cel, więc wozy same tam jadą, do
+  trzech naraz. Wróg w pobliżu zawraca je albo niszczy.
+- **Bogate złoże w głębi pola** (KOPALNIA, ŚRODEK) ma szyb na miejscu: ok. 10 kr./s, dopóki
+  trzymasz cel i nie ma przy nim wroga. Wozy tam nie jeżdżą, bo ginęły pod bastionem.
 
 Poprzednia wersja liczyła wydobycie z całego pola naraz: ruda rosła mimo kopania, a dwie
 rafinerie III dawały mniej niż dwie I (17 wobec 20 kr./s).
@@ -541,7 +566,7 @@ i przenoszeniu pokazuje wszystkie, zanim klikniesz:
 | RADAR | gniazda | +30% zasięgu |
 | GNIAZDO | wszystko poza działami | −35% obrażeń |
 
-**Ciasna baza ma swoją cenę**: od 9. fali co drugi nalot wroga idzie na najcenniejsze skupisko
+**Ciasna baza ma swoją cenę**: od 20. fali co drugi nalot wroga idzie na najcenniejsze skupisko
 budynków, a jego głowica celuje tam samo. GNIAZDO RAKIETOWE w pobliżu strąca część bomb.
 Bot mierzy, ile waży rozstawienie: `USTAW=0` stawia byle gdzie.
 

@@ -30,7 +30,7 @@
      PATCH     poprawki planu fal w locie, bez ruszania plików:
                PATCH="m2.5.inf=22;m2.3.t=34;m3.goal.after=5" (misja.fala-od-zera.pole
                albo misja.goal.pole)
-     WOJNA     pokrętła gry dowolnej w locie: WOJNA="GROW0=0.8;BAS.dmg=60;ORD.EVERY=20"
+     WOJNA     pokrętła gry dowolnej w locie: WOJNA="GROW0=0.8;BAS.dmg=60;ORD.SILO=120"
      MASA      przeskaluj liczebność fal całej misji: MASA="m4=0.7;m5=0.8"
      ESC       poziom eskalacji gry dowolnej (0–15); ustawiany od nowa przed każdą partią
      TRACE     1 — stan bazy i sił na początku każdej fali
@@ -103,7 +103,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
     return out.join(' | ');
   }, E.PATCH));
 
-  // WOJNA="GROW0=0.8;BAS.dmg=60;ORD.EVERY=20" — strojenie gry dowolnej w locie (config.WAR i ORD)
+  // WOJNA="GROW0=0.8;BAS.dmg=60;ORD.SILO=120" — strojenie gry dowolnej w locie (config.WAR i ORD)
   if (E.WOJNA) await page.evaluate(async spec => {
     const { WAR, ORD } = await import('/src/config.js');
     for (const it of spec.split(';').filter(Boolean)){ const [w, v] = it.split('='), p = w.split('.'); let o = WAR; if (p[0] === 'ORD'){ o = ORD; p.shift(); }
@@ -196,7 +196,8 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
         if (kontra && b.unlocked(kontra) && count(kontra) < 3 && S.wave >= 4 && S.wave % 2 === 0 && b.roomFor(kontra)){ if (S.money < B[kontra].cost || place(kontra)) return; }
         for (const [t, n, front] of tree){
           if (!B[t] || count(t) >= n || !b.unlocked(t) || !b.roomFor(t)) continue;
-          if (S.money >= B[t].cost){ if (!place(t, !!front)) continue; } else if (S.money > 260 && Math.random() < 0.25) upgrade(true);
+          if ((t === 'radar' || t === 'lab') && en.eRatio() > 1.4){ upgrade(true); if (count('barracks') < 5) place('barracks'); if (count('bunker') < 3) place('bunker', true); return; }      // zalewają: najpierw wojsko, potem technologia
+          if (S.money >= B[t].cost){ if (!place(t, !!front)) continue; } else if (t !== 'lab' && t !== 'radar' && S.money > 260 && Math.random() < 0.25) upgrade(true);      // na próg technologii się odkłada
           return;
         }
         upgrade(true); return;
@@ -241,8 +242,8 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       if (g && g.left <= 0){ const t = c && c.n >= 8 ? c : S.bastion; ord.fireOrder('glowica', t.x - (t === S.bastion ? 60 : 0), t.y); }
       if (c && c.n >= 7 && ord.fireOrder('nalot', c.x, c.y) === '') return;
       const zwarcie = S.units.filter(u => u.side === 'p' && u.fireT > 0).length;
-      if (S.ord.pts >= 3 && zwarcie >= 10 && ord.fireOrder('zryw') === '') return;
-      if (S.ord.pts >= 5) ord.fireOrder('desant', Math.max(cfg.BASE_R + 80, Math.min(S.bastion.x - 260, S.frontX + 20)), cfg.LANE_Y);
+      if (zwarcie >= 10 && ord.fireOrder('zryw') === '') return;
+      ord.fireOrder('desant', Math.max(cfg.BASE_R + 80, Math.min(S.bastion.x - 260, S.frontX + 20)), cfg.LANE_Y);
     }
     window.__botTick = function(){
       if (S.state === 'draft'){ const pick = (S.draft || []).find(c => c.repeat) || (S.draft || [])[S.draft.length - 1]; if (pick) cards.takeCard(pick); return; }
@@ -255,7 +256,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       if (S.wave !== M.lw){
         M.lw = S.wave; const c = {}; for (const x of S.buildings) c[x.type] = (c[x.type] || 0) + 1;
         M.trace.push('f' + S.wave + ' ' + Math.round(M.gt) + 's · kr ' + Math.round(S.money) + ' · sztab ' + Math.round(100 * S.hq.hp / S.hq.maxHp) + '% · ['
-          + Object.entries(c).map(([k, v]) => k + '×' + v).join(' ') + '] · my ' + np + ' / oni ' + ne + ' · cele ' + window.__front.SECT.filter(q => q.own === 1).length + '/' + window.__front.SECT.length + ' · linia ' + S.si
+          + Object.entries(c).map(([k, v]) => k + '×' + v).join(' ') + '] · my ' + np + ' / oni ' + ne + ' · cele ' + window.__front.SECT.filter(q => q.own === 1).length + '/' + window.__front.SECT.length + ' · linia ' + S.si + ' · T' + (S.tier || 1)
           + ' · bastion ' + Math.round(100*S.bastion.hp/S.bastion.maxHp) + '% · front ' + Math.round(100*(S.frontX - cfg.BASE_R)/(S.bastion.x - cfg.BASE_R)) + '% · ich baza ' + S.eBase.length);
       }
       build(); rozkazy();
@@ -265,7 +266,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       M.n++; if (np >= 10 && ne >= 10) M.fight++;
       const r = en.eRatio(), bas = S.bastion.hp / S.bastion.maxHp;
       let want = 2;
-      if (STYL === 'natarcie'){ if (S.wave < 2) want = 1; if (r < 0.9) want = 3; if (r < 0.6 || bas < 0.5 || S.wave >= 12) want = 4; if (r > 1.8) want = 0; }
+      if (STYL === 'natarcie'){ if (S.wave < 2) want = 1; if (r < 0.9) want = 3; if (r < 0.6 || bas < 0.5 || (S.tier || 1) >= 3 || S.wave >= 40) want = 4; if (r > 1.8) want = 0; }
       else { if (S.wave < 2) want = 1; if (r < 0.6) want = 3; if (r < 0.35 || bas < 0.35) want = 4; if (r > 1.6) want = 0; }
       sim.setStance(want);
     };

@@ -168,7 +168,7 @@ export function applyRoadObjectives(){
       SECT.push({ n:o.n || sectKind(o.kind).name, kind:o.kind || 'sztab',
                   road: roadCount()>1 ? i : -1, f:o.f,
                   x, y:roadY(i, x), cap:0, own:0, paid:false,
-                  ore:o.ore||0, oreMax:o.ore||0, rate:o.rate||0 });      // złoże przy celu (economy.js)
+                  ore:o.ore||0, oreMax:o.ore||0, rate:o.rate||0, trucks:!!o.trucks });      // złoże przy celu (economy.js)
     }
   }
 }

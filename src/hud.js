@@ -5,14 +5,15 @@
 
 import {
   CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, EPATIENCE, EPAT_MASS, pl,
-  beats, fears, bBeats, fighters, WAR
+  beats, fears, bBeats, fighters, WAR, TECH, tierOf
 } from './config.js';
 import { S, say, SECT } from './state.js';
 import { isMuted } from './audio.js';
 import { linkOf, linkText, placeText } from './layout.js';
-import { incomeRate, oreStat, seamsAlive, fieldsOwned } from './economy.js';
+import { incomeRate, oreStat, seamsAlive, fieldsOwned, shaftIncome } from './economy.js';
+import { updatePlace, repairCost, sellBack } from './place.js';
 import { terrIncome } from './sectors.js';
-import { radarLvl, unlocked, reqText, canUp, upCost, upText } from './buildings.js';
+import { radarLvl, unlocked, reqText, canUp, upCost, upText, lvlGate, tier, canMove, moveCost } from './buildings.js';
 import { eComp, eCompN, eRatio, wavePlan } from './enemy.js';
 import { takeCard } from './cards.js';
 import { setStance, setArmyLane, waveInterval } from './sim.js';
@@ -95,6 +96,7 @@ function tileInfo(){
   const html = `<b>${t('.nm')}</b><div class="c">${t('.cost')}</div>` + (t('.desc') ? `<div class="d">${t('.desc')}</div>` : '')
              + (kx && sideOn() && !el.classList.contains('lock') ? kx.innerHTML : '') + (el.classList.contains('rec') ? '<div class="r">▲ kontra na następną falę</div>' : '');
   if (box._h !== html){ box.innerHTML = html; box._h = html; box._t = performance.now(); }
+  if (S.place){ box.classList.add('hidden'); return; }                        // opis pokazuje pasek POSTAW
   // na telefonie dymek leży na polu: po chwili oddaje je pod stawianie (ponowne dotknięcie kafla pokazuje go znów)
   if (!sideOn() && performance.now() - box._t > 2800){ box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
@@ -116,7 +118,10 @@ export function buildBar(){
   // Pasek pokazuje TYLKO to, co misja odblokowała. Misja 1 ma na nim dwa budynki,
   // nie trzynaście — odblokowania rozłożone na całą kampanię (FRONT.md §4.5).
   const list = MIS().unlock ? BAR.filter(t => MIS().unlock.includes(t)) : BAR;
-  for (const t of list){
+  // gra dowolna: kafle stoją grupami T1 / T2 / T3, a nagłówek mówi, co otwiera próg
+  let tr=0; const war=isWar(); bar.classList.toggle('tiers', war);
+  for (const t of (war ? [...list].sort((a,b)=>tierOf(a)-tierOf(b)) : list)){
+    if (war && tierOf(t)!==tr){ tr=tierOf(t); const h=document.createElement('div'); h.className='tier'; h.dataset.tier=tr; h.innerHTML=`<b>T${tr}</b><span></span><i></i>`; bar.appendChild(h); }
     const el=document.createElement('div'); el.className='tile'; el.dataset.type=t;
     el.innerHTML=`<span class="ico"></span><span class="nm"></span><span class="fp"></span>`+
                  `<span class="cost"></span><span class="desc"></span><span class="pr"></span><span class="own"></span><span class="clk"></span>`;
@@ -176,6 +181,7 @@ function updateBar(){
   // ile czego stoi i jak daleko jest najbliższa budowa — zegar kręci się na samym kaflu
   for (const b of S.buildings){ own[b.type] = (own[b.type]||0) + 1; if (b.build > 0 && b.buildMax > 0) wip[b.type] = Math.max(wip[b.type]||0, 1 - b.build/b.buildMax); }
   for (const el of bar.children){
+    if (el.dataset.tier){ updateTier(el, wip); continue; }
     const t=el.dataset.type;
     if (t==='SELL'){ el.classList.toggle('on', S.sel==='SELL'); continue; }
     if (t==='REPAIR'){ el.classList.toggle('on', S.sel==='REPAIR'); continue; }
@@ -208,6 +214,14 @@ function updateBar(){
     }
   }
   tileInfo();
+}
+// nagłówek progu: zamknięty → budynek, który go otwiera (albo postęp jego budowy); otwarty → tylko T1/T2/T3
+function updateTier(el, wip){
+  const n=+el.dataset.tier, gate=TECH.GATE[n], open=tier()>=n, p=wip[gate];
+  const s = n===1 ? 'START' : open ? 'OTWARTE' : sideOn() ? 'otwiera '+B[gate].name : B[gate].short.replace('.',''), k = p!=null ? Math.round(p*100) : open ? 100 : 0;
+  el.classList.toggle('open', open); el.classList.toggle('wip', p!=null);
+  if (el.children[1].textContent!==s) el.children[1].textContent=s;
+  if (el._k!==k){ el._k=k; el.style.setProperty('--p', k+'%'); }
 }
 function onBuildTile(t){
   if (!unlocked(t)){ say('WYMAGA: '+reqText(t).toUpperCase(),'warn'); toast('WYMAGA: '+reqText(t)); return; }
@@ -255,7 +269,7 @@ export function renderCards(){
   syncOverlays();
 }
 // elementy HUD-a, które w menu mają zniknąć razem z polem walki
-const CHROME = ['side','topbar','intel','log','log-toggle','stance-slider','buildbar','objective','waveplan','lanes','minimap','orders','threat'];
+const CHROME = ['side','topbar','place','intel','log','log-toggle','stance-slider','buildbar','objective','waveplan','lanes','minimap','orders','threat'];
 export function syncOverlays(){
   const inMenu = S.state==='menu';
   for (const id of CHROME){ const el=qs(id); if (el) el.classList.toggle('off', inMenu); }
@@ -588,7 +602,7 @@ export function updateHUD(){
   qs('ore-bar').style.width=(Math.min(1,of)*100)+'%';
   qs('ore-bar').style.background = low?CO.bad:CO.ore;
   let note='', ncol=CO.dim;
-  const own=fieldsOwned(), next=SECT.find(q=>q.oreMax && q.own!==1), wozy=os.front ? 'na froncie '+os.front+' '+pl(os.front,'wóz','wozy','wozów') : '';
+  const own=fieldsOwned(), next=SECT.find(q=>q.oreMax && q.own!==1), szyby=Math.round(shaftIncome()), wozy=[os.front ? 'na froncie '+os.front+' '+pl(os.front,'wóz','wozy','wozów') : '', szyby ? 'szyb +'+szyby+'/s' : ''].filter(Boolean).join(' · ');
   if (!S.buildings.some(b=>b.type==='refinery')){ note='◄ POSTAW RAFINERIĘ PRZY ŻYLE'; ncol=CO.bad; }
   else if (low && !own.length && next){ note='◄ ZAJMIJ ZŁOŻE: '+next.n; ncol=CO.bad; }
   else if (low){ note=wozy || (seamsAlive() ? 'resztki — wolny odrost' : 'pole martwe'); ncol=wozy?CO.ok:CO.warn; }
@@ -661,6 +675,7 @@ export function updateHUD(){
   qs('new-btn').classList.toggle('on', armed);
   qs('mute-btn').textContent=isMuted()?'♪ ✕':'♪ WŁ.';
 
+  updatePlace();
   updatePower();
   updateBar();
   updateStanceSlider();
@@ -684,9 +699,11 @@ function updateCamBtns(){
 function updateUpgradePanel(){
   const el=qs('upgrade');
   const b = (S.state==='play' && !S.sel && S.upSel && S.buildings.includes(S.upSel)) ? S.upSel : null;
+  // świeżo otwarty panel przez chwilę nie łapie dotknięć: to samo stuknięcie, które go otworzyło, wciskało przycisk pod palcem
+  if (el._b!==b){ el._b=b; el._t0=performance.now(); } el.style.pointerEvents = performance.now()-el._t0 < 320 ? 'none' : '';
   if (!b){ el.classList.add('hidden'); if (S.upSel && !S.buildings.includes(S.upSel)) S.upSel=null; return; }
   el.classList.remove('hidden');
-  qs('up-name').textContent = B[b.type].name+' '+'I'.repeat(b.lvl);
+  qs('up-name').textContent = B[b.type].name+' '+'I'.repeat(b.lvl).replace('IIII','IV');
   const war=isWar(), lt=linkText(linkOf(b));
   qs('up-link').textContent = !war ? '' : (B[b.type].unit ? placeText(b.type,b.c,b.r) : '')+(B[b.type].unit && lt ? ' · ' : '')+lt;
   const can = canUp(b), btn=qs('up-btn');
@@ -697,8 +714,15 @@ function updateUpgradePanel(){
     btn.style.display=''; btn.textContent='ULEPSZ · '+cost+' kr';
     btn.classList.toggle('poor', !afford);
   } else {
-    qs('up-eff').textContent = 'MAKS. POZIOM';
-    qs('up-eff').style.color = CO.dim;
+    const gate = b.build>0 ? 'w budowie' : lvlGate(b);
+    qs('up-eff').textContent = gate || 'MAKS. POZIOM';
+    qs('up-eff').style.color = gate ? CO.warn : CO.dim;
     btn.style.display='none';
   }
+  const hurt = b.hp < b.maxHp - 1 && !(b.build>0), sel = qs('up-sell'), arm = sel._b===b && sel._t > performance.now();
+  const small = (id, s) => { const n = qs(id).lastElementChild; if (n.textContent!==s) n.textContent = s; };
+  qs('up-move').classList.toggle('hidden', !feat('move') || !canMove(b)); small('up-move', moveCost(b)+' kr');
+  qs('up-fix').classList.toggle('hidden', !feat('repair') || !hurt);     if (hurt) small('up-fix', repairCost(b)+' kr');
+  sel.classList.toggle('hidden', !feat('sell') || b.type==='hq'); small('up-sell', '+'+sellBack(b)+' kr');
+  sel.classList.toggle('arm', arm); const w = arm ? 'NA PEWNO?' : b.build>0 ? 'ANULUJ' : 'ROZBIERZ'; if (sel.children[1].textContent!==w) sel.children[1].textContent = w;
 }

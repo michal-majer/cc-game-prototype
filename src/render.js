@@ -76,6 +76,7 @@ export function setView(id){
 { let v = 'iso'; try { v = localStorage.getItem('front.view') || 'iso'; } catch (e) {}
   const q = new URLSearchParams(location.search).get('kat');          // ?kat=45,35 — próba innego kąta
   viewId = VIEWS[v] ? v : 'iso'; if (q) setAngle(...q.split(',').map(Number)); else setAngle(VIEWS[viewId].yaw, VIEWS[viewId].pitch); }
+let camWas = null;                            // widok sprzed stawiania palcem (focusBase); null = zwykła kamera
 let shx = 0, shy = 0;                         // drżenie ekranu (wstrząs)
 // świat → ekran; h to wysokość nad ziemią
 export function project(x, y, h = 0){
@@ -213,7 +214,8 @@ function bandRect(){
   const tb=document.getElementById('topbar'), mm=document.getElementById('minimap');
   const top  = (tb && tb.offsetHeight ? tb.offsetHeight : 66) + 4;
   const sd=document.getElementById('side'), side = sd ? sd.offsetWidth : 0, sl=document.getElementById('stance-slider');
-  const botY = side ? (sl && sl.offsetTop ? sl.offsetTop - 6 : sh - 12) : (mm && mm.offsetTop ? mm.offsetTop - 8 : sh - 180);
+  const pb=document.getElementById('place'), placing = S.place && pb && pb.offsetTop;      // przy stawianiu palcem dół ekranu to pasek POSTAW
+  const botY = placing ? pb.offsetTop - 4 : side ? (sl && sl.offsetTop ? sl.offsetTop - 6 : sh - 12) : (mm && mm.offsetTop ? mm.offsetTop - 8 : sh - 180);
   return { sw, sh, fw: sw - side, top, bandH: Math.max(60, botY - top) };
 }
 // prawa krawędź świata (koniec korytarza + margines na przyczółek)
@@ -279,6 +281,8 @@ export function resizeCam(){
 export function clampCam(){
   cam.zoom = clamp(cam.zoom, cam.min, cam.max);
   const m = bandMid(), c = screenToWorld(m.x + shx, m.y + shy);          // bez drżenia: wstrząs nie może przesuwać kamery
+  // stawianie palcem: baza leży w rogu świata, a ma stać na środku ekranu — pilnujemy tylko, żeby nie zgubić placu
+  if (camWas){ const x = clamp(c.x, BASE_X, BASE_X + COLS*CELL), y = clamp(c.y, BASE_Y, BASE_Y + ROWS*CELL); if (x !== c.x || y !== c.y) centerOn(x, y); return; }
   // im bardziej skośny widok, tym mniejszy zapas: rogi ekranu patrzą w inne miejsca niż jego boki
   const iso = clamp((YAW/DEG - 15)/30, 0, 1);
   const hx = (m.sw/2)/(cam.zoom*AX.xx)*(0.82 - 0.46*iso), hy = (m.bandH/2)/(cam.zoom*AX.zy)*(0.78 - 0.50*iso);
@@ -342,6 +346,19 @@ function menuCam(dt){
 }
 // wywoływane z input.js: chwycenie pola przerywa prowadzenie
 export function freeCam(){ cam.follow=''; }
+/* STAWIANIE PALCEM (place.js): cały plac na ekranie, tak duży, jak się da.
+   Po wyjściu kamera wraca dokładnie tam, gdzie była.                        */
+export function focusBase(on){
+  if (on){
+    if (!camWas) camWas = { follow:cam.follow, panX:cam.panX, panY:cam.panY, zoom:cam.zoom };
+    const {fw, bandH}=bandRect();
+    cam.zoom = Math.min(fw*1.06/((COLS*AX.xx + ROWS*AX.zx)*CELL), bandH/((COLS*Math.abs(AX.xy) + ROWS*AX.zy)*CELL + 26));
+    setFollow('base');
+  } else if (camWas){
+    const w = camWas; camWas = null; cam.zoom = w.zoom;
+    if (w.follow) setFollow(w.follow); else { cam.follow=''; cam.panX = w.panX; cam.panY = w.panY; clampCam(); }
+  }
+}
 export function setFollow(mode){
   cam.follow = mode;
   if (mode){ const p = followPoint(); centerOn(p.x, p.y); clampCam(); }    // skok bez animacji
@@ -748,7 +765,7 @@ function drawOver(){
    których wesprze zaplecze. Wspólne dla stawiania i przenoszenia.              */
 function drawLinks(g, t, c, r, skip){
   const [w,h]=B[t].fp, cx=BASE_X+(c+w/2)*CELL, cy=BASE_Y+(r+h/2)*CELL, e=linkAt(t,c,r,skip,true), lt=linkText(e);
-  let dy=0; const put=(s,col)=>{ tag(s, cx, cy, 9.5, col, {h:34, dy}); dy+=14.5; };
+  let dy=0; const put=(s,col)=>{ if (!S.place) tag(s, cx, cy, 9.5, col, {h:34, dy}); dy+=14.5; };
   if (B[t].unit) put(placeText(t,c,r), '#e6f2ff');
   if (lt) put(lt, LINK_COL.prod);
   for (const o of linkTo(t,c,r,skip)){ const L=LINK[t];
@@ -762,7 +779,15 @@ function drawGhost(){
   const g=ghostG; g.clear();
   if (S.state!=='play') return;
   if (S.aim){ drawAim(g); return; }
-  const cell = S.wmouse.over ? cellAt(S.wmouse.x,S.wmouse.y) : null;
+  const pl = S.place, cell = pl ? { c:pl.c, r:pl.r } : S.wmouse.over && !S.touch ? cellAt(S.wmouse.x,S.wmouse.y) : null;
+  /* STAWIANIE PALCEM: wolne kratki świecą, a strzałki przy duchu mówią, że da się go ciągnąć. */
+  if (pl){
+    for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){ const q=S.grid[r][c]; if (q.b || oreBlocks(q)) continue;
+      g.rect(BASE_X+c*CELL+3, BASE_Y+r*CELL+3, CELL-6, CELL-6).stroke({width:1.5, color:CO.ok, alpha:0.34}); }
+    const [w,h]=B[pl.t].fp, x0=BASE_X+pl.c*CELL, y0=BASE_Y+pl.r*CELL, x1=x0+w*CELL, y1=y0+h*CELL, mx=(x0+x1)/2, my=(y0+y1)/2, d=11+3*Math.sin(now()/210), col=pl.ok?'#ffffff':CO.red;
+    for (const [x,y,ux,uy] of [[x1,my,1,0],[x0,my,-1,0],[mx,y1,0,1],[mx,y0,0,-1]])
+      g.moveTo(x+ux*d-uy*9-ux*7, y+uy*d-ux*9-uy*7).lineTo(x+ux*d, y+uy*d).lineTo(x+ux*d+uy*9-ux*7, y+uy*d+ux*9-uy*7).stroke({width:4, color:col, alpha:0.95});
+  }
   /* PRZESUŃ: chwycony budynek świeci, a pod kursorem widać, czy się zmieści.
      Bez tego „dwa tapnięcia" byłyby zgadywaniem, co jest w ręku.            */
   if (S.sel==='MOVE'){
@@ -833,7 +858,7 @@ function drawGhost(){
     if (S.sel==='refinery' && fits(S.sel,cell.c,cell.r)){
       const k=cell.c+','+cell.r+','+S.harv.length+','+Math.floor(now()/500);
       if (k!==siteKey){ siteKey=k; siteVal=siteRate(cell.c,cell.r); }
-      tag('+'+siteVal.toFixed(1)+' kr./s', BASE_X+(cell.c+1)*CELL, BASE_Y+(cell.r+1)*CELL, 10, siteVal>8?CO.ok:siteVal>5?CO.warn:CO.red, {h:24});
+      if (!S.place) tag('+'+siteVal.toFixed(1)+' kr./s', BASE_X+(cell.c+1)*CELL, BASE_Y+(cell.r+1)*CELL, 10, siteVal>8?CO.ok:siteVal>5?CO.warn:CO.red, {h:24});
     }
   } else if (S.sel==='SELL' && cell){
     const g0=S.grid[cell.r][cell.c];
