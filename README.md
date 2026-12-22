@@ -4,8 +4,8 @@ Strategiczny auto-battler / dieslowe RTS z boku. Budujesz budynki na siatce,
 jednostki maszerują i walczą same — Ty podejmujesz decyzje ekonomiczne,
 przestrzenne i kontrujące, oraz ustawiasz linię natarcia.
 
-Pole walki to **makieta 3D rysowana w kodzie** (three.js): bryły, cienie, lampy,
-dym — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
+Pole walki to **scena 3D zrobiona w kodzie** (three.js): modele, tekstury, teren,
+dym i wybuchy — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
 polem rysuje PixiJS. Gra celuje w **PC** (Steam przez Electrona albo
 Tauri); wersja w przeglądarce zostaje jako darmowe demo.
 
@@ -13,7 +13,8 @@ Tauri); wersja w przeglądarce zostaje jako darmowe demo.
 Kamera jest oknem, nie skalowaniem do ekranu: domyślnie jedzie za frontem, misja
 startuje na bazie, a minimapa nad suwakiem linii pokazuje całość i okno widoku.
 `⌖ FRONT` / `⌂ BAZA` (klawisze `F` / `B`) wracają do prowadzenia, przeciągnięcie
-pola je zwalnia, kółko przybliża.
+pola je zwalnia, kółko przybliża. Widok jest **izometryczny** (droga biegnie po
+przekątnej ekranu); `◇ IZO` / `T` przełącza na dawny, płaski skos.
 
 **Zostajemy w przeglądarce — nie przepisujemy na Unity** (decyzja 14.09.2026). Kod jest
 skończony, a wszystko, co realnie poprawia grę, jest niezależne od silnika. Od 30.11.2026
@@ -44,12 +45,16 @@ To wszystko. Zero zależności do instalowania.
 - **✂ ROZBIÓRKA** → tap na budynek (zwrot 50%) albo na żyłę (zaoranie).
 - **Suwak linii** (nazwy OBRONA…NATARCIE) → ustawia, jak daleko wychodzą Twoi.
 - **Rozkaz drogowy** (przyciski po prawej nad paskiem budowy): nazwa drogi ściąga na
-  nią całą armię, ROZDZIEL rozkłada ją po równo. Każdy przycisk pokazuje cele swojej
+  nią całą armię, WG BAZY puszcza każdego drogą, którą wskazuje wiersz jego budynku
+  (w kampanii: ROZDZIEL, po równo). Każdy przycisk pokazuje cele swojej
   drogi i ile z nich trzymasz. Widoczne tylko tam, gdzie dróg jest więcej niż jedna.
 - **Kamera:** `⌖ FRONT` jedzie za linią styku, `⌂ BAZA` wraca na siatkę, przeciągnięcie
   pola zwalnia prowadzenie. **Minimapa** nad suwakiem linii: klik = przewiń tam.
 - **Klawiatura:** `1–5` linia, `←/→` linia, `Spacja` GOTÓW / natarcie / odwrót,
-  `+/−` prędkość, `1/2/3` wybór karty, `Q/W/E/R` tory, `F/B` kamera, `Esc` odznacz / menu.
+  `+/−` prędkość, `1/2/3` wybór karty, `Z/X/C/V` drogi, `F/B` kamera, `T` kąt kamery, `Esc` odznacz / menu.
+- **Rozkazy generała** (gra dowolna, przyciski nad suwakiem linii): `Q` nalot, `W` desant,
+  `E` zryw, `R` głowica z silosu. Rozkaz celowany wskazujesz tapnięciem w pole; `Esc` albo
+  prawy przycisk myszy go odkłada.
 
 ## Struktura
 
@@ -63,17 +68,22 @@ src/
   config.js       WSZYSTKIE stałe i tablice balansu (+ BAL = 4 liczby ruchome)
   state.js        S — jeden współdzielony obiekt stanu + say() + SECT
   effects.js      wybuchy (cząsteczki)
-  economy.js      ruda: żyły, wydobycie, odrost
+  economy.js      ruda: układ żył, odrost, liczby dla HUD-u
+  harvesters.js   harwestery: kursy, wybór żyły albo złoża na froncie, odwrót, straty
+  layout.js       USTAWIENIE: droga z wiersza, rząd z kolumny, premie od sąsiadów
   sectors.js      cele na drogach: przejmowanie i zysk każdego rodzaju
   buildings.js    stawianie, moc, poziomy, technologia, walidacja kratek
   enemy.js        AI wroga, bastion, wywiad, kontry
   cards.js        talia (ulepszenia ze sztabu) + otwarcia
   sim.js          rdzeń: obrażenia, spawn, fala, krok update(dt), linia
+  orders.js       rozkazy generała, silos i lotnictwo wroga (zasady)
   render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
   scene3d.js      SCENA 3D: światła, cienie, instancje jednostek, dym i ogień, postprocess
   mesh3d.js       BRYŁY Z KODU: budynki, jednostki, twierdza, drzewa, ruda (klocki → siatki)
-  ground.js       TEREN Z KODU: grunt liczony per piksel + rozstawienie drzew, lejów, zapór
+  surface3d.js    POWIERZCHNIE Z KODU: tekstury pieczone na GPU + materiały pancerza, liści, gruntu
+  ground.js       TEREN Z KODU: wysokości, mapa sterująca gruntu, rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
+  ordersui.js     panel rozkazów, celowanie, limit armii, zegar głowicy wroga (DOM)
   input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
   meta.js         warianty pola (modyfikatory) + eskalacja między runami
                   (localStorage) + metryki i RAPORT KOŃCOWY do analizy
@@ -87,7 +97,7 @@ assets/           stare arkusze PNG (nieużywane) i miejsce na dźwięki — pat
 
 Zależności idą w jedną stronę:
 `config → state → (economy · sectors · buildings · enemy · cards · sim · meta) → render · hud · input → game`.
-Obraz ma własny łańcuszek obok: `mesh3d → scene3d · ground → render`.
+Obraz ma własny łańcuszek obok: `surface3d → mesh3d → scene3d · ground → render`.
 Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 
 ## Warianty runu, eskalacja i raport (meta.js)
@@ -95,7 +105,7 @@ Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 Każdy run to nie tylko losowa doktryna wroga — na starcie losują się **warianty
 pola** (modyfikatory: twardszy bastion, szybsze fale, mgła wojny, cięższe
 pancerze, żyzne złoża…), więc dwa runy tej samej doktryny grają inaczej.
-**Eskalacja** rośnie o 1 z każdą **wygraną** (porażka jej nie podnosi), do sufitu 6
+**Eskalacja** rośnie o 1 z każdą **wygraną** (porażka jej nie podnosi), do sufitu 15
 (trzymana w `localStorage` pod `front.meta`): front stopniowo się zaostrza, a wariantów
 losuje się więcej naraz (1 → 2 → 3). Dorzuć nowe warianty do tablicy `MODIFIERS`
 w `src/meta.js`. Początek partii to walka piechoty: pierwsze trzy budynki każdej
@@ -165,8 +175,8 @@ src/menu.js       EKRANY: menu · wybór misji · odprawa · ocena sztabu
 ```
 
 Pełny projekt gry — kształt pola 1/3/1, treść każdej misji, co odrzucone i dlaczego,
-kolejność robót: **`FRONT.md`**. Rozkazy generała (aktywne moce; pomysł, nie kod,
-wycięte z v1): `docs/rozkazy.md`.
+kolejność robót: **`FRONT.md`**. Rozkazy generała (aktywne moce) są w grze dowolnej:
+opis niżej, pierwotny pomysł z generałami w `docs/rozkazy.md`.
 
 ### Misja kampanii jest autorska, nie losowana
 
@@ -286,61 +296,85 @@ pod kątem trzy drogi zlewały się w jedno pole. Bot po zmianie: misja 4 — 7/
 i 6 — 8/8, czyli jak przedtem.)
 
 **Przydział do drogi jest rozkazem** — zmieniasz go dowolnie i w każdej chwili
-(przyciski dróg, klawisze `Q/W/E/R`). Przerzut kosztuje czas przeprawy, nie kredyty.
+(przyciski dróg, klawisze `Z/X/C/V`). Przerzut kosztuje czas przeprawy, nie kredyty.
 Skupienie armii na jednej drodze przestawia też kamerę na tę drogę. Przy kształcie
 `'1'` droga jest jedna i cały mechanizm jest niewidoczny.
 
+## Gra dowolna: wojna mas, rozkazy, silos
+
+Obie mapy gry dowolnej (`war:true` w `missions.js`) grają na osobnym zestawie liczb `WAR`
+i `ORD` w `config.js`. Kampania i demo w menu go nie używają. Wzór: masa z Nexus Wars,
+a do tego lotnictwo i superbroń z C&C.
+
+- **Masa z limitem.** Budynek daje dwa razy więcej wojska, a ludzie wychodzą strumieniem.
+  Na polu mieści się 100 zaopatrzenia (piechur 1, czołg 2, kolos 4), nadwyżka czeka w odwodzie.
+  Przy pełnym limicie opłaca się technika i ulepszenia (+12% HP i ognia za poziom budynku).
+- **Zabici płacą.** 3 kr. za piechura, 14 za czołg, 32 za kolosa.
+- **Główne uderzenie.** Na ROZWIDLENIACH 65% fali idzie jedną drogą i co dwie fale ją zmienia.
+  Droga jest zapowiedziana.
+- **Rozkazy** (`orders.js`). Punkt przybywa co 22 s, szybciej za sektory i gdy wróg ma przewagę:
+
+  | Klawisz | Rozkaz | Punkty | Odnowienie | Co robi |
+  |---|---|---|---|---|
+  | Q | NALOT | 3 | 14 s | osiem bomb wzdłuż drogi, przebija pancerz |
+  | W | DESANT | 2 | 22 s | siedmiu ludzi na spadochronach, także za linią wroga |
+  | E | ZRYW | 2 | 20 s | +25% HP od razu, przez 9 s szybszy marsz i ogień |
+  | R | GŁOWICA | 0 | 100 s | z SILOSU (1200 kr., wymaga laboratorium); kasuje koło, swoich też |
+
+- **Wróg ma to samo.** Od 5. fali robi naloty na największe skupisko Twoich, z zapowiedzią na
+  ziemi. Od 17. fali ładuje głowicę; ostrzał bastionu zatrzymuje jego zegar.
+- **Bastion ma progi** przy 66% i 33%: na 9 s osłona i odwody ruszają zza muru. Oblegany zbiera
+  siły i robi wypad całą kupą. Twój sztab działa tak samo, a Ty dostajesz wtedy 3 punkty rozkazów.
+- **Mury pękają** od 12. fali: bastion i sztab dostają z każdą falą +16% obrażeń. To kończy
+  partie, które inaczej stałyby w miejscu.
+
+Pomiar botem, 21.12.2026 (małe próby, bot jest dolną granicą gracza): eskalacja 0 daje 8 wygranych
+z 11, eskalacja 6 daje 5 z 12, eskalacja 12 daje 0 z 10. Partie trwają 4–21 minut.
+
 ## Pole walki w 3D, rysowane przez kod
 
-**Gra nie wczytuje ani jednego obrazka ani modelu.** Wszystko, co stoi na polu, jest
-siatką złożoną w kodzie z kilku klocków, a wygląd robi światło — tak samo jak w grze,
-która była wzorem ([Cinderwatch](https://github.com/kevintngo/cinderwatch)): makieta,
-noc, ciepłe lampy i obraz z grubym pikselem. Wcześniejsze podejścia (arkusze z generatora
-obrazów, potem sprite'y 2D rysowane w kodzie z nałożonym światłem) wychodziły płasko.
+**Gra nie wczytuje ani jednego obrazka ani modelu.** Każda bryła jest złożona w kodzie,
+a każda tekstura liczy się na karcie graficznej przy starcie. Wzór to współczesne
+Command & Conquer: słoneczne pole, poryta gąsienicami ziemia, czytelne pojazdy w barwie
+strony i duże wybuchy. Nazwy, jednostki i znaki są własne.
 
 Jak to jest zrobione:
 
-- **Bryły** (`src/mesh3d.js`) — budowniczy siatek zna prostopadłościan, walec, stożek,
-  kulę i belkę; ściany są płaskie, więc światło łamie się na krawędziach. Budynek to
-  kilkanaście linijek; pas na dachu ma kolor z tabeli `B`, więc typ dalej czyta się po
-  kolorze. Każdy obiekt ma dwie siatki: oświetlaną i świecącą (okna, lampy, żar).
-- **Scena** (`src/scene3d.js`) — chłodny księżyc z cieniem i ciepłe lampy. Lamp w bazie
-  są dziesiątki, a prawdziwe światło punktowe jest drogie: każda lampa kładzie na ziemi
-  tanią plamę blasku, a dziesięć najważniejszych w kadrze dostaje prawdziwe światło.
-  Jednostki i drzewa to instancje (jedna siatka, setki kopii). Okna gasną bez prądu,
-  budynek w budowie **wyrasta z płyty**, ruda jest tym większa i jaśniejsza, im
-  zasobniejsza żyła, wraki zostają na polu i płoną, a twierdza płonie tym mocniej, im
-  bardziej jest rozbita. Z baszt twierdzy i ze sztabu omiatają pole reflektory, radar
-  się kręci, pojazdy świecą przed siebie, a po wybuchu zostaje fala i osmalenie.
-- **Wojsko świeci barwą strony**: wizjery, pasy na pancerzu i czubki anten są osobną,
-  świecącą siatką (niebieską albo czerwoną), więc z daleka widać, czyja to kolumna.
-  Wraki tych świateł nie mają — gasną razem z załogą.
+- **Powierzchnie** (`src/surface3d.js`) — przy starcie shader wypieka tekstury: ziemię,
+  trawę, skałę, ściółkę, asfalt, beton, blachę, liście, kłęby dymu i atlas odcisków
+  (leje, osmalenia, ślady gąsienic). Pancerz i budynki mają materiał PBR, który odbija
+  niebo, a krawędzie płyt same dostają przetarcia i spoiny.
+- **Bryły** (`src/mesh3d.js`) — budowniczy siatek zna skrzynie ze ściętymi krawędziami,
+  profile, rury, walce, głazy i belki. Pas na dachu i pancerzu ma barwę strony. Każdy
+  obiekt ma siatkę oświetlaną i świecącą (okna, lampy), a pojazdy i działa osobną wieżę.
+- **Scena** (`src/scene3d.js`) — słońce z cieniem i światło nieba; sześć najważniejszych
+  lamp w kadrze to prawdziwe światła, reszta kładzie na ziemi plamę blasku. Wieże
+  obracają się za celem, budynek w budowie **wyrasta z płyty**, okna gasną bez prądu,
+  wraki płoną, a twierdza tym mocniej, im bardziej jest rozbita.
+- **Pora dnia** — dzień, niskie słońce świtu albo księżyc w finale. Światło przechodzi
+  między nimi w kilka sekund, a w nocy lampy i reflektory grają pierwsze skrzypce.
 - **Strzał to pocisk, nie kreska**: symulacja zgłasza odcinek lufa→cel, a scena puszcza
-  po nim krótką, jasną smugę ze stałą prędkością; w celu zostają iskry i odblask.
-  Wybuch ma jądro błysku, kulę ognia i pierścień kurzu po ziemi.
-- **Powietrze**: nad obrzeżami i w dolinach między drogami suną płaty mgły, a po całym
-  polu wolno przechodzą cienie chmur — duże plamy jaśniej/ciemniej, które robią głębię.
-- **Cele na drogach** to budowle, nie znaczniki: mini-sztab (WĘZEŁ na środkowej drodze
-  to mały sztab polowy z wieżą dowodzenia), most, skład, wieża i bateria stoją przy
-  trakcie, każda ze swoim światłem i flagą w barwie właściciela.
-- **Ruda to plantacja**: grządka z bruzdami i kryształy w rzędach. Stoi ich tyle, ile
-  żyła ma zasobów — wydobycie ją przerzedza, odrost widać jako dorastanie.
+  po nim krótką, jasną smugę od samej lufy; w celu zostają iskry i kurz.
+- **Wybuch** ma jądro błysku, kulę ognia, która stygnie w dym, odłamki, falę kurzu
+  i ślad na ziemi. W wielkiej bitwie nowy dym jest rzadszy, żeby było widać jednostki.
+- **Ruda**: kryształów stoi tyle, ile żyła ma zasobów — wydobycie ją przerzedza, odrost
+  widać jako dorastanie. Żyły w bazie są złote, bogate złoża na froncie fioletowe.
+- **Cele na drogach** to budowle, nie znaczniki: mini-sztab, most, skład, wieża i bateria
+  stoją przy trakcie, każda z flagą w barwie właściciela.
 - **Rozkaz drogowy widać w polu**: droga, na którą posłałeś całą armię (przyciski po
-  prawej albo `Q/W/E`), świeci żółtym obrysem i ma dopisek przy nazwie.
-- **Obraz** — scena → tekstura w rozdzielczości pikseli CSS (na ekranie o podwójnej
-  gęstości wychodzi z tego gruby piksel), potem poświata w dwóch skalach (ciasna wokół
-  lamp i szeroka łuna), tilt-shift (ostro tylko w pasie gry), krzywa tonalna, barwienie
-  jak w filmie (cienie w morski błękit, światła w bursztyn), winieta i dither.
-- **Teren** (`src/ground.js`) — grunt liczony per piksel z odległości od traktu i od osi
-  pola (ubita ziemia z koleinami → trawa → zarośla → las albo skała). **Pole gry jest
-  płaskie, reszta się wznosi**: między drogami garby, na obrzeżach skaliste wzgórza —
-  trakty biegną dolinami (od strony kamery niżej, żeby wzgórze nie zasłaniało drogi).
-  Drzewa, głazy, zapory i wraki stoją na terenie jako bryły. Malowany raz na misję.
-- **Kamera** (`src/render.js`) — rzut równoległy pod kątem, opisany trzema wektorami
-  ekranu (wschód, południe, góra). Dzięki temu „świat → ekran" jest liniowe: tap
+  prawej albo `Z/X/C`), świeci żółtym obrysem i ma dopisek przy nazwie.
+- **Obraz** — scena w szerokim zakresie jasności z wygładzaniem krawędzi, przyciemnienie
+  zakamarków (AO), poświata w dwóch skalach, krzywa tonalna i lekkie wyostrzenie.
+- **Teren** (`src/ground.js`) — wysokości i mapa sterująca (trawa, skała, ściółka,
+  odległość od drogi), z której shader miesza powierzchnie. **Pole gry jest płaskie,
+  reszta się wznosi**: skarpy i tarasy po bokach, trakty biegną dolinami. Ta sama mapa
+  jest zdjęciem terenu na radarze. Liczone raz na misję.
+- **Kamera** (`src/render.js`) — rzut równoległy pod kątem (`VIEWS`: izometria 45°/36°
+  albo skos 15°/46°), opisany trzema wektorami ekranu (wschód, południe, góra). Inny kąt
+  do próby: `?kat=obrót,pochylenie` w adresie. Dzięki temu „świat → ekran" jest liniowe: tap
   w kratkę, minimapa i nakładka liczą się z tej samej macierzy co scena.
 - **Informacja** — paski zdrowia, znaczniki celów, siatka bazy i podgląd budowy to
-  nakładka 2D nad sceną. Nie gaśnie z nocą i nie rozmywa się w tilt-shifcie. Nazwy
+  nakładka 2D nad sceną, więc nie gaśnie z nocą. Nazwy
   budynków zniknęły z pola (poznaje się je po bryle); napis pojawia się tylko, gdy coś
   jest nie tak: w budowie, przeciążenie, bez złoża.
 
@@ -348,8 +382,12 @@ Jak to jest zrobione:
 
 HUD trzyma się krawędzi i mówi liczbami i ikonami — pole walki ma wypełniać ekran:
 
-- **pasek budowy** to ikony (render modelu 3D) z ceną; nazwa, pełny koszt i opis są
-  w dymku nad kaflem — po najechaniu myszą albo po wybraniu kafla na dotyku,
+- **panel dowodzenia** (okno od 900 px szerokości) stoi z prawej: radar ze zdjęciem
+  terenu i oknem kamery, kredyty, **słup mocy** (wysokość to produkcja, kreska to pobór),
+  siatka budowy i wywiad. Przewijanie krawędzią działa też na jego skraju,
+- na telefonie te same elementy leżą na dole: pasek budowy, suwak, minimapa,
+- **kafel** to render modelu 3D z ceną, liczbą postawionych i zegarem budowy; pełny
+  koszt i opis są w dymku — po najechaniu myszą albo po wybraniu kafla na dotyku,
 - **zasoby** to cztery tabliczki; drobny druk (rozbicie dochodu, baza wroga) pojawia
   się po najechaniu,
 - **dziennik** to najwyżej cztery linijki bez ramki, a każda sama gaśnie po kilkunastu
@@ -376,12 +414,13 @@ z regulacją linia styku trzyma się 300–650 px od murów przez osiem minut).
 
 Kamera menu wisi blisko nad miejscem, gdzie się strzela, i wolno się przesuwa; kadr
 ciąży ku twierdzy, a lewą stronę ekranu zostawia na tytuł i przyciski. Nakładka 2D
-(paski, ramki, napisy) jest w menu wyłączona — zostaje sama makieta.
+(paski, ramki, napisy) jest w menu wyłączona — zostaje sama scena.
 
-**Jakość sama schodzi, gdy sprzęt nie wyrabia**: cztery sekundy poniżej 25 klatek
-zdejmują najpierw cienie, potem postprocess i połowę rozdzielczości. `?fx=0` w adresie
-strony zaczyna od najniższego poziomu (słaby sprzęt, bot testowy), `?fx=2` trzyma pełną
-jakość bez obniżania.
+**Jakość sama schodzi, gdy sprzęt nie wyrabia**: jest pięć stopni, a trzy sekundy zbyt
+wolnych klatek zdejmują jeden (gęstość obrazu, wygładzanie i AO, cienie, na końcu połowa
+rozdzielczości). Gra pamięta stopień przez trzy dni. `?fx=0` w adresie strony zaczyna od
+najniższego (słaby sprzęt, bot testowy), `?fx=2` trzyma pełną jakość bez obniżania,
+a `?sky=-1`, `0` albo `1` trzyma porę dnia.
 
 **Nowy budynek** = wpis w tabeli `B` (config) i funkcja w `BLD3` (mesh3d.js); miniatura na
 pasku budowy robi się sama z modelu. **Nowa jednostka** = wpis w `U` i funkcja w `UNIT3`
@@ -414,7 +453,10 @@ Ikony jednostek to rendery tych samych modeli 3D, które stoją na polu.
 ### Wojsko, które da się policzyć
 
 Jednostki rozpychają się po **śladzie bryły** (`FOOT`), nie po promieniu z walki — dwa
-kolosy stały 22 px od siebie, a każdy ma 52 px długości. Piechur jest przerysowany
+kolosy stały 22 px od siebie, a każdy ma 52 px długości. Na tym stoi **luźny szyk**
+(`LOOSE` w `config.js`): każdy, nasz i wrogi, ma własne miejsce w poprzek drogi, a kto trafi
+na kolegę, który już strzela, obchodzi go bokiem. Bez tego cały oddział celował w jeden punkt
+i w walce ok. 90% jednostek nachodziło na sąsiada. Teraz to 2–30%. Piechur jest przerysowany
 (szerokie barki, hełm z rondem, gruba broń) i rysowany większy niż pojazdy w tej skali.
 
 ### Umiejętności
@@ -464,13 +506,52 @@ Od misji 3 i w grze dowolnej, nad przyciskiem GOTÓW (`src/doctrine.js`):
 
 Bot mierzy każdą osobno: `DOKTRYNA=gwardia KAMPANIA=1 RUNS=2 node tools/bot-test.js`.
 
+## Ruda (gra dowolna)
+
+Kredyty **przywożą harwestery** (`src/harvesters.js`, liczby w `ORE` w `config.js`): kurs to
+dojazd, kopanie, powrót i zrzut, a kwota wpada dopiero przy rafinerii.
+
+- **Miejsce rafinerii** to jej cena: przy stawianiu widać, ile kr./s da w tym punkcie.
+- **Ulepszenie** dokłada wóz: rafineria I daje przy żyle ok. 10 kr./s, II ok. 15, III ok. 21.
+- **Żyły w bazie są skończone.** Dwie rafinerie III wybierają je w ok. 5 minut i zostaje
+  powolny odrost (ok. 8 kr./s). Wyczerpaną kratkę można zabudować. Kafelek rudy mówi, na jak
+  długo jeszcze starczy.
+- **Bogate złoża na froncie** (KOPALNIA, ODKRYWKA, PRZEDPOLE, ŚRODEK): trzymasz cel, więc wozy
+  same tam jadą, do trzech na złoże. Wróg w pobliżu zawraca je albo niszczy.
+
+Poprzednia wersja liczyła wydobycie z całego pola naraz: ruda rosła mimo kopania, a dwie
+rafinerie III dawały mniej niż dwie I (17 wobec 20 kr./s).
+
+## Ustawienie budynków (gra dowolna)
+
+Plac ma **10×8** kratek, sztab stoi w środku. Miejsce budynku decyduje o trzech rzeczach
+(`src/layout.js`, liczby w `LINK`, `FORM_DEPTH` i `FORM_SPREAD`), a podgląd przy stawianiu
+i przenoszeniu pokazuje wszystkie, zanim klikniesz:
+
+- **Wiersz = droga.** Na ROZWIDLENIACH plac dzieli się na pasy GÓRNA / ŚRODKOWA / DOLNA
+  i wojsko idzie drogą swojego pasa. Na jednej drodze wiersz to flanka.
+- **Kolumna = rząd w szyku.** Prawa strona to pierwsza linia: bliżej wroga, zbiera ogień.
+  Tył dochodzi później i strzela zza pleców.
+- **Sąsiedzi** (dotyk, także po skosie):
+
+| Zaplecze | Kogo wzmacnia | Premia (sufit) |
+|---|---|---|
+| ELEKTROWNIA / REAKTOR | budynki z wojskiem | +15% / +30% wojska (45%) |
+| LABORATORIUM | budynki z wojskiem | wychodzą weterani (+24% HP i ognia) |
+| RADAR | gniazda | +30% zasięgu |
+| GNIAZDO | wszystko poza działami | −35% obrażeń |
+
+**Ciasna baza ma swoją cenę**: od 9. fali co drugi nalot wroga idzie na najcenniejsze skupisko
+budynków, a jego głowica celuje tam samo. GNIAZDO RAKIETOWE w pobliżu strąca część bomb.
+Bot mierzy, ile waży rozstawienie: `USTAW=0` stawia byle gdzie.
+
 ## O co chodzi w grze
 
 Bastion po prawej **jest bazą wroga** — im bardziej go rozbijesz, tym słabsze jego
-fale. Żyły rudy odrastają, ale kratka pod budynkiem to martwa kratka. Zajęty teren
+fale. Żyły rudy w bazie się kończą (odrost jest powolny), a kratka pod budynkiem to martwa kratka. Zajęty teren
 (sektory) płaci Ci kredyty — a oddany płaci wrogowi. Bez radaru wroga widzisz
 dopiero w zwarciu; radar I pokazuje jego kształty na całym polu (typ rozpoznasz
-w zwarciu), radar II daje pełną widoczność. Co 3 fale dostajesz rozkaz ze sztabu —
+w zwarciu), radar II daje pełną widoczność. Co 3 fale (w grze dowolnej co 4) dostajesz kartę ze sztabu —
 jedną z trzech kart (zawsze co najmniej jedna ulepsza armię: dmg/pancerz). Sam sztab
 ulepszasz bez limitu, ale jego bonus podbija **działa bazy**, nie polową armię —
 skalowanie jednostek idzie właśnie kartami.

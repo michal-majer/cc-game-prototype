@@ -18,7 +18,7 @@ export const CELL = 52;
 // `let` + eksport = zywe wiazanie: importerzy widza zmiane bez zadnej przerobki.
 // GRID_MAX pilnuje, zeby GEOMETRIA KORYTARZA (BASE_R, linie, sektory) NIE ruszala
 // sie razem z siatka — mniejsza siatka to mniej kratek w tej samej bazie, nie inne pole.
-export const GRID_MAX_COLS = 7, GRID_MAX_ROWS = 6;
+export const GRID_MAX_COLS = 10, GRID_MAX_ROWS = 8;          // plac wojny; kampania gra na wycinku 7×6 i mniejszych
 export let COLS = GRID_MAX_COLS, ROWS = GRID_MAX_ROWS;
 export const LANE_Y = 332;
 /* BAZA I PLAC WALKI TO JEDNA PLANSZA.
@@ -30,9 +30,8 @@ export const LANE_Y = 332;
    wiersze rysowały się od 176 w dół, czyli baza wisiała NAD osią drogi.
    Siatka kotwiczy się więc PRAWĄ KRAWĘDZIĄ do wylotu korytarza i ŚRODKIEM do
    jego osi — mniejsza siatka to mniej kratek dosuniętych do frontu, nie baza
-   odsunięta w pustkę. Przy pełnej siatce (7×6) wychodzą stare 40/176, więc
-   misje grane na maksimum wyglądają identycznie. */
-export const BASE_R = 40 + GRID_MAX_COLS*CELL;       // 404 — stale, niezalezne od COLS
+   odsunięta w pustkę. */
+export const BASE_R = 40 + GRID_MAX_COLS*CELL;       // 560 — stale, niezalezne od COLS
 export let BASE_X = BASE_R - COLS*CELL;
 export let BASE_Y = LANE_Y - (ROWS*CELL)/2;
 export const FRONT_MIN = BASE_R;
@@ -133,6 +132,12 @@ export function setGrid(cols, rows){
   BASE_X = BASE_R - COLS*CELL;
   BASE_Y = LANE_Y - (ROWS*CELL)/2;
 }
+
+/* SZTAB. Na dużym placu stoi w środku, nie pod ścianą: jego działa (330 px) sięgają
+   wtedy bramy, a za plecami zostają trzy kolumny bezpiecznego zaplecza.        */
+export const hqCell = () => COLS>=9 ? { c:3, r:Math.floor(ROWS/2)-1 } : { c:0, r:Math.min(2, ROWS-2) };
+// kratki, na których nie może leżeć ruda: sztab z obejściem (mały plac: całe dwie kolumny)
+export const hqZone = (c, r) => { const h = hqCell(); return COLS>=9 ? c>=h.c-1 && c<=h.c+2 && r>=h.r-1 && r<=h.r+2 : c<2; };
 
 /* Stanice. Dwie pierwsze to UŁAMKI korytarza, dwie ostatnie liczą się OD BASTIONU
    — i to nie jest niekonsekwencja, tylko jedyny sposób, żeby ich nazwy nie kłamały.
@@ -336,6 +341,7 @@ export const laneHalf = (n, x) => roadHalf(x);
      kredyty  — najprostszy zysk, skaluje wszystko
      moc      — odblokowuje budynki, ktore inaczej nie zmieszcza sie w sieci
      kratki   — jedyny sposob na wiecej miejsca w bazie (zlew na kredyty)
+     ruda     — bogate złoże: harvestery jeżdżą do niego, póki trzymasz cel
      radar    — widzisz sklad fal, czyli mozesz kontrowac zamiast reagowac
      oslabia  — tnie produkcje wroga; jedyna rzecz, ktora zmniejsza nacisk
 
@@ -345,6 +351,7 @@ export const laneHalf = (n, x) => roadHalf(x);
 export const SECT_KINDS = {
   sztab:   { name:'MINI-SZTAB', ico:'★', col:'#e8b23a', give:'kredyty', val:5,    desc:'+5 kr./s' },
   most:    { name:'MOST',       ico:'╬', col:'#4dd0d0', give:'moc',     val:10,   desc:'+10 mocy' },
+  zloze:   { name:'ZŁOŻE',      ico:'◆', col:'#ffc04a', give:'ruda',    val:0,    desc:'bogata ruda' },
   sklad:   { name:'SKŁAD',      ico:'▣', col:'#5fd18a', give:'kratki',  val:1,    desc:'+2 kolumny kratek' },
   wieza:   { name:'WIEŻA',      ico:'◉', col:'#c9a2e8', give:'radar',   val:1,    desc:'+1 poziom radaru' },
   bateria: { name:'BATERIA',    ico:'A', col:'#d98a4d', give:'oslabia', val:0.25, desc:'ich fale −25%' },
@@ -384,32 +391,35 @@ export const CO = {
 // spłukany"), przez co ekonomia sama się niosła. 2 = ledwie oddech; żeby rosnąć
 // MUSISZ sięgnąć po rudę albo teren.
 export const BASE_INCOME = 2;
-// ORE_RATE — ile ciągnie JEDEN harvester z bogatej żyły (>5 rudy). Rafineria I poz.
-// = 1 harvester (1 żyła). Ulepszenie = kolejny harvester (kolejna żyła), aż do
-// liczby przyległych żył. 9/harvester: I poz. 9/s → II 18/s → III 27/s za rudę.
-// 6 → 9 (14.09.2026): ruda ma nieść ekonomię, a sektory być dodatkiem. Przy 6/s dwa
-// darmowe sektory (10/s) biły rafinerię za 250 kr., więc ruda leżała nietknięta
-// (raport Michała: 1 rafineria, ruda na koniec 1 812 przy 993 na start). Pole to
-// wytrzymuje: nietknięte kratki odrastają po ORE_REGEN każda, harvester bierze z jednej.
-export const ORE_RATE  = 9;
-// Odrost rudy — ROZPRZĘGNIĘTY na dwie prędkości (regrow wybiera po fladze pull):
-//  · ORE_REGEN — żyła SPOCZYNKOWA (nietknięta): szybkie odbicie, pusta 0→450 ~90 s.
-//  · ORE_SIP   — żyła CZYNNA (pod rafinerią): odrost przy drenażu. 2 (było 1):
-//                netto −1/kratkę, więc bogate pole schodzi WOLNO (nie w minutę),
-//                a po wypaleniu wciąż sączy ORE_SIP × kratki = solidny KRĘGOSŁUP
-//                (nie chudy trickle). Ruda ma nieść ekonomię, nie mini-sztaby.
-//                Chcesz świeży zryw — przenieś rafinerię na odrośniętą żyłę.
-//                (SALV_CAP pilnuje, by głębsze pola nie dały fortuny z zaorania.)
-export const ORE_REGEN = 5;
-export const ORE_SIP   = 2;
-export const ORE_YOUNG = 0.16;   // głębszy start (0.11→0.16 ≈ 72–162/kratkę): dłuższa faza bogata; zaoranie i tak ograniczone przez SALV_CAP
+/* =============================== RUDA (22.12.2026) ===========================
+   Pomiar starej rudy (60 układów): nietknięta żyła odrastała 5/s, a harvester brał
+   9/s z całego pola, więc przy jednej rafinerii ruda ROSŁA od kopania (1031 → 4048),
+   a dwie rafinerie III dawały mniej (17 kr/s) niż dwie I (20 kr/s). Po pierwszej
+   minucie nie było żadnej decyzji, a ulepszenie szkodziło. Teraz:
+     · kredyty WOŻĄ harvestery: kurs = dojazd + kopanie + powrót + zrzut, więc
+       rafineria daleko od żyły zarabia mniej,
+     · żyły w bazie są SKOŃCZONE: więcej harvesterów to szybszy zarobek i szybszy
+       koniec. Wyjałowiona sączy REGEN i wolno ją zabudować,
+     · na froncie leżą BOGATE ZŁOŻA (pole `ore` przy celu w missions.js): kto trzyma
+       cel, tego harvestery tam jeżdżą. Wróg w pobliżu je zawraca albo niszczy.   */
+export const ORE = {
+  SPD:95, MINE:4.4, DUMP:1.4,      // px/s · s kopania · s zrzutu
+  LOAD:35,                         // kr. na kurs z żyły w bazie (przy rafinerii ≈ 4,7 kr./s na wóz)
+  MIN:12,                          // tyle musi być w żyle, żeby było po co jechać
+  THIN:45,                         // poniżej: żyła wyjałowiona, kratkę wolno zabudować
+  REGEN:0.6,                       // odrost żyły w bazie /s — podłoga, z której da się wrócić
+  START:0.7,                       // z jaką częścią ORE_MAX startuje żyła
+  F_REGEN:5, F_SLOTS:3, F_SAFE:170,// złoże na froncie: odrost /s · ile wozów naraz · wróg bliżej = odwrót
+  HP:260, HIT:70, DPS:11,          // wóz w polu: wytrzymałość · z ilu px wróg go razi · obrażenia/s na jednego wroga
+  RESPAWN:14,                      // s, zanim rafineria wystawi nowy wóz za zniszczony
+};
 export const BAS_HP    = 2200;   // twardszy: nie da się wygrać szybką dekapitacją, front trwa dłużej
 export const BAS_DMG   = 34;
 export const BAS_RANGE = 150;
 export const BAS_RATE  = 0.8;
 export const BAS_SPL_R = 35;
 export const BAS_SPL_N = 3;
-export const WAVE_TIME = 30;     // rzadsze fale → mniej jednostek naraz, każda znaczy więcej (patrz waveInterval)
+export const WAVE_TIME = 24;     // 30 → 24 (21.12.2026): armia ma płynąć, a limit zaopatrzenia (WAR.CAP) pilnuje, żeby nie zalała pola
 export const TERR_MAX  = 9;      // 3/sektor (było 5): teren to DODATEK do rudy — trzy sektory = jeden harvester; sektory dalej się opłacają przez karę dla wroga
 // ETERR_SEC — co ile sekund WSZYSTKIE trzy zajęte sektory dokładają wrogowi budynek
 // (jeden sektor: 3× wolniej). 65 → 120 (14.09.2026): przy 65 s wróg dostawał budynek
@@ -445,7 +455,25 @@ export const MOVE_FRAC = 0.25, MOVE_SEC = 3;
    tego, z kim bił się sąsiad, i szyk zamiast wspierać się nawzajem rozłaził się
    na osobne walki. Teraz przekątna to ~29 px, z zapasem pod 39: szyk widać,
    ale każdy w nim strzela do tego samego celu.                               */
-export const FORM_DEPTH = 24, FORM_SPREAD = 16;
+/* WOJNA (2026-12-22): te same liczby na placu 10×8 dawały różnicę, której nikt nie
+   widział. Zasięgi są dziś ×1.4 dłuższe, a tylny rząd podchodzi do walki, w którą
+   wszedł pierwszy (sim: ENGAGE_BAND liczony od LINII, nie od własnego miejsca),
+   więc szyk może być szeroki bez rozpadania się na osobne pojedynki.           */
+export const FORM_DEPTH = { base:24, war:74 }, FORM_SPREAD = { base:16, war:58 };
+
+/* SĄSIEDZTWO: zaplecze wzmacnia budynki, których DOTYKA (także po skosie). Premie
+   sumują się do sufitu. Reguły i podgląd: layout.js.
+     prod   ułamek wojska więcej na falę        vet    belki doświadczenia (jak poziom budynku)
+     range  dłuższy zasięg dział bazy           cover  mniej obrażeń                          */
+export const LINK = {
+  power:   { k:'prod',  v:0.15 },
+  reactor: { k:'prod',  v:0.30 },
+  lab:     { k:'vet',   v:2 },
+  radar:   { k:'range', v:0.30 },
+  bunker:  { k:'cover', v:0.35 },
+  rnest:   { k:'cover', v:0.35 },
+};
+export const LINK_MAX = { prod:0.45, vet:2, range:0.30, cover:0.35 };
 /* --------------------- ŻOŁD: kredyty MIĘDZY misjami ----------------------
    Baza przechodzi między misjami w całości, KREDYTY nie. Pełny portfel robił
    z następnej misji formalność: z misji 1 wychodziło się z ~1500 kredytów, za
@@ -491,16 +519,70 @@ export const CAP_RATE  = 6;   // wolniejsze przejmowanie (~17 s) → sektor to t
 // armię i wygrywał każde starcie). Odkąd sztab nie mnoży już armii — a jej skalowanie
 // idzie z rzadszych, płaskich kart — ta eskalacja robiła się zbyt duszna. Powrót do
 // 0.85 domyka pętlę: wróg wciąż rośnie od startu, ale gracz nadąża torem kart.
-export const BAL = { ORE_MAX:450, CLEAR_SALV:0.4, HQ_STEP:0.07, EBUILD_EVERY:0.85 };
+export const BAL = { ORE_MAX:650, CLEAR_SALV:0.4, HQ_STEP:0.07, EBUILD_EVERY:0.85 };
+
+/* ============================ WOJNA MAS (gra dowolna) =====================
+   Pomiar z 21.12.2026 (bot, 24 partie): każda była jednostronna. W wygranych
+   wróg miał szczytowo 5–7 jednostek i sztab stał na 100%, w przegranych baza
+   znikała cała. Powód: kto wygrał pierwsze starcie, ten zachowywał wojsko i już
+   tylko rósł. Cztery rzeczy trzymają teraz linę napiętą:
+     · MASS i CAP — wojska jest dwa razy więcej, ale obie strony mają SUFIT
+       zaopatrzenia; przy pełnym liczy się skład, kontry i rozkazy, nie liczba,
+     · wróg ZBROI SIĘ POD CIEBIE (GROW, ARMS) — buduje szybciej, gdy masz więcej,
+       i zwalnia, gdy leżysz,
+     · bastion pada w FAZACH — na każdym progu wypuszcza odwody,
+     · zapłata za zabitych (BOUNTY) — broniący się pod własną bazą też zarabia.
+   Kampania tego nie widzi: wszystko pyta o `isWar()` (campaign.js).          */
+export const WAR = {
+  MASS:2,                                                // jednostek z budynku na jedną z tabeli
+  CAP:100, RESERVE:40, E_RESERVE:70,                                   // limit zaopatrzenia na polu · ile czeka w odwodzie
+  SUP:{ inf:1, rkt:1, lazik:1.5, tank:2, arty:2, kolos:4 },   // ciężki sprzęt daje WIĘCEJ siły na punkt: przy pełnym limicie opłaca się technika
+  VET:0.12,                                              // poziom budynku: +12% HP i ognia jego ludzi (bez tego przy limicie ulepszenia nic by nie dawały)
+  GAP:0.4,                                               // s między żołnierzami z jednego budynku: strumień, nie salwa
+  BOUNTY:{ inf:3, rkt:5, lazik:8, tank:14, arty:14, kolos:32 },
+  GROW0:1.0, GROW1:0.14,  GROW_ESC:0.04,                               // budynków wroga na falę: baza + przyrost z numerem fali
+  ARMS:[0.6, 2.6],                                       // widełki wyścigu zbrojeń (√ z ilorazu wartości armii)
+  EHP:0.05,                                              // co rozkaz ze sztabu (od DRAFT) wróg: +5% wytrzymałości
+  DRAFT:4,                                               // karta co tyle fal
+  PHASES:[0.66, 0.33], SHIELD:9, SHIELD_K:0.15,          // progi bastionu · s osłony · ile obrażeń wtedy przechodzi
+  BAS:{ dmg:44, range:215, splR:44, splN:5 },            // działa bastionu: obrońca ma przewagę u siebie
+  SALLY:{ near:460, min:10, k:0.5, max:60 },             // oblegany zbiera siły za murem i wychodzi KUPĄ: min + k × zaopatrzenie oblegających
+  COMEBACK:{ base:14, k:0.6 },                           // odwody na progu bastionu: base + k × zaopatrzenie gracza
+  HOME:{ base:12, k:0.35, pts:3 },                       // to samo dla Twojego sztabu: garnizon rusza na odsiecz, a Ty dostajesz punkty rozkazów
+  /* MURY PĘKAJĄ: od tej fali bastion i sztab dostają z każdą falą więcej obrażeń.
+     Jednakowo dla obu stron — kto wtedy prowadzi, ten kończy, zamiast stać pod
+     bramą kwadrans (pomiar: 90 naszych pod murami od 4. do 17. minuty).      */
+  CRACK:{ from:12, per:0.16 },
+  MAIN:0.65, MAIN_FROM:3,                                // rozwidlenia: tyle fali idzie JEDNĄ drogą (zmienia ją co 2 fale)
+  ESC_HP:0.02,                                           // eskalacja: +2% wytrzymałości wroga za stopień (sama liczba kończy się na limicie)
+  RAID:0.12,                                             // kredyty za obrażenia bastionu (kampania: RAID_PAY)
+};
+// Budynki muszą nadążyć za dwukrotnie większym wojskiem. Woła game.js PO resetTables,
+// więc nic nie przecieka do kampanii ani do następnej partii.
+export function tuneWar(){
+  for (const k in B) if (k!=='hq') B[k].hp = Math.round(B[k].hp*1.4);
+  B.hq.hp = 2600; B.hq.atk.dmg = 42;
+  B.bunker.atk.dmg = 11; B.rnest.atk.dmg = 42;
+}
+
+// --- rozkazy generała (orders.js) ---
+export const ORD = {
+  START:2, MAX:6, EVERY:22,                              // punkty: na start, sufit, co ile sekund przybywa jeden
+  SECT:0.2, BEHIND:0.6,                                  // +20% tempa za sektor · +60%, gdy wróg ma wyraźną przewagę
+  SILO:100,                                              // s ładowania głowicy
+  E_FROM:5, E_EVERY:64, E_WARN:2.6,                      // naloty wroga: od fali · co ile s · zapowiedź
+  E_BASE_FROM:9, E_BASE_DMG:55, AA:0.4, AA_R:210,        // co drugi nalot idzie na bazę: od fali · obrażenia bomby · ile bomb strąca gniazdo rakietowe (do dwóch) i z jakiej odległości
+  E_SILO_FROM:17, E_SILO:110,                            // jego silos: od fali · ładowanie (staje, gdy bijesz bastion)
+};
 
 // --- budynki ---
 export const B = {
   hq:      {name:'SZTAB',        short:'SZTAB', fp:[2,2], cost:0,   hp:1500, col:'#7fb3d9', ico:'★', sup:4, req:[],
             atk:{dmg:30, range:330, rate:0.65}, desc:'broni całej bazy · 330 px'},
   power:   {name:'ELEKTROWNIA',  short:'PRĄD',  fp:[1,1], cost:100, hp:200,  col:'#e8b23a', ico:'⚡', sup:6, req:[],
-            desc:'+6 mocy · 1×1'},
+            desc:'+6 mocy · dotyka koszar albo fabryki: +15% wojska'},
   refinery:{name:'RAFINERIA',    short:'RAF.',  fp:[2,2], cost:250, hp:250,  col:'#5fd18a', ico:'$', drn:2, req:[],
-            desc:'harvester: +9 kr./s za żyłę · ulepsz = kolejny'},
+            desc:'2 harvestery wożą rudę · im bliżej żyły, tym szybciej · ulepsz = kolejny wóz'},
   barracks:{name:'BARAK',        short:'BARAK', fp:[1,1], cost:150, hp:200,  col:'#6fa8dc', ico:'i', drn:2, req:[],
             unit:'inf', count:1, desc:'co falę: 1× Piechota · 1×1'},
   // cost 300→340: „łatwo wielu mieć" — każda rura pluje elitarną rakietą co falę,
@@ -527,31 +609,34 @@ export const B = {
   // na czołgu (5). Na piechotę KM jest najlepszym, co masz, na pancerz —
   // najgorszym. Dlatego pierwszy łazik w misji 2 naprawdę coś znaczy.
   bunker:  {name:'GNIAZDO KM',    short:'GNIAZ.',fp:[1,1], cost:180, hp:350,  col:'#8fa3a8', ico:'▲', drn:1, req:[],
-            desc:'seria 200 px · kosi piechotę, pancerz ledwo drapie',
+            desc:'seria 200 px · kosi piechotę · osłania sąsiadów: −35% obrażeń',
             atk:{dmg:7, range:200, rate:0.28}},
   rnest:   {name:'GNIAZDO RAK.',  short:'G.RAK.',fp:[1,1], cost:260, hp:300,  col:'#9b7fd4', ico:'▲', drn:2, req:['rocket'],
-            desc:'rakiety 250 px · przebija pancerz',
+            desc:'rakiety 250 px · przebija pancerz · osłania sąsiadów: −35% obrażeń · strąca bomby nad bazą',
             atk:{dmg:26, range:250, rate:1.6, ap:true}},
   workshop:{name:'WARSZTAT',     short:'WARSZ.',fp:[2,1], cost:200, hp:220,  col:'#d9a04d', ico:'w', drn:2, req:[],
             unit:'lazik', count:1},
   factory: {name:'FABRYKA',      short:'FABR.', fp:[2,2], cost:400, hp:300,  col:'#4d9de0', ico:'T', drn:3, req:['radar'],
             unit:'tank', count:1},
   radar:   {name:'RADAR',        short:'RADAR', fp:[1,2], cost:350, hp:220,  col:'#4dd0d0', ico:'◉', drn:3, req:['refinery'],
-            desc:'I: rozpoznasz ich w zwarciu · II: skład fali zawczasu'},
+            desc:'I: rozpoznasz ich w zwarciu · II: skład fali zawczasu · gniazda obok: +30% zasięgu'},
   reactor: {name:'REAKTOR',      short:'REAKT.',fp:[2,2], cost:500, hp:260,  col:'#f2d24b', ico:'☢', sup:36, boom:120,
-            req:['radar'], desc:'+36 mocy · wybucha'},
+            req:['radar'], desc:'+36 mocy · dotyka koszar albo fabryki: +30% wojska · zniszczony wybucha'},
   lab:     {name:'LABORATORIUM', short:'LAB.',  fp:[1,2], cost:500, hp:260,  col:'#b0d04d', ico:'L', drn:3, req:['radar','factory'],
-            desc:'artyleria i kolosy · +1 POZIOM wszystkim'},
+            desc:'artyleria i kolosy · +1 POZIOM wszystkim · koszary i fabryki obok: weterani'},
   arty:    {name:'BATERIA ART.', short:'ART.',  fp:[2,2], cost:500, hp:250,  col:'#d98a4d', ico:'A', drn:4, req:['lab'],
             unit:'arty', count:1, desc:'odłamki ×3 · 60–175 px'},
   heavy:   {name:'CIĘŻKA FABR.', short:'C.FAB.',fp:[2,2], cost:700, hp:420,  col:'#3a7fc0', ico:'K', drn:5, req:['lab'],
             unit:'kolos', count:1},
+  // SUPERBROŃ: nie strzela sama — ładuje głowicę, którą odpalasz rozkazem [R] (orders.js)
+  silo:    {name:'SILOS',        short:'SILOS', fp:[2,2], cost:1200,hp:500,  col:'#e0604a', ico:'☢', drn:6, req:['lab'],
+            desc:'głowica co 100 s · odpalasz rozkazem [R]'},
 };
 // KOLEJNOŚĆ NA PASKU = KOLEJNOŚĆ, W JAKIEJ SIĘ TO POZNAJE. Prąd, ruda, ludzie,
 // działko — dopiero potem rzeczy z wymaganiami. Rakiety (wyrzutnia i gniazdo
 // rakietowe) stoją obok siebie, bo jedno odblokowuje drugie.
 export const BAR = ['power','refinery','barracks','bunker','workshop','rocket','rnest',
-             'radar','factory','reactor','lab','arty','heavy'];
+             'radar','factory','reactor','lab','arty','heavy','silo'];
 
 // --- jednostki ---
 export const U = {
@@ -621,16 +706,28 @@ export const AB = {
    dało się jej policzyć wzrokiem. Ślad jest PODŁUŻNY (pojazd stoi lufą do wroga),
    więc szyk robi się szeroki, a nie głęboki. Zasięgi broni są większe od sumy
    śladów każdej pary, więc nikt przez to nie traci możliwości strzału.        */
-export const FOOT = { inf:[4.6,4.6], rkt:[4.6,4.6], lazik:[12,7], tank:[16,10], arty:[14,8], kolos:[24,13.5], ciez:[14,7.5] };
+export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,12], arty:[15,10], kolos:[25,16], ciez:[14,8] };
+/* LUŹNY SZYK. Odstęp z FOOT mówi, jak blisko WOLNO stanąć; to mówi, gdzie każdy CHCE
+   stać. Bez tego cały oddział celował w jeden punkt drogi (wróg dosłownie w jej oś)
+   i rozpychanie robiło z niego zbitą kulę, w której strzelał co piąty.
+     P     — nasi: rozrzut w poprzek wokół miejsca z układu bazy (ułamek połowy drogi)
+     D     — nasi: rozrzut w głąb (px)
+     E     — wróg: ułamek połowy drogi, na którym się rozkłada
+     HALF  — jak blisko pobocza wolno zejść (ułamek połowy drogi)
+     SIDE  — jak długo (s) zablokowany obchodzi kolegę, który już strzela          */
+export const LOOSE = { P:0.45, D:34, E:0.78, HALF:0.82, SIDE:0.7 };
 // Pasmo walki: jak daleko ZA LINIĄ trzymana jednostka podejdzie, by dosięgnąć
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
 // (rkt 99, arty 175) przez całe pole — poza pasmem jednostka trzyma linię.
 export const ENGAGE_BAND = 125;
+// STREFA TRZYMANIA za linią: min + px na każdą Twoją jednostkę, z sufitem.
+// 100 jednostek → 180 px; garstka → 40 px (szyk dalej czyta się jak linia).
+export const HOLD_MIN = 30, HOLD_PER = 1.5, HOLD_MAX = 180;
 export const BACK_MUL  = 0.4;
 export const CONTACT = 125;
 export const SEEN_HOLD = 2;
-export const NOUP = ['lab'];
+export const NOUP = ['lab','silo'];
 // klasy dla osobnych ulepszeń gracza (karty): żołnierze vs opancerzeni
 /* KONTRY — jedno źródło prawdy dla walki i dla interfejsu. `strong` w tabeli U
    daje ×COUNTER; to samo pole karmi ikony na kaflach i w planie szturmu, więc
@@ -688,8 +785,8 @@ const U0 = JSON.parse(JSON.stringify(U));
 const B0 = JSON.parse(JSON.stringify(B));
 export function resetTables(){
   for (const k in U0){ for (const f in U[k]) delete U[k][f]; Object.assign(U[k], U0[k]); }
-  for (const k in B0){ for (const f in B[k]) delete B[k][f]; Object.assign(B[k], B0[k]); }
-  BAL.ORE_MAX=450; BAL.CLEAR_SALV=0.4; BAL.HQ_STEP=0.07; BAL.EBUILD_EVERY=0.85;
+  for (const k in B0){ for (const f in B[k]) delete B[k][f]; Object.assign(B[k], JSON.parse(JSON.stringify(B0[k]))); }   // głęboko: tuneWar rusza zagnieżdżone `atk`
+  BAL.ORE_MAX=650; BAL.CLEAR_SALV=0.4; BAL.HQ_STEP=0.07; BAL.EBUILD_EVERY=0.85;
 }
 
 // --- czyste helpery siatki (bez stanu) ---

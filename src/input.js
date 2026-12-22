@@ -7,15 +7,16 @@ import { B, CELL, BASE_X, BASE_Y, ROWS, COLS, CO, SELL_BACK, REPAIR_FRAC, SALV_C
 import { S, say } from './state.js';
 import { boom, resumeAudio, setMuted, isMuted } from './audio.js';
 import { explode } from './effects.js';
-import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt, edge } from './render.js';
+import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt, edge, setView, viewId } from './render.js';
 import { fits, unlocked, canUp, upCost, mkBuilding, recalcPower, clearCells,
          canMove, moveCost, moveBuilding, investedIn, fitsMoved } from './buildings.js';
 import { setStance, toggleStance, setArmyLane } from './sim.js';
-import { isCampaign } from './campaign.js';
+import { isCampaign, isWar } from './campaign.js';
 import { showMenu } from './menu.js';
 import { takeCard } from './cards.js';
 import { toast, syncOverlays } from './hud.js';
 import { newRun } from './game.js';
+import { pressOrder, aimTap, initOrders } from './ordersui.js';
 
 const qs = id => document.getElementById(id);
 
@@ -33,6 +34,7 @@ function doUpgrade(b){
 function worldTap(px,py){
   if (S.state!=='play') return;
   const w=screenToWorld(px,py);
+  if (aimTap(w.x,w.y)) return;                 // rozkaz w ręku: tapnięcie wskazuje cel, nie kratkę
   const cell=cellAt(w.x,w.y);
   if (!cell){ if (S.sel==='MOVE') S.moveSel=null; return; }
   const {c,r}=cell, g=S.grid[r][c];
@@ -109,21 +111,22 @@ function worldTap(px,py){
     say('ROZPOCZĘTO BUDOWĘ — '+B[S.sel].name,'good'); boom(0.15); recalcPower();
   } else {
     let kill=0; for (const [cc,rr] of cellsOf(S.sel,c,r)) if (rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&S.grid[rr][cc].seam) kill++;
-    if (S.grid[r][c].ore>0 || kill) toast('KRATKA ZAJĘTA PRZEZ ŻYŁĘ');
+    if (kill) toast('KRATKA ZAJĘTA PRZEZ ŻYŁĘ');
   }
 }
 
 /* Przewijanie krawędzią — tylko MYSZ (palec przy brzegu to nie zamiar
    przewijania). Słuchamy na oknie, bo HUD leży nad canvasem. Nad przyciskiem
    ani nad panelem HUD (pasek budowy, suwak, górny pasek) nie przewijamy. Kursor poza oknem albo
-   utrata fokusu zatrzymuje kamerę.                                          */
+   utrata fokusu zatrzymuje kamerę. Wyjątek: panel dowodzenia stoi NA prawej
+   krawędzi okna, więc jego ostatnie piksele też przewijają w prawo.          */
 const EDGE_PX = 18;
 function initEdgeScroll(){
   const stop = () => { edge.dir = 0; edge.k = 0; };
   addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || e.buttons){ stop(); return; }
-    if (e.target.closest && e.target.closest('button, .hud, #menu:not(.hidden)')){ stop(); return; }
-    const w = innerWidth, x = e.clientX;
+    const w = innerWidth, x = e.clientX, brzeg = x >= w - 9 && e.target.closest && e.target.closest('#side');
+    if (!brzeg && e.target.closest && e.target.closest('button, .hud, #menu:not(.hidden)')){ stop(); return; }
     if (x <= EDGE_PX){ edge.dir = -1; edge.k = 1 - Math.max(0, x)/EDGE_PX; }
     else if (x >= w - 1 - EDGE_PX){ edge.dir = 1; edge.k = 1 - Math.max(0, w - 1 - x)/EDGE_PX; }
     else stop();
@@ -141,6 +144,7 @@ function initPointer(){
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
   el.addEventListener('pointerdown', e=>{
+    if (e.button===2) return;                    // prawy tylko odkłada (contextmenu niżej)
     resumeAudio();
     el.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY});
@@ -174,6 +178,7 @@ function initPointer(){
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
   el.addEventListener('pointerleave', ()=>{ S.wmouse.over=false; });
+  el.addEventListener('contextmenu', e=>{ if (S.aim || S.sel){ e.preventDefault(); S.aim=null; S.sel=null; } });      // prawy przycisk: odłóż to, co w ręku
   el.addEventListener('wheel', e=>{
     e.preventDefault();
     freeCam();
@@ -188,6 +193,7 @@ function initButtons(){
   // dwóch przycisków gracz przewijałby w tę i we w tę przy każdej fali.
   qs('cam-front').addEventListener('click', ()=>{ setFollow(cam.follow==='front'?'':'front'); });
   qs('cam-base').addEventListener('click',  ()=>{ setFollow(cam.follow==='base' ?'':'base');  });
+  qs('cam-view').addEventListener('click', ()=>setView(viewId==='iso' ? 'skos' : 'iso'));
   qs('mute-btn').addEventListener('click', ()=>{ setMuted(!isMuted()); });
   // W kampanii ten przycisk wraca DO MENU (skąd widać postęp i można powtórzyć
   // misję od punktu kontrolnego); w grze dowolnej zostaje „NOWA" z potwierdzeniem.
@@ -219,7 +225,7 @@ function initButtons(){
     if (e.code==='Escape'){
       // Esc tylko odznacza. Wyjście do menu stawiało w tle pokaz i kasowało
       // partię bez pytania — w grze bez kampanii nie ma do czego wracać.
-      S.sel=null; S.upSel=null;
+      S.sel=null; S.upSel=null; S.aim=null;
     }
     if (e.code==='Space'){ e.preventDefault();
       if (S.state==='menu'){ resumeAudio(); newRun(); return; }
@@ -233,14 +239,18 @@ function initButtons(){
     if (e.code==='ArrowLeft')  setStance(S.si-1);
     const n=+({Digit1:1,Digit2:2,Digit3:3,Digit4:4,Digit5:5}[e.code]||0);
     if (n) setStance(n-1);
-    // tory: Q/W/E kierują całość na tor, R rozdziela po równo
-    const L={KeyQ:0, KeyW:1, KeyE:2, KeyR:-1}[e.code];
-    if (L!==undefined) setArmyLane(L);
+    // Q/W/E/R to rozkazy generała (orders.js). Drogi: Z/X/C kierują całość na drogę, V rozdziela
+    // po równo; w kampanii, gdzie rozkazów nie ma, zostają też pod starymi klawiszami.
+    const O={KeyQ:'nalot', KeyW:'desant', KeyE:'zryw', KeyR:'glowica'}[e.code];
+    if (O && isWar()){ if (!e.repeat) pressOrder(O); }
+    const L={KeyZ:0, KeyX:1, KeyC:2, KeyV:-1, ...(isWar() ? {} : {KeyQ:0, KeyW:1, KeyE:2, KeyR:-1})}[e.code];
+    if (L!==undefined && !e.ctrlKey && !e.metaKey) setArmyLane(L);
     // kamera: F = za frontem, B = na bazę (duża mapa, dwa punkty zainteresowania)
     if (e.code==='KeyF') setFollow(cam.follow==='front'?'':'front');
+    if (e.code==='KeyT') setView(viewId==='iso' ? 'skos' : 'iso');          // kąt kamery
     if (e.code==='KeyB') setFollow(cam.follow==='base' ?'':'base');
   });
 }
 
-export function initInput(){ initPointer(); initButtons(); }
+export function initInput(){ initPointer(); initButtons(); initOrders(); }
 export { worldTap };

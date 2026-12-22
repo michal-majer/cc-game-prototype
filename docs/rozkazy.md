@@ -2,8 +2,12 @@
 
 > Pomysł Michała: „karty rozkazy, czyli czasowe powerupy albo moce jak nalot". Osobna
 > mechanika od kart ulepszeń (ROZKAZ ZE SZTABU co 3 fale): tamte są trwałe i losowane,
-> te są **na żądanie**, za punkty, i zależą od **generała**. Tylko projekt, nic z tego nie
-> jest w kodzie. Skąd biorą się punkty, jest otwarte.
+> te są **na żądanie**, za punkty, i zależą od **generała**.
+
+> **Stan na 21.12.2026: część tego jest w kodzie** (`src/orders.js`, tylko gra dowolna):
+> NALOT, DESANT, ZRYW i GŁOWICA z silosu, punkty z czasu i za sektory. Aktualne liczby są
+> w `ORD` w `src/config.js` i w README. Nie ma generałów ani osobnych zestawów na generała —
+> reszta tego dokumentu to nadal pomysł.
 
 ## Jedno zdanie
 

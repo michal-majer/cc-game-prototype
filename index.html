@@ -17,20 +17,26 @@
   <!-- ================= HUD (DOM overlay) ================= -->
   <!-- Górny pasek: zasoby + kontrolki -->
   <div id="topbar" class="hud">
-    <div class="stat">
+    <div class="stat" id="cr-stat">
       <span class="lbl">KREDYTY</span>
       <b id="cr" class="big warn">0</b>
       <span id="cr-rate" class="ok">+0/s</span>
       <span id="cr-break" class="sub"></span>
     </div>
-    <div class="stat">
+    <div class="stat hidden" id="army-stat">
+      <span class="lbl">ARMIA</span>
+      <b id="army" class="big blue">0 / 100</b>
+      <div class="bar"><i id="army-bar" class="blue"></i></div>
+      <span id="army-note" class="sub"></span>
+    </div>
+    <div class="stat" id="pw-stat">
       <span class="lbl" id="pw-lbl">MOC</span>
       <b id="pw" class="big power">0 / 0</b>
       <div class="bar"><i id="pw-bar" class="power"></i></div>
       <span id="pw-note" class="sub bad"></span>
     </div>
     <div class="stat">
-      <span class="lbl" id="ore-lbl">RUDA W ZIEMI</span>
+      <span class="lbl" id="ore-lbl">RUDA W BAZIE</span>
       <b id="ore" class="big ore">0</b>
       <div class="bar"><i id="ore-bar" class="ore"></i></div>
       <span id="ore-note" class="sub"></span>
@@ -48,6 +54,7 @@
       <button id="speed-btn" class="btn">» 1×</button>
       <button id="cam-front" class="btn cam on">⌖<span class="btxt"> FRONT</span></button>
       <button id="cam-base" class="btn cam">⌂<span class="btxt"> BAZA</span></button>
+      <button id="cam-view" class="btn cam" title="Kąt kamery [T]">◇<span class="btxt"> IZO</span></button>
       <button id="new-btn" class="btn">⟲ NOWA</button>
       <button id="mute-btn" class="btn">♪ WŁ.</button>
     </div>
@@ -66,8 +73,20 @@
   <div id="log" class="hud"></div>
   <button id="log-toggle" class="hud">▌ LOG</button>
 
+  <!-- PANEL DOWODZENIA (szeroki ekran): radar, kredyty, słup mocy i siatka budowy.
+       hud.js (layoutSide) przenosi tu gotowe elementy; na telefonie zostają na dole. -->
+  <div id="side" class="hud">
+    <div id="side-radar"></div>
+    <div id="side-res"></div>
+    <div id="side-build"><div id="pwv" title="moc: produkcja i pobór"><i></i><b></b></div></div>
+    <div id="side-foot"></div>
+  </div>
+
   <!-- Minimapa: cała mapa na jednym pasku + okno widoku -->
   <canvas id="minimap" class="hud"></canvas>
+
+  <!-- Rozkazy generała (ordersui.js) -->
+  <div id="orders" class="hud hidden"></div>
 
   <!-- Suwak linii -->
   <div id="stance-slider" class="hud"></div>
@@ -89,6 +108,7 @@
     <div class="up-info">
       <div id="up-name" class="up-name"></div>
       <div id="up-eff" class="up-eff"></div>
+      <div id="up-link" class="up-link"></div>
     </div>
     <button id="up-btn" class="up-btn"></button>
     <button id="up-close" class="up-close" aria-label="zamknij">✕</button>
@@ -97,7 +117,7 @@
   <!-- Karty (draft) -->
   <div id="cards" class="overlay hidden">
     <div class="overlay-inner">
-      <h2 id="cards-title">ROZKAZ ZE SZTABU</h2>
+      <h2 id="cards-title">KARTA ZE SZTABU</h2>
       <p id="cards-sub"></p>
       <div id="cards-row"></div>
     </div>
@@ -121,6 +141,8 @@
        dwa panele na sztywnych współrzędnych — inaczej dłuższy cel wchodzi
        planowi na głowę. -->
   <div id="rightcol" class="hud">
+    <!-- Zegar głowicy wroga i pękające mury (gra dowolna) -->
+    <div id="threat" class="hidden"></div>
     <!-- Cel misji (kampania) -->
     <div id="objective" class="hidden">
       <div id="obj-lbl">CEL</div>
@@ -148,6 +170,9 @@
   <div id="menu" class="overlay hidden">
     <div id="menu-inner" class="menu-inner"></div>
   </div>
+
+  <!-- Błysk głowicy -->
+  <div id="flash"></div>
 
   <!-- Toasty -->
   <div id="toasts"></div>

@@ -14,7 +14,7 @@
 | Repo | **to samo, `cc-game-prototype` → `front`** | Wartość siedzi w `config.js` i w historii gita. Nowe repo = „przepiszę przy okazji" |
 | Cel platformowy | PC / Steam przez Electrona, przeglądarka jako demo | Konsole nie są celem |
 | Zakres v1 | **jeden świat, sześć misji, + gra dowolna** | Wszystko inne po premierze |
-| Wycięte z v1 | rozkazy generała, generałowie jako postacie, kampania wieloświatowa | Najdroższe otwarte wątki |
+| Wycięte z v1 | rozkazy generała (**są w grze dowolnej** od 21.12.2026, kampania dalej bez nich), generałowie jako postacie, kampania wieloświatowa | Najdroższe otwarte wątki |
 
 ---
 
@@ -115,7 +115,7 @@ Trzy rzeczy, które to musi spełniać — i one wymuszają cały ten model:
 
 **Przydział do drogi jest ROZKAZEM.** `u.lane` to numer drogi i gracz zmienia go
 dowolnie, w każdej chwili: rozdziela armię po równo (`ROZDZIEL`), ściąga wszystko
-na jedną (`GÓRNA` / `ŚRODKOWA` / `DOLNA`, klawisze `Q/W/E/R`), przerzuca w trakcie
+na jedną (`GÓRNA` / `ŚRODKOWA` / `DOLNA`, klawisze `Z/X/C/V`), przerzuca w trakcie
 walki. Przerzut kosztuje czas przeprawy w poprzek, nie kredyty. Skupienie armii na
 jednej drodze **przestawia też kamerę na tę drogę** — jeden rozkaz, nie rozkaz plus
 szukanie jej wzrokiem.
@@ -174,7 +174,7 @@ drugiego świata** (`'1-2-1'` w `SHAPES`): darmowa różnorodność bez nowego k
 2. **Tor jest funkcją pozycji, nie stanem globalnym:** `lanesAt(x) → 1 | 3`.
 3. **Przydział do toru jest ROZKAZEM.** `u.lane` gracz zmienia dowolnie i w każdej
    chwili: rozdziela armię na tory, ściąga wszystko na jeden, przerzuca w trakcie
-   walki (`setArmyLane`, przyciski TOR 1/2/3 · ROZDZIEL, klawisze Q/W/E/R).
+   walki (`setArmyLane`, przyciski TOR 1/2/3 · ROZDZIEL, klawisze Z/X/C/V).
    Przerzut kosztuje czas przejazdu (`LANE_SHIFT`), nie kredyty.
 4. **Wróg liczy siły per tor** — tylko w strefie szerokiej. W wąskiej jak dziś.
 5. **Cele należą do DRÓG, nie do pola:** każda droga wnosi swoje, a cel liczy
@@ -947,7 +947,7 @@ stanu bazy. W kodzie: `snapshot()` zwraca `{ base, run }` i to jest ta różnica
 7. **Nudny świat kontrolny** — inny kształt, inna doktryna, inne kafle, cel jak
    w jedynce, zero nowych mechanik. Sprawdza, czy da się dodać świat **bez dotykania kodu**.
 8. Świat II jako pierwsza darmowa aktualizacja po premierze.
-9. System rozkazów, potem Świat III. Potem kampania wieloświatowa.
+9. ~~System rozkazów~~ (jest w grze dowolnej, README „Gra dowolna"), potem Świat III. Potem kampania wieloświatowa.
 
 ---
 

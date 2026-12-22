@@ -4,11 +4,11 @@
    ========================================================================= */
 
 import {
-  U, B, EB, EARTY_CAP, EPUSH_R, EHOLD_R, EPATIENCE, EPAT_MASS, ESCOUT,
+  U, B, EB, WAR, EARTY_CAP, EPUSH_R, EHOLD_R, EPATIENCE, EPAT_MASS, ESCOUT,
   ETHINK, ECOMMIT, ESHELLED, BAS_HP, EHOLD_X, EPUSH_MIN, ECOUNTER_FROM, narrowStart
 } from './config.js';
 import { S, SECT, say, lineX } from './state.js';
-import { MIS } from './campaign.js';
+import { MIS, isWar } from './campaign.js';
 import { boom, siren } from './audio.js';
 import { bDmg, radarLvl } from './buildings.js';
 import { terrCtrl, sectWeaken } from './sectors.js';
@@ -89,7 +89,8 @@ export function eHoldX(){
 }
 export function eDecide(){
   const r = eRatio(), n = S.units.filter(u=>u.side==='e').length;
-  const shelled = S.eDmgWave > ESHELLED;
+  const mass = isWar() ? WAR.MASS : 1;                       // progi liczone w jednostkach rosną razem z masą
+  const shelled = S.eDmgWave > ESHELLED*mass*2;
   S.eDmgWave = 0;
   if (!n){ S.eStance='hold'; S.eHoldT=0; return; }
   /* SZTURM vs FRONT — dwie różne sytuacje, a dotąd był tylko jeden kod.
@@ -122,7 +123,7 @@ export function eDecide(){
   if (S.eStance==='hold'){
     S.eHoldT += ETHINK;
     const terrPress = Math.max(0.35, 1 - terrCtrl()*0.8);
-    const pat = EPATIENCE * Math.max(0.25, 1 - n/EPAT_MASS) * terrPress;
+    const pat = EPATIENCE * Math.max(0.25, 1 - n/(EPAT_MASS*mass)) * terrPress;
     // Dwie osobne przesłanki do szturmu na bazę:
     //   · r > EPUSH_R    — realna PRZEWAGA SIŁ: przebije obronę, dosięgnie budynku.
     //   · cierpliwość    — ale TYLKO gdy uzbierał MASĘ (n >= EPUSH_MIN) I NIE JEST
@@ -133,7 +134,7 @@ export function eDecide(){
     //     natychmiast chciał przerwać. Teraz gdy jesteś silniejszy (r < EHOLD_R) wróg
     //     NIE naciera z cierpliwości — trzyma linię, kontestuje mini-sztaby i STACKUJE,
     //     aż uzbiera siłę na realne przebicie (r urośnie) albo urośnie z terenu.
-    const massPush = S.eHoldT >= pat && n >= EPUSH_MIN && r >= EHOLD_R;
+    const massPush = S.eHoldT >= pat && n >= EPUSH_MIN*mass && r >= EHOLD_R;
     if (r > EPUSH_R || massPush){
       S.eStance='push'; S.eHoldT=0; S.ePush=ECOMMIT;
       say('▲ SZTURM — RUSZA '+n+' JEDNOSTEK','bad');
@@ -149,6 +150,7 @@ export function eDecide(){
 // jako punkt startu fal i nie da się go bić — produkcja idzie wtedy pełna.
 export const bEff = () => S.bastion.dead ? 0
   : !S.bastion.target ? 1
+  : isWar() ? 0.8 + 0.2*(S.bastion.hp/S.bastion.maxHp)        // w wojnie mas o końcu decydują fazy, nie powolne duszenie
   : Math.max(0, 0.45 + 0.55*(S.bastion.hp/S.bastion.maxHp));
 /* ============================ PLAN FAL ===================================
    Misja kampanii ma AUTORSKI plan fal: każda fala z ręki, z własnym składem
@@ -186,7 +188,8 @@ export function eComp(){
   // Zajete BATERIE tna sklad fali — jedyna rzecz w grze, ktora ZMNIEJSZA nacisk
   // wroga zamiast tylko zwiekszac Twoj. Dlatego droga z bateria jest osobnym
   // planem, nie wariantem tego samego.
-  const out={}, eff=bEff()*(1-sectWeaken());
+  // waveSize: eskalacja gry dowolnej (meta.js) — fale rosną z każdą wygraną
+  const out={}, eff=bEff()*(1-sectWeaken())*((S.run && S.run.waveSize) || 1)*(isWar() ? WAR.MASS : 1);
   for (const t of S.eBase){ const d=EB[t]; out[d.unit]=(out[d.unit]||0)+d.count; }
   for (const k of Object.keys(out)){
     out[k]=Math.round(out[k]*eff);
