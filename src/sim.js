@@ -105,7 +105,7 @@ export function dmgTo(t, amount, srcType, ap){
    wychodzi po jednym — dopóki strona mieści się w limicie zaopatrzenia. Reszta
    czeka w odwodzie i wchodzi w miejsce poległych, więc bitwa jest strumieniem. */
 // mnożnik obrażeń bastionu i sztabu (WAR.CRACK)
-export const crack = () => { const C = WAR.CRACK; return S.wave < C.from ? C.base + (1-C.base)*S.wave/C.from : 1 + (S.wave - C.from)*C.per; };
+export const crack = () => { const C = WAR.CRACK; return S.wave < C.from ? C.base + (1-C.base)*Math.pow(S.wave/C.from, C.pow) : 1 + (S.wave - C.from)*C.per; };
 export const fortGun = () => 1 + WAR.CRACK.gun*Math.max(0, 1 - S.wave/WAR.CRACK.from);      // działa sztabu i bastionu na początku partii
 // Limit rośnie z NAJWYŻSZYM osiągniętym progiem (S.topTier, orders.js): stracony radar nie rozwiązuje wojska.
 export const supCap = side => Math.round((side==='p' ? S.supCap + TECH.CAP[S.topTier||1] : S.eSupCap*(WAR.CAP + TECH.CAP[eTier()]))*(1 - stretch(side)));
@@ -126,9 +126,21 @@ function siege(){
   if (ich) bastionPhase(t); else hqPhase(t);
 }
 export function supply(side){ let s=0; for (const u of S.units) if (u.side===side && u.hp>0) s += WAR.SUP[u.type]||0; return s; }
+/* ODWÓD MA DNO, ale nie na zasadzie „kto pierwszy". Baraki stoją w bazie przed fabryką, więc
+   wpisywały się pierwsze i zajmowały całą kolejkę, a czołgi przepadały. Teraz pełny odwód
+   oddaje miejsce lepszym (WAR.RANK): wypada najsłabszy z czekających.                        */
+const rank = t => WAR.RANK[t]||0;
 function enqueue(q){
-  let wait=0; for (const o of S.queue) if (o.side===q.side) wait += WAR.SUP[o.type]||0;
-  if (wait < (q.side==='p' ? WAR.RESERVE : WAR.E_RESERVE) || q.force) S.queue.push(q);       // odwód ma dno: nadwyżka przepada, zamiast rosnąć bez końca
+  if (!q.force){
+    const max = q.side==='p' ? WAR.RESERVE : WAR.E_RESERVE; let wait = 0;
+    for (const o of S.queue) if (o.side===q.side) wait += WAR.SUP[o.type]||0;
+    while (wait >= max){
+      let k = -1; for (let i=0;i<S.queue.length;i++){ const o = S.queue[i]; if (o.side===q.side && !o.force && rank(o.type) < rank(q.type) && (k<0 || rank(o.type) <= rank(S.queue[k].type))) k = i; }
+      if (k<0) return;
+      wait -= WAR.SUP[S.queue[k].type]||0; S.queue.splice(k,1);
+    }
+  }
+  S.queue.push(q);
 }
 export const reserve = side => S.queue.filter(q=>q.side===side).length;
 function tickQueue(dt){
@@ -145,14 +157,22 @@ function tickQueue(dt){
       say('◄ WYPAD Z BASTIONU','bad'); siren(); }
     else gate=true;
   }
-  for (let i=0;i<S.queue.length;i++){
-    const q=S.queue[i]; q.t -= dt;
-    if (q.t>0) continue;
-    const w=WAR.SUP[q.type]||0;
-    if (!q.force && ((gate && q.side==='e') || sup[q.side]+w > supCap(q.side))) continue;
-    sup[q.side]+=w;
-    if (!(q.b && q.b.hp<=0)) spawn(q.type,q.side,q.x,q.y,q.lane,q.form,q.b ? 1+WAR.VET*(q.b.lvl-1+linkOf(q.b).vet) : 1);
-    S.queue.splice(i--,1);
+  for (const q of S.queue) q.t -= dt;
+  const out = i => { const q = S.queue[i]; S.queue.splice(i,1);
+    if (!(q.b && q.b.hp<=0)) spawn(q.type,q.side,q.x,q.y,q.lane,q.form,q.b ? 1+WAR.VET*(q.b.lvl-1+linkOf(q.b).vet) : 1); };
+  for (let i=0;i<S.queue.length;i++) if (S.queue[i].force && S.queue[i].t<=0){ sup[S.queue[i].side] += WAR.SUP[S.queue[i].type]||0; out(i--); }
+  /* NAJLEPSI WYCHODZĄ PIERWSI (WAR.RANK), i miejsce na nich CZEKA. Bez tego przy pełnym
+     limicie każde zwolnione miejsce brał piechur (1 punkt), a czołg (2) nie doczekał się
+     nigdy (pomiar 22.12.2026: 14 z 64 czołgów, u wroga 0 ze 100 łazików).                  */
+  for (const side of ['p','e']){
+    if (side==='e' && gate) continue;
+    const cap = supCap(side);
+    for (;;){
+      let k = -1; for (let i=0;i<S.queue.length;i++){ const q = S.queue[i]; if (q.side===side && q.t<=0 && (k<0 || rank(q.type) > rank(S.queue[k].type))) k = i; }
+      if (k<0) break;
+      const w = WAR.SUP[S.queue[k].type]||0; if (sup[side]+w > cap) break;
+      sup[side] += w; out(k);
+    }
   }
 }
 /* BASTION PADA W FAZACH. Bez progów oblężenie było formalnością: kto doszedł pod

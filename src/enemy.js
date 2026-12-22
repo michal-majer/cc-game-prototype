@@ -12,6 +12,7 @@ import { MIS, isWar } from './campaign.js';
 import { boom, siren } from './audio.js';
 import { bDmg, radarLvl } from './buildings.js';
 import { terrCtrl, sectWeaken } from './sectors.js';
+import { supply, supCap } from './sim.js';
 
 // siła = Σ (HP + DPS×10), liczona tym samym wzorem po obu stronach
 export function force(side){
@@ -137,7 +138,12 @@ export function eDecide(){
     //     NIE naciera z cierpliwości — trzyma linię, kontestuje mini-sztaby i STACKUJE,
     //     aż uzbiera siłę na realne przebicie (r urośnie) albo urośnie z terenu.
     const massPush = S.eHoldT >= pat && n >= EPUSH_MIN*mass && r >= EHOLD_R;
-    if (r > EPUSH_R || massPush){
+    /* PEŁNY ODWÓD = NIE MA NA CO CZEKAĆ. Słabszy wróg stał i zbierał siły, ale przy pełnym
+       limicie nic mu już nie przybywało: na rozwidleniach obie armie patrzyły na siebie
+       przez pięć minut bez jednego strzału, a fabryka gracza nie miała komu zwolnić miejsca. */
+    let czeka = 0; if (isWar()) for (const q of S.queue) if (q.side==='e' && !q.force) czeka += WAR.SUP[q.type]||0;
+    const pelny = isWar() && S.eHoldT >= WAR.IDLE && czeka >= WAR.E_RESERVE*0.6 && supply('e') >= supCap('e')*0.85;
+    if (r > EPUSH_R || massPush || pelny){
       S.eStance='push'; S.eHoldT=0; S.ePush=ECOMMIT;
       say('▲ SZTURM — RUSZA '+n+' JEDNOSTEK','bad');
       siren(); boom(0.6); S.shake=Math.max(S.shake,14);
