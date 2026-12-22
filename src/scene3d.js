@@ -24,7 +24,7 @@ import { S, SECT } from './state.js';
 import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf, cellAt } from './config.js';
 import { fieldPos } from './harvesters.js';
 import { MB, buildingModel, unitModel, harvModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, crateModel, planeModel, paraModel, missileModel, barricadeModel, UNIT_DIM } from './mesh3d.js';
-import { TEX, U3, initSurfaces, surfMat, leafMat, groundMat } from './surface3d.js';
+import { TEX, U3, GUARD, initSurfaces, surfMat, leafMat, groundMat } from './surface3d.js';
 import { HSTEP } from './ground.js';
 import { radarLvl, fits, fitsMoved } from './buildings.js';
 import { wavePlan } from './enemy.js';
@@ -42,7 +42,7 @@ const RICH = 34;        // kryształów w jednym złożu na froncie
 const NL = 6, MAXU = 320, MAXPOOL = 420, MAXP = 900, MAXS = 700, MAXT = 400, MAXD = 900, MAXR = 48, MAXC = 160;
 const R = (a, b) => a + Math.random()*(b - a);
 
-let renderer, scene, camera, hemi, sun, rtScene, rtA, rtB, rtC, rtD, rtAO, rtAO2, postScene, postCam, quad, matBlur, matFinal, matAO, matAOb;
+let renderer, scene, camera, hemi, sun, rtScene, rtA, rtB, rtC, rtD, rtAO, rtAO2, postScene, postCam, quad, matBright, matBlur, matFinal, matAO, matAOb;
 let matLit, matOff, matHurt, matBuild, matLimb, matLeaf, matGlow, matGlowRed, matOre, matRich;
 let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, richMesh, harvMesh = [], bastion = null;
 /* Na jakim stopniu zacząć: telefon o jeden niżej, a sprzęt, który już raz musiał
@@ -63,16 +63,20 @@ let iw = 0, ih = 0, npool = 0, nring = 0, time = 0, view = null, decT = 0;
 const P = { d: [] }, SM = { d: [] };                        // cząsteczki: iskry i błyski (dodają światło) oraz dym i ogień
 
 const FS_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+/* POŚWIATA. Najpierw zmniejszenie: cztery próbki pokrywają cały piksel celu, zostaje to,
+   co jaśniejsze od progu, a wartości błędne wypadają. Potem rozmycie, w którym próbki
+   stoją PARAMI co piksel (filtr liniowy czyta dwa naraz), więc nie ma między nimi dziur —
+   przy kroku 1,6 pojedynczy jasny piksel zostawiał na ekranie białą kratkę.            */
+const BRIGHT_FRAG = GUARD + `
+uniform sampler2D tSrc; uniform vec2 uPx; uniform float uThresh; varying vec2 vUv;
+vec3 t(vec2 o){ vec3 c = texture2D(tSrc, vUv + o*uPx).rgb; if (zly(c)) return vec3(0.); c = clamp(c, 0., 14.); return c*smoothstep(uThresh, uThresh*2.2, max(c.r, max(c.g, c.b))); }
+void main(){ gl_FragColor = vec4((t(vec2(-.25, -.25)) + t(vec2(.25, -.25)) + t(vec2(-.25, .25)) + t(vec2(.25, .25)))*.25, 1.); }`;
 const BLUR_FRAG = `
-uniform sampler2D tSrc; uniform vec2 uDir; uniform float uThresh; varying vec2 vUv;
+uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;
 void main(){
-  float w[5] = float[5](0.227, 0.194, 0.121, 0.054, 0.016);
-  vec3 acc = vec3(0.);
-  for (int i = -4; i <= 4; i++){
-    vec3 c = min(texture2D(tSrc, vUv + uDir*float(i)*1.6).rgb, vec3(14.));
-    if (uThresh > 0.){ float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uThresh, uThresh*2.2, l); }
-    acc += c * w[i < 0 ? -i : i];
-  }
+  float o[4] = float[4](1.452, 3.390, 5.331, 7.278), w[4] = float[4](.2447, .1318, .0434, .0087);
+  vec3 acc = texture2D(tSrc, vUv).rgb*.1428;
+  for (int i = 0; i < 4; i++) acc += (texture2D(tSrc, vUv + uDir*o[i]).rgb + texture2D(tSrc, vUv - uDir*o[i]).rgb)*w[i];
   gl_FragColor = vec4(acc, 1.);
 }`;
 /* AO z głębi w rzucie równoległym: pozycja piksela wychodzi wprost z uv, normalna
@@ -90,15 +94,16 @@ void main(){
 const AOB_FRAG = `
 uniform sampler2D tSrc; uniform vec2 uPx; varying vec2 vUv;
 void main(){ float s = 0.; for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) s += texture2D(tSrc, vUv + (vec2(float(x), float(y)) - .5)*uPx).r; gl_FragColor = vec4(vec3(s/16.), 1.); }`;
-const FINAL_FRAG = `
+const FINAL_FRAG = GUARD + `
 uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tWide; uniform sampler2D tAO; uniform vec2 uPx; uniform float uPost; uniform vec3 uTint; uniform float uExp; uniform float uSat;
 varying vec2 vUv;
+vec3 sc(vec2 uv){ vec3 c = texture2D(tScene, uv).rgb; return zly(c) ? vec3(0.) : c; }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x + .03))/(x*(2.43*x + .59) + .14), 0., 1.); }
 void main(){
-  vec3 c = texture2D(tScene, vUv).rgb;
+  vec3 c = sc(vUv);
   if (uPost > .5){
     // wyostrzenie: różnica od sąsiadów, przycięta, żeby krawędzie ognia nie świeciły
-    vec3 b = (texture2D(tScene, vUv + vec2(uPx.x, 0.)).rgb + texture2D(tScene, vUv - vec2(uPx.x, 0.)).rgb + texture2D(tScene, vUv + vec2(0., uPx.y)).rgb + texture2D(tScene, vUv - vec2(0., uPx.y)).rgb)*.25;
+    vec3 b = (sc(vUv + vec2(uPx.x, 0.)) + sc(vUv - vec2(uPx.x, 0.)) + sc(vUv + vec2(0., uPx.y)) + sc(vUv - vec2(0., uPx.y)))*.25;
     c = max(c + clamp(c - b, -.12, .12)*.38, 0.);
     if (uPost > 1.5) c *= mix(1., texture2D(tAO, vUv).r, .85*(1. - smoothstep(1.2, 3., max(c.r, max(c.g, c.b)))));
     c += texture2D(tBloom, vUv).rgb*.34 + texture2D(tWide, vUv).rgb*.22;
@@ -121,8 +126,8 @@ const SPARK_FRAG = `varying vec4 vC; varying vec3 vA; void main(){ vec2 q = gl_P
   if (vA.x > .5){ float t = atan(q.y, q.x) + vA.y; float s = pow(abs(cos(t*2.5)), 9.); a = a*a*.9 + pow(1. - sqrt(d), 2.)*s*1.3; }
   gl_FragColor = vec4(vC.rgb*a, 1.); }`;
 const PUFF_FRAG = `uniform sampler2D tPuff; uniform vec3 uSun; uniform vec3 uAmb; varying vec4 vC; varying vec3 vA;
-void main(){ vec2 q = gl_PointCoord - .5; q.y = -q.y; float cs = cos(vA.y), sn = sin(vA.y); vec2 r = vec2(q.x*cs - q.y*sn, q.x*sn + q.y*cs); if (max(abs(r.x), abs(r.y)) > .49) discard;
-  vec4 t = texture2D(tPuff, (vec2(mod(vA.x, 2.), floor(vA.x/2.)) + r + .5)*.5); float dens = t.r*mix(1., t.a, .45*(1. - vC.a)); float a = clamp(dens*1.7, 0., 1.)*vC.a; if (a < .01) discard;
+void main(){ vec2 q = gl_PointCoord - .5; q.y = -q.y; float cs = cos(vA.y), sn = sin(vA.y); vec2 r = vec2(q.x*cs - q.y*sn, q.x*sn + q.y*cs); 
+  vec4 t = texture2D(tPuff, (vec2(mod(vA.x, 2.), floor(vA.x/2.)) + r + .5)*.5); if (max(abs(r.x), abs(r.y)) > .49) discard; float dens = t.r*mix(1., t.a, .45*(1. - vC.a)); float a = clamp(dens*1.7, 0., 1.)*vC.a; if (a < .01) discard;
   vec2 n2 = (t.gb*2. - 1.); vec2 n = vec2(n2.x*cs + n2.y*sn, -n2.x*sn + n2.y*cs); float lit = clamp(dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vec3(-.70, .52, .49)), 0., 1.);
   vec3 c = vC.rgb*(uAmb + uSun*lit); float h = clamp(vA.z*1.30 - (1. - dens)*.60 - t.a*.62*vA.z, 0., 1.4);
   vec3 e = vec3(1., .25, .035)*h*h*4.2 + vec3(1., .62, .20)*max(h - .62, 0.)*7.;
@@ -226,7 +231,8 @@ export function init3d(host){
   rtA = rt(); rtB = rt(); rtC = rt(); rtD = rt(); rtAO = rt({ type: THREE.UnsignedByteType }); rtAO2 = rt({ type: THREE.UnsignedByteType });
   postScene = new THREE.Scene(); postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const pm = (f, u) => new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false });
-  matBlur = pm(BLUR_FRAG, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() }, uThresh: { value: 0 } });
+  matBright = pm(BRIGHT_FRAG, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() }, uThresh: { value: 1.25 } });
+  matBlur = pm(BLUR_FRAG, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
   matAO = pm(AO_FRAG, { tDepth: { value: rtScene.depthTexture }, uView: { value: new THREE.Vector2() }, uPx: { value: new THREE.Vector2() }, uRange: { value: camera.far - camera.near } });
   matAOb = pm(AOB_FRAG, { tSrc: { value: null }, uPx: { value: new THREE.Vector2() } });
   matFinal = pm(FINAL_FRAG, { tScene: { value: null }, tBloom: { value: null }, tWide: { value: null }, tAO: { value: null }, uPx: { value: new THREE.Vector2() }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uExp: { value: 1 }, uSat: { value: 1.03 }, uPost: { value: LV[quality].post } });
@@ -871,9 +877,10 @@ export function frame3d(v, dt){
   renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
   const F = matFinal.uniforms; F.tScene.value = rtScene.texture; F.uPx.value.set(1/w, 1/h);
   if (L.post >= 1){
-    const blur = (src, to, th, x, y) => { const q = matBlur.uniforms; q.tSrc.value = src.texture; q.uThresh.value = th; q.uDir.value.set(x, y); pass(matBlur, to); };
-    blur(rtScene, rtA, 1.25, 1/rtA.width, 0); blur(rtA, rtB, 0, 0, 1/rtA.height);
-    blur(rtB, rtC, 0, 1/rtC.width, 0); blur(rtC, rtD, 0, 0, 1/rtC.height);          // szeroka łuna: ta sama poświata rozmyta jeszcze raz
+    const blur = (src, to, x, y) => { const q = matBlur.uniforms; q.tSrc.value = src.texture; q.uDir.value.set(x, y); pass(matBlur, to); };
+    matBright.uniforms.tSrc.value = rtScene.texture; matBright.uniforms.uPx.value.set(1/rtB.width, 1/rtB.height); pass(matBright, rtB);
+    blur(rtB, rtA, 1/rtA.width, 0); blur(rtA, rtB, 0, 1/rtA.height);
+    blur(rtB, rtC, 1/rtC.width, 0); blur(rtC, rtD, 0, 1/rtC.height);          // szeroka łuna: ta sama poświata rozmyta jeszcze raz
     F.tBloom.value = rtB.texture; F.tWide.value = rtD.texture;
   }
   if (L.post >= 2){
