@@ -441,7 +441,7 @@ const KROJ=['Saira Waska','Front Ikony','sans-serif'], SZAB=['Szablon','Saira Wa
 const wtPool=[]; let wtN=0;
 function wtBegin(){ wtN=0; }
 // skala opisów: idzie za kamerą, ale z daleka (telefon) napis i ikona nie schodzą poniżej czytelnego rozmiaru
-const uz = () => Math.max(cam.zoom, 0.85);
+const uz = () => Math.max(cam.zoom, 1);
 /* Napis na polu: wąska Saira (albo szablon) z ciemnym obrysem, więc czyta się na
    trawie, śniegu i betonie bez podkładki. Ikony z `I` idą w tym samym napisie.   */
 function wt(str,x,y,size,color,o={}){

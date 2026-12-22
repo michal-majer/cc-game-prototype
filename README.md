@@ -348,8 +348,8 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
 **Balans (22.12.2026, boty w stronie, małe próby):** bot, który dobiera kontry i cofa się, gdy jest
-słabszy, wygrywa 5 z 16 wypraw (piechota 1/5, pancerny 1/5, desant 3/6); klikający losowo 0 z 8.
-Wygrana wyprawa to 14–24 minuty samej walki. Bitwa trwa średnio 50–130 s, elitarne dłużej;
+słabszy, wygrywa 13 z 34 wypraw (piechota 6/13, pancerny 2/9, desant 5/12); klikający losowo 0 z 5.
+Wygrana wyprawa to 12–22 minuty samej walki. Bitwa trwa średnio 50–130 s, elitarne dłużej;
 po 210 s rakiety w sztab lecą coraz częściej, żeby pat się kończył. Liczby siedzą w `battle.RB`.
 
 ## Gra dowolna: wojna mas, rozkazy, silos
