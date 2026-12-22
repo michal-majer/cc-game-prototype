@@ -36,7 +36,7 @@ export function updSect(dt){
       const K = sectKind(q.kind);
       const where = q.road>=0 ? ' · '+roadName(q.road) : '';
       if (o===1){
-        say('▶ '+K.name+' '+q.n+' ZAJĘTY'+where+' — '+sectDesc(q)+(q.oreMax ? ' · HARVESTERY RUSZAJĄ' : ''),'good'); boom(0.35);
+        say('▶ '+(K.name===q.n ? q.n : K.name+' '+q.n)+' ZAJĘTY'+where+' — '+sectDesc(q)+(q.oreMax ? ' · HARVESTERY RUSZAJĄ' : ''),'good'); boom(0.35);
         /* KAZDY zajety cel daje NOWE KRATKI, raz (FRONT.md §4.3: „zdobyty sektor
            daje nowe kratki, nie tylko kredyty"). To jest ta sama zasada dla
            wszystkich rodzajow — rodzaj decyduje o zysku CIAGLYM (kredyty, moc,
@@ -51,7 +51,7 @@ export function updSect(dt){
       }
       if (o===-1){
         const eBuff = (secE() - (q.own===-1?1:0) + 1) * ETERR_ATK;
-        say('◄ STRACILIŚCIE '+K.name+' '+q.n+where+' · ICH ARMIA ⚔+'+eBuff,'bad');
+        say('◄ STRACILIŚCIE '+(K.name===q.n ? q.n : K.name+' '+q.n)+where+' · ICH ARMIA ⚔+'+eBuff,'bad');
         siren(); S.shake=Math.max(S.shake,8);
       }
       if (o===0 && q.own===1) say('◄ ODDANY '+K.name+' '+q.n+where,'warn');
