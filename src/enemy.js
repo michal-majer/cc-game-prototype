@@ -102,7 +102,9 @@ export function eDecide(){
      `enemy.assault` mówi: oni tu przyszli SZTURMOWAĆ. Idą i już.
      Tak samo po OSTATNIEJ fali skończonego szturmu — nie mają na co czekać. */
   const E = MIS().enemy || {};
-  if (E.assault || (E.waves && S.wave > E.waves)){
+  const final = isWar() && S.wave >= WAR.FINAL;
+  if (final && S.wave===WAR.FINAL && !S.finalSaid){ S.finalSaid=true; S.waveFlash={ title:'OSTATNI SZTURM', sub:'front na wrogiej połowie = ostrzał bazy' }; say('▲ OSTATNI SZTURM — NIE COFNĄ SIĘ','bad'); siren(); }
+  if (E.assault || final || (E.waves && S.wave > E.waves)){
     if (S.eStance!=='push'){ S.eStance='push'; S.ePush=ECOMMIT; }
     return;
   }

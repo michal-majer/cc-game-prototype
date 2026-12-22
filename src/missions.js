@@ -656,7 +656,7 @@ export const SKIRMISH = {
   goal:{ kind:'bastion' },
   enemy:{ doc:null, base:null, grow:1, spawnF:0.97, bastion:5200 },
   waveT:null,
-  par:{ sec:900, loss:30 },
+  par:{ sec:1500, loss:45 },                             // partia trwa 15–30 min (WAR.CRACK, TECH)
 };
 
 /* JEDNA DROGA (2026-11-30): krótkie, zwarte pole jak w pierwszych testach „na

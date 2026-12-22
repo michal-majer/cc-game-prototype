@@ -57,7 +57,7 @@ const BOMBS = 8, BOMB_DX = 25, BOMB_DT = 0.085;
 
 export function resetOrders(){
   S.ord = { ch:{}, seen:{}, mul:{}, used:{}, rate:1, pace:1, squad:['inf','inf','inf','inf','inf','inf','rkt','rkt','rkt'] };   // ch: naładowanie 0..1
-  S.aim = null; S.tier = 1; S.rally = 0; S.strikes = []; S.drops = []; S.planes = [];
+  S.aim = null; S.tier = S.topTier = 1; S.rally = 0; S.strikes = []; S.drops = []; S.planes = [];
   S.eAirN = 0; S.eAir = ORD.E_EVERY*0.5; S.eSilo = null; S.basHurtT = 0; S.nuke = 0;
 }
 
@@ -221,7 +221,7 @@ export function tickOrders(dt){
     const t = tier(); if (t > (S.tier || 1) && !o.seen[t]){ o.seen[t] = 1;
       S.waveFlash = { title:'TECHNOLOGIA ' + 'I'.repeat(t), sub:t === 2 ? 'czołgi · reaktor · gniazdo rakietowe · DESANT · poziom III' : 'artyleria · kolosy · silos · NALOT · poziom IV' };
       siren(); }
-    S.tier = t; }
+    S.tier = t; S.topTier = Math.max(S.topTier || 1, t); }
   if (S.wave !== o.eW){ o.eW = S.wave; const t = eTier(); if (t > (o.eT || 1)) say('◄ WRÓG WCHODZI NA T' + t + ' — ' + (t === 2 ? 'BĘDĄ CZOŁGI I ARTYLERIA' : 'BĘDĄ KOLOSY'), 'bad'); o.eT = t; }
   if (S.rally > 0) S.rally -= dt;
   if (S.basHurtT > 0) S.basHurtT -= dt;

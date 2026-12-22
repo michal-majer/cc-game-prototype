@@ -6,10 +6,10 @@
    ========================================================================= */
 
 import { S } from './state.js';
-import { ORD, B } from './config.js';
+import { ORD, B, WAR } from './config.js';
 import { isWar } from './campaign.js';
 import { ORDERS, orderById, orderBlock, orderSrc, leftOf, fireOrder, siloState } from './orders.js';
-import { supply, supCap, reserve, crack } from './sim.js';
+import { supply, supCap, stretch, reserve, crack, frontK } from './sim.js';
 import { resumeAudio } from './audio.js';
 import { toast } from './hud.js';
 import { cam, setFollow } from './render.js';
@@ -71,7 +71,7 @@ function updateArmy(){
   set(qs('army'), 'text', Math.floor(n) + ' / ' + cap);
   set(qs('army'), 'color', full ? 'var(--warn)' : '');
   set(qs('army-bar'), 'width', Math.min(100, 100*n/cap) + '%');
-  set(qs('army-note'), 'text', full ? 'LIMIT · odwód ' + r : r ? 'wychodzi ' + r : 'limit zaopatrzenia');
+  set(qs('army-note'), 'text', stretch('p') > 0.12 ? 'długie linie −' + Math.round(stretch('p')*100) + '%' : full ? 'LIMIT · odwód ' + r : r ? 'wychodzi ' + r : S.topTier < 3 ? 'limit T' + S.topTier + ' · T' + (S.topTier + 1) + ' daje +20' : 'limit zaopatrzenia');
 }
 function updateThreat(on){
   const el = qs('threat'), s = S.eSilo, k = crack();
@@ -80,5 +80,6 @@ function updateThreat(on){
   const stop = s && S.basHurtT > 0, t = s ? Math.max(0, Math.ceil(s.left)) : 0;
   el.classList.toggle('hot', !!s && !stop && t <= 20);
   set(el, 'html', (s ? `<b>☢ ICH GŁOWICA ${Math.floor(t/60)}:${String(t % 60).padStart(2, '0')}</b><span>${stop ? 'WSTRZYMANA — bijesz w bastion' : 'ostrzał bastionu zatrzymuje zegar'}</span>` : '')
-    + (k > 1 ? `<span class="cr">MURY PĘKAJĄ · bastion i sztab: obrażenia ×${k.toFixed(1)}</span>` : ''));
+    + (k > 1 ? `<span class="cr">MURY PĘKAJĄ · obrażenia ×${k.toFixed(1)}</span>` : '')
+    + (S.wave >= WAR.SIEGE.from ? `<span class="cr">OSTRZAŁ BIJE W ${frontK() >= 0.5 ? 'ICH BASTION' : 'TWÓJ SZTAB'}</span>` : ''));
 }

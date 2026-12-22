@@ -5,7 +5,7 @@
    ========================================================================= */
 
 import {
-  U, B, CO, BASE_R, LANE_Y, LANE_HALF, BAS_X, FRONT_MIN, FRONT_MAX,
+  U, B, TECH, CO, BASE_R, LANE_Y, LANE_HALF, BAS_X, FRONT_MIN, FRONT_MAX,
   BAS_HP, BAS_DMG, BAS_RANGE, BAS_RATE, BAS_SPL_R, BAS_SPL_N, WAVE_TIME, ETERR_SEC, ETERR_ATK,
   COUNTER, FOOT, LOOSE, AB, HUNT_LEASH, ENGAGE_BAND, HOLD_MIN, HOLD_PER, HOLD_MAX, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
   isHeavy, isSoldier, isArmored, BAL, BASE_INCOME,
@@ -22,7 +22,7 @@ import { pmod, promote } from './doctrine.js';
 import { regrow, oreTotal, seamsAlive, seamsTapped } from './economy.js';
 import { updHarvesters } from './harvesters.js';
 import { updSect, terrIncome, eTerrCtrl, secE, secP, roadsHeld } from './sectors.js';
-import { eDecide, eBuild, eComp, eCompN, wavePlan, eHoldX } from './enemy.js';
+import { eDecide, eBuild, eComp, eCompN, wavePlan, eHoldX, eTier } from './enemy.js';
 import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } from './buildings.js';
 import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
@@ -87,7 +87,7 @@ export function dmgTo(t, amount, srcType, ap){
   let d = amount*m;
   const arm = ((U[t.type] && U[t.type].arm) || 0) + (t.side==='p' ? pArm(t.type) : 0);
   if (arm && !ap && !(src && src.ap)) d = Math.max(1, d-arm);
-  if (isWar() && (t===S.bastion || t.type==='hq')) d *= crack();
+  if (isWar()){ const k=crack(); if (t===S.bastion || t.type==='hq') d *= k; else if (k<1 && t.c!=null && B[t.type]) d *= k; }      // do fali CRACK.from twierdzą jest cała baza
   if (t.type==='hq' && isWar() && S.hqShield>0) d *= WAR.SHIELD_K;
   if (t===S.bastion && isWar()){ if (S.bastion.shield>0) d *= WAR.SHIELD_K; S.basHurtT = 4; }
   if (t.link && t.link.cover) d *= 1-t.link.cover;          // gniazdo obok osłania budynek (layout.js)
@@ -105,8 +105,26 @@ export function dmgTo(t, amount, srcType, ap){
    wychodzi po jednym — dopóki strona mieści się w limicie zaopatrzenia. Reszta
    czeka w odwodzie i wchodzi w miejsce poległych, więc bitwa jest strumieniem. */
 // mnożnik obrażeń bastionu i sztabu (WAR.CRACK)
-export const crack = () => 1 + Math.max(0, S.wave - WAR.CRACK.from)*WAR.CRACK.per;
-export const supCap = side => side==='p' ? S.supCap : S.eSupCap;
+export const crack = () => { const C = WAR.CRACK; return S.wave < C.from ? C.base + (1-C.base)*S.wave/C.from : 1 + (S.wave - C.from)*C.per; };
+export const fortGun = () => 1 + WAR.CRACK.gun*Math.max(0, 1 - S.wave/WAR.CRACK.from);      // działa sztabu i bastionu na początku partii
+// Limit rośnie z NAJWYŻSZYM osiągniętym progiem (S.topTier, orders.js): stracony radar nie rozwiązuje wojska.
+export const supCap = side => Math.round((side==='p' ? S.supCap + TECH.CAP[S.topTier||1] : S.eSupCap*(WAR.CAP + TECH.CAP[eTier()]))*(1 - stretch(side)));
+// jaką część limitu zjada odległość frontu od własnej bazy (WAR.LINE)
+export function stretch(side){
+  const f = frontK(), far = Math.max(0, side==='p' ? f-0.5 : 0.5-f)*2;
+  return WAR.LINE*far*clamp(1 - (S.wave-WAR.CRACK.from)/WAR.LINE_FADE, 0, 1);
+}
+// OSTRZAŁ OBLĘŻNICZY (WAR.SIEGE): co falę dostaje baza, na której połowie stoi front
+export const frontK = () => clamp((S.frontX-BASE_R)/(S.bastion.x-BASE_R), 0, 1);
+function siege(){
+  if (!isWar() || S.wave < WAR.SIEGE.from || S.bastion.dead) return;
+  const ich = frontK() >= 0.5, t = ich ? S.bastion : S.buildings.find(b=>b.type==='hq'); if (!t) return;
+  t.hp -= t.maxHp*(WAR.SIEGE.hit + (S.wave-WAR.SIEGE.from)*WAR.SIEGE.step); t.flash = 1;
+  for (let i=0;i<4;i++) explode(t.x+(Math.random()-0.5)*110, t.y+(Math.random()-0.5)*90, 30, CO.warn);
+  boom(0.6); S.shake = Math.max(S.shake, 9);
+  say(ich ? '► OSTRZAŁ BIJE W ICH BASTION' : '◄ OSTRZAŁ BIJE W TWÓJ SZTAB — ODEPCHNIJ FRONT', ich ? 'good' : 'bad');
+  if (ich) bastionPhase(t); else hqPhase(t);
+}
 export function supply(side){ let s=0; for (const u of S.units) if (u.side===side && u.hp>0) s += WAR.SUP[u.type]||0; return s; }
 function enqueue(q){
   let wait=0; for (const o of S.queue) if (o.side===q.side) wait += WAR.SUP[o.type]||0;
@@ -282,7 +300,11 @@ export function doWave(){
       }
       main = S.eMain;
     }
-    for (const k in comp) for (let i=0;i<comp[k];i++){
+    /* Fala jest WYMIESZANA: odwód ma dno, a typy szły po kolei, więc przy dużej bazie
+       piechota zajmowała całą kolejkę i czołgi z kolosami nigdy nie wychodziły. */
+    const fala = []; for (const k in comp) for (let i=0;i<comp[k];i++) fala.push(k);
+    if (isWar()) for (let i=fala.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [fala[i],fala[j]] = [fala[j],fala[i]]; }
+    for (const k of fala){
       const road = main>=0 && Math.random()<WAR.MAIN ? (li++, main) : er[li++ % er.length];      // wróg rozkłada falę po DROGACH
       const x = sx - Math.random()*36;
       const y = roadY(road, x)+(Math.random()*30-15);
@@ -294,6 +316,7 @@ export function doWave(){
   const g = MIS().goal || {};
   if (g.kind==='hold') S.holdT = roadsHeld() >= g.target ? (S.holdT||0)+1 : 0;
   siren(); S.shake=Math.max(S.shake,4);
+  siege();
   twistWave();                                               // haczyk misji: konwój, zawał, noc
   if (S.wave===1) autoFollowFront();     // koniec budowania w spokoju — patrz na front
   say('FALA '+S.wave, 'warn');
@@ -330,10 +353,14 @@ export function doWave(){
   // S.misGrow — tempo rozbudowy wroga JAKO DANA MISJI. 0 = nie rośnie wcale
   // (misja 1: przeciwnik ma być punktacją, nie kulą śniegową).
   // Gra dowolna: tempo rośnie z falą i goni WARTOŚĆ Twojej armii (config.WAR)
-  if (isWar()) S.eBuildDebt += (WAR.GROW0 + WAR.GROW1*S.wave + WAR.GROW_ESC*(S.run.esc||0))*0.85/BAL.EBUILD_EVERY
-                             * clamp(Math.sqrt(pArms()/Math.max(1,eArms())), WAR.ARMS[0], WAR.ARMS[1]);
+  if (isWar()) S.eBuildDebt += (WAR.GROW0 + WAR.GROW1*Math.min(S.wave, WAR.GROW_TO) + WAR.GROW_ESC*(S.run.esc||0))*0.85/BAL.EBUILD_EVERY
+                             * clamp(Math.pow(pArms()/Math.max(1,eArms()), 0.75), WAR.ARMS[0], WAR.ARMS[1]);
   else S.eBuildDebt += earlyRamp/BAL.EBUILD_EVERY * (S.misGrow==null?1:S.misGrow);
   while (S.eBuildDebt >= 1){ S.eBuildDebt -= 1; eBuild(); }
+  // Pełna baza wroga: co E_MODERN fal wymienia najstarszy budynek na nowy, resztę zamówień odpuszcza.
+  // Wymiana przy KAŻDYM zamówieniu wyrzucała całą piechotę i zostawały same kolosy (bot: 0 wygranych z 20).
+  if (isWar()){ const cap = Math.round(WAR.E_BASE + (S.run.esc||0)*WAR.E_BASE_ESC); let nowy = S.wave % WAR.E_MODERN === 0;
+    while (S.eBase.length > cap){ if (nowy){ S.eBase.shift(); nowy = false; } else S.eBase.pop(); } }
 }
 
 /* ------------------------- PODPOWIEDZI MISJI ------------------------------
@@ -443,7 +470,7 @@ export function update(dt){
     for (const u of eU){ const dist=Math.hypot(u.x-b.x,u.y-b.y); if (dist<bd){ bd=dist; tgt=u; } }
     // Działa bazy (sztab, bunkry) — JEDYNE miejsce, gdzie pBuff() jeszcze działa:
     // upgrade sztabu podbija ogień obrony bazy, nie polowej armii.
-    if (tgt){ dmgTo(tgt,bDmg(b)*pBuff(),null,d.atk.ap); S.tracers.push({x1:b.x,y1:b.y,x2:tgt.x,y2:tgt.y,t:0.09,c:d.atk.ap?CO.warn:CO.blue}); b.ax=tgt.x; b.ay=tgt.y; b.cd=d.atk.rate*TTK_MUL; }
+    if (tgt){ dmgTo(tgt,bDmg(b)*pBuff()*(b.type==='hq' && isWar() ? fortGun() : 1),null,d.atk.ap); S.tracers.push({x1:b.x,y1:b.y,x2:tgt.x,y2:tgt.y,t:0.09,c:d.atk.ap?CO.warn:CO.blue}); b.ax=tgt.x; b.ay=tgt.y; b.cd=d.atk.rate*TTK_MUL; }
   }
   if (!S.bastion.dead && S.bastion.target){
     S.bastion.cd -= dt;
@@ -455,7 +482,7 @@ export function update(dt){
         const near = pU.filter(u=>Math.hypot(u.x-tgt.x,u.y-tgt.y)<=wb.splR)
                        .sort((a,b)=>Math.hypot(a.x-tgt.x,a.y-tgt.y)-Math.hypot(b.x-tgt.x,b.y-tgt.y))
                        .slice(0,wb.splN);
-        for (const u of near) dmgTo(u,wb.dmg,null);
+        for (const u of near) dmgTo(u,wb.dmg*(isWar() ? fortGun() : 1),null);
         S.tracers.push({x1:S.bastion.x,y1:S.bastion.y,x2:tgt.x,y2:tgt.y,t:0.11,c:CO.red,w:2.4});
         explode(tgt.x,tgt.y,14,CO.warn); boom(0.22); S.shake=Math.max(S.shake,2);
         S.bastion.ax=tgt.x; S.bastion.ay=tgt.y; S.bastion.cd=BAS_RATE*TTK_MUL;

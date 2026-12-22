@@ -311,7 +311,7 @@ i `ORD` w `config.js`. Kampania i demo w menu go nie używają. Wzór: masa z Ne
 a do tego lotnictwo i superbroń z C&C.
 
 - **Masa z limitem.** Budynek daje dwa razy więcej wojska, a ludzie wychodzą strumieniem.
-  Na polu mieści się 100 zaopatrzenia (piechur 1, czołg 2, kolos 4), nadwyżka czeka w odwodzie.
+  Na polu mieści się do 100 zaopatrzenia (piechur 1, czołg 2, kolos 4), nadwyżka czeka w odwodzie.
   Przy pełnym limicie opłaca się technika i ulepszenia (+12% HP i ognia za poziom budynku).
 - **Zabici płacą.** 3 kr. za piechura, 14 za czołg, 32 za kolosa.
 - **Główne uderzenie.** Na ROZWIDLENIACH 65% fali idzie jedną drogą i co dwie fale ją zmienia.
@@ -321,9 +321,9 @@ a do tego lotnictwo i superbroń z C&C.
 
   | Próg | Co go otwiera | Co daje | Poziomy do | Wróg |
   |---|---|---|---|---|
-  | T1 | start | piechota, rakiety, łaziki, gniazdo KM | II | start |
-  | T2 | RADAR (450 kr., 36 s) | czołgi, reaktor, gniazdo rakietowe | III | 6. fala |
-  | T3 | LABORATORIUM (1000 kr., 60 s) | artyleria, kolosy, silos | IV | 13. fala |
+  | T1 | start | piechota, rakiety, łaziki, gniazdo KM, armia do 60 | II | start |
+  | T2 | RADAR (1500 kr., 130 s) | czołgi, reaktor, gniazdo rakietowe, armia do 80 | III | 14. fala |
+  | T3 | LABORATORIUM (3000 kr., 200 s) | artyleria, kolosy, silos, armia do 100 | IV | 30. fala |
 
 - **Rozkazy** (`orders.js`) przychodzą z budynkami. Bez budynku albo bez prądu rozkaz nie
   działa. Każdy ładuje się osobno, szybciej za sektory i gdy wróg ma przewagę:
@@ -333,18 +333,26 @@ a do tego lotnictwo i superbroń z C&C.
   | Q | ZRYW | BARAK | 70 s | +25% HP od razu, przez 9 s szybszy marsz i ogień |
   | W | DESANT | RADAR | 85 s | dziewięciu ludzi na spadochronach, także za linią wroga |
   | E | NALOT | LABORATORIUM | 110 s | osiem bomb wzdłuż drogi, przebija pancerz |
-  | R | GŁOWICA | SILOS (1500 kr.) | 160 s | kasuje koło, swoich też |
+  | R | GŁOWICA | SILOS (1800 kr.) | 160 s | kasuje koło, swoich też |
 
-- **Wróg ma to samo.** Od 8. fali robi naloty na największe skupisko Twoich, z zapowiedzią na
-  ziemi. Od 22. fali ładuje głowicę; ostrzał bastionu zatrzymuje jego zegar.
+- **Wróg ma to samo.** Od 14. fali robi naloty na największe skupisko Twoich, z zapowiedzią na
+  ziemi. Od 38. fali ładuje głowicę; ostrzał bastionu zatrzymuje jego zegar.
 - **Bastion ma progi** przy 66% i 33%: na 9 s osłona i odwody ruszają zza muru. Oblegany zbiera
   siły i robi wypad całą kupą. Twój sztab działa tak samo, a wtedy wszystkie odblokowane rozkazy są od razu gotowe.
-- **Mury pękają** od 14. fali: bastion i sztab dostają z każdą falą +22% obrażeń. To kończy
-  partie, które inaczej stałyby w miejscu.
+- **Partia trwa 15–30 minut** i pilnuje tego pięć reguł:
+  - *Twierdze* (`CRACK`): na początku mury przyjmują 20% obrażeń, a działa sztabu i bastionu biją
+    ponad dwa razy mocniej. Słabnie to do 43. fali, a potem mury **pękają**: +35% obrażeń z każdą falą.
+  - *Rozciągnięte linie* (`LINE`): im dalej front od własnej bazy, tym mniejszy limit armii,
+    do −40%. Obrońca ma więc z czego odepchnąć.
+  - *Wyścig zbrojeń* (`GROW`, `ARMS`, `E_BASE`): wróg rozbudowuje się w tempie Twojej armii, do
+    24 budynków, i zwalnia, gdy leżysz. Ma więcej budynków niż Ty, ale limit armii o 28% niższy.
+  - *Ostatni szturm* (`FINAL`): od 51. fali wróg już się nie cofa.
+  - *Ostrzał oblężniczy* (`SIEGE`): od 53. fali co falę obrywa baza, na której połowie stoi front,
+    za każdym razem mocniej. To zamyka partie, w których nikt nie dochodzi do murów.
 
-Pomiar botem, 22.12.2026 (małe próby, bot jest dolną granicą gracza): eskalacja 0 daje 7 wygranych
-z 11, eskalacja 6 daje 4 z 11. Partie trwają 6–19 minut, radar stoi po 2–3,5 min, laboratorium
-zwykle po 4–6 min.
+Pomiar botem, 22.12.2026 (20 partii, bot jest dolną granicą gracza): eskalacja 0 daje 8 wygranych
+z 10, eskalacja 6 daje 4 z 10. Partie trwają od 14 do 27 minut, zwykle 21–26. T2 wchodzi ok. 5. minuty,
+T3 ok. 10.
 
 ## Pole walki w 3D, rysowane przez kod
 
@@ -528,8 +536,8 @@ dojazd, kopanie, powrót i zrzut, a kwota wpada dopiero przy rafinerii.
 
 - **Miejsce rafinerii** to jej cena: przy stawianiu widać, ile kr./s da w tym punkcie.
 - **Ulepszenie** dokłada wóz: rafineria I daje przy żyle ok. 10 kr./s, II ok. 15, III ok. 21.
-- **Żyły w bazie są skończone.** Dwie rafinerie III wybierają je w ok. 5 minut i zostaje
-  powolny odrost (ok. 8 kr./s). Wyczerpaną kratkę można zabudować. Kafelek rudy mówi, na jak
+- **Żyły w bazie są skończone**, ale w grze dowolnej starczają mniej więcej na całą partię:
+  dwie rafinerie III dają ok. 20 kr./s przez ponad 20 minut (`WAR.ORE_MAX`, `WAR.REGEN`). Wyczerpaną kratkę można zabudować. Kafelek rudy mówi, na jak
   długo jeszcze starczy.
 - **Bogate złoże przed bazą** (ODKRYWKA, PRZEDPOLE): trzymasz cel, więc wozy same tam jadą, do
   trzech naraz. Wróg w pobliżu zawraca je albo niszczy.
@@ -558,7 +566,7 @@ i przenoszeniu pokazuje wszystkie, zanim klikniesz:
 | RADAR | gniazda | +30% zasięgu |
 | GNIAZDO | wszystko poza działami | −35% obrażeń |
 
-**Ciasna baza ma swoją cenę**: od 9. fali co drugi nalot wroga idzie na najcenniejsze skupisko
+**Ciasna baza ma swoją cenę**: od 20. fali co drugi nalot wroga idzie na najcenniejsze skupisko
 budynków, a jego głowica celuje tam samo. GNIAZDO RAKIETOWE w pobliżu strąca część bomb.
 Bot mierzy, ile waży rozstawienie: `USTAW=0` stawia byle gdzie.
 

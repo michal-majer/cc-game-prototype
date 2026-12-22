@@ -75,8 +75,9 @@ export function gift(t){
   if (best) mkBuilding(t, best[0], best[1], true);   // darowizny z kart stają natychmiast
 }
 export const OPEN = [
-  {n:'PANCERNI',      k:'WOJSKO', d:'fabryka bez radaru: czolgi od fali 1 i 250 kredytow. Okno do fali 4 — potem rakiety.',
-   f:()=>{ gift('factory'); S.money = 250; say('PANCERNI: masz 4 fale przewagi. Potem zobacza fabryke.','warn'); }},
+  // fabryka na start omijała próg T2 (radar), więc otwarcie daje pojazdy z T1
+  {n:'ZMOTORYZOWANI', k:'WOJSKO', d:'dwa warsztaty: laziki od fali 1 i 250 kredytow. Kosza piechote, na rakiety uwazaj.',
+   f:()=>{ gift('workshop'); gift('workshop'); S.money = 250; say('ZMOTORYZOWANI: laziki ruszaja od pierwszej fali.','warn'); }},
   {n:'GARNIZON',     k:'WOJSKO', d:'elektrownia, dwa baraki i 200 kredytow. Zero rudy — bierz sektory.',
    f:()=>{ gift('power'); gift('barracks'); gift('barracks'); S.money = 200; }},
   {n:'KWATERMISTRZ', k:'KRATKI', d:'450 kredytow i pusta siatka. Wolna reka, zero tempa.',
@@ -104,7 +105,7 @@ export function takeCard(c){
   if (S.stat) S.stat.cards.push(c.n);   // metryka runu (raport końcowy)
   const before=S.money;
   c.f();
-  if (S.stat) S.stat.inc.karty += S.money-before;   // KWATERMISTRZ +200, GARNIZON/PANCERNI −250 (zerują kasę)
+  if (S.stat) S.stat.inc.karty += S.money-before;   // KWATERMISTRZ +200, GARNIZON/ZMOTORYZOWANI −250 (zerują kasę)
   recalcPower();               // karty stawiają budynki i ruszają moc
   if (!c.repeat) S.deck=S.deck.filter(x=>x!==c);   // powtarzalne tory zostają w talii
   S.draft=null; S.state='play';

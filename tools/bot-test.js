@@ -196,7 +196,8 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
         if (kontra && b.unlocked(kontra) && count(kontra) < 3 && S.wave >= 4 && S.wave % 2 === 0 && b.roomFor(kontra)){ if (S.money < B[kontra].cost || place(kontra)) return; }
         for (const [t, n, front] of tree){
           if (!B[t] || count(t) >= n || !b.unlocked(t) || !b.roomFor(t)) continue;
-          if (S.money >= B[t].cost){ if (!place(t, !!front)) continue; } else if (S.money > 260 && Math.random() < 0.25) upgrade(true);
+          if ((t === 'radar' || t === 'lab') && en.eRatio() > 1.4){ upgrade(true); if (count('barracks') < 5) place('barracks'); if (count('bunker') < 3) place('bunker', true); return; }      // zalewają: najpierw wojsko, potem technologia
+          if (S.money >= B[t].cost){ if (!place(t, !!front)) continue; } else if (t !== 'lab' && t !== 'radar' && S.money > 260 && Math.random() < 0.25) upgrade(true);      // na próg technologii się odkłada
           return;
         }
         upgrade(true); return;
@@ -255,7 +256,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       if (S.wave !== M.lw){
         M.lw = S.wave; const c = {}; for (const x of S.buildings) c[x.type] = (c[x.type] || 0) + 1;
         M.trace.push('f' + S.wave + ' ' + Math.round(M.gt) + 's · kr ' + Math.round(S.money) + ' · sztab ' + Math.round(100 * S.hq.hp / S.hq.maxHp) + '% · ['
-          + Object.entries(c).map(([k, v]) => k + '×' + v).join(' ') + '] · my ' + np + ' / oni ' + ne + ' · cele ' + window.__front.SECT.filter(q => q.own === 1).length + '/' + window.__front.SECT.length + ' · linia ' + S.si
+          + Object.entries(c).map(([k, v]) => k + '×' + v).join(' ') + '] · my ' + np + ' / oni ' + ne + ' · cele ' + window.__front.SECT.filter(q => q.own === 1).length + '/' + window.__front.SECT.length + ' · linia ' + S.si + ' · T' + (S.tier || 1)
           + ' · bastion ' + Math.round(100*S.bastion.hp/S.bastion.maxHp) + '% · front ' + Math.round(100*(S.frontX - cfg.BASE_R)/(S.bastion.x - cfg.BASE_R)) + '% · ich baza ' + S.eBase.length);
       }
       build(); rozkazy();
@@ -265,7 +266,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       M.n++; if (np >= 10 && ne >= 10) M.fight++;
       const r = en.eRatio(), bas = S.bastion.hp / S.bastion.maxHp;
       let want = 2;
-      if (STYL === 'natarcie'){ if (S.wave < 2) want = 1; if (r < 0.9) want = 3; if (r < 0.6 || bas < 0.5 || S.wave >= 12) want = 4; if (r > 1.8) want = 0; }
+      if (STYL === 'natarcie'){ if (S.wave < 2) want = 1; if (r < 0.9) want = 3; if (r < 0.6 || bas < 0.5 || (S.tier || 1) >= 3 || S.wave >= 40) want = 4; if (r > 1.8) want = 0; }
       else { if (S.wave < 2) want = 1; if (r < 0.6) want = 3; if (r < 0.35 || bas < 0.35) want = 4; if (r > 1.6) want = 0; }
       sim.setStance(want);
     };
