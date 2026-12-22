@@ -14,7 +14,7 @@
          uiRoot     — stoi PIONOWO na ekranie (paski zdrowia, etykiety,
                       znaczniki celów); pozycje liczone rzutem punktu.
    Informacja nie jest częścią sceny celowo: pasek zdrowia nie może gasnąć
-   razem z nocą ani rozmywać się w tilt-shifcie.
+   razem z nocą ani ginąć w dymie.
    ========================================================================= */
 
 import * as PIXI from '../vendor/pixi.min.mjs';
@@ -33,7 +33,7 @@ import { shellMark, crack } from './sim.js';
 import { radarLvl, canUp, maxLvl, fits, canMove, fitsMoved, moveCost } from './buildings.js';
 import { eTerrCtrl } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
-import { paintGround, paintPlaza, groundProps } from './ground.js';
+import { buildHeights, controlMap, paintPlaza, groundProps } from './ground.js';
 import { init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel, UNIT_DIM } from './mesh3d.js';
 
@@ -121,12 +121,35 @@ function trackT(x, y){
    się do CAŁEGO pola, więc trawa i las mają gdzie się rozłożyć.               */
 function outerT(y){ return Math.abs(y - AXIS()) / Math.max(1, fieldHalf()); }
 
+/* Ta sama odległość w JEDNOSTKACH świata: po niej shader kładzie asfalt i koleiny. */
+function roadD(x, y){
+  const END=fieldEnd(), x0=splitX(), x1=Math.min(mergeX(), END), xc=Math.max(BASE_R, Math.min(END, x));
+  if (!isFinite(x0) || roadCount()<2 || xc<x0 || xc>x1) return Math.abs(y - AXIS());
+  let best=Infinity;
+  for (let i=0;i<roadCount();i++){ const s=(roadY(i,Math.min(x1,xc+6))-roadY(i,Math.max(x0,xc-6)))/12; best=Math.min(best, Math.abs(y-roadY(i,xc))/Math.sqrt(1+s*s)); }
+  return best;
+}
+
 /* ------------------------------ TEREN ------------------------------------
-   Malowany RAZ na misję (klucz: misja + kształt + obwiednia świata). Grunt
-   idzie na płaszczyzny sceny jako tekstura, a wszystko, co ma wysokość —
-   drzewa, głazy, zapory, wraki — staje na nim jako bryły (te same miejsca,
-   ta sama reguła). Plac bazy ma własny klucz, bo siatka rośnie w kampanii.   */
-const GROUND_M = 330, GROUND_FADE = 170;
+   Liczony RAZ na mapę (klucz: misja + kształt + obwiednia świata): rzeźba,
+   mapa sterująca dla shadera gruntu i lista obiektów, które na nim stoją.
+   Plac bazy ma własny klucz, bo siatka rośnie w kampanii.                    */
+const GROUND_M = 470, GROUND_FADE = 170;
+/* Zdjęcie terenu na radar: ta sama mapa, którą dostaje shader gruntu, pomalowana
+   czterema barwami. `radar.v` rośnie, gdy zmienia się mapa.                  */
+export const radar = { cv:null, x:0, y:0, w:1, h:1, v:0 };
+function paintRadar(c){
+  const cv = document.createElement('canvas'); cv.width = c.w; cv.height = c.h;
+  const g = cv.getContext('2d'), id = g.createImageData(c.w, c.h), o = id.data, d = c.data;
+  for (let k = 0; k < d.length; k += 4){
+    const gr = d[k]/255, ro = d[k+1]/255, li = d[k+2]/255, di = Math.max(0, 1 - gr - ro - li), as = d[k+3]/255*160 < c.road.x + 3 ? 1 : 0;
+    const f = 0.90 + 0.16*(((k*2654435761) >>> 24)/255);
+    for (let i = 0; i < 3; i++) o[k+i] = as ? [96,100,104][i] : f*(gr*[74,92,44][i] + ro*[112,104,92][i] + li*[44,54,34][i] + di*[132,104,70][i]);
+    o[k+3] = 255;
+  }
+  g.putImageData(id, 0, 0);
+  Object.assign(radar, { cv, x:c.x, y:c.y, w:c.w*c.step, h:c.h*c.step, v:radar.v + 1 });
+}
 function buildGround(){
   const key = (S.mission?S.mission.id:'-')+'|'+shapeId()+'|'+fieldEnd()
             + '|' + Math.round(WV.x)+','+Math.round(WV.y)+','+Math.round(WV.w)+','+Math.round(WV.h);
@@ -138,17 +161,17 @@ function buildGround(){
     // płasko ma być pod bazą i pod twierdzą; reszta terenu poza drogami się wznosi
     const fh = Math.max(130, corridorHalf(BAS_X)) + 60;
     const env = { x:WV.x, y:WV.y, w:WV.w, h:WV.h, margin:GROUND_M, fade:GROUND_FADE, trackT, outerT,
-                  startX:BASE_R, endX:fieldEnd(), yard, only:['crater'], relief:true, axisY:LANE_Y,
+                  roadD, startX:BASE_R, endX:fieldEnd(), yard, relief:true, axisY:LANE_Y,
                   flats:[ { x:yard.x-30, y:yard.y-30, w:yard.w+60, h:yard.h+60 }, { x:BAS_X-70, y:LANE_Y-fh, w:330, h:fh*2 } ] };
-    const chunks = paintGround(env), props = groundProps(env);
-    setGround(chunks, props, env);
-    if (location.search.includes('debug')) console.log('[teren] '+chunks.length+' płócien, '+props.length+' brył, '+Math.round(now()-t0)+' ms');
+    buildHeights(env); const props = groundProps(env);
+    const ctrl = controlMap(env); setGround(env, ctrl, props); paintRadar(ctrl);
+    if (location.search.includes('debug')) console.log('[teren] '+props.length+' obiektów, '+Math.round(now()-t0)+' ms');
   }
   const pkey = COLS+'x'+ROWS+'|'+Math.round(BASE_X)+','+Math.round(BASE_Y);
   if (pkey !== plazaKey){
     plazaKey = pkey;
     const p = paintPlaza(COLS, ROWS);
-    setPlaza(p.canvas, BASE_X - p.pad, BASE_Y - p.pad);
+    setPlaza(p, BASE_X - p.pad, BASE_Y - p.pad);
   }
 }
 
@@ -163,13 +186,15 @@ function buildGround(){
    HUD zawija się inaczej na każdej szerokości (na telefonie pasek górny bierze
    dwa wiersze), a zgadywane 96/66 px raz było za mało, raz za dużo — panele
    nachodziły na siebie i na pole. Górna granica to spód paska górnego, dolna
-   to szczyt dolnego stosu (minimapa → suwak → pasek budowy).                  */
+   to szczyt dolnego stosu (minimapa → suwak → pasek budowy). Na szerokim ekranie
+   prawy bok zajmuje panel dowodzenia: pole ma wtedy `fw` szerokości, nie całe `sw`. */
 function bandRect(){
   const sw=app.screen.width, sh=app.screen.height;
   const tb=document.getElementById('topbar'), mm=document.getElementById('minimap');
   const top  = (tb && tb.offsetHeight ? tb.offsetHeight : 66) + 4;
-  const botY = (mm && mm.offsetTop ? mm.offsetTop - 8 : sh - 180);
-  return { sw, sh, top, bandH: Math.max(60, botY - top) };
+  const sd=document.getElementById('side'), side = sd ? sd.offsetWidth : 0, sl=document.getElementById('stance-slider');
+  const botY = side ? (sl && sl.offsetTop ? sl.offsetTop - 6 : sh - 12) : (mm && mm.offsetTop ? mm.offsetTop - 8 : sh - 180);
+  return { sw, sh, fw: sw - side, top, bandH: Math.max(60, botY - top) };
 }
 // prawa krawędź świata (koniec korytarza + margines na przyczółek)
 export const fieldEnd = () => fieldX1() + 60;
@@ -200,9 +225,9 @@ function measureWorld(){
 // Ile świata ma być widać w POZIOMIE na starcie. Na szerokim ekranie zoom
 // ogranicza wysokość korytarza, ale na telefonie samo „wypełnij pasmo w pionie"
 // dawało 10% mapy na ekranie. Wtedy wygrywa szerokość.
-const TAC_W = 1150;
+const TAC_W = () => app.screen.width < 700 ? 950 : 1150;      // na wąskim ekranie bliżej: inaczej widać skraj świata
 // środek pasma gry (ekran) i punkt świata, który pod nim leży
-function bandMid(){ const {sw, top, bandH}=bandRect(); return { x: sw/2, y: top + bandH/2, sw, bandH }; }
+function bandMid(){ const {fw, top, bandH}=bandRect(); return { x: fw/2, y: top + bandH/2, sw: fw, bandH }; }
 function centerOn(wx, wy){
   const m = bandMid();
   cam.panX = m.x - cam.zoom*(AX.xx*wx + AX.zx*wy);
@@ -210,7 +235,7 @@ function centerOn(wx, wy){
 }
 export function resizeCam(){
   measureWorld();
-  const {sw, bandH}=bandRect();
+  const {fw: sw, bandH}=bandRect();
   // obwiednia świata na ekranie przy zoomie 1 (świat leży skosem)
   const spanX = WV.w*AX.xx + WV.h*AX.zx, spanY = WV.w*Math.abs(AX.xy) + WV.h*AX.zy;
   const zFill = bandH / (WV.h*AX.zy);          // cała wysokość świata w paśmie
@@ -222,7 +247,7 @@ export function resizeCam(){
   cam.max = Math.max(zFill*2.8, 2.6);
   // `camBase` — misja bez pola do oglądania (misja 1 to sama rozbudowa bazy)
   const zBase = bandH / (ROWS*CELL*1.7*AX.zy + COLS*CELL*Math.abs(AX.xy));
-  if (!cam._init){ cam.zoom = S.camBase ? zBase : Math.min(zRoad, sw/(TAC_W*AX.xx)); cam._init=true; }
+  if (!cam._init){ cam.zoom = S.camBase ? zBase : Math.min(zRoad, sw/(TAC_W()*AX.xx)); cam._init=true; }
   cam.zoom = clamp(cam.zoom, cam.min, cam.max);
   clampCam();
 }
@@ -321,11 +346,11 @@ export function autoFollowFront(){ if (cam.follow==='base') setFollow('front'); 
    p to 0..1 postępu odjazdu.                                                */
 let outroZ0 = null;
 export function outroStep(p){
-  const {sw, bandH}=bandRect();
+  const {fw: sw, bandH}=bandRect();
   // Świat w misji bez fal kończy się zaraz za bazą — na czas odjazdu trzeba go
   // przeliczyć na pełny, inaczej clampCam trzyma kamerę przy drucie.
   if (outroZ0 == null){ outroZ0 = cam.zoom; cam.follow=''; measureWorld(); }
-  const zEnd = Math.min(bandH / (WV.h*AX.zy), sw / (TAC_W*AX.xx));
+  const zEnd = Math.min(bandH / (WV.h*AX.zy), sw / (TAC_W()*AX.xx));
   const e = p*p*(3-2*p);                                   // smoothstep — bez szarpnięcia
   cam.zoom = outroZ0 + (zEnd - outroZ0) * e;
   const fx = BASE_X + COLS*CELL/2, fy = BASE_Y + ROWS*CELL/2;
@@ -336,13 +361,13 @@ export function outroStep(p){
 }
 // dla minimapy i przycinania: prostokąt świata obejmujący to, co widać w paśmie gry
 export function viewport(){
-  const {sw, top, bandH}=bandRect();
+  const {fw: sw, top, bandH}=bandRect(), quad=[];
   let x0=1e9, y0=1e9, x1=-1e9, y1=-1e9;
-  for (const [px,py] of [[0,top],[sw,top],[0,top+bandH],[sw,top+bandH]]){
-    const w = screenToWorld(px, py);
+  for (const [px,py] of [[0,top],[sw,top],[sw,top+bandH],[0,top+bandH]]){
+    const w = screenToWorld(px, py); quad.push(w);
     if (w.x<x0) x0=w.x; if (w.x>x1) x1=w.x; if (w.y<y0) y0=w.y; if (w.y>y1) y1=w.y;
   }
-  return { x:x0, y:y0, w:x1-x0, h:y1-y0 };
+  return { x:x0, y:y0, w:x1-x0, h:y1-y0, quad };        // `quad` — te same rogi po kolei: kamera patrzy skosem
 }
 // przewiń tak, by dany punkt świata był na środku (klik w minimapę)
 export function panTo(wx, wy){
@@ -764,7 +789,7 @@ export function renderFrame(){
   if (menu) menuCam(adt); else { menuX = null; updateCam(adt); }
   applyCam();
   buildGround();
-  // w menu zostaje sama makieta: bez pasków, ramek i napisów
+  // w menu zostaje sama scena: bez pasków, ramek i napisów
   groundRoot.visible = uiRoot.visible = !menu;
   if (!menu){
     wtBegin(); gBars.clear();

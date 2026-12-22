@@ -30,7 +30,7 @@ import { openDraft, OPEN, DECK } from './cards.js';
 import { rollRun, finishRun, newStat, getMeta, resetMeta } from './meta.js';
 import { update, waveInterval, setStance, spawn } from './sim.js';
 import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, outroStep } from './render.js';
-import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap } from './hud.js';
+import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap, layoutSide } from './hud.js';
 import { initInput, worldTap } from './input.js';
 import { MISSIONS, WORLDS, SKIRMISH, SKIRMISHES, worldOf } from './missions.js';
 import { applyMission, applyRoadObjectives, snapshot, restoreBase, replayCards,
@@ -267,6 +267,7 @@ async function main(){
   await initPixi();
   // ?hud=0 — sama scena, bez interfejsu (zrzuty, zwiastun)
   if (new URLSearchParams(location.search).get('hud') === '0') document.body.classList.add('nohud');
+  layoutSide();
   buildBar();
   buildStanceSlider();
   initMinimap();

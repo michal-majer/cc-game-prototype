@@ -20,7 +20,7 @@ import { updateOrders } from './ordersui.js';
 import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
          fieldX1, CAP_R, roadCount, roadName, roadY, roadHalf, fieldHalf,
          sectKind, splitX, mergeX } from './config.js';
-import { cam, viewport, panTo, fieldEnd } from './render.js';
+import { cam, viewport, panTo, fieldEnd, resizeCam, radar } from './render.js';
 import { thumb3d, unitThumb3d } from './scene3d.js';
 import { PDOC, pdoc, setPdoc } from './doctrine.js';
 
@@ -56,6 +56,29 @@ const qs = id => document.getElementById(id);
 const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red, ROZKAZY:CO.warn};
 let logShown='', compShown='';
 
+/* --------------------------- PANEL DOWODZENIA ----------------------------
+   Szeroki ekran ma układ z klasycznych RTS-ów: prawy bok to radar, kredyty,
+   słup mocy i siatka budowy, a pole walki dostaje całą wysokość okna. Telefon
+   zostaje przy pasku na dole. To TE SAME elementy — przenosimy je między
+   szufladami, więc nasłuchy i odczyty nie wiedzą, w którym układzie są.      */
+const WIDE = matchMedia('(min-width:900px) and (min-height:521px)');
+const TALL = matchMedia('(min-height:690px)');
+export const sideOn = () => WIDE.matches;
+export function layoutSide(){
+  const on = sideOn(), app = qs('app'), tb = qs('topbar');
+  document.body.classList.toggle('cc', on);
+  if (on){ qs('side-radar').append(qs('minimap')); qs('side-res').append(qs('cr-stat'), qs('pw-stat')); qs('side-build').append(qs('buildbar')); }
+  else { tb.prepend(qs('cr-stat'), qs('army-stat'), qs('pw-stat')); app.append(qs('minimap'), qs('buildbar')); }
+  const foot = on && TALL.matches; document.body.classList.toggle('cc-foot', foot); (foot ? qs('side-foot') : app).append(qs('intel'));      // wywiad schodzi do panelu, gdy jest na niego miejsce
+}
+for (const q of [WIDE, TALL]) q.addEventListener('change', () => { layoutSide(); resizeCam(); });
+// słup mocy: wysokość to produkcja, kreska to pobór; gdy kreska wystaje nad słup, baza gaśnie
+function updatePower(){
+  const el = qs('pwv'), top = Math.max(24, S.supply, S.drain)*1.12, k = S.drain/Math.max(1, S.supply);
+  el.firstElementChild.style.height = (S.supply/top*100).toFixed(1) + '%'; el.lastElementChild.style.bottom = (S.drain/top*100).toFixed(1) + '%';
+  el.className = k > 1 ? 'bad' : k > 0.85 ? 'mid' : '';
+}
+
 /* --------------------------- pasek budowy -------------------------------- */
 /* DYMEK KAFLA. Kafel pokazuje ikonę i cenę; nazwa, pełny koszt i opis pojawiają
    się nad nim po najechaniu (mysz) albo po wybraniu (dotyk). Treść bierze się
@@ -72,6 +95,12 @@ function tileInfo(){
   if (box._h !== html){ box.innerHTML = html; box._h = html; }
   box.classList.remove('hidden');
   const r = el.getBoundingClientRect(), w = box.offsetWidth || 220;
+  if (sideOn()){                                             // panel z prawej: dymek wychodzi w lewo, na pole
+    box.style.left = (qs('side').getBoundingClientRect().left - w - 8) + 'px'; box.style.bottom = 'auto';
+    box.style.top = Math.max(8, Math.min(window.innerHeight - box.offsetHeight - 8, r.top)) + 'px';
+    return;
+  }
+  box.style.top = 'auto';
   box.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
   box.style.bottom = (window.innerHeight - r.top + 8) + 'px';
 }
@@ -86,7 +115,7 @@ export function buildBar(){
   for (const t of list){
     const el=document.createElement('div'); el.className='tile'; el.dataset.type=t;
     el.innerHTML=`<span class="ico"></span><span class="nm"></span><span class="fp"></span>`+
-                 `<span class="cost"></span><span class="desc"></span><span class="pr"></span>`;
+                 `<span class="cost"></span><span class="desc"></span><span class="pr"></span><span class="own"></span><span class="clk"></span>`;
     /* KONTRY NA KAFLU. W rogu: kogo to bije (ikony w barwie wroga) — decyzja
        „co postawić" ma się dać podjąć jednym spojrzeniem na pasek i plan szturmu.
        Pełny obraz (bije / boi się / umiejętność) jest w dymku.                  */
@@ -105,6 +134,7 @@ export function buildBar(){
     el.addEventListener('click', ()=>onBuildTile(t));
     bar.appendChild(el);
   }
+  bar.classList.toggle('tools', !!(feat('sell') || feat('move') || feat('repair')));
   if (feat('sell')){
   const sell=document.createElement('div'); sell.className='tile sell'; sell.dataset.type='SELL';
   sell.innerHTML=`<span class="ico">✂</span><span class="nm">ROZBIÓRKA</span>`+
@@ -138,7 +168,9 @@ function nextThreats(){
   return Object.keys(comp).filter(k => sila(k) >= all*0.25).sort((a,b)=>sila(b)-sila(a));
 }
 function updateBar(){
-  const bar=qs('buildbar'), thr = nextThreats();
+  const bar=qs('buildbar'), thr = nextThreats(), own = {}, wip = {};
+  // ile czego stoi i jak daleko jest najbliższa budowa — zegar kręci się na samym kaflu
+  for (const b of S.buildings){ own[b.type] = (own[b.type]||0) + 1; if (b.build > 0 && b.buildMax > 0) wip[b.type] = Math.max(wip[b.type]||0, 1 - b.build/b.buildMax); }
   for (const el of bar.children){
     const t=el.dataset.type;
     if (t==='SELL'){ el.classList.toggle('on', S.sel==='SELL'); continue; }
@@ -157,6 +189,8 @@ function updateBar(){
     el.querySelector('.fp').textContent = d.fp[0]+'×'+d.fp[1];
     const costEl=el.querySelector('.cost'), descEl=el.querySelector('.desc');
     el.querySelector('.pr').textContent = lock ? '— —' : d.cost;
+    el.querySelector('.own').textContent = own[t] ? '×'+own[t] : '';
+    el.classList.toggle('wip', wip[t] != null); if (wip[t] != null) el.querySelector('.clk').style.setProperty('--p', Math.round(wip[t]*100)+'%');
     if (lock){ costEl.textContent='wymaga: '+reqText(t); costEl.style.color='#3d4b4f'; descEl.textContent=''; }
     else {
       const extra = d.sup?' · +'+d.sup+' mocy' : (d.drn?' · −'+d.drn+' mocy':'');
@@ -217,7 +251,7 @@ export function renderCards(){
   syncOverlays();
 }
 // elementy HUD-a, które w menu mają zniknąć razem z polem walki
-const CHROME = ['topbar','intel','log','log-toggle','stance-slider','buildbar','objective','waveplan','lanes','minimap','orders','threat'];
+const CHROME = ['side','topbar','intel','log','log-toggle','stance-slider','buildbar','objective','waveplan','lanes','minimap','orders','threat'];
 export function syncOverlays(){
   const inMenu = S.state==='menu';
   for (const id of CHROME){ const el=qs(id); if (el) el.classList.toggle('off', inMenu); }
@@ -253,7 +287,7 @@ export function initMinimap(){
   const jump = e => {
     const r = mmCv.getBoundingClientRect();
     const f = Math.max(0, Math.min(1, (e.clientX - r.left)/r.width));
-    panTo(mmX2world(f), LANE_Y);
+    panTo(mmX2world(f), sideOn() ? LANE_Y + ((e.clientY - r.top)/r.height - 0.5)*mmHalf()/0.44 : LANE_Y);
   };
   let down=false;
   mmCv.addEventListener('pointerdown', e=>{ down=true; mmCv.setPointerCapture(e.pointerId); jump(e); });
@@ -265,6 +299,8 @@ export function initMinimap(){
 const mmX0 = () => BASE_X - 20;
 const mmX1 = () => fieldEnd();
 const mmX2world = f => mmX0() + (mmX1()-mmX0())*f;
+// ile świata mieści się w pół wysokości; radar w panelu jest prawie kwadratowy, więc jednej drogi nie rozciąga na całość
+const mmHalf = () => Math.max(1, fieldHalf(), sideOn() ? (mmX1()-mmX0())*mmCv.clientHeight/Math.max(1, mmCv.clientWidth)*0.27 : 0);
 
 function drawMinimap(){
   if (!mmCtx) return;
@@ -272,7 +308,7 @@ function drawMinimap(){
   /* Minimapa zarabia na siebie dopiero przy KILKU DROGACH — wtedy jest jedynym
      miejscem, gdzie widać, że obok toczy się druga walka. Przy jednej drodze
      (misje 1–3) pokazuje pasek z jedną kreską i zajmuje róg ekranu za darmo. */
-  const warto = roadCount() > 1;
+  const warto = roadCount() > 1 || sideOn();
   el.classList.toggle('hidden', !warto);
   if (!warto) return;
   const wCss = el.clientWidth, hCss = el.clientHeight;
@@ -289,13 +325,15 @@ function drawMinimap(){
   const X = wx => (wx-x0)*sx;
   const midY = hCss/2;
   // pion skaluje się CAŁYM zasięgiem pola, żeby wszystkie drogi weszły na pasek
-  const hy = v => midY + v*(hCss*0.44)/Math.max(1,fieldHalf());
+  const VH = mmHalf(), hy = v => midY + v*(hCss*0.44)/VH;
 
   g.fillStyle='#070b0c'; g.fillRect(0,0,wCss,hCss);
+  // zdjęcie terenu pod spodem; drogi i cele rysują się na nim
+  if (radar.cv){ const vy = VH/0.44/hCss; g.imageSmoothingEnabled = true; g.globalAlpha = 0.72; g.drawImage(radar.cv, X(radar.x), (radar.y - LANE_Y)/vy + midY, radar.w*sx, radar.h/vy); g.globalAlpha = 1; }
   // korytarz — jaśniejszy od tła, inaczej pasek jest czarnym prostokątem
   // Każda DROGA to osobny trakt na pasku — minimapa musi pokazywać, że są trzy
   // niezależne kierunki, bo to jest cała treść decyzji „rozdziel czy skup".
-  g.fillStyle='#33423f';
+  g.fillStyle='rgba(150,132,104,.34)';
   const sxs=splitX(), mxs=Math.min(mergeX(), fieldX1());
   const seg = (xa,xb,yFn,hFn) => {
     const step=Math.max(8,(xb-xa)/60);
@@ -319,6 +357,7 @@ function drawMinimap(){
     const cy=(q.y!=null?q.y:LANE_Y)-LANE_Y, hh=Math.max(60, roadHalf(q.x)*1.5);
     g.fillStyle = q.own===1 ? CO.warn : q.own===-1 ? CO.red : sectKind(q.kind).col;
     g.globalAlpha = q.own ? 1 : 0.55;
+    if (sideOn()){ g.globalAlpha = 1; g.fillStyle = '#0a0f11'; g.fillRect(X(q.x)-5, hy(cy)-5, 10, 10); g.fillStyle = q.own===1 ? '#5aa8ff' : q.own===-1 ? CO.red : '#d8dee0'; g.fillRect(X(q.x)-3.5, hy(cy)-3.5, 7, 7); continue; }
     g.fillRect(X(q.x)-Math.max(1.5,CAP_R*sx/2), hy(cy-hh), Math.max(3,CAP_R*sx), hy(cy+hh)-hy(cy-hh));
     g.globalAlpha = 1;
   }
@@ -340,7 +379,11 @@ function drawMinimap(){
   const vp = viewport();
   g.strokeStyle = cam.follow ? CO.ok : '#dfe8ea';
   g.lineWidth = 1.4;
-  g.strokeRect(X(vp.x)+0.7, 1.4, Math.max(8, vp.w*sx)-1.4, hCss-2.8);
+  if (!sideOn()){ g.strokeRect(X(vp.x)+0.7, 1.4, Math.max(8, vp.w*sx)-1.4, hCss-2.8); return; }
+  g.beginPath(); for (const p of vp.quad) g.lineTo(X(p.x), hy(p.y - LANE_Y)); g.closePath(); g.stroke();       // kamera patrzy skosem, więc okno jest równoległobokiem
+  // omiatanie radaru: jasna smuga raz na kilka sekund
+  const sw = ((performance.now()/4200) % 1)*(wCss + 60) - 30, gr = g.createLinearGradient(sw - 34, 0, sw, 0); gr.addColorStop(0, 'rgba(120,255,190,0)'); gr.addColorStop(1, 'rgba(120,255,190,.20)');
+  g.fillStyle = gr; g.fillRect(sw - 34, 0, 34, hCss);
 }
 
 /* ------------------------- cel misji + rozkaz torowy ---------------------- */
@@ -622,6 +665,7 @@ export function updateHUD(){
   qs('new-btn').classList.toggle('on', armed);
   qs('mute-btn').textContent=isMuted()?'♪ ✕':'♪ WŁ.';
 
+  updatePower();
   updateBar();
   updateStanceSlider();
   updateLog();

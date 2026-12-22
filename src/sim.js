@@ -443,7 +443,7 @@ export function update(dt){
     for (const u of eU){ const dist=Math.hypot(u.x-b.x,u.y-b.y); if (dist<bd){ bd=dist; tgt=u; } }
     // Działa bazy (sztab, bunkry) — JEDYNE miejsce, gdzie pBuff() jeszcze działa:
     // upgrade sztabu podbija ogień obrony bazy, nie polowej armii.
-    if (tgt){ dmgTo(tgt,bDmg(b)*pBuff(),null,d.atk.ap); S.tracers.push({x1:b.x,y1:b.y,x2:tgt.x,y2:tgt.y,t:0.09,c:d.atk.ap?CO.warn:CO.blue}); b.cd=d.atk.rate*TTK_MUL; }
+    if (tgt){ dmgTo(tgt,bDmg(b)*pBuff(),null,d.atk.ap); S.tracers.push({x1:b.x,y1:b.y,x2:tgt.x,y2:tgt.y,t:0.09,c:d.atk.ap?CO.warn:CO.blue}); b.ax=tgt.x; b.ay=tgt.y; b.cd=d.atk.rate*TTK_MUL; }
   }
   if (!S.bastion.dead && S.bastion.target){
     S.bastion.cd -= dt;
@@ -458,7 +458,7 @@ export function update(dt){
         for (const u of near) dmgTo(u,wb.dmg,null);
         S.tracers.push({x1:S.bastion.x,y1:S.bastion.y,x2:tgt.x,y2:tgt.y,t:0.11,c:CO.red,w:2.4});
         explode(tgt.x,tgt.y,14,CO.warn); boom(0.22); S.shake=Math.max(S.shake,2);
-        S.bastion.cd=BAS_RATE*TTK_MUL;
+        S.bastion.ax=tgt.x; S.bastion.ay=tgt.y; S.bastion.cd=BAS_RATE*TTK_MUL;
       }
     }
     if (S.bastion.flash>0) S.bastion.flash-=dt*6;
@@ -511,6 +511,7 @@ export function update(dt){
       // Atak polowej armii = baza + karty (pAtk). Sztab mnoży TYLKO działa bazy
       // (budynki niżej), nie ruszając jednostek w polu — koniec globalnego buffa.
       const out = u.side==='p' ? d.dmg*(u.vk||1)*pmod('dmg')*(1 + (u.rank||0)*pmod('vet')) + pAtk(u.type) : d.dmg + eTerrAtk;
+      u.ax=t.x; u.ay=t.y; u.aimT=0.9;                      // dla obrazu: w co celuje wieża (scene3d.js)
       if (u.abT>0){                                        // ładuje umiejętność — stoi i celuje
         u.abT-=dt; u.fireT=Math.max(u.fireT,0.12);
         if (u.abT<=0) cast(u,t,d,out);

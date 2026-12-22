@@ -4,8 +4,8 @@ Strategiczny auto-battler / dieslowe RTS z boku. Budujesz budynki na siatce,
 jednostki maszerują i walczą same — Ty podejmujesz decyzje ekonomiczne,
 przestrzenne i kontrujące, oraz ustawiasz linię natarcia.
 
-Pole walki to **makieta 3D rysowana w kodzie** (three.js): bryły, cienie, lampy,
-dym — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
+Pole walki to **scena 3D zrobiona w kodzie** (three.js): modele, tekstury, teren,
+dym i wybuchy — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
 polem rysuje PixiJS. Gra celuje w **PC** (Steam przez Electrona albo
 Tauri); wersja w przeglądarce zostaje jako darmowe demo.
 
@@ -76,7 +76,8 @@ src/
   render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
   scene3d.js      SCENA 3D: światła, cienie, instancje jednostek, dym i ogień, postprocess
   mesh3d.js       BRYŁY Z KODU: budynki, jednostki, twierdza, drzewa, ruda (klocki → siatki)
-  ground.js       TEREN Z KODU: grunt liczony per piksel + rozstawienie drzew, lejów, zapór
+  surface3d.js    POWIERZCHNIE Z KODU: tekstury pieczone na GPU + materiały pancerza, liści, gruntu
+  ground.js       TEREN Z KODU: wysokości, mapa sterująca gruntu, rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
   ordersui.js     panel rozkazów, celowanie, limit armii, zegar głowicy wroga (DOM)
   input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
@@ -92,7 +93,7 @@ assets/           stare arkusze PNG (nieużywane) i miejsce na dźwięki — pat
 
 Zależności idą w jedną stronę:
 `config → state → (economy · sectors · buildings · enemy · cards · sim · meta) → render · hud · input → game`.
-Obraz ma własny łańcuszek obok: `mesh3d → scene3d · ground → render`.
+Obraz ma własny łańcuszek obok: `surface3d → mesh3d → scene3d · ground → render`.
 Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 
 ## Warianty runu, eskalacja i raport (meta.js)
@@ -328,55 +329,47 @@ z 11, eskalacja 6 daje 5 z 12, eskalacja 12 daje 0 z 10. Partie trwają 4–21 m
 
 ## Pole walki w 3D, rysowane przez kod
 
-**Gra nie wczytuje ani jednego obrazka ani modelu.** Wszystko, co stoi na polu, jest
-siatką złożoną w kodzie z kilku klocków, a wygląd robi światło — tak samo jak w grze,
-która była wzorem ([Cinderwatch](https://github.com/kevintngo/cinderwatch)): makieta,
-noc, ciepłe lampy i obraz z grubym pikselem. Wcześniejsze podejścia (arkusze z generatora
-obrazów, potem sprite'y 2D rysowane w kodzie z nałożonym światłem) wychodziły płasko.
+**Gra nie wczytuje ani jednego obrazka ani modelu.** Każda bryła jest złożona w kodzie,
+a każda tekstura liczy się na karcie graficznej przy starcie. Wzór to współczesne
+Command & Conquer: słoneczne pole, poryta gąsienicami ziemia, czytelne pojazdy w barwie
+strony i duże wybuchy. Nazwy, jednostki i znaki są własne.
 
 Jak to jest zrobione:
 
-- **Bryły** (`src/mesh3d.js`) — budowniczy siatek zna prostopadłościan, walec, stożek,
-  kulę i belkę; ściany są płaskie, więc światło łamie się na krawędziach. Budynek to
-  kilkanaście linijek; pas na dachu ma kolor z tabeli `B`, więc typ dalej czyta się po
-  kolorze. Każdy obiekt ma dwie siatki: oświetlaną i świecącą (okna, lampy, żar).
-- **Scena** (`src/scene3d.js`) — chłodny księżyc z cieniem i ciepłe lampy. Lamp w bazie
-  są dziesiątki, a prawdziwe światło punktowe jest drogie: każda lampa kładzie na ziemi
-  tanią plamę blasku, a dziesięć najważniejszych w kadrze dostaje prawdziwe światło.
-  Jednostki i drzewa to instancje (jedna siatka, setki kopii). Okna gasną bez prądu,
-  budynek w budowie **wyrasta z płyty**, ruda jest tym większa i jaśniejsza, im
-  zasobniejsza żyła, wraki zostają na polu i płoną, a twierdza płonie tym mocniej, im
-  bardziej jest rozbita. Z baszt twierdzy i ze sztabu omiatają pole reflektory, radar
-  się kręci, pojazdy świecą przed siebie, a po wybuchu zostaje fala i osmalenie.
-- **Wojsko świeci barwą strony**: wizjery, pasy na pancerzu i czubki anten są osobną,
-  świecącą siatką (niebieską albo czerwoną), więc z daleka widać, czyja to kolumna.
-  Wraki tych świateł nie mają — gasną razem z załogą.
+- **Powierzchnie** (`src/surface3d.js`) — przy starcie shader wypieka tekstury: ziemię,
+  trawę, skałę, ściółkę, asfalt, beton, blachę, liście, kłęby dymu i atlas odcisków
+  (leje, osmalenia, ślady gąsienic). Pancerz i budynki mają materiał PBR, który odbija
+  niebo, a krawędzie płyt same dostają przetarcia i spoiny.
+- **Bryły** (`src/mesh3d.js`) — budowniczy siatek zna skrzynie ze ściętymi krawędziami,
+  profile, rury, walce, głazy i belki. Pas na dachu i pancerzu ma barwę strony. Każdy
+  obiekt ma siatkę oświetlaną i świecącą (okna, lampy), a pojazdy i działa osobną wieżę.
+- **Scena** (`src/scene3d.js`) — słońce z cieniem i światło nieba; sześć najważniejszych
+  lamp w kadrze to prawdziwe światła, reszta kładzie na ziemi plamę blasku. Wieże
+  obracają się za celem, budynek w budowie **wyrasta z płyty**, okna gasną bez prądu,
+  wraki płoną, a twierdza tym mocniej, im bardziej jest rozbita.
+- **Pora dnia** — dzień, niskie słońce świtu albo księżyc w finale. Światło przechodzi
+  między nimi w kilka sekund, a w nocy lampy i reflektory grają pierwsze skrzypce.
 - **Strzał to pocisk, nie kreska**: symulacja zgłasza odcinek lufa→cel, a scena puszcza
-  po nim krótką, jasną smugę ze stałą prędkością; w celu zostają iskry i odblask.
-  Wybuch ma jądro błysku, kulę ognia i pierścień kurzu po ziemi.
-- **Powietrze**: nad obrzeżami i w dolinach między drogami suną płaty mgły, a po całym
-  polu wolno przechodzą cienie chmur — duże plamy jaśniej/ciemniej, które robią głębię.
-- **Cele na drogach** to budowle, nie znaczniki: mini-sztab (WĘZEŁ na środkowej drodze
-  to mały sztab polowy z wieżą dowodzenia), most, skład, wieża i bateria stoją przy
-  trakcie, każda ze swoim światłem i flagą w barwie właściciela.
-- **Ruda to plantacja**: grządka z bruzdami i kryształy w rzędach. Stoi ich tyle, ile
-  żyła ma zasobów — wydobycie ją przerzedza, odrost widać jako dorastanie.
+  po nim krótką, jasną smugę od samej lufy; w celu zostają iskry i kurz.
+- **Wybuch** ma jądro błysku, kulę ognia, która stygnie w dym, odłamki, falę kurzu
+  i ślad na ziemi. W wielkiej bitwie nowy dym jest rzadszy, żeby było widać jednostki.
+- **Ruda to plantacja**: kryształów stoi tyle, ile żyła ma zasobów — wydobycie ją
+  przerzedza, odrost widać jako dorastanie.
+- **Cele na drogach** to budowle, nie znaczniki: mini-sztab, most, skład, wieża i bateria
+  stoją przy trakcie, każda z flagą w barwie właściciela.
 - **Rozkaz drogowy widać w polu**: droga, na którą posłałeś całą armię (przyciski po
   prawej albo `Z/X/C`), świeci żółtym obrysem i ma dopisek przy nazwie.
-- **Obraz** — scena → tekstura w rozdzielczości pikseli CSS (na ekranie o podwójnej
-  gęstości wychodzi z tego gruby piksel), potem poświata w dwóch skalach (ciasna wokół
-  lamp i szeroka łuna), tilt-shift (ostro tylko w pasie gry), krzywa tonalna, barwienie
-  jak w filmie (cienie w morski błękit, światła w bursztyn), winieta i dither.
-- **Teren** (`src/ground.js`) — grunt liczony per piksel z odległości od traktu i od osi
-  pola (ubita ziemia z koleinami → trawa → zarośla → las albo skała). **Pole gry jest
-  płaskie, reszta się wznosi**: między drogami garby, na obrzeżach skaliste wzgórza —
-  trakty biegną dolinami (od strony kamery niżej, żeby wzgórze nie zasłaniało drogi).
-  Drzewa, głazy, zapory i wraki stoją na terenie jako bryły. Malowany raz na misję.
+- **Obraz** — scena w szerokim zakresie jasności z wygładzaniem krawędzi, przyciemnienie
+  zakamarków (AO), poświata w dwóch skalach, krzywa tonalna i lekkie wyostrzenie.
+- **Teren** (`src/ground.js`) — wysokości i mapa sterująca (trawa, skała, ściółka,
+  odległość od drogi), z której shader miesza powierzchnie. **Pole gry jest płaskie,
+  reszta się wznosi**: skarpy i tarasy po bokach, trakty biegną dolinami. Ta sama mapa
+  jest zdjęciem terenu na radarze. Liczone raz na misję.
 - **Kamera** (`src/render.js`) — rzut równoległy pod kątem, opisany trzema wektorami
   ekranu (wschód, południe, góra). Dzięki temu „świat → ekran" jest liniowe: tap
   w kratkę, minimapa i nakładka liczą się z tej samej macierzy co scena.
 - **Informacja** — paski zdrowia, znaczniki celów, siatka bazy i podgląd budowy to
-  nakładka 2D nad sceną. Nie gaśnie z nocą i nie rozmywa się w tilt-shifcie. Nazwy
+  nakładka 2D nad sceną, więc nie gaśnie z nocą. Nazwy
   budynków zniknęły z pola (poznaje się je po bryle); napis pojawia się tylko, gdy coś
   jest nie tak: w budowie, przeciążenie, bez złoża.
 
@@ -384,8 +377,12 @@ Jak to jest zrobione:
 
 HUD trzyma się krawędzi i mówi liczbami i ikonami — pole walki ma wypełniać ekran:
 
-- **pasek budowy** to ikony (render modelu 3D) z ceną; nazwa, pełny koszt i opis są
-  w dymku nad kaflem — po najechaniu myszą albo po wybraniu kafla na dotyku,
+- **panel dowodzenia** (okno od 900 px szerokości) stoi z prawej: radar ze zdjęciem
+  terenu i oknem kamery, kredyty, **słup mocy** (wysokość to produkcja, kreska to pobór),
+  siatka budowy i wywiad. Przewijanie krawędzią działa też na jego skraju,
+- na telefonie te same elementy leżą na dole: pasek budowy, suwak, minimapa,
+- **kafel** to render modelu 3D z ceną, liczbą postawionych i zegarem budowy; pełny
+  koszt i opis są w dymku — po najechaniu myszą albo po wybraniu kafla na dotyku,
 - **zasoby** to cztery tabliczki; drobny druk (rozbicie dochodu, baza wroga) pojawia
   się po najechaniu,
 - **dziennik** to najwyżej cztery linijki bez ramki, a każda sama gaśnie po kilkunastu
@@ -412,12 +409,13 @@ z regulacją linia styku trzyma się 300–650 px od murów przez osiem minut).
 
 Kamera menu wisi blisko nad miejscem, gdzie się strzela, i wolno się przesuwa; kadr
 ciąży ku twierdzy, a lewą stronę ekranu zostawia na tytuł i przyciski. Nakładka 2D
-(paski, ramki, napisy) jest w menu wyłączona — zostaje sama makieta.
+(paski, ramki, napisy) jest w menu wyłączona — zostaje sama scena.
 
-**Jakość sama schodzi, gdy sprzęt nie wyrabia**: cztery sekundy poniżej 25 klatek
-zdejmują najpierw cienie, potem postprocess i połowę rozdzielczości. `?fx=0` w adresie
-strony zaczyna od najniższego poziomu (słaby sprzęt, bot testowy), `?fx=2` trzyma pełną
-jakość bez obniżania.
+**Jakość sama schodzi, gdy sprzęt nie wyrabia**: jest pięć stopni, a trzy sekundy zbyt
+wolnych klatek zdejmują jeden (gęstość obrazu, wygładzanie i AO, cienie, na końcu połowa
+rozdzielczości). Gra pamięta stopień przez trzy dni. `?fx=0` w adresie strony zaczyna od
+najniższego (słaby sprzęt, bot testowy), `?fx=2` trzyma pełną jakość bez obniżania,
+a `?sky=-1`, `0` albo `1` trzyma porę dnia.
 
 **Nowy budynek** = wpis w tabeli `B` (config) i funkcja w `BLD3` (mesh3d.js); miniatura na
 pasku budowy robi się sama z modelu. **Nowa jednostka** = wpis w `U` i funkcja w `UNIT3`

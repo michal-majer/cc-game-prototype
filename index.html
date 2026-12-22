@@ -17,7 +17,7 @@
   <!-- ================= HUD (DOM overlay) ================= -->
   <!-- Górny pasek: zasoby + kontrolki -->
   <div id="topbar" class="hud">
-    <div class="stat">
+    <div class="stat" id="cr-stat">
       <span class="lbl">KREDYTY</span>
       <b id="cr" class="big warn">0</b>
       <span id="cr-rate" class="ok">+0/s</span>
@@ -29,7 +29,7 @@
       <div class="bar"><i id="army-bar" class="blue"></i></div>
       <span id="army-note" class="sub"></span>
     </div>
-    <div class="stat">
+    <div class="stat" id="pw-stat">
       <span class="lbl" id="pw-lbl">MOC</span>
       <b id="pw" class="big power">0 / 0</b>
       <div class="bar"><i id="pw-bar" class="power"></i></div>
@@ -71,6 +71,15 @@
   <!-- Łączność / log -->
   <div id="log" class="hud"></div>
   <button id="log-toggle" class="hud">▌ LOG</button>
+
+  <!-- PANEL DOWODZENIA (szeroki ekran): radar, kredyty, słup mocy i siatka budowy.
+       hud.js (layoutSide) przenosi tu gotowe elementy; na telefonie zostają na dole. -->
+  <div id="side" class="hud">
+    <div id="side-radar"></div>
+    <div id="side-res"></div>
+    <div id="side-build"><div id="pwv" title="moc: produkcja i pobór"><i></i><b></b></div></div>
+    <div id="side-foot"></div>
+  </div>
 
   <!-- Minimapa: cała mapa na jednym pasku + okno widoku -->
   <canvas id="minimap" class="hud"></canvas>

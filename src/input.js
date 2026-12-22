@@ -118,14 +118,15 @@ function worldTap(px,py){
 /* Przewijanie krawędzią — tylko MYSZ (palec przy brzegu to nie zamiar
    przewijania). Słuchamy na oknie, bo HUD leży nad canvasem. Nad przyciskiem
    ani nad panelem HUD (pasek budowy, suwak, górny pasek) nie przewijamy. Kursor poza oknem albo
-   utrata fokusu zatrzymuje kamerę.                                          */
+   utrata fokusu zatrzymuje kamerę. Wyjątek: panel dowodzenia stoi NA prawej
+   krawędzi okna, więc jego ostatnie piksele też przewijają w prawo.          */
 const EDGE_PX = 18;
 function initEdgeScroll(){
   const stop = () => { edge.dir = 0; edge.k = 0; };
   addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || e.buttons){ stop(); return; }
-    if (e.target.closest && e.target.closest('button, .hud, #menu:not(.hidden)')){ stop(); return; }
-    const w = innerWidth, x = e.clientX;
+    const w = innerWidth, x = e.clientX, brzeg = x >= w - 9 && e.target.closest && e.target.closest('#side');
+    if (!brzeg && e.target.closest && e.target.closest('button, .hud, #menu:not(.hidden)')){ stop(); return; }
     if (x <= EDGE_PX){ edge.dir = -1; edge.k = 1 - Math.max(0, x)/EDGE_PX; }
     else if (x >= w - 1 - EDGE_PX){ edge.dir = 1; edge.k = 1 - Math.max(0, w - 1 - x)/EDGE_PX; }
     else stop();
