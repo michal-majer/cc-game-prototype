@@ -640,7 +640,7 @@ export const SKIRMISH = {
   teach:'Wszystko naraz.', gen:'Front jak zawsze. Reszta losowa.',
   brief:['Losowa doktryna, losowe warianty pola, pełna eskalacja.'],
   grid:[10,8], shape:'1-3-1', len:3200, money:null,      // duży plac: miejsce budynku to droga, rząd w szyku i sąsiedzi (layout.js)
-  roadGap:390, roadW:150,
+  roadGap:390, roadW:200,
   roads:[
     { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
                                           { kind:'bateria', n:'BATERIA', f:0.76 }] },

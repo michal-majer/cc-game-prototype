@@ -453,7 +453,10 @@ Ikony jednostek to rendery tych samych modeli 3D, które stoją na polu.
 ### Wojsko, które da się policzyć
 
 Jednostki rozpychają się po **śladzie bryły** (`FOOT`), nie po promieniu z walki — dwa
-kolosy stały 22 px od siebie, a każdy ma 52 px długości. Piechur jest przerysowany
+kolosy stały 22 px od siebie, a każdy ma 52 px długości. Na tym stoi **luźny szyk**
+(`LOOSE` w `config.js`): każdy, nasz i wrogi, ma własne miejsce w poprzek drogi, a kto trafi
+na kolegę, który już strzela, obchodzi go bokiem. Bez tego cały oddział celował w jeden punkt
+i w walce ok. 90% jednostek nachodziło na sąsiada. Teraz to 2–30%. Piechur jest przerysowany
 (szerokie barki, hełm z rondem, gruba broń) i rysowany większy niż pojazdy w tej skali.
 
 ### Umiejętności

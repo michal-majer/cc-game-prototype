@@ -23,7 +23,7 @@ const cell = (c, r) => ({ x:BASE_X+(c+0.5)*CELL, y:BASE_Y+(r+0.5)*CELL });
 // Złoże leży po południowej stronie traktu — budowla celu stoi po północnej (scene3d.objZ).
 export function fieldPos(q){
   const x = q.x + 40, i = Math.max(0, q.road);
-  return { x, y: roadY(i, x) + roadHalf(x)*0.60 };
+  return { x, y: roadY(i, x) + roadHalf(x)*0.98 };      // na poboczu: środkiem drogi idzie wojsko
 }
 const enemyNear = (x, y, r) => S.units.some(u => u.side==='e' && u.hp>0 && Math.abs(u.x-x)<r && Math.hypot(u.x-x, u.y-y)<r);
 // Czy na złoże wolno wysłać wóz: cel nasz, wrogów nie ma przy złożu ani na drodze do niego.

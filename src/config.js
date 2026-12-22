@@ -706,7 +706,16 @@ export const AB = {
    dało się jej policzyć wzrokiem. Ślad jest PODŁUŻNY (pojazd stoi lufą do wroga),
    więc szyk robi się szeroki, a nie głęboki. Zasięgi broni są większe od sumy
    śladów każdej pary, więc nikt przez to nie traci możliwości strzału.        */
-export const FOOT = { inf:[4.6,4.6], rkt:[4.6,4.6], lazik:[12,7], tank:[16,10], arty:[14,8], kolos:[24,13.5], ciez:[14,7.5] };
+export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,12], arty:[15,10], kolos:[25,16], ciez:[14,8] };
+/* LUŹNY SZYK. Odstęp z FOOT mówi, jak blisko WOLNO stanąć; to mówi, gdzie każdy CHCE
+   stać. Bez tego cały oddział celował w jeden punkt drogi (wróg dosłownie w jej oś)
+   i rozpychanie robiło z niego zbitą kulę, w której strzelał co piąty.
+     P     — nasi: rozrzut w poprzek wokół miejsca z układu bazy (ułamek połowy drogi)
+     D     — nasi: rozrzut w głąb (px)
+     E     — wróg: ułamek połowy drogi, na którym się rozkłada
+     HALF  — jak blisko pobocza wolno zejść (ułamek połowy drogi)
+     SIDE  — jak długo (s) zablokowany obchodzi kolegę, który już strzela          */
+export const LOOSE = { P:0.45, D:34, E:0.78, HALF:0.82, SIDE:0.7 };
 // Pasmo walki: jak daleko ZA LINIĄ trzymana jednostka podejdzie, by dosięgnąć
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera

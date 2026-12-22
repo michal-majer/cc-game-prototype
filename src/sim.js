@@ -7,7 +7,7 @@
 import {
   U, B, CO, BASE_R, LANE_Y, LANE_HALF, BAS_X, FRONT_MIN, FRONT_MAX,
   BAS_HP, BAS_DMG, BAS_RANGE, BAS_RATE, BAS_SPL_R, BAS_SPL_N, WAVE_TIME, ETERR_SEC, ETERR_ATK,
-  COUNTER, FOOT, AB, HUNT_LEASH, ENGAGE_BAND, HOLD_MIN, HOLD_PER, HOLD_MAX, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
+  COUNTER, FOOT, LOOSE, AB, HUNT_LEASH, ENGAGE_BAND, HOLD_MIN, HOLD_PER, HOLD_MAX, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
   isHeavy, isSoldier, isArmored, BAL, BASE_INCOME,
   lanesAt, laneCY, laneHalf, corridorHalf, LANE_SHIFT, maxLanes, SPD_MUL,
   roadY, roadHalf, roadCount, roadName,
@@ -227,9 +227,11 @@ export function spawn(type,side,x,y,lane,form,vk=1){                // vk — wy
            : side==='p' ? (S.laneOrder >= 0 ? Math.min(S.laneOrder, n-1) : form && form.home!=null ? form.home
                                             : (S.pLaneRR = ((S.pLaneRR||0)+1) % n))
            : (er => er[(Math.random()*er.length)|0])(eRoads());
-  S.units.push({type,side,x,y,vk,lane:ln,shift:0,hp,maxHp:hp,cd:Math.random()*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
+  // własne miejsce w luźnym szyku: ciąg o złotym podziale rozkłada kolejnych równo, bez losowych skupisk
+  const war = isWar() && !d.cargo, sn = war ? (S.slotN = (S.slotN||0) + 1) : 0, g1 = (sn*0.618034)%1*2 - 1, g2 = (sn*0.754878)%1;
+  S.units.push({type,side,x,y,vk,slot:war ? g1 : 0,lane:ln,shift:0,hp,maxHp:hp,cd:Math.random()*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
                 ab: d.ab ? d.ab.cd*(0.35+Math.random()*0.65) : 0, abT:0, stunT:0, rapidT:0,
-                formD:(form&&form.d)||0, formS:(form&&form.s)||0, home:form && form.home!=null ? form.home : null});
+                formD:((form&&form.d)||0) + (war && side==='p' ? g2*LOOSE.D : 0), formS:(form&&form.s)||0, home:form && form.home!=null ? form.home : null});
 }
 
 export function doWave(){
@@ -595,6 +597,12 @@ export function update(dt){
       }
       const fwd = u.side==='p' ? 1 : -1;
       if (isHeavy(d) && vx*fwd < 0) sMul = BACK_MUL;
+      // przede mną stoi ktoś, kto już strzela: obejdź go bokiem, zamiast pchać w plecy
+      if (u.blkT>0 && t && vx*fwd>0){
+        const h=roadHalf(u.x)*LOOSE.HALF, off=u.y-roadY(u.lane|0,u.x);
+        if (off*u.blkV > h) u.blkV=-u.blkV;
+        vx*=0.3; vy=u.blkV;
+      }
       if (u.fireT>0){ vx=0; vy=0; }        // przy strzale żołnierz staje (nie strzela w marszu)
       // SPD_MUL — jedyne miejsce, w którym mapa wpływa na prędkość. Skaluje
       // wszystkich jednakowo, więc relacje i kontry zostają (patrz config).
@@ -613,7 +621,7 @@ export function update(dt){
       const half = roadHalf(u.x);
       // Szyk w poprzek: przesunięcie z wiersza baraku, ale NIGDY poza drogę —
       // w gardle i w leju droga jest wąska, więc tam szyk sam się ściska.
-      const off = u.side==='p' ? clamp(u.formS||0, -half*0.6, half*0.6) : 0;
+      const lim = half*(isWar() ? LOOSE.HALF : 0.6), off = u.side==='p' ? clamp((u.formS||0) + (u.slot||0)*half*LOOSE.P, -lim, lim) : (u.slot||0)*half*LOOSE.E;
       const cy = roadY(u.lane|0, u.x) + off;
       const dy = cy - u.y, ady = Math.abs(dy);
       if (ady > half){
@@ -622,7 +630,7 @@ export function update(dt){
       } else {
         if (u.shift>0) u.shift -= dt;
         // w marszu i na linii każdy schodzi na SWOJĄ stronę drogi (wiersz budynku); w walce rządzi cel
-        if (u.home!=null && u.fireT<=0 && ady>5) u.y += Math.sign(dy)*Math.min(U[u.type].spd*0.45*dt, ady);
+        if (isWar() && !U[u.type].cargo && u.fireT<=0 && !(u.blkT>0) && ady>5) u.y += Math.sign(dy)*Math.min(U[u.type].spd*0.45*dt, ady);
       }
     }
     // Tylko przy bazie (w polu nie ma budynków) i tylko dla STOJĄCYCH: idący
@@ -631,6 +639,7 @@ export function update(dt){
     if (u.flash>0) u.flash-=dt*6;
     if (u.fireT>0) u.fireT-=dt;
     if (u.moveT>0) u.moveT-=dt;
+    if (u.blkT>0) u.blkT-=dt;
     if (u.muzT>0)  u.muzT-=dt;
     if (u.castT>0) u.castT-=dt;
   }
@@ -654,11 +663,16 @@ export function update(dt){
   // się w zasięgu broni (kolos: 2·24·1.3 = 62 < 92).
   const GAP = 1.3, FOOT_MAX = 2*Math.max(...Object.values(FOOT).map(f=>f[0]))*GAP;
   // Zamiatanie po X: posortowani, więc pętla urywa się na pierwszym za daleko (przy 200 na polu 10× mniej par).
+  const war = isWar();
   const byX = S.units.slice().sort((a,b)=>a.x-b.x);
   for (let i=0;i<byX.length;i++) for (let j=i+1;j<byX.length;j++){
     const a=byX[i], b=byX[j]; if (b.x-a.x > FOOT_MAX) break;
     const fa=FOOT[a.type], fb=FOOT[b.type];
     const rx=(fa[0]+fb[0])*GAP, ry=(fa[1]+fb[1])*GAP, dx=b.x-a.x, dy=b.y-a.y;
+    if (war && a.side===b.side && dx<rx*1.35 && dy<ry && dy>-ry){      // tylny za strzelającym: zaraz go obejdzie (ruch wyżej)
+      const back=a.side==='p'?a:b, front=back===a?b:a;
+      if (front.fireT>0 && back.fireT<=0 && !(back.blkT>0)){ const s=back.y-front.y; back.blkT=LOOSE.SIDE; back.blkV=Math.abs(s)>1.5 ? Math.sign(s) : (back.slot||0)>=0 ? 1 : -1; }
+    }
     if (dx>rx || dx<-rx || dy>ry || dy<-ry) continue;
     const nx=dx/rx, ny=dy/ry, d2=nx*nx+ny*ny;
     if (d2>=1 || d2<1e-6) continue;
