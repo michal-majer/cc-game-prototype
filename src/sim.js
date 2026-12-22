@@ -7,24 +7,26 @@
 import {
   U, B, CO, BASE_R, LANE_Y, LANE_HALF, BAS_X, FRONT_MIN, FRONT_MAX,
   BAS_HP, BAS_DMG, BAS_RANGE, BAS_RATE, BAS_SPL_R, BAS_SPL_N, WAVE_TIME, ETERR_SEC, ETERR_ATK,
-  COUNTER, FOOT, AB, HUNT_LEASH, ENGAGE_BAND, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
+  COUNTER, FOOT, LOOSE, AB, HUNT_LEASH, ENGAGE_BAND, HOLD_MIN, HOLD_PER, HOLD_MAX, BACK_MUL, CONTACT, SEEN_HOLD, RAID_PAY, ETHINK, STANCES,
   isHeavy, isSoldier, isArmored, BAL, BASE_INCOME,
   lanesAt, laneCY, laneHalf, corridorHalf, LANE_SHIFT, maxLanes, SPD_MUL,
   roadY, roadHalf, roadCount, roadName,
-  COLS, ROWS, CELL, FORM_DEPTH, FORM_SPREAD, TTK_MUL, clamp
+  COLS, ROWS, CELL, TTK_MUL, clamp, WAR, ORD, EB
 } from './config.js';
-import { S, say, lineX } from './state.js';
-import { MIS, feat, goalDone, goalFailed } from './campaign.js';
+import { S, say, lineX, SECT } from './state.js';
+import { MIS, feat, goalDone, goalFailed, isWar } from './campaign.js';
 import { boom, siren } from './audio.js';
 import { explode } from './effects.js';
 import { twistWave, tickTwists, cargoStep, eRoads } from './twists.js';
 import { pmod, promote } from './doctrine.js';
-import { regrow, extract, oreTotal, seamsAlive, seamsTapped } from './economy.js';
+import { regrow, oreTotal, seamsAlive, seamsTapped } from './economy.js';
 import { updHarvesters } from './harvesters.js';
 import { updSect, terrIncome, eTerrCtrl, secE, secP, roadsHeld } from './sectors.js';
 import { eDecide, eBuild, eComp, eCompN, wavePlan, eHoldX } from './enemy.js';
 import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } from './buildings.js';
+import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
+import { tickOrders, RALLY } from './orders.js';
 import { autoFollowFront } from './render.js';
 
 // Odstęp do następnej fali. Wolniejszy początek: pierwsze fale rzadziej, żeby
@@ -60,9 +62,9 @@ export function setArmyLane(n){
   const roads = roadCount();
   if (roads <= 1) return;
   if (n < 0){
-    pU.forEach((u,i)=> u.lane = i % roads);
+    pU.forEach((u,i)=> u.lane = u.home!=null ? u.home : i % roads);
     S.laneOrder = -1;
-    say('ROZDZIELIĆ SIŁY — '+roads+' DROGI','warn');
+    say(isWar() ? 'WEDŁUG BAZY — KAŻDY SWOJĄ DROGĄ' : 'ROZDZIELIĆ SIŁY — '+roads+' DROGI','warn');
   } else {
     const l = Math.min(n, roads-1);
     for (const u of pU) u.lane = l;
@@ -85,12 +87,92 @@ export function dmgTo(t, amount, srcType, ap){
   let d = amount*m;
   const arm = ((U[t.type] && U[t.type].arm) || 0) + (t.side==='p' ? pArm(t.type) : 0);
   if (arm && !ap && !(src && src.ap)) d = Math.max(1, d-arm);
+  if (isWar() && (t===S.bastion || t.type==='hq')) d *= crack();
+  if (t.type==='hq' && isWar() && S.hqShield>0) d *= WAR.SHIELD_K;
+  if (t===S.bastion && isWar()){ if (S.bastion.shield>0) d *= WAR.SHIELD_K; S.basHurtT = 4; }
+  if (t.link && t.link.cover) d *= 1-t.link.cover;          // gniazdo obok osłania budynek (layout.js)
   t.hp -= d; t.flash=1;
   if (t.side==='e' && U[t.type]) S.eDmgWave += d;
-  if (t===S.bastion && !t.dead){ const pay=Math.max(0, Math.min(d, t.hp+d))*RAID_PAY; S.money+=pay; S.raidPay+=pay;
+  if (t===S.bastion && isWar()) bastionPhase(t);
+  if (t.type==='hq' && isWar()) hqPhase(t);
+  if (t===S.bastion && !t.dead){ const pay=Math.max(0, Math.min(d, t.hp+d))*(isWar() ? WAR.RAID : RAID_PAY); S.money+=pay; S.raidPay+=pay;
     if (S.stat){ S.stat.basDmg += Math.max(0, Math.min(d, t.hp+d)); S.stat.inc.lupy += pay; } }
   return m;
 }
+
+/* ------------------- WOJNA MAS: zaopatrzenie, odwody, fazy ----------------
+   Wojsko nie wysypuje się z budynku naraz. Fala wpisuje je do KOLEJKI, a z niej
+   wychodzi po jednym — dopóki strona mieści się w limicie zaopatrzenia. Reszta
+   czeka w odwodzie i wchodzi w miejsce poległych, więc bitwa jest strumieniem. */
+// mnożnik obrażeń bastionu i sztabu (WAR.CRACK)
+export const crack = () => 1 + Math.max(0, S.wave - WAR.CRACK.from)*WAR.CRACK.per;
+export const supCap = side => side==='p' ? S.supCap : S.eSupCap;
+export function supply(side){ let s=0; for (const u of S.units) if (u.side===side && u.hp>0) s += WAR.SUP[u.type]||0; return s; }
+function enqueue(q){
+  let wait=0; for (const o of S.queue) if (o.side===q.side) wait += WAR.SUP[o.type]||0;
+  if (wait < (q.side==='p' ? WAR.RESERVE : WAR.E_RESERVE) || q.force) S.queue.push(q);       // odwód ma dno: nadwyżka przepada, zamiast rosnąć bez końca
+}
+export const reserve = side => S.queue.filter(q=>q.side===side).length;
+function tickQueue(dt){
+  if (!S.queue.length) return;
+  const sup = { p:supply('p'), e:supply('e') };
+  /* WYPAD. Kto stanął pod bramą, wybijał ich po jednym, w miarę jak wychodzili
+     (pomiar: 67 naszych na 2 wroga, wygrana w 5 minut). Oblegani czekają więc
+     za murem, aż uzbiera się masa, i ruszają razem.                          */
+  let gate=false;
+  if (S.units.some(u=>u.side==='p' && u.x > S.bastion.x-WAR.SALLY.near)){
+    let w=0; for (const q of S.queue) if (q.side==='e' && !q.force) w += WAR.SUP[q.type]||0;
+    const need = Math.min(WAR.SALLY.max, WAR.SALLY.min + sup.p*WAR.SALLY.k);
+    if (w >= need){ let i=0; for (const q of S.queue) if (q.side==='e' && !q.force){ q.force=true; q.t=(i++)*0.05; }
+      say('◄ WYPAD Z BASTIONU','bad'); siren(); }
+    else gate=true;
+  }
+  for (let i=0;i<S.queue.length;i++){
+    const q=S.queue[i]; q.t -= dt;
+    if (q.t>0) continue;
+    const w=WAR.SUP[q.type]||0;
+    if (!q.force && ((gate && q.side==='e') || sup[q.side]+w > supCap(q.side))) continue;
+    sup[q.side]+=w;
+    if (!(q.b && q.b.hp<=0)) spawn(q.type,q.side,q.x,q.y,q.lane,q.form,q.b ? 1+WAR.VET*(q.b.lvl-1+linkOf(q.b).vet) : 1);
+    S.queue.splice(i--,1);
+  }
+}
+/* BASTION PADA W FAZACH. Bez progów oblężenie było formalnością: kto doszedł pod
+   mury, ten je brał w kilkanaście sekund. Na każdym progu twierdza zamyka się
+   na chwilę (osłona), wypuszcza odwody i ściąga nalot na oblegających.       */
+function bastionPhase(b){
+  const th = WAR.PHASES[b.phase||0];
+  if (th==null || b.hp > b.maxHp*th) return;
+  b.hp = b.maxHp*th; b.phase = (b.phase||0)+1; b.shield = WAR.SHIELD;
+  const er = eRoads(), late = S.doc.late;
+  let need = WAR.COMEBACK.base + supply('p')*WAR.COMEBACK.k + (S.run.esc||0), i = 0;
+  while (need>0 && i<90){
+    const ty = i%3===0 ? EB[late[(Math.random()*late.length)|0]].unit : 'inf', road = er[i % er.length];
+    const x = b.x-50-Math.random()*40;
+    S.queue.push({ side:'e', type:ty, x, y:roadY(road,x)+(Math.random()*60-30), lane:road, t:i*0.12, force:true });
+    need -= WAR.SUP[ty]||1; i++;
+  }
+  S.eAir = Math.min(S.eAir, 4);
+  S.waveFlash = { title:'ODWODY', sub:'bastion zamyka bramy na '+WAR.SHIELD+' s i rzuca wszystko, co ma' };
+  say('▲ BASTION PĘKA — RZUCAJĄ ODWODY','bad'); siren(); boom(0.8); S.shake=Math.max(S.shake,18);
+  explode(b.x-30,b.y,50,CO.red);
+}
+/* To samo działa w drugą stronę: sztab też ma progi. Jedno przegrane starcie
+   kończyło partię w piątej minucie (pomiar) — teraz na progu wychodzi garnizon,
+   a generał dostaje punkty na nalot albo desant. Dwa razy na partię.          */
+function hqPhase(b){
+  const th = WAR.PHASES[S.hqPhase];
+  if (th==null || b.hp > b.maxHp*th) return;
+  b.hp = b.maxHp*th; S.hqPhase++; S.hqShield = WAR.SHIELD;
+  const need = Math.round(WAR.HOME.base + supply('e')*WAR.HOME.k);
+  for (let i=0;i<need;i++) S.queue.push({ side:'p', type:i%4===3?'rkt':'inf', x:b.x+30+Math.random()*30, y:b.y+Math.random()*90-45, lane:null, t:i*0.08, force:true });
+  S.ord.pts = Math.min(ORD.MAX, S.ord.pts+WAR.HOME.pts);
+  S.waveFlash = { title:'GARNIZON NA ODSIECZ', sub:'sztab pęka · '+need+' żołnierzy wychodzi z rezerwy · +'+WAR.HOME.pts+' pkt rozkazów' };
+  say('▲ SZTAB PĘKA — GARNIZON DO BRONI','bad'); siren(); boom(0.8); S.shake=Math.max(S.shake,18);
+}
+/* WYŚCIG ZBROJEŃ: wartość budynków, które wystawiają wojsko, po obu stronach. */
+const pArms = () => { let s=0; for (const b of S.buildings){ const d=B[b.type]; if (d.unit) s += d.cost*b.lvl*(b.lvl+1)/2; else if (d.atk && b.type!=='hq') s += d.cost*0.5; } return s; };
+const eArms = () => S.eBase.reduce((s,t)=>s+B[t].cost, 0)*((S.run && S.run.waveSize)||1);
 
 /* --------------------- ODLEGŁOŚĆ DO CELU, NIE DO ŚRODKA -------------------
    Budynek nie jest punktem: sztab to 2×2 kratki, czyli 104 px w poprzek.
@@ -129,38 +211,27 @@ function pushOutOfBuildings(u){
   }
 }
 
-/* Szyk z UKŁADU BAZY. Kolumna → głębokość (prawa kolumna, czyli najbliżej
-   korytarza, stoi w pierwszej linii), wiersz → miejsce w poprzek drogi.
-   Liczone UŁAMKIEM siatki, nie w kratkach, żeby szyk czytał się tak samo na
-   6×3 co na 7×6 — i żeby nigdy nie wyszedł poza zasięgi broni.              */
-export function formOf(b){
-  if (!b || b.c == null || b.c < 0) return { d:0, s:0 };
-  const cSpan = Math.max(1, COLS-1), rSpan = Math.max(1, ROWS-1);
-  const [w,h] = B[b.type].fp;
-  const cMid = b.c + (w-1)/2, rMid = b.r + (h-1)/2;
-  return {
-    d: (cSpan - cMid) / cSpan * FORM_DEPTH,          // 0 = pierwsza linia
-    s: (rMid - rSpan/2) / (rSpan/2) * FORM_SPREAD,   // −1..1 w poprzek drogi
-  };
-}
-export function spawn(type,side,x,y,lane,form){
+export function spawn(type,side,x,y,lane,form,vk=1){                // vk — wyszkolenie z poziomu budynku (WAR.VET)
   const d=U[type];
   // Sztab NIE mnoży już HP polowej armii — przetrwałość Twoich jednostek idzie z
   // kart (pArm) i z Lab (poziomy). Sztab skaluje tylko obronę bazy (patrz dmgFrom
   // budynków niżej), więc jego upgrade przestał być globalnym snowballem armii.
-  const hp = side==='p' ? Math.round(d.hp*pmod('hp')) : d.hp;      // doktryna gracza (doctrine.js)
+  const hp = Math.round(d.hp*vk*(side==='p' ? pmod('hp') : (isWar() && !d.cargo ? S.eHp : 1)));      // doktryna gracza (doctrine.js); wróg twardnieje z kolejnymi rozkazami (WAR.EHP)
   // `lane` — DROGA, na którą jednostka ma iść. Liczona z liczby DRÓG, nie
   // z miejsca narodzin: barak stoi w bazie, gdzie jest jeden wspólny korytarz,
   // więc inaczej cała armia szłaby pierwszą drogą do ręcznego rozkazu.
-  // Gracz: bieżący rozkaz (S.laneOrder; −1 = ROZDZIEL po równo). Wróg: rozkład AI.
+  // Gracz: bieżący rozkaz (S.laneOrder); przy −1 w wojnie decyduje WIERSZ budynku
+  // (form.home, layout.js), w kampanii podział po równo. Wróg: rozkład AI.
   const n = roadCount();
   const ln = lane != null ? Math.min(lane, n-1)
-           : side==='p' ? (S.laneOrder >= 0 ? Math.min(S.laneOrder, n-1)
+           : side==='p' ? (S.laneOrder >= 0 ? Math.min(S.laneOrder, n-1) : form && form.home!=null ? form.home
                                             : (S.pLaneRR = ((S.pLaneRR||0)+1) % n))
            : (er => er[(Math.random()*er.length)|0])(eRoads());
-  S.units.push({type,side,x,y,lane:ln,shift:0,hp,maxHp:hp,cd:Math.random()*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
+  // własne miejsce w luźnym szyku: ciąg o złotym podziale rozkłada kolejnych równo, bez losowych skupisk
+  const war = isWar() && !d.cargo, sn = war ? (S.slotN = (S.slotN||0) + 1) : 0, g1 = (sn*0.618034)%1*2 - 1, g2 = (sn*0.754878)%1;
+  S.units.push({type,side,x,y,vk,slot:war ? g1 : 0,lane:ln,shift:0,hp,maxHp:hp,cd:Math.random()*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
                 ab: d.ab ? d.ab.cd*(0.35+Math.random()*0.65) : 0, abT:0, stunT:0, rapidT:0,
-                formD:(form&&form.d)||0, formS:(form&&form.s)||0});
+                formD:((form&&form.d)||0) + (war && side==='p' ? g2*LOOSE.D : 0), formS:(form&&form.s)||0, home:form && form.home!=null ? form.home : null});
 }
 
 export function doWave(){
@@ -177,10 +248,13 @@ export function doWave(){
     // DOKTRYNA zmienia LICZBĘ wystawianych (MASA ×1.5, GWARDIA ×0.67). Ułamek się
     // kumuluje na budynku — fabryka z jednym czołgiem na falę daje przy MASIE
     // 1, 2, 1, 2…, a nie skok ×2 od zaokrąglenia. Przy LINII to dokładnie bCount.
-    b.acc = (b.acc == null ? 0.5 : b.acc) + bCount(b)*pmod('cnt');      // start od połówki: pierwsza fala nie wypada na zero
+    b.acc = (b.acc == null ? 0.5 : b.acc) + bCount(b)*pmod('cnt')*(isWar() ? WAR.MASS*(1+linkOf(b).prod) : 1);      // start od połówki: pierwsza fala nie wypada na zero
     const ile = Math.floor(b.acc + 1e-6); b.acc -= ile;
-    for (let i=0;i<ile;i++)
-      spawn(d.unit,'p', b.x+(Math.random()*10-5), b.y+(Math.random()*20-10), null, fm);
+    for (let i=0;i<ile;i++){
+      const x=b.x+(Math.random()*10-5), y=b.y+(Math.random()*20-10);
+      if (isWar()) enqueue({ side:'p', type:d.unit, x, y, lane:null, form:fm, b, t:i*WAR.GAP });
+      else spawn(d.unit,'p', x, y, null, fm);
+    }
   }
   // SZTURM MOŻE BYĆ SKOŃCZONY. „Odeprzyj 8 fal" z nieskończonym strumieniem
   // nigdy się nie kończy: warunek czeka na czyste pole, a fale lecą dalej
@@ -193,11 +267,22 @@ export function doWave(){
     const comp = eCompN(S.wave);
     const sx = (S.espawn ? S.espawn.x : BAS_X-36);
     const er = eRoads();                                       // zawalona droga jest cicha (patrz twists.js)
-    let li = 0;
+    // GŁÓWNE UDERZENIE: na rozwidleniach większość fali idzie jedną drogą, ogłoszoną przy jej zmianie.
+    // Rozłożona po równo ginęła po kawałku na każdej z trzech (pomiar: sztab 100% w 7 na 8 partii).
+    let li = 0, main = -1;
+    if (isWar() && er.length>1 && S.wave>=WAR.MAIN_FROM){
+      if (S.eMain<0 || !er.includes(S.eMain) || (S.wave-WAR.MAIN_FROM)%2===0){
+        const inne = er.filter(r=>r!==S.eMain); S.eMain = inne[(Math.random()*inne.length)|0];
+        say('◄ GŁÓWNE UDERZENIE: '+roadName(S.eMain),'bad');
+      }
+      main = S.eMain;
+    }
     for (const k in comp) for (let i=0;i<comp[k];i++){
-      const road = er[li++ % er.length];                       // wróg rozkłada falę po DROGACH
+      const road = main>=0 && Math.random()<WAR.MAIN ? (li++, main) : er[li++ % er.length];      // wróg rozkłada falę po DROGACH
       const x = sx - Math.random()*36;
-      spawn(k,'e', x, roadY(road, x)+(Math.random()*30-15), road);
+      const y = roadY(road, x)+(Math.random()*30-15);
+      if (isWar()) enqueue({ side:'e', type:k, x, y, lane:road, t:li*0.22 });
+      else spawn(k,'e', x, y, road);
     }
   }
   // cel „utrzymaj": liczy się fala PRZETRWANA z terenem w ręku; utrata zeruje licznik
@@ -216,7 +301,10 @@ export function doWave(){
   // Rozkaz co 3 fale (było 5): przy krótkiej grze karty — jedyny tor skalowania
   // armii — musiały pojawiać się częściej, inaczej run kończył się, nim tor dmg/pancerz
   // realnie urósł. openDraft dodatkowo GWARANTUJE kartę armii w każdym drafcie.
-  if (feat('cards') && S.wave%3===0 && !S.demo) openDraft(S.deck, 'ROZKAZ ZE SZTABU');
+  if (feat('cards') && S.wave%(isWar() ? WAR.DRAFT : 3)===0 && !S.demo){
+    openDraft(S.deck, 'KARTA ZE SZTABU');
+    if (isWar()) S.eHp += WAR.EHP;                           // oni też dostają swoje — inaczej karty robią z gracza kulę śniegową
+  }
   S.eIntel.push({
     tanks:  S.buildings.filter(b=>(b.type==='factory'||b.type==='heavy') && b.powered).length,
     wheels: S.buildings.filter(b=>b.type==='workshop' && b.powered).length,
@@ -236,7 +324,10 @@ export function doWave(){
   const earlyRamp = Math.min(1, 0.4 + S.wave*0.12);  // f1:0.52 f2:0.64 f3:0.76 f4:0.88 f5:1.0
   // S.misGrow — tempo rozbudowy wroga JAKO DANA MISJI. 0 = nie rośnie wcale
   // (misja 1: przeciwnik ma być punktacją, nie kulą śniegową).
-  S.eBuildDebt += earlyRamp/BAL.EBUILD_EVERY * (S.misGrow==null?1:S.misGrow);
+  // Gra dowolna: tempo rośnie z falą i goni WARTOŚĆ Twojej armii (config.WAR)
+  if (isWar()) S.eBuildDebt += (WAR.GROW0 + WAR.GROW1*S.wave + WAR.GROW_ESC*(S.run.esc||0))*0.85/BAL.EBUILD_EVERY
+                             * clamp(Math.sqrt(pArms()/Math.max(1,eArms())), WAR.ARMS[0], WAR.ARMS[1]);
+  else S.eBuildDebt += earlyRamp/BAL.EBUILD_EVERY * (S.misGrow==null?1:S.misGrow);
   while (S.eBuildDebt >= 1){ S.eBuildDebt -= 1; eBuild(); }
 }
 
@@ -290,12 +381,14 @@ export function update(dt){
   // SAPERZY: budynki same się naprawiają (ukończone, nie w budowie)
   const rep = pmod('repair');
   if (rep) for (const b of S.buildings) if (!(b.build>0) && b.hp<b.maxHp) b.hp=Math.min(b.maxHp, b.hp+b.maxHp*rep*dt);
-  // dochód: extract() zwraca rudę + darmowy trickle bazy; teren osobno. Rozbicie idzie
-  // do raportu końcowego (S.stat.inc) — bez tego balans ekonomii szedłby na wyczucie.
-  const got=extract(dt), base=BASE_INCOME*dt, terr=terrIncome()*dt;
-  S.money += got + terr;
-  if (S.stat){ S.stat.inc.ruda += got-base; S.stat.inc.baza += base; S.stat.inc.sektory += terr; }
-  updHarvesters(dt);   // wizualne pojazdy jeżdżące do żył (kosmetyka nad harvestPlan)
+  // dochód: wozy zrzucają rudę (harvesters.js), baza ma darmowy trickle, teren płaci osobno.
+  // Rozbicie idzie do raportu końcowego (S.stat.inc) — bez tego balans szedłby na wyczucie.
+  const haul=updHarvesters(dt), base=BASE_INCOME*dt, terr=terrIncome()*dt;
+  S.money += haul.base + haul.front + base + terr;
+  if (S.stat){ S.stat.inc.ruda += haul.base; S.stat.inc.baza += base; S.stat.inc.sektory += terr + haul.front; }
+  tickQueue(dt); tickOrders(dt);
+  if (S.bastion.shield>0) S.bastion.shield -= dt;
+  if (S.hqShield>0) S.hqShield -= dt;
   S.timer -= dt;
   if (Number.isNaN(S.timer)) S.timer=waveInterval();
   if (S.timer<=0){ doWave(); S.timer=waveInterval(); }
@@ -316,10 +409,15 @@ export function update(dt){
     say('KREDYTY LEŻĄ — BRAK KRATEK. ULEPSZAJ SZTAB.','warn'); S.fullCd=25;
   }
   S.ecoCd -= dt;
-  if (S.ecoCd<=0 && S.wave>0 && seamsTapped()===0 && oreTotal()>0){
-    say('MARTWA EKONOMIA — RUDA LEŻY NIETKNIĘTA','bad'); siren(); S.ecoCd=15;
+  if (S.ecoCd<=0 && S.wave>0 && oreTotal()>0 && !S.buildings.some(b=>b.type==='refinery')){
+    say('BEZ RAFINERII NIE MA DOCHODU','bad'); S.ecoCd=40;
   }
-  if (!S.fieldDead && seamsAlive()===0 && S.wave>0){
+  // Ruda w bazie się kończy — raz, zanim zabraknie, i od razu z adresem następnej.
+  if (!S.oreWarn && S.wave>0 && S.harv.length && oreTotal() < S.oreStart*0.3){
+    S.oreWarn=true; const q=SECT.find(q=>q.oreMax && q.own!==1), h=SECT.find(q=>q.oreMax && q.own===1);
+    say('RUDA W BAZIE SIĘ KOŃCZY'+(q ? ' — ZAJMIJ ZŁOŻE: '+q.n : h ? ' — TRZYMAJ ZŁOŻE: '+h.n : ''),'warn');
+  }
+  if (!S.fieldDead && seamsAlive()===0 && S.wave>0 && !SECT.some(q=>q.oreMax)){
     S.fieldDead=true;
     say('▬▬ POLE MARTWE ▬▬','bad');
     say('Nie została ani jedna żyła. Nic nie odrośnie.','warn');
@@ -336,32 +434,36 @@ export function update(dt){
     if (!d.atk||!b.powered) continue;
     b.cd -= dt;
     if (b.cd>0) continue;
-    let tgt=null, bd=d.atk.range;
+    let tgt=null, bd=d.atk.range*(1+linkOf(b).range);
     for (const u of eU){ const dist=Math.hypot(u.x-b.x,u.y-b.y); if (dist<bd){ bd=dist; tgt=u; } }
     // Działa bazy (sztab, bunkry) — JEDYNE miejsce, gdzie pBuff() jeszcze działa:
     // upgrade sztabu podbija ogień obrony bazy, nie polowej armii.
-    if (tgt){ dmgTo(tgt,bDmg(b)*pBuff(),null,d.atk.ap); S.tracers.push({x1:b.x,y1:b.y,x2:tgt.x,y2:tgt.y,t:0.09,c:d.atk.ap?CO.warn:CO.blue}); b.cd=d.atk.rate*TTK_MUL; }
+    if (tgt){ dmgTo(tgt,bDmg(b)*pBuff(),null,d.atk.ap); S.tracers.push({x1:b.x,y1:b.y,x2:tgt.x,y2:tgt.y,t:0.09,c:d.atk.ap?CO.warn:CO.blue}); b.ax=tgt.x; b.ay=tgt.y; b.cd=d.atk.rate*TTK_MUL; }
   }
   if (!S.bastion.dead && S.bastion.target){
     S.bastion.cd -= dt;
     if (S.bastion.cd<=0){
-      let tgt=null, bd=BAS_RANGE;
+      const wb = isWar() ? WAR.BAS : { dmg:BAS_DMG, range:BAS_RANGE, splR:BAS_SPL_R, splN:BAS_SPL_N };
+      let tgt=null, bd=wb.range;
       for (const u of pU){ const dist=Math.hypot(u.x-S.bastion.x,u.y-S.bastion.y); if (dist<bd){ bd=dist; tgt=u; } }
       if (tgt){
-        const near = pU.filter(u=>Math.hypot(u.x-tgt.x,u.y-tgt.y)<=BAS_SPL_R)
+        const near = pU.filter(u=>Math.hypot(u.x-tgt.x,u.y-tgt.y)<=wb.splR)
                        .sort((a,b)=>Math.hypot(a.x-tgt.x,a.y-tgt.y)-Math.hypot(b.x-tgt.x,b.y-tgt.y))
-                       .slice(0,BAS_SPL_N);
-        for (const u of near) dmgTo(u,BAS_DMG,null);
+                       .slice(0,wb.splN);
+        for (const u of near) dmgTo(u,wb.dmg,null);
         S.tracers.push({x1:S.bastion.x,y1:S.bastion.y,x2:tgt.x,y2:tgt.y,t:0.11,c:CO.red,w:2.4});
         explode(tgt.x,tgt.y,14,CO.warn); boom(0.22); S.shake=Math.max(S.shake,2);
-        S.bastion.cd=BAS_RATE*TTK_MUL;
+        S.bastion.ax=tgt.x; S.bastion.ay=tgt.y; S.bastion.cd=BAS_RATE*TTK_MUL;
       }
     }
     if (S.bastion.flash>0) S.bastion.flash-=dt*6;
   }
 
   const eHold = eHoldX();   // linia, na której wróg trzyma się w postawie 'hold' (mini-sztaby)
+  const hold = Math.min(HOLD_MAX, HOLD_MIN + pU.length*HOLD_PER);   // głębokość strefy trzymania (patrz niżej)
   const eTerrAtk = eAtk();  // bonus dmg wroga za trzymane sektory (liczony raz na krok)
+  // listy celów liczone RAZ na krok, nie raz na jednostkę — przy 150 na polu to była większość kosztu
+  const pAim = !S.bastion.dead && S.bastion.target ? eU.concat(S.bastion) : eU, eAim = pU.concat(S.buildings);
   for (const u of S.units){
     const d=U[u.type];
     u._sx=u.x; u._sy=u.y;                 // pozycja przed ruchem — do oceny REALNEGO postępu (patrz niżej)
@@ -369,13 +471,14 @@ export function update(dt){
     let list;
     // Bastion jest celem tylko tam, gdzie misja o niego gra. W misjach 1–5 stoi
     // jako punkt startu fal (mini-baza), nie jako worek HP do bicia.
-    if (u.side==='p'){ list = eU.slice(); if (!S.bastion.dead && S.bastion.target) list.push(S.bastion); }
-    else { list = pU.slice(); if (u.x < BASE_R+40) list = list.concat(S.buildings); }
+    if (u.side==='p') list = pAim;
+    else list = u.x < BASE_R+40 ? eAim : pU;
     let t=null, bd=340;
     // najbliższy DOWOLNY wróg w polu widzenia — cel bazowy i „kto mnie okłada"
     let near=null, nb=340;
     for (const o of list){
       if (o.hp<=0) continue;
+      const ddx=o.x-u.x; if (ddx>nb+90 || ddx<-nb-90) continue;      // za daleko po samym X (90 = zapas na bryłę budynku)
       const dist=distTo(u,o);
       if (dist<nb){ nb=dist; near=o; }
     }
@@ -402,13 +505,14 @@ export function update(dt){
     else if (t && bd<=d.range && bd>=(d.minR||0)){
       // Atak polowej armii = baza + karty (pAtk). Sztab mnoży TYLKO działa bazy
       // (budynki niżej), nie ruszając jednostek w polu — koniec globalnego buffa.
-      const out = u.side==='p' ? d.dmg*pmod('dmg')*(1 + (u.rank||0)*pmod('vet')) + pAtk(u.type) : d.dmg + eTerrAtk;
+      const out = u.side==='p' ? d.dmg*(u.vk||1)*pmod('dmg')*(1 + (u.rank||0)*pmod('vet')) + pAtk(u.type) : d.dmg + eTerrAtk;
+      u.ax=t.x; u.ay=t.y; u.aimT=0.9;                      // dla obrazu: w co celuje wieża (scene3d.js)
       if (u.abT>0){                                        // ładuje umiejętność — stoi i celuje
         u.abT-=dt; u.fireT=Math.max(u.fireT,0.12);
         if (u.abT<=0) cast(u,t,d,out);
       }
       else if (d.ab && u.ab<=0 && !d.cargo){ u.abT=d.ab.tell; u.fireT=Math.max(u.fireT,0.12); }
-      else u.cd -= dt;
+      else u.cd -= dt*(S.rally>0 && u.side==='p' ? RALLY.rate : 1);
       if (u.cd<=0 && u.abT<=0){
         if (d.proj){
           // pocisk leci — obrażenia dopiero na trafieniu (patrz updProj)
@@ -456,7 +560,7 @@ export function update(dt){
       // zamrażał jednostkę DOKŁADNIE na linii — czołg parkował krok dalej niż jej
       // zasięg i farmił ją bezkarnie („piechota stoi, a czołg w nią strzela").
       let LIM = LIM0;
-      if (u.side==='p' && t && t.x > u.x && t.x <= LIM0 + ENGAGE_BAND){
+      if (u.side==='p' && t && t.x > u.x && t.x <= LIM0 + (isWar() ? u.formD||0 : 0) + ENGAGE_BAND){      // tylny rząd wchodzi do walki, w którą wszedł pierwszy
         /* ZASIĘG JEST OKRĘGIEM, NIE ODCINKIEM. Limit podejścia liczony po samym X
            (`t.x - range`) stawiał żołnierza dokładnie `range` PRZED celem — a gdy
            cel stał choć trochę z boku (szyk, oś drogi, tłok), w linii prostej
@@ -472,7 +576,14 @@ export function update(dt){
         LIM = Math.max(LIM0, t.x - poX);
       }
       if (u.side==='p'){
-        if (u.x > LIM){ vx = -1; vy = 0; }
+        /* STREFA TRZYMANIA, nie kreska. Jednostka staje NA linii, ale cofa się
+           dopiero, gdy wyjdzie za nią dalej niż HOLD — inaczej przy dużej
+           armii wszyscy celowali w jeden pas tuż za drutem, przednich
+           rozpychanie wypychało za linię, oni wracali, i kolejka cofała się
+           w głąb bazy, między budynki („jednostki się blokują"). Głębokość
+           rośnie z liczbą wojska, więc tłum rozlewa się DO PRZODU.          */
+        if (u.x > LIM + hold){ vx = -1; vy = 0; }
+        else if (u.x > LIM && vx > 0) vx = 0;
         else if (vx>0 && u.x + vx*d.spd*sMul*dt > LIM) vx = 0;
         // Zejście BOKIEM na pełnej prędkości. Wektor „do celu" przy podejściu
         // niemal czołowym ma składową pionową rzędu ułamka prędkości, więc
@@ -486,10 +597,16 @@ export function update(dt){
       }
       const fwd = u.side==='p' ? 1 : -1;
       if (isHeavy(d) && vx*fwd < 0) sMul = BACK_MUL;
+      // przede mną stoi ktoś, kto już strzela: obejdź go bokiem, zamiast pchać w plecy
+      if (u.blkT>0 && t && vx*fwd>0){
+        const h=roadHalf(u.x)*LOOSE.HALF, off=u.y-roadY(u.lane|0,u.x);
+        if (off*u.blkV > h) u.blkV=-u.blkV;
+        vx*=0.3; vy=u.blkV;
+      }
       if (u.fireT>0){ vx=0; vy=0; }        // przy strzale żołnierz staje (nie strzela w marszu)
       // SPD_MUL — jedyne miejsce, w którym mapa wpływa na prędkość. Skaluje
       // wszystkich jednakowo, więc relacje i kontry zostają (patrz config).
-      const sp = d.spd * SPD_MUL;
+      const sp = d.spd * SPD_MUL * (S.rally>0 && u.side==='p' ? RALLY.spd : 1);      // ZRYW (orders.js)
       u.x += vx*sp*sMul*dt; u.y += vy*sp*sMul*dt;
     }
     // TOR jako rozkaz: jednostka dojeżdża do środka SWOJEGO toru i tam trzyma pas.
@@ -504,13 +621,17 @@ export function update(dt){
       const half = roadHalf(u.x);
       // Szyk w poprzek: przesunięcie z wiersza baraku, ale NIGDY poza drogę —
       // w gardle i w leju droga jest wąska, więc tam szyk sam się ściska.
-      const off = u.side==='p' ? clamp(u.formS||0, -half*0.6, half*0.6) : 0;
+      const lim = half*(isWar() ? LOOSE.HALF : 0.6), off = u.side==='p' ? clamp((u.formS||0) + (u.slot||0)*half*LOOSE.P, -lim, lim) : (u.slot||0)*half*LOOSE.E;
       const cy = roadY(u.lane|0, u.x) + off;
       const dy = cy - u.y, ady = Math.abs(dy);
       if (ady > half){
         u.y += Math.sign(dy) * Math.min(LANE_SHIFT*dt, ady - half*0.5);
         u.shift = ady > half*1.6 ? 0.25 : 0;      // w przerzucie — render to pokazuje
-      } else if (u.shift>0) u.shift -= dt;
+      } else {
+        if (u.shift>0) u.shift -= dt;
+        // w marszu i na linii każdy schodzi na SWOJĄ stronę drogi (wiersz budynku); w walce rządzi cel
+        if (isWar() && !U[u.type].cargo && u.fireT<=0 && !(u.blkT>0) && ady>5) u.y += Math.sign(dy)*Math.min(U[u.type].spd*0.45*dt, ady);
+      }
     }
     // Tylko przy bazie (w polu nie ma budynków) i tylko dla STOJĄCYCH: idący
     // przez bazę ma przez nią przejść, a nie zakleszczyć się na ścianie.
@@ -518,6 +639,7 @@ export function update(dt){
     if (u.flash>0) u.flash-=dt*6;
     if (u.fireT>0) u.fireT-=dt;
     if (u.moveT>0) u.moveT-=dt;
+    if (u.blkT>0) u.blkT-=dt;
     if (u.muzT>0)  u.muzT-=dt;
     if (u.castT>0) u.castT-=dt;
   }
@@ -526,7 +648,7 @@ export function update(dt){
   for (const u of S.units){
     if (u.side!=='e') continue;
     let near = u.x < BASE_R+60;
-    if (!near) for (const o of pU){ if (Math.hypot(o.x-u.x,o.y-u.y)<CONTACT){ near=true; break; } }
+    if (!near) for (const o of pU){ const ddx=o.x-u.x; if (ddx<CONTACT && ddx>-CONTACT && Math.hypot(ddx,o.y-u.y)<CONTACT){ near=true; break; } }
     u.nearT = near ? SEEN_HOLD : Math.max(0,(u.nearT||0)-dt);
     if (rl>=2) u.seenT = SEEN_HOLD;
     else       u.seenT = u.nearT;   // w zwarciu widać typ nawet bez radaru — jednostki widzą się nawzajem
@@ -539,10 +661,18 @@ export function update(dt){
   // GAP: luz między bryłami (×1.3 śladu). Bez niego jednostki stały zderzak
   // w zderzak i oddział czytał się jak jedna plama. Każda para nadal mieści
   // się w zasięgu broni (kolos: 2·24·1.3 = 62 < 92).
-  const GAP = 1.3;
-  for (let i=0;i<S.units.length;i++) for (let j=i+1;j<S.units.length;j++){
-    const a=S.units[i], b=S.units[j], fa=FOOT[a.type], fb=FOOT[b.type];
+  const GAP = 1.3, FOOT_MAX = 2*Math.max(...Object.values(FOOT).map(f=>f[0]))*GAP;
+  // Zamiatanie po X: posortowani, więc pętla urywa się na pierwszym za daleko (przy 200 na polu 10× mniej par).
+  const war = isWar();
+  const byX = S.units.slice().sort((a,b)=>a.x-b.x);
+  for (let i=0;i<byX.length;i++) for (let j=i+1;j<byX.length;j++){
+    const a=byX[i], b=byX[j]; if (b.x-a.x > FOOT_MAX) break;
+    const fa=FOOT[a.type], fb=FOOT[b.type];
     const rx=(fa[0]+fb[0])*GAP, ry=(fa[1]+fb[1])*GAP, dx=b.x-a.x, dy=b.y-a.y;
+    if (war && a.side===b.side && dx<rx*1.35 && dy<ry && dy>-ry){      // tylny za strzelającym: zaraz go obejdzie (ruch wyżej)
+      const back=a.side==='p'?a:b, front=back===a?b:a;
+      if (front.fireT>0 && back.fireT<=0 && !(back.blkT>0)){ const s=back.y-front.y; back.blkT=LOOSE.SIDE; back.blkV=Math.abs(s)>1.5 ? Math.sign(s) : (back.slot||0)>=0 ? 1 : -1; }
+    }
     if (dx>rx || dx<-rx || dy>ry || dy<-ry) continue;
     const nx=dx/rx, ny=dy/ry, d2=nx*nx+ny*ny;
     if (d2>=1 || d2<1e-6) continue;
@@ -569,6 +699,10 @@ export function update(dt){
     if (u.pay && u.side==='e'){                              // przechwycona ciężarówka konwoju
       S.money+=u.pay; if (S.stat) S.stat.inc.lupy+=u.pay;
       say('CIĘŻARÓWKA KONWOJU ZNISZCZONA · +'+u.pay+' kr.','good');
+    }
+    if (u.side==='e' && isWar() && WAR.BOUNTY[u.type]){              // zapłata za zabitego — widać ją nad poległym
+      const pay=Math.round(WAR.BOUNTY[u.type]*S.bounty); S.money+=pay; if (S.stat) S.stat.inc.zabici=(S.stat.inc.zabici||0)+pay;
+      if (S.pops.length<30) S.pops.push({ x:u.x, y:u.y, n:pay, t:0 });
     }
     if (S.deaths.length>200) S.deaths.shift();
     explode(u.x,u.y,U[u.type].sz*1.6,u.side==='p'?CO.blue:CO.red);
@@ -620,6 +754,7 @@ export function update(dt){
     const p=S.fx[i]; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=0.94; p.vy*=0.94; p.life-=dt;
     if (p.life<=0) S.fx.splice(i,1);
   }
+  for (let i=S.pops.length-1;i>=0;i--){ S.pops[i].t+=dt; if (S.pops[i].t>0.9) S.pops.splice(i,1); }
   for (let i=S.tracers.length-1;i>=0;i--){ S.tracers[i].t-=dt; if (S.tracers[i].t<=0) S.tracers.splice(i,1); }
   if (S.shake>0) S.shake=Math.max(0, S.shake-dt*30);
 }

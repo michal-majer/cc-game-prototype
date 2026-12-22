@@ -3,16 +3,17 @@
    ========================================================================= */
 
 import {
-  B, U, CO, BASE_X, BASE_Y, CELL, COLS, ROWS, MAXLVL, NOUP, HQ_COST, ORE_RATE,
+  B, U, CO, BASE_X, BASE_Y, CELL, COLS, ROWS, MAXLVL, NOUP, HQ_COST, ORE,
   MOVE_FRAC, MOVE_SEC,
-  BUILD_DIV, BUILD_MIN, BUILD_MAX, BAL, clamp, cellsOf, ringOf, fpOf, plObj
+  BUILD_DIV, BUILD_MIN, BUILD_MAX, BAL, WAR, clamp, cellsOf, ringOf, fpOf, plObj
 } from './config.js';
 import { S, say } from './state.js';
-import { allows, missionReq } from './campaign.js';
+import { allows, missionReq, isWar } from './campaign.js';
 import { sectSupply, sectRadar } from './sectors.js';
 import { boom } from './audio.js';
 import { explode } from './effects.js';
 import { pmod } from './doctrine.js';
+import { relink } from './layout.js';
 
 // --- technologia / poziomy (czyste helpery na S.buildings) ---
 export const hasTech  = t => S.buildings.some(b=>b.type===t && b.powered);
@@ -37,13 +38,10 @@ export const maxLvl   = () => hasTech('lab') ? MAXLVL+1 : MAXLVL;
 export const bSup   = b => B[b.type].sup ? B[b.type].sup + (b.lvl-1)*4 : 0;
 export const bDrn   = b => B[b.type].drn ? B[b.type].drn + (b.lvl-1)   : 0;
 export const bCount = b => (B[b.type].count||0) + (b.lvl-1);
-export const bRate  = () => ORE_RATE;                         // stawka na JEDEN harvester (żyłę) — poziom dokłada harvesterów, nie stawki
-export const bHarv  = b => b.lvl + (S.harvBonus||0);          // liczba harvesterów rafinerii (poziom + darmowe z kart)
+export const bHarv  = b => 1 + b.lvl + (S.harvBonus||0);      // wozy rafinerii: dwa na starcie, każdy poziom i karta dokłada jeden
 export const bDmg   = b => B[b.type].atk ? Math.round(B[b.type].atk.dmg*(1+(b.lvl-1)*0.5)*pmod('bdmg')) : 0;   // bdmg: doktryna SAPERZY
 export const bReady = b => (b.build||0) <= 0;                 // budowa ukończona?
 export const buildSec = t => clamp(Math.round(B[t].cost/BUILD_DIV*pmod('build')), Math.round(BUILD_MIN*pmod('build')), BUILD_MAX);
-// Rafinerię można ulepszać do maxLvl — przydział (harvestPlan) sam rozkłada
-// harvestery po żyłach, a gdy żył brak, stackuje 2-3 na jednej.
 export function canUp(b){
   if (!b || !bReady(b) || NOUP.includes(b.type)) return false;
   if (b.type==='hq') return true;
@@ -54,7 +52,7 @@ export const pBuff  = () => S.hq ? 1 + (S.hq.lvl-1)*BAL.HQ_STEP : 1;
 export function upText(b){
   const d=B[b.type];
   if (b.type==='hq') return 'działa bazy +'+Math.round(b.lvl*BAL.HQ_STEP*100)+'%';
-  if (d.unit) return (bCount(b)+1)+'× '+U[d.unit].name;
+  if (d.unit) return (bCount(b)+1)*(isWar() ? WAR.MASS : 1)+'× '+U[d.unit].name+' co falę';
   if (d.sup)  return '+'+(bSup(b)+4)+' mocy';
   if (b.type==='refinery') return '+1 harvester (razem '+(bHarv(b)+1)+')';
   if (d.atk)  return 'obrażenia '+Math.round(d.atk.dmg*(1+b.lvl*0.5));
@@ -62,12 +60,13 @@ export function upText(b){
 }
 
 // --- walidacja kratek ---
+export const oreBlocks = g => g.ore > ORE.THIN;               // żyła broni kratki, póki jest w niej co kopać
 export function fits(t,c,r){
   const [w,h]=fpOf(t);
   if (c<0||r<0||c+w>COLS||r+h>ROWS) return false;
   for (const [cc,rr] of cellsOf(t,c,r)){
     const g=S.grid[rr][cc];
-    if (g.ore>0 || g.b) return false;
+    if (oreBlocks(g) || g.b) return false;
   }
   return true;
 }
@@ -88,7 +87,7 @@ export function mkBuilding(type,c,r,instant=false){
   const b={type,c,r,lvl:1, id:BID++, x:BASE_X+(c+w/2)*CELL, y:BASE_Y+(r+h/2)*CELL,
            hp:d.hp,maxHp:d.hp, brown:false, powered:false, cd:0, side:'p', flash:0,
            build:bt, buildMax:bt};
-  for (const [cc,rr] of cellsOf(type,c,r)){ S.grid[rr][cc].b=b; S.grid[rr][cc].seam=false; }
+  for (const [cc,rr] of cellsOf(type,c,r)){ const g=S.grid[rr][cc]; g.b=b; g.seam=false; g.ore=0; }
   if (S.stat && type!=='hq'){ S.stat.built[type]=(S.stat.built[type]||0)+1; S.stat.builtTotal++; }   // metryka runu
   S.buildings.push(b); return b;
 }
@@ -118,7 +117,7 @@ export function fitsMoved(b, c, r){
   if (c<0||r<0||c+w>COLS||r+h>ROWS) return false;
   for (const [cc,rr] of cellsOf(b.type,c,r)){
     const g=S.grid[rr][cc];
-    if (g.ore>0 || (g.b && g.b!==b)) return false;   // własne kratki wolno nadpisać
+    if (oreBlocks(g) || (g.b && g.b!==b)) return false;   // własne kratki wolno nadpisać
   }
   return true;
 }
@@ -128,7 +127,7 @@ export function moveBuilding(b, c, r){
   b.c=c; b.r=r;
   const [w,h]=B[b.type].fp;
   b.x = BASE_X+(c+w/2)*CELL; b.y = BASE_Y+(r+h/2)*CELL;
-  for (const [cc,rr] of cellsOf(b.type,c,r)){ S.grid[rr][cc].b=b; S.grid[rr][cc].seam=false; }
+  for (const [cc,rr] of cellsOf(b.type,c,r)){ const g=S.grid[rr][cc]; g.b=b; g.seam=false; g.ore=0; }
   b.build = MOVE_SEC; b.buildMax = MOVE_SEC;      // przeprowadzka = budynek chwilowo martwy
   b.flash = 1;
   recalcPower();
@@ -171,6 +170,7 @@ export function recalcPower(){
     cand[i].brown=true; over-=bDrn(cand[i]); S.drain-=bDrn(cand[i]); i++; nBrown++;
   }
   for (const b of S.buildings) b.powered = bReady(b) && !b.brown;
+  relink();                                        // sąsiedztwo zależy od tego, kto ma prąd
   if (nBrown>S.offBrown) say('PRZECIĄŻENIE — '+nBrown+' '+plObj(nBrown)+' WYŁĄCZONE','bad');
   S.offBrown=nBrown;
   const r=radarLvl();

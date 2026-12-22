@@ -23,7 +23,11 @@ import { oreTotal, seamsAlive } from './economy.js';
 
 const LS_KEY = 'front.meta';
 const META_V = 2;          // zmiana wersji zeruje eskalację (historia i liczniki zostają)
-export const ESC_MAX = 6;  // sufit eskalacji: bastion +18%, rozbudowa −12%, 3 warianty
+// 6 → 15 (2026-12-09): na szóstce gra była „za łatwa" (wygrana w 6,5 min, fala 12),
+// a wyżej nie było już dokąd rosnąć. Na 15: bastion +45%, rozbudowa −30%,
+// fale +90% liczniej (ESC_WAVE), 3 warianty.
+export const ESC_MAX = 15;
+export const ESC_WAVE = 0.06;   // +6% jednostek w fali wroga na każdy poziom eskalacji
 
 function loadMeta(){
   try {
@@ -125,7 +129,7 @@ export function newStat(){
     // dochód wg źródła (do balansu ekonomii): ruda = harvestery, sektory = teren,
     // baza = darmowy trickle, łupy = zapłata za obrażenia bastionu, złom = rozbiórka
     // i zaoranie żył, karty = otwarcia/karty/warianty (może być ujemne: GARNIZON zeruje kasę)
-    inc:{ ruda:0, sektory:0, baza:0, lupy:0, zlom:0, karty:0 },
+    inc:{ ruda:0, sektory:0, baza:0, lupy:0, zlom:0, karty:0, zabici:0 },
   };
   return S.stat;
 }
@@ -136,7 +140,7 @@ export function newStat(){
 export function rollRun(){
   const meta = loadMeta();
   const esc = meta.esc || 0;
-  S.run = { esc, mods:[], basHpMul:1, waveMul:1, moneyBonus:0, fogged:false };
+  S.run = { esc, mods:[], basHpMul:1, waveMul:1, moneyBonus:0, fogged:false, waveSize: 1 + esc*ESC_WAVE };
 
   // bazowa eskalacja — powoli, z każdym runem: bastion twardszy, wróg buduje szybciej
   S.run.basHpMul *= 1 + Math.min(0.6, esc*0.03);
@@ -171,7 +175,7 @@ export function finishRun(){
   const eBase = {}; for (const t of S.eBase) eBase[t] = (eBase[t]||0)+1;
   const inc0 = st.inc || {};
   const income = {}; let incomeTotal = 0;
-  for (const k of ['ruda','sektory','baza','lupy','zlom','karty']){ income[k] = Math.round(inc0[k]||0); incomeTotal += income[k]; }
+  for (const k of ['ruda','sektory','baza','lupy','zabici','zlom','karty']){ income[k] = Math.round(inc0[k]||0); incomeTotal += income[k]; }
   const spent = Math.round(START_MONEY + incomeTotal - S.money);   // wszystko, co wyszło z kasy: budynki, ulepszenia, naprawy
   const pct = k => incomeTotal>0 ? Math.round(100*Math.max(0,income[k])/incomeTotal) : 0;
 
@@ -194,6 +198,7 @@ export function finishRun(){
     enemyKilled: st.eKill||0, playerKilled: st.pKill||0, peakEnemyOnField: st.peakE||0,
     enemyBase: eBase, enemyBuildings: S.eBase.length,
     army: { atkS:S.pBonus.atkS, armS:S.pBonus.armS, atkA:S.pBonus.atkA, armA:S.pBonus.armA },
+    orders: st.orders||{}, bastionPhase: S.bastion.phase||0, hqPhase: S.hqPhase||0,
     sectorsOwned: SECT.filter(s=>s.own===1).length,
     oreStart: Math.round(S.oreStart), oreLeft: Math.round(oreTotal()), seamsLeft: seamsAlive(),
   };
@@ -239,8 +244,9 @@ export function finishRun(){
     'BUDYNKI: postawione '+report.buildingsBuiltTotal+' · stracone '+report.buildingsLost+' · ich baza '+report.enemyBuildings+' ob.',
     'ARMIA: żoł. ⚔+'+report.army.atkS+' ⛊+'+report.army.armS+' · panc. ⚔+'+report.army.atkA+' ⛊+'+report.army.armA,
     'KARTY: '+(report.cards.join(', ') || '—'),
+    'ROZKAZY: '+(Object.entries(report.orders).map(([k,v])=>k+' ×'+v).join(' · ') || '—'),
     'DOCHÓD '+incomeTotal+': ruda '+income.ruda+' ('+pct('ruda')+'%) · sektory '+income.sektory+' ('+pct('sektory')+'%) · baza '+income.baza
-      +' · łupy '+income.lupy+' · złom '+income.zlom+' · karty '+income.karty+' · WYDANE '+spent+' · W KASIE '+report.money,
+      +' · łupy '+income.lupy+' · zabici '+income.zabici+' · złom '+income.zlom+' · karty '+income.karty+' · WYDANE '+spent+' · W KASIE '+report.money,
     'ESKALACJA '+report.esc+' · runów '+meta.runs+' · zwycięstw '+meta.wins,
     'Pełny raport w konsoli (F12) · historia: localStorage „front.meta"',
   ];

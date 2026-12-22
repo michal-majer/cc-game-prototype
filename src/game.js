@@ -15,21 +15,22 @@
    silnik i dwa zestawy danych (FRONT.md §7).
    ========================================================================= */
 
-import { resetTables, DOCTRINES, BAS_HP, BAS_X, BASE_R, LANE_Y, START_MONEY,
-         FRONT_MIN, FRONT_MAX, COLS, ROWS, cellAt, setGrid, GRID_MAX_COLS,
+import { resetTables, tuneWar, WAR, DOCTRINES, BAS_HP, BAS_X, BASE_R, LANE_Y, START_MONEY,
+         FRONT_MIN, FRONT_MAX, COLS, ROWS, cellAt, hqCell, setGrid, GRID_MAX_COLS,
          CARRY_FRAC, CARRY_CAP, B, roadY, roadCount } from './config.js';
 import { S, say, SECT } from './state.js';
 import { siren, setQuiet } from './audio.js';
 import { genOre, oreFromMap, checkOreLayout, oreTotal, ensureRefinerySpot } from './economy.js';
 import { resetSect } from './sectors.js';
 import { resetTwists } from './twists.js';
+import { resetOrders } from './orders.js';
 import { loadPdoc } from './doctrine.js';
 import { mkBuilding, recalcPower, resetIds, fits } from './buildings.js';
 import { openDraft, OPEN, DECK } from './cards.js';
 import { rollRun, finishRun, newStat, getMeta, resetMeta } from './meta.js';
 import { update, waveInterval, setStance, spawn } from './sim.js';
 import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, outroStep } from './render.js';
-import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap } from './hud.js';
+import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap, layoutSide } from './hud.js';
 import { initInput, worldTap } from './input.js';
 import { MISSIONS, WORLDS, SKIRMISH, SKIRMISHES, worldOf } from './missions.js';
 import { applyMission, applyRoadObjectives, snapshot, restoreBase, replayCards,
@@ -42,12 +43,13 @@ import { initMenu, showMenu, showBrief, showMissionEnd, hideMenu } from './menu.
    baza przechodzi MIĘDZY MISJAMI W ŚWIECIE, nie między światami).           */
 function buildField(m, carry){
   resetTables();
+  if (m.war && !S.demo) tuneWar();
   resetIds();
   resetSect();
   applyRoadObjectives();          // cele biorą się z DANYCH DRÓG misji
 
   S.grid=[];
-  for (let r=0;r<ROWS;r++){ S.grid[r]=[]; for(let c=0;c<COLS;c++) S.grid[r][c]={ore:0,seam:false,pull:false,b:null,prevOre:0}; }
+  for (let r=0;r<ROWS;r++){ S.grid[r]=[]; for(let c=0;c<COLS;c++) S.grid[r][c]={ore:0,seam:false,b:null}; }
   // Kampania: STAŁY układ z danych misji. Gra dowolna: losowanie (tam jest sensem).
   if (m.feats.ore !== false){ if (m.ore) oreFromMap(m.ore); else genOre(); }
   /* PRZEJŚCIE MIĘDZY MISJAMI JEST CIĄGŁE: plansza ROŚNIE, a to, co było, zostaje.
@@ -66,7 +68,8 @@ function buildField(m, carry){
   S.oreStart=Math.max(1, oreTotal());
 
   S.buildings=[]; S.units=[]; S.fx=[]; S.corpses=[]; S.deaths=[]; S.tracers=[]; S.projs=[]; S.harv=[]; S.booms=[];
-  resetTwists();
+  resetTwists(); resetOrders();
+  S.queue=[]; S.pops=[]; S.supCap=WAR.CAP; S.eMain=-1; S.hqPhase=0; S.hqShield=0; S.bounty=1;
   S.pdoc = (m.feats.doctrine && !S.demo) ? loadPdoc() : 'linia';      // doktryna gracza: ostatni wybór albo punkt odniesienia
   clearViews();
 
@@ -77,9 +80,9 @@ function buildField(m, carry){
 
   S.money = m.money != null ? m.money : START_MONEY;
   S.wave=0; S.frontX=(FRONT_MIN+FRONT_MAX)/2;
-  S.deck=[...DECK]; S.draft=null;
+  S.deck=DECK.filter(c=>!c.war || m.war); S.draft=null;
   S.shake=0; S.state='play'; S.endReason=''; S.sel=null; S.upSel=null; S.moveSel=null; S.hadRadar=0; S.offBrown=0;
-  S.alertCd=0; S.ecoCd=0; S.fieldDead=false; S.newArm=0; S.fullCd=0;
+  S.alertCd=0; S.ecoCd=0; S.fieldDead=false; S.oreWarn=false; S.newArm=0; S.fullCd=0;
   S.hintT=0; S.hintsDone={};                                 // podpowiedzi misji od nowa
   S.camBase = !!m.camBase;                                   // kamera na samej bazie (misja 1)
   S.si = Math.min(1, Math.max(0, (m.feats.stance||1)-1));   // start na PRZEDPOLU, gdy suwak istnieje
@@ -110,7 +113,7 @@ function buildField(m, carry){
     S.money = (m.money != null ? m.money : START_MONEY) + (m.grant || 0) + zold;
     if (zold > 0) S.misZold = zold;
   }
-  if (!S.hq || !S.buildings.includes(S.hq)) S.hq = mkBuilding('hq', 0, Math.min(2, ROWS-2), true);
+  if (!S.hq || !S.buildings.includes(S.hq)) S.hq = mkBuilding('hq', hqCell().c, hqCell().r, true);
   // DOPIERO TERAZ, ze sztabem na siatce. Układ autorski tylko SPRAWDZAMY
   // (błąd w danych ma być widoczny, nie zamaskowany losowaniem); losowy
   // poprawiamy, żeby nie dało się zablokować misji jednym budynkiem.
@@ -132,7 +135,8 @@ function buildField(m, carry){
                 hp:basHp, maxHp:basHp, side:'e', cd:0, flash:0, dead:false,
                 // bastion jest CELEM tylko tam, gdzie misja o niego gra; indziej to
                 // punkt startu fal (mini-baza), którego nie da się bić
-                target: (m.goal||{}).kind === 'bastion' };
+                target: (m.goal||{}).kind === 'bastion', phase:0, shield:0 };
+  S.eSupCap = WAR.CAP + (S.run.esc||0)*4; S.eHp = 1 + (m.war ? (S.run.esc||0)*WAR.ESC_HP : 0);
   recalcPower();
 
   // Dziennik prowadzi POJEDYNCZYMI linijkami w reakcji na to, co się dzieje —
@@ -146,6 +150,7 @@ function buildField(m, carry){
     say('PRZECIWNIK: '+S.doc.name,'intel');
     say(S.doc.tag,'intel');
     say(S.doc.hint,'warn');
+    if (m.war) say('ROZKAZY [Q W E R] — nalot, desant, zryw, głowica','good');
     for (const mod of S.run.mods) say('WARIANT · '+mod.name+' — '+mod.desc, mod.tag==='boon'?'good':'warn');
     openDraft(OPEN, 'WYBIERZ OTWARCIE', 'przeciwnik ma doktryne — Ty masz to');
   }
@@ -262,6 +267,7 @@ async function main(){
   await initPixi();
   // ?hud=0 — sama scena, bez interfejsu (zrzuty, zwiastun)
   if (new URLSearchParams(location.search).get('hud') === '0') document.body.classList.add('nohud');
+  layoutSide();
   buildBar();
   buildStanceSlider();
   initMinimap();
