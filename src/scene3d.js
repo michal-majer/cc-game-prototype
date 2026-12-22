@@ -23,7 +23,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
 import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf, cellAt } from './config.js';
 import { fieldPos } from './harvesters.js';
-import { MB, buildingModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, crateModel, chuteModel, missileModel, barricadeModel } from './mesh3d.js';
+import { MB, setDetail, buildingModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, crateModel, chuteModel, missileModel, barricadeModel } from './mesh3d.js';
 import { UNIT_DIM, isFoot, askModel, readyModel } from './units3d.js';
 import { TEX, U3, GUARD, initSurfaces, surfMat, glowMat, unitMat, unitDepth, leafMat, groundMat } from './surface3d.js';
 import { HSTEP } from './ground.js';
@@ -124,7 +124,17 @@ void main(){
    gęste miejsca — ta sama cząsteczka jest najpierw kulą ognia, a potem dymem. */
 const PT_VERT = `attribute float size; attribute vec4 pcol; attribute vec3 aux; uniform float uScale; varying vec4 vC; varying vec3 vA;
 void main(){ vC = pcol; vA = aux; gl_PointSize = max(1.5, size*uScale); vec4 mv = modelViewMatrix*vec4(position, 1.); mv.z += size*.55; gl_Position = projectionMatrix*mv; }`;      // ku kamerze o promień: inaczej dolną połowę błysku ucina grunt
+/* Iskry i błyski. vA.x: 0 — żarzący punkt, 1 — gwiazda wylotowa, 2 — wybuch (małe
+   jądro, gorąca obwódka i poszarpane języki, które z czasem uciekają na zewnątrz),
+   3 — smużka: rozgrzany odłamek rozciągnięty wzdłuż lotu, z ogonem za sobą.       */
 const SPARK_FRAG = `varying vec4 vC; varying vec3 vA; void main(){ vec2 q = gl_PointCoord*2. - 1.; float d = dot(q, q); if (d > 1.) discard; float a = (1. - d)*(1. - d);
+  if (vA.x > 2.5){ float cs = cos(vA.y), sn = sin(vA.y); vec2 r = vec2(q.x*cs - q.y*sn, q.x*sn + q.y*cs); float u = r.x*.5 + .5, w = abs(r.y)*vA.z/(.25 + u); a = max(0., 1. - w*w)*u*u*u*smoothstep(1., .9, u);
+    gl_FragColor = vec4(mix(vC.rgb*vec3(1., .55, .30), vC.rgb*1.5, u*u)*a*1.5, 1.); return; }
+  if (vA.x > 1.5){ float r = sqrt(d), t = atan(q.y, q.x) + vA.y, k = vA.z;
+    float jz = .5 + .24*sin(t*3. + vA.y*7.) + .16*sin(t*7. - vA.y*3.) + .10*sin(t*13. + vA.y);                         // długość języka zależna od kąta
+    float R = (.34 + .62*jz)*(.62 + .5*k), tong = smoothstep(R, R*.25, r), core = smoothstep(.34*(1. - k*.7), .0, r);
+    float shell = tong*smoothstep(k*.55 - .12, k*.55 + .16, r + .06);
+    gl_FragColor = vec4(vec3(1., .93, .78)*core*core*3.4*(1. - k*k) + vec3(1., .46, .10)*shell*shell*1.75*(1. - k) + vec3(1., .30, .05)*a*a*.34*(1. - k), 1.)*vC.a*vec4(vec3(vC.r), 1.); return; }
   if (vA.x > .5){ float t = atan(q.y, q.x) + vA.y; float s = pow(abs(cos(t*2.5)), 9.); a = a*a*.9 + pow(1. - sqrt(d), 2.)*s*1.3; }
   gl_FragColor = vec4(vC.rgb*a, 1.); }`;
 const PUFF_FRAG = `uniform sampler2D tPuff; uniform vec3 uSun; uniform vec3 uAmb; varying vec4 vC; varying vec3 vA;
@@ -169,6 +179,7 @@ export function init3d(host){
   sun.castShadow = LV[quality].sh > 0; sun.shadow.mapSize.setScalar(LV[quality].sh || 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.1; sun.shadow.radius = 1.6;
   for (let i = 0; i < NL; i++){ const l = new THREE.PointLight(0xffffff, 0, 200, 1.2); scene.add(l); plights.push(l); }
 
+  U3.uDet.value = quality > 2 ? 1 : 0; setDetail(quality < 4); renderer.info.autoReset = false;
   matLit   = surfMat(); matFoot = unitMat(true); matVeh = unitMat(false); depFoot = unitDepth(true); depVeh = unitDepth(false);
   matOff   = surfMat({ color: 0x77706e }, { still: true }); matHurt = surfMat({ color: 0xa3978e });
   matBuild = surfMat({ side: THREE.DoubleSide }, { build: true });
@@ -287,9 +298,9 @@ export function setGround(env, ctrl, props){
   const PM = propModels(), by = {}, dec = props.filter(p => p.k === 'decal');
   relics = { list: props.filter(p => p.k === 'wreck'), up: false };
   for (const p of props) if (p.k !== 'decal' && PM[p.k]) (by[p.k + '|' + Math.floor(p.x/700)] ||= []).push(p);
-  for (const [key, list] of Object.entries(by)){ const k = key.split('|')[0], tree = k === 'tree' || k === 'pine' || k === 'bush';
+  for (const [key, list] of Object.entries(by)){ const k = key.split('|')[0], tree = k === 'tree' || k === 'pine' || k === 'bush', low = k === 'tuft' || k === 'reed';
     for (const part of ['lit', 'leaf']){ if (!PM[k][part]) continue;
-      const m = new THREE.InstancedMesh(PM[k][part], part === 'leaf' ? matLeaf : matProp, list.length); m.castShadow = m.receiveShadow = true;
+      const m = new THREE.InstancedMesh(PM[k][part], part === 'leaf' ? matLeaf : matProp, list.length); m.castShadow = !low; m.receiveShadow = true;
       list.forEach((p, i) => { const f = (p.r*7.3) % 1, g = (p.r*3.1) % 1; dummy.position.set(p.x, (p.h || 0) - (tree ? 0.4 : 1), p.y); dummy.rotation.set(0, p.r, 0); dummy.scale.set(p.s, p.s*(tree ? 0.9 + f*0.35 : 1), p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
         const v = (0.78 + f*0.40)*(p.dim == null ? 1 : p.dim); m.setColorAt(i, part === 'leaf' ? col.setRGB(v*(0.92 + g*0.42)*biom.leaf[0], v*(0.98 + g*0.06)*biom.leaf[1], v*0.9*biom.leaf[2]) : col.setRGB(v, v, v*0.97)); });
       m.computeBoundingSphere(); propGroup.add(m); } }
@@ -344,7 +355,7 @@ function ring(x, z, r, cr, cg, cb){
   dummy.position.set(x, 1.0, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(r*2.15, 1, r*2.15); dummy.updateMatrix();
   rings.setMatrixAt(nring, dummy.matrix); rings.setColorAt(nring, col.setRGB(cr, cg, cb)); nring++;
 }
-// iskra / błysk; f: 1 = gwiazda
+// iskra / błysk; f: 1 = gwiazda, 2 = jądro wybuchu; z ciążeniem (g) rysuje się jako smużka
 function spark(x, y, z, o = {}){
   if (P.d.length >= MAXP) P.d.shift();
   P.d.push({ x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, t: 0, life: o.life || 0.4, s: o.s || 6, c: o.c || 0xffb050, k: o.k || 2.2, g: o.g || 0, f: o.f || 0, r: R(0, 6.28) });
@@ -398,7 +409,7 @@ function burst(x, z, n, c, kind){
   }
   const rad = 6 + s*0.6;
   flashes.push({ x, h: 12, z, range: rad*7, color: 0xffa048, k: 1.5, t: 0, dur: 0.18 + s*0.003 });
-  spark(x, 6 + rad*0.4, z, { life: 0.09 + s*0.0008, s: rad*5.4, c: 0xfff0cc, k: 4.2, f: 1 });                // jądro: jeden oślepiający błysk
+  spark(x, 6 + rad*0.4, z, { life: 0.15 + s*0.0012, s: rad*5.6, c: 0xffffff, k: 1.5, f: 2 });                // jądro: jeden oślepiający błysk z językami ognia
   for (let i = 0, k = 4 + (s/9 | 0); i < k; i++){ const a = R(0, 6.28), q = R(0, rad)*0.45;                 // kula ognia, która w połowie życia staje się dymem
     puff(x + Math.cos(a)*q, R(4, 6 + rad*0.6), z + Math.sin(a)*q*0.8, { vx: Math.cos(a)*rad*1.1, vz: Math.sin(a)*rad*0.8, vy: R(12, 26) + rad*0.6, life: R(0.8, 1.4) + s*0.007, s0: rad*R(1.1, 1.6), s1: rad*R(2.4, 3.4), a: 0.86, heat: R(0.95, 1.30), hl: 0.42, tone: 0.075, drag: 1.6 }); }
   for (let i = 0, k = 1 + (s/12 | 0); i < k; i++) puff(x + R(-rad, rad)*0.5, R(6, 12), z + R(-rad, rad)*0.4, { s0: rad*1.3, s1: rad*R(3.4, 5), life: R(1.2, 2.2) + s*0.02, a: 0.42, tone: 0.10, heat: 0.35, hl: 0.25, vy: R(18, 32) });
@@ -413,7 +424,7 @@ function burst(x, z, n, c, kind){
 }
 function writePoints(pts, list, dt, smoke){
   const at = pts.geometry.attributes, pos = at.position.array, size = at.size.array, pc = at.pcol.array, ax = at.aux.array;
-  let n = 0, w = 0;
+  const e = [...camera.matrixWorld.elements]; let n = 0, w = 0;
   for (const p of list){
     p.t += dt; if (p.t >= p.life) continue; list[w++] = p;
     p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
@@ -426,7 +437,10 @@ function writePoints(pts, list, dt, smoke){
     const k = p.t/p.life;
     pos[n*3] = p.x; pos[n*3+1] = p.y; pos[n*3+2] = p.z;
     if (smoke){ const f = 1 - (1 - k)*(1 - k); size[n] = p.s0 + (p.s1 - p.s0)*f; pc[n*4] = p.c[0]; pc[n*4+1] = p.c[1]; pc[n*4+2] = p.c[2]; pc[n*4+3] = p.a*(k < 0.08 ? k/0.08 : k < 0.35 ? 1 : 1 - (k - 0.35)/0.65); ax[n*3] = p.i; ax[n*3+1] = p.r; ax[n*3+2] = Math.max(0, p.heat*(1 - k/p.hl)); }
-    else { size[n] = p.s*(1 - k*0.5); col.set(p.c); const f = p.k*(1 - k*k); pc[n*4] = col.r*f; pc[n*4+1] = col.g*f; pc[n*4+2] = col.b*f; pc[n*4+3] = 1; ax[n*3] = p.f; ax[n*3+1] = p.r; }
+    else { size[n] = p.s*(1 - k*0.5); col.set(p.c); const f = p.k*(1 - k*k); pc[n*4] = col.r*f; pc[n*4+1] = col.g*f; pc[n*4+2] = col.b*f; pc[n*4+3] = 1; ax[n*3] = p.f; ax[n*3+1] = p.r; ax[n*3+2] = k;
+      if (p.f === 2){ size[n] = p.s; pc[n*4] = pc[n*4+1] = pc[n*4+2] = p.k; }
+      else if (p.g > 0){ const sx = p.vx*e[0] + p.vy*e[1] + p.vz*e[2], sy = p.vx*e[4] + p.vy*e[5] + p.vz*e[6], v = Math.hypot(sx, sy);       // leci: smużka wzdłuż ruchu na ekranie
+        if (v > 12){ const L = 1 + Math.min(7, v*0.055); size[n] = p.s*(1 - k*0.4)*L; ax[n*3] = 3; ax[n*3+1] = Math.atan2(sy, sx); ax[n*3+2] = L*1.9; } } }
     n++;
   }
   pts.geometry.setDrawRange(0, n);
@@ -987,13 +1001,17 @@ function syncDebris(dt){
    v: { sw, sh, zoom, yaw, pitch, gx, gy (punkt świata na środku ekranu), menu } */
 const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _l = new THREE.Vector3(), _t = new THREE.Vector3();
 const mix3 = (c, a, b, d, nk, dk) => c.setRGB(a[0]*(1-nk-dk) + b[0]*nk + d[0]*dk, a[1]*(1-nk-dk) + b[1]*nk + d[1]*dk, a[2]*(1-nk-dk) + b[2]*nk + d[2]*dk);
-function setQuality(q){
-  quality = q; const L = LV[q]; renderer.shadowMap.enabled = sun.castShadow = L.sh > 0;
+// do pomiarów (?debug): stopień jakości, wywołania rysowania i trójkąty ostatniej klatki
+export const info3d = () => ({ q: quality, ...lastInfo });
+export function setQuality(q){
+  quality = q; const L = LV[q]; U3.uDet.value = q > 2 ? 1 : 0; renderer.shadowMap.enabled = sun.castShadow = L.sh > 0;
   if (L.sh && sun.shadow.mapSize.x !== L.sh){ sun.shadow.mapSize.setScalar(L.sh); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
   if (rtScene.samples !== L.ms){ rtScene.dispose(); rtScene.samples = L.ms; }
   matFinal.uniforms.uPost.value = L.post; iw = 0;
 }
+let lastInfo = {};
 export function frame3d(v, dt){
+  lastInfo = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.reset();
   view = v; time += dt; npool = 0; nring = 0; lreq.length = 0; nbeam = 0; U3.uTime.value = time;
   for (const b of beams) b.visible = false;
   // JAKOŚĆ SAMA SCHODZI, gdy sprzęt nie wyrabia: trzy sekundy poniżej progu zdejmują jeden stopień.

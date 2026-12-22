@@ -25,6 +25,9 @@ import { CELL, B } from './config.js';
 
 // [szorstkość, metal, płyty]
 const MATS = { paint: [0.50, 0.28, 1], plate: [0.42, 0.55, 1], metal: [0.34, 0.90, 0.25], dark: [0.62, 0.50, 0.35], conc: [0.93, 0, 0.12], cloth: [0.97, 0, 0], rubber: [0.86, 0.05, 0], glass: [0.07, 0.35, 0], stone: [0.95, 0, 0], ore: [0.12, 0.10, 0], blink: [0, 0, -1], pane: [2, 0, 0], door: [1, 0, 0], zar: [3, 0, 0], jar: [4, 0, 0] };
+// gęstość siatki skał i podziału ścian: telefon dostaje rzadszą (ustawia scena przed pierwszym modelem)
+let ROCKD = 1.7, TK = 1;
+export const setDetail = lo => { ROCKD = lo ? 1.15 : 1.7; TK = lo ? 1.5 : 1; };
 const FREE = 1e4;                              // wymiar „bez krawędzi" (gładkie boki rur i kul)
 const _c = new THREE.Color();
 export class MB {
@@ -126,7 +129,7 @@ export class MB {
   rock(cx, cy, cz, r, col, sd, sy = 0.75, seg = 7, rings = 5){
     let q = (sd*7919 + 131) % 2147483647; const rn = () => { q = (q*16807) % 2147483647; return q/2147483647; }; for (let i = 0; i < 5; i++) rn();
     const PL = []; for (let i = 0; i < 13; i++){ const y = 1 - 2*(i + rn())/13, a = i*2.39996 + rn()*1.1, k = Math.sqrt(Math.max(0, 1 - y*y)); PL.push([Math.cos(a)*k, y, Math.sin(a)*k, 0.66 + rn()*0.30]); }
-    const S = Math.round(seg*1.8), T = Math.round(rings*1.7), sx = 0.88 + rn()*0.24, sz = 2 - sx;
+    const S = Math.round(seg*ROCKD), T = Math.round(rings*ROCKD), sx = 0.88 + rn()*0.24, sz = 2 - sx;
     const P = (i, j) => { const th = j*Math.PI/T, ph = (i % S + (j % 2)*0.5)*6.28319/S, d = [Math.sin(th)*Math.cos(ph), Math.cos(th), Math.sin(th)*Math.sin(ph)]; let m = 1.12; const L = PL.map(p => { const c = p[0]*d[0] + p[1]*d[1] + p[2]*d[2], v = c > 0.12 ? p[3]/c : 9; if (v < m) m = v; return v; });
       let nx = 0, ny = 0, nz = 0; PL.forEach((p, n) => { const w = Math.exp((m - L[n])*46); nx += p[0]*w; ny += p[1]*w; nz += p[2]*w; }); const g = Math.exp((m - 1.12)*46); nx = (nx + d[0]*g)/sx; ny = (ny + d[1]*g)/sy; nz = (nz + d[2]*g)/sz; const l = Math.hypot(nx, ny, nz) || 1;
       return [[cx + d[0]*m*r*sx, cy + d[1]*m*r*sy, cz + d[2]*m*r*sz], [nx/l, ny/l, nz/l], 900 + ph*r, 900 + th*r]; };
@@ -168,7 +171,7 @@ export class MB {
      sześcianów, a z każdego wierzchołka idą promienie. Dzięki temu wnęki, styki
      ze ścianą i to, co stoi pod okapem, są ciemne także na telefonie.          */
   ao(T, reach){
-    if (T) this.tess(T);
+    if (T) this.tess(T*TK);
     const P = this.p, N = this.n, S = this.s, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++){ const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
     const dim = Math.max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2]), vx = Math.max(0.3, dim/72), R = reach || Math.min(20, Math.max(4, dim*0.2)), iv = 1/vx, ox = lo[0]-vx, oy = lo[1]-vx, oz = lo[2]-vx, nx = Math.ceil((hi[0]-lo[0])*iv)+3, ny = Math.ceil((hi[1]-lo[1])*iv)+3, nz = Math.ceil((hi[2]-lo[2])*iv)+3, g = new Uint8Array(nx*ny*nz);
     for (let t = 0; t < P.length; t += 9){ const ux = P[t+3]-P[t], uy = P[t+4]-P[t+1], uz = P[t+5]-P[t+2], wx = P[t+6]-P[t], wy = P[t+7]-P[t+1], wz = P[t+8]-P[t+2], n = Math.min(90, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(wx, wy, wz))*iv*1.2)) || 1;
@@ -511,39 +514,72 @@ export function barricadeModel(){
 }
 // światła harvestera: reflektory i bursztynowy kogut na kabinie
 /* ------------------------- OBIEKTY TERENU (instancje) -------------------
-   Drzewo to pień i kilkanaście KART z kępą liści (TEX.leaf). Normalne kart
-   patrzą od środka korony, więc korona cieniuje się jak kula, a nie jak plik
-   papierowych prostokątów.                                                   */
+   Roślina to pień i KARTY z teksturą (TEX.leaf): kępa liści, gałąź jodłowa albo
+   źdźbła. Karta ma nasadę `o`, oś `y` (nasada → czubek) i szerokość `x`. Normalne
+   nie idą w poprzek karty, tylko od środka bryły `c`, więc korona cieniuje się jak
+   kłąb listowia, a nie jak plik papierowych prostokątów. Kolor niesie wypieczony
+   cień: przy nasadzie (`v0`) ciemno, na czubku (`v1`) jasno.                      */
+const LEAFLO = () => TK > 1;
 function leafGeo(list){
-  const p = [], n = [], u = [], c = [], q = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const p = [], n = [], u = [], c = [], q = new THREE.Vector3(), N = new THREE.Vector3();
   for (const k of list){
-    const N = new THREE.Vector3(...k.d).normalize(); a.set(0, 1, 0).cross(N); if (a.lengthSq() < 0.01) a.set(1, 0, 0); a.normalize(); b.copy(N).cross(a); const cr = Math.cos(k.r || 0), sr = Math.sin(k.r || 0);
-    const X = a.clone().multiplyScalar(cr).addScaledVector(b, sr), Y = b.clone().multiplyScalar(cr).addScaledVector(a, -sr), V = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [new THREE.Vector3(...k.o).addScaledVector(X, s*k.w/2).addScaledVector(Y, t*k.h/2), s, t]);
-    for (const i of [0, 1, 2, 0, 2, 3]){ const [P, s, t] = V[i]; p.push(P.x, P.y, P.z); q.copy(P).sub(k.c).normalize(); if (q.y < -0.2) q.y = -0.2; n.push(q.x, q.y, q.z); u.push(k.pine*0.5 + (s*0.5 + 0.5)*0.5, t*0.5 + 0.5); const v = k.v*(0.72 + 0.28*Math.min(1, P.y/k.top)); _c.set(k.col); c.push(_c.r*v, _c.g*v, _c.b*v); }
+    const R = k.bend ? 2 : 1, cu = (k.cell & 1)*0.5, cv = k.cell > 1 ? 0 : 0.5; _c.set(k.col);
+    const V = (s, t) => { q.copy(k.o).addScaledVector(k.x, s*0.5).addScaledVector(k.y, t); if (k.bend) q.y -= k.bend*t*t;
+      N.copy(q).sub(k.c).normalize().addScaledVector(k.n || UP, k.n ? 0.9 : 0.12).normalize(); if (N.y < -0.25) N.y = -0.25; const v = k.v0 + (k.v1 - k.v0)*t;
+      p.push(q.x, q.y, q.z); n.push(N.x, N.y, N.z); u.push(cu + (s*0.5 + 0.5)*0.5, cv + t*0.5); c.push(_c.r*v, _c.g*v, _c.b*v); };
+    for (let r = 0; r < R; r++){ const a = r/R, b = (r + 1)/R; V(-1, a); V(1, a); V(1, b); V(-1, a); V(1, b); V(-1, b); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g;
 }
-// korona liściasta: kilka brył listowia, a nie jedna kula — stąd poszarpana sylwetka
-function crown(R, H, n, col, sd, lobes = 5){
-  const L = []; let s = sd; const r = () => { s = (s*16807) % 2147483647; return s/2147483647; }; for (let i = 0; i < 9; i++) r();
-  for (let l = 0; l < lobes; l++){ const la = l*2.4 + r()*0.7, lq = l ? R*(0.42 + r()*0.16) : 0, C = new THREE.Vector3(Math.cos(la)*lq, H + (l ? (r() - 0.55)*R*0.5 : R*0.42), Math.sin(la)*lq), q = R*(l ? 0.46 + r()*0.16 : 0.6), G = C.clone().multiplyScalar(0.45).add(new THREE.Vector3(0, H*0.55 - R*0.1, 0));
-    for (let i = 0; i < n; i++){ const y = 1 - 2*(i + 0.5)/n, a = i*2.39996 + l, w = Math.sqrt(1 - y*y), d = [Math.cos(a)*w, y*0.8 + 0.3, Math.sin(a)*w], k = q*(0.55 + 0.3*r()); L.push({ o: [C.x + d[0]*k, C.y + y*q*0.6, C.z + d[2]*k], d: [d[0] + r() - 0.5, d[1], d[2] + r() - 0.5], c: G, w: q*(1.35 + r()*0.5), h: q*(1.35 + r()*0.5), r: r()*6.28, v: 0.72 + r()*0.5 + 0.12*(C.y - H)/R, col, pine: 0, top: H + R }); } }
+const UP = new THREE.Vector3(0, 1, 0), rnd01 = sd => { let s = sd*7919 % 2147483646 + 1; const r = () => { s = (s*16807) % 2147483647; return s/2147483647; }; for (let i = 0; i < 9; i++) r(); return r; };
+// korona liściasta: kłęby listowia wokół jednego środka; karty leżą na ich powierzchni jak łuski
+function crown(R, H, n, col, sd, lobes = 6, ry = 0.82){
+  const L = [], r = rnd01(sd), G = new THREE.Vector3(0, H - R*0.25, 0), C = new THREE.Vector3(), d = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), o = new THREE.Vector3(), t = new THREE.Vector3(); if (LEAFLO()) n = Math.round(n*0.6);
+  for (let l = 0; l < lobes; l++){
+    const la = l*2.4 + r()*0.8, lq = l ? R*(0.50 + r()*0.14) : 0, q = R*(l ? 0.44 + r()*0.14 : 0.58); C.set(Math.cos(la)*lq, H + (l ? (r() - 0.6)*R*0.55 : R*0.36), Math.sin(la)*lq);
+    for (let i = 0; i < n; i++){
+      const y = 1 - 2*(i + 0.5)/n, a = i*2.39996 + l*1.3, w = Math.sqrt(1 - y*y); d.set(Math.cos(a)*w, y, Math.sin(a)*w); t.copy(C).sub(G).normalize();
+      if (l && d.dot(t) < -0.35) continue;                                                              // karta schowana w środku korony
+      if (d.y < -0.75) continue; const sz = q*(1.15 + r()*0.5)*(LEAFLO() ? 1.2 : 1);
+      d.x += (r() - 0.5)*0.7; d.y += (r() - 0.5)*0.5 + 0.10; d.z += (r() - 0.5)*0.7; d.normalize(); X.copy(UP).cross(d); if (X.lengthSq() < 0.02) X.set(1, 0, 0); X.normalize(); Y.copy(d).cross(X); const z = r()*6.28, cz = Math.cos(z), sz2 = Math.sin(z), X2 = X.clone().multiplyScalar(cz).addScaledVector(Y, sz2), Y2 = Y.clone().multiplyScalar(cz).addScaledVector(X, -sz2);
+      o.copy(d).multiplyScalar(q*(0.62 + 0.22*r())); o.y *= ry; o.add(C);
+      const hi = (o.y - (H - R*0.6))/(R*1.5), far = o.distanceTo(G)/(R*1.15), v = 0.34 + 0.40*Math.max(0, Math.min(1, hi)) + 0.30*Math.min(1, far)*Math.max(0.3, Math.min(1, hi + 0.4)) + (r() - 0.5)*0.22;
+      L.push({ o: o.clone().addScaledVector(Y2, -sz*0.5), x: X2.multiplyScalar(sz), y: Y2.multiplyScalar(sz), c: C.clone().lerp(G, 0.35), v0: v, v1: v, col: shade2(col, hi), cell: 0 });
+    } }
   return L;
 }
-function pineL(col){ const L = [], C = new THREE.Vector3(0, 10, 0); for (let t = 0; t < 6; t++){ const y = 6 + t*4.6, R = 9.4 - t*1.42, n = 6 - (t > 3 ? 1 : 0); for (let i = 0; i < n; i++){ const a = i*6.283/n + t*0.7, s = [Math.cos(a), Math.sin(a)]; L.push({ o: [s[0]*R*0.46, y, s[1]*R*0.46], d: [s[0]*0.62, 1, s[1]*0.62], c: C, w: R*1.05, h: R*1.12, r: 3.1416, v: 0.72 + t*0.09, col, pine: 1, top: 32 }); } }
-  for (const a of [0, 1.05, 2.09]) L.push({ o: [0, 31.6, 0], d: [Math.cos(a), 0.05, Math.sin(a)], c: C, w: 4.6, h: 8.4, r: 3.1416, v: 1.3, col, pine: 1, top: 32 }); return L; }
+// wierzchołki korony cieplejsze, spód chłodniejszy
+const _c2 = new THREE.Color(), shade2 = (col, k) => _c2.set(col).lerp(k > 0.55 ? _warmL : _coolL, Math.min(0.5, Math.abs(k - 0.55)*0.6)).getHex(), _warmL = new THREE.Color(0xb8b04a), _coolL = new THREE.Color(0x3f6a4a);
+// świerk: okółki gałęzi od ziemi po czubek, dolne zwisają, górne sterczą, na końcu jeden pęd
+function spruce(col){
+  const L = [], r = rnd01(5), T = LEAFLO() ? 7 : 9;
+  for (let t = 0; t < T; t++){ const f = t/T, y = 5 + f*26, R = 10.6*Math.pow(1 - f, 0.82) + 1.2, n = Math.round((LEAFLO() ? 6 : 7) - 2.4*f);
+    for (let i = 0; i < n; i++){ const a = (i + (t % 2)*0.5 + (r() - 0.5)*0.35)*6.283/n, q = R*(0.88 + r()*0.24), d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), up = -0.36 + 0.62*f + (r() - 0.5)*0.1, v = 0.62 + 0.42*f + (r() - 0.5)*0.12;
+      L.push({ o: new THREE.Vector3(d.x*0.3, y + 1.6 + (r() - 0.5), d.z*0.3), x: new THREE.Vector3(-d.z, (r() - 0.5)*0.3, d.x).multiplyScalar(q*(0.82 + 0.14*f)), y: new THREE.Vector3(d.x*q, up*q, d.z*q), c: new THREE.Vector3(0, y - R*0.55, 0), n: new THREE.Vector3(d.x*0.55, 0.85, d.z*0.55), bend: LEAFLO() ? 0 : q*0.16*(1 - f), v0: v*0.42, v1: v*1.22, col, cell: 1 }); } }
+  for (const a of [0.2, 1.25, 2.3]) L.push({ o: new THREE.Vector3(0, 27.5, 0), x: new THREE.Vector3(Math.cos(a)*3.4, 0, Math.sin(a)*3.4), y: new THREE.Vector3(0, 9.5, 0), c: new THREE.Vector3(0, 24, 0), v0: 0.7, v1: 1.35, col, cell: 1 });
+  return L;
+}
+// kępa trawy: wachlarz kart wychylonych na zewnątrz, u ziemi ciemna
+function tuft(col, sd, n, R, H){
+  const L = [], r = rnd01(sd), dn = new THREE.Vector3(0, -40, 0);
+  for (let i = 0; i < n; i++){ const a = i*2.39996 + r(), q = R*Math.sqrt((i + 0.3)/n), h = H*(1.1 - 0.45*q/R)*(0.8 + r()*0.4), b = a + 1.57 + (r() - 0.5)*1.4; L.push({ o: new THREE.Vector3(Math.cos(a)*q, -0.3, Math.sin(a)*q), x: new THREE.Vector3(Math.cos(b), 0, Math.sin(b)).multiplyScalar(h*1.5), y: new THREE.Vector3(Math.cos(a)*h*0.35*q/R, h, Math.sin(a)*h*0.35*q/R), c: dn, v0: 0.42, v1: 1.15 + r()*0.2, col, cell: i % 5 === 4 ? 3 : 2 }); }
+  return L;
+}
 let _props;
 export function propModels(){
   if (_props) return _props;
   const g = fn => { const m = new MB(); fn(m); return m.ao(0).geometry(); };
   return _props = {
-    pine: { lit: g(m => m.mat('stone').cyl(0, 0, 0, 1.3, 26, 0x3a2b20, 6, 0.3)), leaf: leafGeo(pineL(0x86a060)) },
-    tree: { lit: g(m => { m.mat('stone').cyl(0, 0, 0, 1.7, 12, 0x4a3a2a, 7, 1.1); m.beam([0, 9, 0], [4, 15, 2], 1, 0x4a3a2a).beam([0, 8, 0], [-4, 14, -2], 1, 0x4a3a2a); }), leaf: leafGeo(crown(12, 18, 9, 0x8b9a4a, 11)) },
-    bush: { leaf: leafGeo(crown(5.4, 3.0, 6, 0x8d9450, 5, 3)) },
-    // spalone drzewo: nagi, czarny pień
-    snag: { lit: g(m => { m.mat('stone').cyl(0, 0, 0, 1.6, 17, 0x231d19, 6, 0.6); m.beam([0, 10, 0], [5, 17, 1], 0.8, 0x231d19).beam([0, 8, 0], [-4, 13, -3], 0.8, 0x231d19).beam([0, 13, 0], [-1, 20, 3], 0.6, 0x231d19); }) },
-    rock: { lit: g(m => { m.mat('stone').rock(0, 1.8, 0, 6, 0x6f675b, 1, 0.72); m.rock(4.4, 0.8, 2.4, 3.2, 0x5f584d, 4, 0.7); m.rock(-3.8, 0.6, 3.4, 2.3, 0x5f584d, 9, 0.7); }) },
-    cliff: { lit: g(m => { m.mat('stone').rock(0, 4, 0, 11, 0x6a6257, 3, 1.05, 9, 6); m.rock(8, 2, 4, 6.4, 0x5f584d, 7, 0.9); m.rock(-7, 1.4, 5, 5.4, 0x6f675b, 12, 0.8); m.rock(-3, 9, -3, 5, 0x746b5e, 5, 0.9); }) },
+    pine: { lit: g(m => m.mat('stone').cyl(0, 0, 0, 1.4, 30, 0x4a3626, 7, 0.25)), leaf: leafGeo(spruce(0x7f9a62)) },
+    tree: { lit: g(m => { m.mat('stone').cyl(0, 0, 0, 2.1, 13, 0x4d3c2b, 7, 1.0); for (const [x, y, z] of [[5, 17, 2], [-5, 16, -2], [1, 18, -5], [-1, 15, 5]]) m.beam([0, 8.5, 0], [x, y, z], 0.9, 0x4a3a2a); }), leaf: leafGeo(crown(12.5, 18.5, 15, 0x86994a, 11, 7)) },
+    bush: { leaf: leafGeo(crown(5.8, 2.6, 12, 0x88944e, 5, 4, 0.72)) },
+    // trawa i zioła: kępy na łąkach i pod lasem
+    tuft: { leaf: leafGeo(tuft(0x93a152, 3, LEAFLO() ? 5 : 10, 5.4, 5.6)) },
+    reed: { leaf: leafGeo(tuft(0xb0a262, 8, LEAFLO() ? 4 : 7, 4.6, 7.4)) },
+    // spalone drzewo: nagi, czarny pień z kikutami gałęzi
+    snag: { lit: g(m => { const T = 0x2a231e; m.mat('stone').cyl(0, 0, 0, 2.0, 18, T, 7, 0.5); for (const [y, x2, y2, z2, w] of [[10, 5.4, 17, 1.4, 0.8], [8, -4.6, 13.4, -3.2, 0.8], [13, -1.4, 21, 3.4, 0.6], [6, 2.4, 10, -4.6, 0.7], [15, 2.6, 21.5, -2, 0.5]]) m.beam([0, y, 0], [x2, y2, z2], w, T); m.beam([5.4, 17, 1.4], [7.6, 18.4, 4], 0.4, T).beam([5.4, 17, 1.4], [6.4, 21, 0], 0.4, T).beam([-4.6, 13.4, -3.2], [-7.4, 14, -2.4], 0.4, T).beam([-4.6, 13.4, -3.2], [-5, 17, -5], 0.4, T); }) },
+    rock: { lit: g(m => { m.mat('stone').rock(0, 1.8, 0, 6, 0x6f675b, 1, 0.72, 7, 5); m.rock(4.4, 0.8, 2.4, 3.2, 0x5f584d, 4, 0.7, 5, 3); m.rock(-3.8, 0.6, 3.4, 2.3, 0x5f584d, 9, 0.7, 5, 3); }) },
+    cliff: { lit: g(m => { m.mat('stone').rock(0, 4, 0, 11, 0x6a6257, 3, 1.05, 9, 6); m.rock(8, 2, 4, 6.4, 0x5f584d, 7, 0.9, 6, 4); m.rock(-7, 1.4, 5, 5.4, 0x6f675b, 12, 0.8, 5, 4); m.rock(-3, 9, -3, 5, 0x746b5e, 5, 0.9, 5, 4); }) },
     hedge: { lit: g(m => { m.mat('metal'); for (const [a, b] of [[[-5, 0, -4], [5, 8.6, 4]], [[5, 0, -4], [-5, 8.6, 4]], [[0, 0, 5.6], [0, 8.6, -5.6]]]) m.beam(a, b, 1.5, RU); m.mat('conc').box(-6.4, 0, -5, 3, 1.4, 3, CD).box(3.6, 0, -5, 3, 1.4, 3, CD); }) },
     bags: { lit: g(m => bags(m, 0, 8, 15, 8, 3.6, 5.8, 0, 3)) },
     // jersey: betonowe zapory; drut: kozły z zasiekami

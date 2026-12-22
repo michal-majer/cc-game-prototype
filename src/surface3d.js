@@ -140,19 +140,27 @@ function markTex(){
 /* Liście: kępa listowia (lewa połowa) i gałąź świerku (prawa). Krawędzie są
    strzępiaste, bo to one robią sylwetkę korony.                               */
 function leafTex(){
-  const S = 256, c = document.createElement('canvas'); c.width = S*2; c.height = S; const x = c.getContext('2d');
-  let sd = 7; const r = () => { sd = (sd*16807) % 2147483647; return sd/2147483647; };
-  for (let i = 0; i < 620; i++){                               // od tyłu (ciemne) do przodu (jasne)
-    const k = i/620, a = r()*6.283, d = Math.sqrt(r())*(104 - 26*k), px = S/2 + Math.cos(a)*d, py = S/2 + Math.sin(a)*d*0.92 - 6*k, v = 62 + 150*k*(0.65 + 0.35*r()) + (S/2 - py)*0.22;
-    x.save(); x.translate(px, py); x.rotate(r()*6.283); x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.ellipse(0, 0, 6 + r()*6, 2.6 + r()*2.4, 0, 0, 6.283); x.fill(); x.restore();
-  }
-  // gałąź: oś od góry w dół, igły opadające na boki
-  x.lineCap = 'round';
-  for (let j = 0; j < 3; j++) for (let i = 0; i < 150; i++){
-    const t = r(), sgn = r() < 0.5 ? -1 : 1, y0 = 10 + t*222, len = (12 + t*96)*(0.55 + r()*0.45), x0 = S*1.5 + sgn*r()*len*0.5, v = 50 + j*52 + r()*36 - t*12;
-    x.strokeStyle = `rgb(${v},${v},${v})`; x.lineWidth = 3.6 - j*0.8; x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(x0 + sgn*len*0.3, y0 + 4, x0 + sgn*len*0.5, y0 + 13 + r()*9); x.stroke();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S*2; const x = c.getContext('2d', { willReadFrequently: true });
+  let sd = 7; const r = () => { sd = (sd*16807) % 2147483647; return sd/2147483647; }, g = v => { v = Math.max(0, Math.min(255, v)); return `rgb(${v},${v},${v})`; }; x.lineCap = 'round';
+  const cell = (i, f) => { x.save(); x.beginPath(); x.rect((i & 1)*S, (i >> 1)*S, S, S); x.clip(); x.translate((i & 1)*S, (i >> 1)*S); f(); x.restore(); };
+  // 0: kępa liści. Jasność losowa, nie od środka: ciemny brzeg karty robiłby z korony łuski.
+  cell(0, () => { for (let i = 0; i < 520; i++){ const k = i/520, a = r()*6.283, d = Math.sqrt(r())*(112 - 30*k), ln = 9 + r()*8, wd = ln*(0.40 + r()*0.14), v = 74 + 118*k + (r() - 0.5)*66;
+    x.save(); x.translate(S/2 + Math.cos(a)*d, S/2 + Math.sin(a)*d); x.rotate(a + (r() - 0.5)*2.2); x.fillStyle = g(v); x.beginPath(); x.moveTo(-ln, 0); x.quadraticCurveTo(0, -wd*1.5, ln, 0); x.quadraticCurveTo(0, wd*1.5, -ln, 0); x.fill();
+    x.fillStyle = g(v + 34); x.beginPath(); x.moveTo(-ln, 0); x.quadraticCurveTo(0, -wd*1.4, ln, 0); x.fill(); x.restore(); } });      // połowa blaszki łapie światło
+  // 1: gałąź jodłowa: oś od nasady (dół) do czubka, gałązki na boki, na nich igły
+  cell(1, () => { const nd = (x0, y0, x1, y1, L, v) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), n = Math.max(3, l/3.2 | 0), ux = dx/l, uy = dy/l;
+      for (let i = 0; i <= n; i++){ const t = i/n, px = x0 + dx*t, py = y0 + dy*t, q = L*(1 - t*0.45)*(0.8 + r()*0.4); for (const s of [-1, 1]){ x.strokeStyle = g(v + t*60 + (r() - 0.5)*44); x.lineWidth = 2.6; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (ux*0.72 - uy*s*0.70)*q, py + (uy*0.72 + ux*s*0.70)*q); x.stroke(); } } };
+    for (let k = 0; k < 13; k++){ const t = k/13, y = S - 14 - t*206, L = (26 + 84*Math.sin(Math.min(1, t*1.5 + 0.30)*2.05))*(1 - t*0.62)*(0.86 + r()*0.24); for (const s of [-1, 1]) nd(S/2, y, S/2 + s*L*0.94, y - L*0.52, 15 - t*5, 58 + t*56 + r()*20); }
+    nd(S/2, S - 4, S/2, 20, 14, 120); });
+  // 2: źdźbła; 3: zioła z kwiatostanami
+  const blade = (x0, h, lean, w, v0, v1) => { const gr = x.createLinearGradient(0, S, 0, S - h); gr.addColorStop(0, g(v0)); gr.addColorStop(1, g(v1)); x.fillStyle = gr; x.beginPath(); x.moveTo(x0 - w, S); x.quadraticCurveTo(x0 + lean*0.3 - w*0.7, S - h*0.6, x0 + lean, S - h); x.quadraticCurveTo(x0 + lean*0.3 + w*0.7, S - h*0.6, x0 + w, S); x.fill(); };
+  cell(2, () => { for (let i = 0; i < 64; i++){ const k = i/64, q = (r() - 0.5)*2; blade(S/2 + q*74, (150 + r()*96)*(1 - Math.abs(q)*0.35), q*50 + (r() - 0.5)*46, 4.2 + r()*2.6, 56 + 40*k, 120 + 100*k + r()*30); } });
+  cell(3, () => { for (let i = 0; i < 30; i++){ const q = (r() - 0.5)*2; blade(S/2 + q*70, 90 + r()*80, q*46 + (r() - 0.5)*30, 4 + r()*2, 60, 150 + r()*50); }
+    for (let i = 0; i < 9; i++){ const q = (r() - 0.5)*1.7, h = 150 + r()*80, tx = S/2 + q*70 + q*24, ty = S - h; blade(S/2 + q*70, h, q*24, 2.2, 90, 170); x.fillStyle = g(225 + r()*30); for (let k = 0; k < 9; k++){ x.beginPath(); x.arc(tx + (r() - 0.5)*13, ty + r()*30 - 4, 3 + r()*2.4, 0, 7); x.fill(); } } });
+  // przezroczyste piksele dostają średnią jasność: inaczej filtrowanie robi z brzegów czarną obwódkę
+  const im = x.getImageData(0, 0, S*2, S*2), d = im.data; for (let i = 0; i < d.length; i += 4) if (d[i+3] < 250){ const a = d[i+3]/255; for (let k = 0; k < 3; k++) d[i+k] = a > 0.02 ? d[i+k]*a + 138*(1 - a) : 138; }
+  const fl = new Uint8Array(d.length), W = S*8; for (let y = 0; y < S*2; y++) fl.set(d.subarray(y*W, (y + 1)*W), (S*2 - 1 - y)*W);
+  const t = new THREE.DataTexture(fl, S*2, S*2, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 // otoczenie do odbić: niebo z jasnym horyzontem i słońcem od zachodu, ziemia od spodu
 function envTex(renderer){
@@ -167,6 +175,7 @@ function envTex(renderer){
 /* ------------------------------ MATERIAŁ MODELI -------------------------- */
 export const U3 = {                       // wspólne wielkości shaderów
   uPx: { value: 1 },                      // ile jednostek świata ma piksel ekranu
+  uDet: { value: 1 },                     // 1 — pełne poszycie (nity, zacieki, warstwy skały), 0 — same szwy: telefon bez zapasu mocy
   uTime: { value: 0 }, uBio: { value: 0 },          // kraina: 0 dolina, 1 pustynia, 2 zima
   uDust: { value: new THREE.Color(0x8a7256) },
   uGlow: { value: 1 }, uRim: { value: new THREE.Color(0.30, 0.40, 0.56) },   // jednostki: moc lamp i światło nieba na obrysie
@@ -183,7 +192,7 @@ const VBODY = `
     vWp = (modelMatrix*w4).xyz; }
 `;
 const FHEAD = `
-varying vec4 vE; varying vec4 vS; varying vec3 vWp; uniform sampler2D tSurf; uniform float uPx, uTime; uniform vec3 uDust, uRim; float gEd, gEu, gEv, gGr, gBolt; vec2 gSm;
+varying vec4 vE; varying vec4 vS; varying vec3 vWp; uniform sampler2D tSurf; uniform float uPx, uTime, uDet; uniform vec3 uDust, uRim; float gEd, gEu, gEv, gGr, gBolt; vec2 gSm;
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
 #ifdef BUILDING
 uniform float uBuild;
@@ -197,7 +206,7 @@ uniform float uBuild;
 const FCOL = `
 #include <color_fragment>
 { float kp = max(vS.z, 0.), ao = vS.w, stone = step(.9, vS.x)*step(kp, .01); vec4 dt = texture2D(tSurf, mix(vE.xy*.0235 + fract(vE.zw*.137), vWp.xz*.031 + vWp.y*vec2(.019, .027), stone)); gGr = dt.g; vec3 c = diffuseColor.rgb;
-  c *= mix(1., .70 + .55*smoothstep(.35, .70, dt.b) + .25*(texture2D(tSurf, vec2(vWp.x + vWp.z, vWp.y*3.)*.011).g - .5), stone);          // kamień: warstwy i odpryski
+  if (stone*uDet > .5) c *= mix(1., .70 + .55*smoothstep(.35, .70, dt.b) + .25*(texture2D(tSurf, vec2(vWp.x + vWp.z, vWp.y*3.)*.011).g - .5), stone);          // kamień: warstwy i odpryski
   float conc = step(.9, vS.x)*step(.05, kp), pl = step(.9, kp), up = dot(normalize(vNormal), (viewMatrix*vec4(0., 1., 0., 0.)).xyz)*(gl_FrontFacing ? 1. : -1.), wall = 1. - smoothstep(.25, .6, abs(up));
   c *= mix(1., .74 + .52*dt.a, .30 + .70*kp)*mix(1., .72 + .28*dt.r, kp);
   // szwy płyt
@@ -209,12 +218,12 @@ const FCOL = `
   sm.x *= step(1.5, wh.x/cs.x); sm.y *= step(1.5, wh.y/cs.y);
   gSm = sm*fd*sign(f - .5);
   c *= 1. + (h0 - .5)*.20*use; c *= 1. - .52*max(sm.x, sm.y)*fd*(1. - .35*conc); c *= 1. + .20*max(hl.x, hl.y)*fd*pl;
-  float bo = length(min(f, 1. - f)*cs - mix(vec2(1.05), cs*vec2(.22), conc)), br = mix(.25, .32, conc), bf = use*clamp(1.6 - uPx*4., 0., 1.); gBolt = (1. - smoothstep(br*.7, br*1.1, bo))*bf;
-  c *= 1. - .55*(smoothstep(br*1.7, br, bo) - gBolt)*bf - .32*gBolt*conc; c *= 1. + .28*gBolt*pl;
+  if (use*uDet > .5 && uPx < .4){ float bo = length(min(f, 1. - f)*cs - mix(vec2(1.05), cs*vec2(.22), conc)), br = mix(.25, .32, conc), bf = use*clamp(1.6 - uPx*4., 0., 1.); gBolt = (1. - smoothstep(br*.7, br*1.1, bo))*bf;
+  c *= 1. - .55*(smoothstep(br*1.7, br, bo) - gBolt)*bf - .32*gBolt*conc; c *= 1. + .28*gBolt*pl; }
   // zacieki po ścianach i rdza tam, gdzie woda stoi
-  float al = vWp.x*.86 + vWp.z, st = texture2D(tSurf, vec2(al*.050, vWp.y*.0045 + .3)).b, s2 = texture2D(tSurf, vec2(al*.021 + .4, vWp.y*.0070)).g;
+  if (uDet*max(pl, conc) > .5){ float al = vWp.x*.86 + vWp.z, st = texture2D(tSurf, vec2(al*.050, vWp.y*.0045 + .3)).b, s2 = texture2D(tSurf, vec2(al*.021 + .4, vWp.y*.0070)).g;
   float run = smoothstep(.50, .74, st)*wall*max(pl, conc); c *= 1. - .30*run; c = mix(c, c*vec3(.92, .66, .46), smoothstep(.62, .86, s2)*wall*pl*.55);
-  c = mix(c, c*vec3(.70, .72, .70), smoothstep(.52, .78, texture2D(tSurf, vWp.xz*.011).g)*(1. - wall)*max(pl, conc)*.7);
+  c = mix(c, c*vec3(.70, .72, .70), smoothstep(.52, .78, texture2D(tSurf, vWp.xz*.011).g)*(1. - wall)*max(pl, conc)*.7); }
   float low = 1. - smoothstep(0., 15., vWp.y);
   c *= 1. - .24*smoothstep(.5, .9, dt.g);
   float gr = smoothstep(.26, 1., (1. - ao)*1.1 + (dt.g - .5)*.5); c *= (1. - .40*gr)*(1. + .10*max(pl, conc));
@@ -271,7 +280,7 @@ export function surfMat(o = {}, ex = {}){
   m.defines = { ...m.defines, ...(ex.build ? { BUILDING: 1 } : {}) };
   m.userData.uBuild = { value: 1e4 };
   m.onBeforeCompile = s => {
-    s.uniforms.uTime = ex.still ? { value: 0 } : U3.uTime; s.uniforms.uRim = U3.uRim; s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild; s.uniforms.uBio = U3.uBio;
+    s.uniforms.uTime = ex.still ? { value: 0 } : U3.uTime; s.uniforms.uRim = U3.uRim; s.uniforms.uDet = U3.uDet; s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild; s.uniforms.uBio = U3.uBio;
     s.vertexShader = VHEAD + 'uniform float uTime;' + SPIN + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; if (aS.z < -.01) objectNormal.xz = spin(objectNormal.xz, vec2(0.));').replace('#include <begin_vertex>', 'vec3 transformed = position; if (aS.z < -.01) transformed.xz = spin(transformed.xz, aE.xy);')
       .replace('#include <project_vertex>', VBODY + '#include <project_vertex>');
     s.fragmentShader = (ex.snow ? 'uniform float uBio;' : '') + FHEAD + GUARD + s.fragmentShader.replace('#include <color_fragment>', FCOL + (ex.snow ? FSNOW : '')).replace('#include <opaque_fragment>', FOUT)
@@ -452,14 +461,18 @@ export function unitDepth(foot){
    odwracać na tylnych stronach kart; wiatr kołysze czubkami.                  */
 export function leafMat(){
   const m = new THREE.MeshLambertMaterial({ map: TEX.leaf, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true });
-  m.onBeforeCompile = s => { s.uniforms.uTime = U3.uTime; s.uniforms.uBio = U3.uBio;
+  m.onBeforeCompile = s => { s.uniforms.uTime = U3.uTime; s.uniforms.uBio = U3.uBio; s.uniforms.uRim = U3.uRim;
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       { float ph = instanceMatrix[3].x*.013 + instanceMatrix[3].z*.021; float k = position.y*position.y*.0011; transformed.x += sin(uTime*1.3 + ph)*k + sin(uTime*3.1 + ph*2. + position.y)*k*.3; transformed.z += cos(uTime*1.1 + ph)*k*.6; }
       #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; float faceDirection = 1.;')
       .replace('#include <color_fragment>', '#include <color_fragment>\n { vec3 up = (viewMatrix*vec4(0., 1., 0., 0.)).xyz; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74, .80, .88), step(1.5, uBio)*smoothstep(-.1, .6, dot(normalize(vNormal), up))*.82); }')
-      .replace('void main() {', 'uniform float uBio;\nvoid main() {'); };
+      // z daleka mipmapa zjada listki: próg rośnie razem z poziomem, żeby korona nie łysiała
+      .replace('#include <alphatest_fragment>', '{ vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv)))*512.; diffuseColor.a *= 1. + .34*max(0., log2(max(px.x, px.y))); }\n#include <alphatest_fragment>')
+      // liść przepuszcza słońce (żółtawy blask pod światło), a sylwetkę obrysowuje niebo
+      .replace('#include <opaque_fragment>', '{ float nv = clamp(normalize(vNormal).z, 0., 1.), fr = pow(1. - nv, 2.); vec3 up = (viewMatrix*vec4(0., 1., 0., 0.)).xyz; float u = dot(normalize(vNormal), up)*.5 + .5; outgoingLight += diffuseColor.rgb*vec3(1.10, 1.0, .40)*fr*u*.55 + uRim*fr*u*.16; }\n#include <opaque_fragment>')
+      .replace('void main() {', 'uniform float uBio; uniform vec3 uRim;\nvoid main() {'); };
   return m;
 }
 

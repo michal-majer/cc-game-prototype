@@ -170,8 +170,17 @@ export function groundProps(env){
     else out.push({ k: p.k, x: p.x, y: p.y, s: p.r, r: rot, h });
     out[out.length - 1].dim = dim;
   }
+  /* RUNO: kępy traw i ziół. Rosną tam, gdzie mapa sterująca maluje zieleń, gęściej
+     w plamach szumu i na skraju lasu; na trakcie nie ma ich wcale.               */
+  const T = 19, M = env.margin; for (let gy = Math.floor((env.y - M)/T); gy <= (env.y + env.h + M)/T; gy++) for (let gx = Math.floor((env.x - M)/T); gx <= (env.x + env.w + M)/T; gx++){
+    const q = hash2(gx*7 + 5, gy*11 + 3), x = gx*T + ((q >>> 9) % 19), y = gy*T + ((q >>> 14) % 19), roll = q % 100, m = matAt(env, x, y); if (m === 'ziemia' || roadNear(env, x, y)) continue;
+    const e = rimK(env, x, y); if (e < 0.5) continue; const h = heightAt(env, x, y); if (h > 4 && Math.hypot(heightAt(env, x + 9, y) - heightAt(env, x - 9, y), heightAt(env, x, y + 9) - heightAt(env, x, y - 9))/18 > 0.5) continue;
+    const gest = (m === 'trawa' ? 46 : m === 'krzaki' ? 40 : m === 'las' ? 26 : 8)*(vnoise(x/70 + 11, y/70 + 3) > 0.46 ? 1 : 0.4)*(pust ? 0.35 : zima ? 0.4 : 1); if (roll > gest) continue;
+    out.push({ k: pust || zima || (q >>> 21) % 6 === 0 ? 'reed' : 'tuft', x, y, s: 0.75 + ((q >>> 18) % 10)/13, r: (q % 628)/100, h, dim: 0.10 + 0.90*e*e });
+  }
   return out;
 }
+const roadNear = (env, x, y) => env.roadD(x, y) < 26;
 
 /* Plac bazy: betonowe płyty pod siatką, asfaltowa opaska dookoła i żółte
    szewrony przy wyjeździe na trakt. Dwa piksele na jednostkę. Osobne płótno, bo
