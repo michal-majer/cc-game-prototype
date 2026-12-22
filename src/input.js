@@ -16,6 +16,8 @@ import { showMenu } from './menu.js';
 import { takeCard } from './cards.js';
 import { toast, syncOverlays } from './hud.js';
 import { newRun } from './game.js';
+import { aimK } from './battle.js';
+import { runKey } from './runui.js';
 import { pressOrder, aimTap, initOrders } from './ordersui.js';
 import { ORDERS } from './orders.js';
 
@@ -24,6 +26,7 @@ const qs = id => document.getElementById(id);
 function worldTap(px,py){
   if (S.state!=='play') return;
   const w=screenToWorld(px,py);
+  if (S.kr){ if (S.aim){ const why=aimK(w.x,w.y); if (why) toast(why); } return; }      // wyprawa: na polu tylko się celuje
   if (aimTap(w.x,w.y)) return;                 // rozkaz w ręku: tapnięcie wskazuje cel, nie kratkę
   // duch w ręku: stuknięcie przenosi go w to miejsce (stuknięcie w samego ducha nic nie robi)
   if (S.place){ if (!onGhost(px,py)) placeTo(w.x,w.y); return; }
@@ -196,6 +199,7 @@ function initButtons(){
       if (i!==undefined && S.draft && S.draft[i]) takeCard(S.draft[i]);
       return;
     }
+    if (runKey(e)) return;
     if (e.code==='Escape'){
       // Esc tylko odznacza. Wyjście do menu stawiało w tle pokaz i kasowało
       // partię bez pytania — w grze bez kampanii nie ma do czego wracać.

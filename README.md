@@ -2,7 +2,8 @@
 
 Strategiczny auto-battler / dieslowe RTS z boku. Budujesz budynki na siatce,
 jednostki maszerują i walczą same — Ty podejmujesz decyzje ekonomiczne,
-przestrzenne i kontrujące, oraz ustawiasz linię natarcia.
+przestrzenne i kontrujące, oraz ustawiasz linię natarcia. Główny tryb to **WYPRAWA**:
+roguelike, w którym zamiast budować bazę wrzucasz na front oddziały z talii (opis niżej).
 
 Pole walki to **scena 3D zrobiona w kodzie** (three.js): modele, tekstury, teren,
 dym i wybuchy — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
@@ -64,6 +65,7 @@ To wszystko. Zero zależności do instalowania.
 ```
 index.html        #stage (płótno sceny 3D + nakładka) + cały HUD jako DOM overlay
 style.css         HUD: mobile-first, ostry i klikalny na dotyk
+run.css           ekrany i pasek wyprawy
 vendor/
   three.module.min.js   three.js r170 (MIT) — scena 3D pola walki
   pixi.min.mjs          PixiJS 8 — nakładka 2D nad sceną (paski, etykiety, siatka)
@@ -306,6 +308,49 @@ i 6 — 8/8, czyli jak przedtem.)
 (przyciski dróg, klawisze `Z/X/C/V`). Przerzut kosztuje czas przeprawy, nie kredyty.
 Skupienie armii na jednej drodze przestawia też kamerę na tę drogę. Przy kształcie
 `'1'` droga jest jedna i cały mechanizm jest niewidoczny.
+
+## Wyprawa: tryb główny, roguelike
+
+Decyzja z 22.12.2026: rozgrywka ma iść w stronę Warpipsa (wrzucasz oddziały z talii, one walczą
+same), z rogalikową wyprawą dookoła, i być od niego lepsza obrazem i tempem. Partie z budową bazy
+zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scenie.
+
+| plik | co robi |
+|---|---|
+| `src/battle.js` | bitwa: talia, dochód, punkty na drodze, awanse, dowódca wroga, bossowie. Stan w `S.kr` (`null` = to nie wyprawa) |
+| `src/run.js` | wyprawa: karty, trofea, mapa węzłów, zdarzenia, magazyn, sława i zapis (`front.wyprawa`, `front.wyprawa.meta`) |
+| `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
+
+**Bitwa** trwa zwykle 1–2,5 minuty. Zasady, które robią tempo:
+- posiłki wychodzą spod **przedostatniego** zdobytego punktu, więc od kliknięcia do walki są sekundy,
+  a atakujący i tak ma dalej niż obrońca;
+- punkty dają różne rzeczy (posterunek płaci, skład skraca odnowienie, łączność wsparcie, bateria
+  strzela, przeprawa podnosi limit);
+- co kilkanaście sekund **rakiety lecą w sztab**, a sztab ma jedną wytrzymałość na całą wyprawę:
+  przeciąganie bitwy kosztuje;
+- mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 165 s wróg się wykrwawia,
+  więc żadna bitwa nie stoi w miejscu;
+- gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA).
+
+**Wyprawa** to trzy fronty (zielona dolina, piaski, biała północ), każdy z mapą rozgałęzionych
+węzłów i bossem. Karta ma trzy poziomy, ta sama karta drugi raz podnosi poziom. Trofea to mnożniki
+albo flagi zmieniające zasady; wszystko mówi jednym słownikiem (`battle.addMods`: `dmg`, `hp:foot`,
+`rate:veh`…), więc nowe trofeum to jeden wiersz w `run.TROF`. Przerwana bitwa czeka na mapie
+i zaczyna się od nowa; nie da się jej ominąć.
+
+**Sterowanie:** `1–6` karty, `Q/W` wsparcie, `A/S/D` cofnij, trzymaj, naprzód, `Spacja` trzymaj albo
+naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszystko jest pod kciukiem.
+
+**Nowe jednostki** (tylko w wyprawie, `U[..].run`): snajper, miotacz ognia, medyk, śmigłowiec.
+Śmigłowca trafiają tylko piechota, rakietowcy, snajperzy, łaziki i inne śmigłowce (`config.hitsAir`).
+
+**Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
+(liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
+
+**Balans (22.12.2026, boty w stronie, małe próby):** bot, który dobiera kontry i cofa się, gdy jest
+słabszy, wygrywa 5 z 16 wypraw (piechota 1/5, pancerny 1/5, desant 3/6); klikający losowo 0 z 8.
+Wygrana wyprawa to 14–24 minuty samej walki. Bitwa trwa średnio 50–130 s, elitarne dłużej;
+po 210 s rakiety w sztab lecą coraz częściej, żeby pat się kończył. Liczby siedzą w `battle.RB`.
 
 ## Gra dowolna: wojna mas, rozkazy, silos
 

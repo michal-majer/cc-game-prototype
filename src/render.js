@@ -36,7 +36,8 @@ import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost 
 import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps } from './ground.js';
-import { init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
+import { rally, PUNKT, crackK } from './battle.js';
+import { HELI_H, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel } from './mesh3d.js';
 import { UNIT_DIM } from './units3d.js';
 
@@ -173,7 +174,8 @@ function paintRadar(c){
   Object.assign(radar, { cv, x:c.x, y:c.y, w:c.w*c.step, h:c.h*c.step, v:radar.v + 1 });
 }
 function buildGround(){
-  const key = (S.mission?S.mission.id:'-')+'|'+shapeId()+'|'+fieldEnd()
+  const biome = (S.mission && S.mission.biom) || 'dolina';
+  const key = biome+'|'+(S.mission?S.mission.id:'-')+'|'+shapeId()+'|'+fieldEnd()
             + '|' + Math.round(WV.x)+','+Math.round(WV.y)+','+Math.round(WV.w)+','+Math.round(WV.h);
   if (key !== procKey){
     procKey = key;
@@ -182,7 +184,7 @@ function buildGround(){
     const yard = { x: BASE_R - GRID_MAX_COLS*CELL, y: LANE_Y - GRID_MAX_ROWS*CELL/2, w: GRID_MAX_COLS*CELL, h: GRID_MAX_ROWS*CELL };
     // płasko ma być pod bazą i pod twierdzą; reszta terenu poza drogami się wznosi
     const fh = Math.max(130, corridorHalf(BAS_X)) + 60;
-    const env = { x:WV.x, y:WV.y, w:WV.w, h:WV.h, margin:GROUND_M, fade:GROUND_FADE, trackT, outerT,
+    const env = { biome, x:WV.x, y:WV.y, w:WV.w, h:WV.h, margin:GROUND_M, fade:GROUND_FADE, trackT, outerT,
                   roadD, startX:BASE_R, endX:fieldEnd(), yard, relief:true, axisY:LANE_Y,
                   flats:[ { x:yard.x-30, y:yard.y-30, w:yard.w+60, h:yard.h+60 }, { x:BAS_X-70, y:LANE_Y-fh, w:330, h:fh*2 } ] };
     buildHeights(env); const props = groundProps(env);
@@ -212,6 +214,9 @@ function buildGround(){
    prawy bok zajmuje panel dowodzenia: pole ma wtedy `fw` szerokości, nie całe `sw`. */
 function bandRect(){
   const sw=app.screen.width, sh=app.screen.height;
+  if (S.kr){ const a=document.getElementById('krtop'), b=document.getElementById('krbot');      // pasek i karty wyprawy
+    const top=(a && a.offsetHeight ? a.offsetHeight : 60)+2, bot=b && b.offsetTop ? b.offsetTop-4 : sh-170;
+    return { sw, sh, fw:sw, top, bandH:Math.max(60, bot-top) }; }
   const tb=document.getElementById('topbar'), mm=document.getElementById('minimap');
   const top  = (tb && tb.offsetHeight ? tb.offsetHeight : 66) + 4;
   const sd=document.getElementById('side'), side = sd ? sd.offsetWidth : 0, sl=document.getElementById('stance-slider');
@@ -248,7 +253,7 @@ function measureWorld(){
 // Ile świata ma być widać w POZIOMIE na starcie. Na szerokim ekranie zoom
 // ogranicza wysokość korytarza, ale na telefonie samo „wypełnij pasmo w pionie"
 // dawało 10% mapy na ekranie. Wtedy wygrywa szerokość.
-const TAC_W = () => app.screen.width < 700 ? 950 : 1150;      // na wąskim ekranie bliżej: inaczej widać skraj świata
+const TAC_W = () => S.kr ? (app.screen.width < 700 ? 520 : 830) : app.screen.width < 700 ? 950 : 1150;      // na wąskim ekranie bliżej: inaczej widać skraj świata
 // środek pasma gry (ekran) i punkt świata, który pod nim leży
 function bandMid(){ const {fw, top, bandH}=bandRect(); return { x: fw/2, y: top + bandH/2, sw: fw, bandH }; }
 function centerOn(wx, wy){
@@ -273,7 +278,7 @@ export function resizeCam(){
   const zBase = bandH / (ROWS*CELL*1.7*AX.zy + COLS*CELL*Math.abs(AX.xy));
   // na niskim ekranie (telefon poziomo) o zoomie decyduje plac budowy: ma się zmieścić cały
   const zPlac = bandH*1.06 / (ROWS*CELL*AX.zy + COLS*CELL*Math.abs(AX.xy));
-  if (!cam._init){ cam.zoom = S.camBase ? zBase : Math.min(zRoad, sw/(TAC_W()*AX.xx), zPlac); cam._init=true; }
+  if (!cam._init){ cam.zoom = S.camBase ? zBase : S.kr ? Math.min(zFill*1.5, sw/(TAC_W()*AX.xx)) : Math.min(zRoad, sw/(TAC_W()*AX.xx), zPlac); cam._init=true; }
   cam.zoom = clamp(cam.zoom, cam.min, cam.max);
   clampCam();
 }
@@ -379,7 +384,7 @@ export function fitCam(keepZoom){
   // keepZoom — przejście MIĘDZY misjami: plansza rośnie, ale widok nie skacze.
   if (!keepZoom) cam._init=false;
   resizeCam();
-  setFollow('base');
+  setFollow(S.kr ? 'front' : 'base');
 }
 export function autoFollowFront(){ if (cam.follow==='base') setFollow('front'); }
 
@@ -483,6 +488,7 @@ const AXIS = () => LANE_Y;
 function drawWorld(){
   const g=gWorld; g.clear();
   const m=gMark; m.clear();
+  if (S.kr) return drawKr(g, m);
   const fh=fieldHalf(), ly=LANE_Y-fh, lh=fh*2;
 
   drawCorridor(g);
@@ -587,6 +593,27 @@ function drawCorridor(g){
 }
 let siteKey='', siteVal=0;
 const LINKED = t => isWar() && B[t].fp[0]*B[t].fp[1]===1;           // ikony w kratkach tylko dla 1×1; większe czytają premię spod kursora
+/* POLE WYPRAWY: punkty, linia frontu i linia rozkazu. Mniej napisów niż w partii,
+   bo tu się patrzy na walkę, a nie na gospodarkę.                              */
+function drawKr(g, m){
+  const z=cam.zoom, t=now(), MH=70, L=rally('p');
+  for (const q of SECT){
+    const cy=secY(q), hh=secH(q), col=q.own===1?CO.blue:q.own===-1?CO.red:'#dfe6e8', P0=PUNKT[q.kind];
+    g.rect(q.x-CAP_R*0.72, cy-hh, CAP_R*1.44, hh*2).fill({color:col, alpha:q.own?0.07:0.035});
+    brackets(g, q.x-CAP_R*0.72, cy-hh, CAP_R*1.44, hh*2, 16, {width:2, color:col, alpha:q.own?0.7:0.4});
+    if (q.pop>0){ q.pop=Math.max(0,q.pop-0.02); g.circle(q.x, cy, 40+240*(1-q.pop)).stroke({width:3*q.pop, color:col, alpha:q.pop*0.7}); }
+    const qy=objZ(q), P=project(q.x, qy, MH), f=Math.abs(q.cap)/100, r=10.5*z;
+    m.circle(P.x,P.y,r).fill({color:q.own===1?'#123a63':q.own===-1?'#5a1712':'#0a0f12', alpha:0.92}).stroke({width:1.6*z, color:col});
+    if (f>0.01 && f<0.995){ const a0=-Math.PI/2; m.moveTo(P.x, P.y-13.5*z).arc(P.x,P.y,13.5*z,a0,a0+f*Math.PI*2).stroke({width:2.6*z, color:q.cap>=0?CO.blue:CO.red}); }
+    wt(P0.ico, q.x, qy, 11, '#ffffff', {bold:true, h:MH});
+    if (z>=0.7) wt(P0.n, q.x, qy, 7.5, '#f2f6f7', {bold:true, h:MH, dy:-17});
+    if (q===L) wt('▼ POSIŁKI', q.x, qy, 7, '#a9d4ff', {bold:true, h:MH, dy:17});
+  }
+  if (S.kr.stance<2){ const x=lineX(), h=corridorHalf(x), c=S.kr.stance?CO.ok:CO.warn, d=(t/40)%12;
+    for (let y=LANE_Y-h-d; y<LANE_Y+h; y+=12) g.moveTo(x,Math.max(LANE_Y-h,y)).lineTo(x,Math.max(LANE_Y-h,Math.min(LANE_Y+h,y+6)));
+    g.stroke({width:3, color:c, alpha:0.75}); wt(S.kr.stance?'TRZYMAMY':'ODWRÓT', x, LANE_Y+h, 8, c, {bold:true, dy:7}); }
+}
+const aimShape = (g, x, y) => { const c=S.kr.sup[S.kr.aimI]; return c.id==='nalot' ? g.roundRect(x-NAL_W/2, y-NAL_H/2, NAL_W, NAL_H, 30) : c.id==='napalm' ? g.roundRect(x-110, y-56, 220, 112, 50) : g.circle(x, y, c.r); };
 function drawBaseGrid(g){
   // Siatka jest przygaszona, dopóki nic nie trzymasz — plac ma własne płyty.
   // Z narzędziem w ręku świeci mocniej, bo wtedy pytasz właśnie o kratki.
@@ -658,11 +685,13 @@ function drawBastionUi(){
   const put=(t,str,col,dy)=>{ t.visible=true; if (t.text!==str) t.text=str; if (t._c!==col){ t._c=col; t.style.fill=col; }
                               t.x=P.x; t.y=P.y+dy*z; t.scale.set(z); };
   if (b.dead){ put(basEff,'ZDOBYTY',CO.ok,0); return; }
+  if (S.kr && !b.target) return;
   // Misje 1–5: to nie bastion, tylko PRZYCZÓŁEK — punkt, z którego startują fale.
   if (!b.target){ put(basEff,'ICH PRZYCZÓŁEK',CO.red,0); return; }
   const hf=Math.max(0,b.hp/b.maxHp);
   sRect(g,P,-41,-5,82,9).fill('#000000');
   sRect(g,P,-40,-4,80*hf,7).fill(CO.red);
+  if (S.kr){ const k=crackK(); if (k>1.15) put(basEff,'MURY PĘKAJĄ ×'+k.toFixed(1),CO.warn,-12); return; }
   const war=isWar();
   if (war) for (const th of WAR.PHASES) sRect(g,P,-40+80*th-0.5,-5,1.4,9).fill('#000000');       // progi, na których rzucą odwody
   const eff=Math.round(bEff()*100);
@@ -674,6 +703,7 @@ function drawBastionUi(){
 }
 /* Paski zdrowia i kontakty radarowe całej armii w JEDNEJ grafice. Prostokąty
    zbierane są kolorami i wypełniane czterema wywołaniami, nie tysiącem.       */
+const uiH = u => UNIT_DIM[u.type][0]*1.3*(u.sc||1) + (u.air ? HELI_H : 0);      // wysokość paska: nad bryłą, u śmigłowca nad kadłubem w powietrzu
 function drawUnitsUi(){
   const rl=radarLvl(), g=gUnit, z=cam.zoom; g.clear();
   const blip = 0.55 + 0.35*Math.sin(now()/160);
@@ -685,10 +715,10 @@ function drawUnitsUi(){
       const P=project(u.x,u.y,6); blips.push(P.x, P.y, s*0.95*z); continue;
     }
     // belki weterana (doktryna GWARDIA): tyle żółtych kresek nad jednostką, ile ma stopni
-    if (p && u.rank>0){ const V=project(u.x,u.y,UNIT_DIM[u.type][0]*1.3+9); for (let i=0;i<u.rank;i++) vet.push(V.x-3.2*z, V.y-i*3.1*z, 6.4*z, 1.7*z); }
+    if (p && u.rank>0){ const V=project(u.x,u.y,uiH(u)+9); for (let i=0;i<u.rank;i++) vet.push(V.x-3.2*z, V.y-i*3.1*z, 6.4*z, 1.7*z); }
     const f=Math.max(0,u.hp/u.maxHp);
     if (f>=0.999) continue;                             // pasek pojawia się dopiero u rannego — zdrowa armia nie zasłania pola
-    const P=project(u.x,u.y,UNIT_DIM[u.type][0]*1.3+3), bw=Math.max(s*2.2,9)*z, bh=Math.max(2,1.8*z);
+    const P=project(u.x,u.y,uiH(u)+3), bw=Math.max(s*2.2,9)*z*(u.boss?2.2:1), bh=Math.max(2,1.8*z);
     bg.push(P.x-bw/2-1, P.y-1, bw+2, bh+2);
     (f>0.5?ok : f>0.25?warn : red).push(P.x-bw/2, P.y, bw*f, bh);
   }
@@ -728,6 +758,7 @@ function drawStrikes(g){
   const pulse=0.55+0.35*Math.sin(now()/80);
   for (const q of (S.strikes||[])){
     const col=q.side==='p'?CO.warn:CO.red, f=Math.max(0, q.t/(q.T||1));
+    if (q.kind==='krag'){ for (const s of [1, 1+0.5*f]) g.circle(q.x,q.y,q.r*s).stroke({width:2.2, color:col, alpha:pulse}); continue; }
     strikeShape(g,q.kind,q.x,q.y).fill({color:col, alpha:q.side==='p'?0.12:0.2}).stroke({width:2.5, color:col, alpha:pulse});
     if (f>0) strikeShape(g,q.kind,q.x,q.y,1+0.7*f).stroke({width:1.5, color:col, alpha:0.7*(1-f)});
     if (q.t>0 && (q.side==='e' || q.kind==='glowica')) wt((q.kind==='glowica'?'☢ ':'✈ ')+q.t.toFixed(1), q.x, q.y, 13, q.side==='p'?CO.warn:'#ff8a7a', {bold:true});
@@ -739,6 +770,8 @@ function drawStrikes(g){
 }
 // CELOWANIE: kształt rozkazu pod kursorem; desant pokazuje też, dokąd sięga
 function drawAim(g){
+  if (S.kr){ if (!S.wmouse.over) return; const x=S.wmouse.x, y=S.wmouse.y; aimShape(g,x,y).fill({color:CO.warn, alpha:0.2}).stroke({width:2.5, color:CO.warn, alpha:0.95});
+    g.moveTo(x-9,y).lineTo(x+9,y).moveTo(x,y-9).lineTo(x,y+9).stroke({width:1.5, color:CO.warn}); return; }
   const o=orderById(S.aim); if (!o) return;
   const x=S.wmouse.x, y=S.wmouse.y, H=fieldHalf();
   let ok=true;
@@ -889,7 +922,7 @@ export function renderFrame(){
   if (!menu){
     wtBegin(); gBars.clear();
     drawWorld();
-    drawBuildingsUi();
+    if (!S.kr) drawBuildingsUi(); else for (const b of S.buildings) if (b.flash>0) b.flash-=0.06;
     drawBastionUi();
     drawUnitsUi();
     drawTwistsUi();

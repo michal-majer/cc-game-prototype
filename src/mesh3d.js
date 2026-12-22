@@ -339,6 +339,7 @@ export function buildingModel(type){
   return cache[type] = { lit: m.geometry(), glow: e.empty ? null : e.geometry(), tur: t.empty ? null : t.geometry(), piv: meta.piv || null, lights: meta.lights || [], smoke: meta.smoke || [], h: meta.h || 30, dish: meta.dish || null };
 }
 
+
 /* ZRZUT: skrzynia z zaopatrzeniem na spadochronie. Trzy siatki — skrzynia,
    zielona latarnia (żeby dało się ją znaleźć) i czasza z linkami, którą scena
    chowa po wylądowaniu.                                                      */

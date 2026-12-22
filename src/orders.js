@@ -118,8 +118,8 @@ export function fireOrder(id, x, y){
 }
 
 /* -------------------------- UDERZENIA (obie strony) ---------------------- */
-function bombRun(side, x, y, wait){
-  S.strikes.push({ kind:'nalot', side, x, y, r:orderById('nalot').r, t:wait, T:wait, n:0 });
+export function bombRun(side, x, y, wait, k = 1){
+  S.strikes.push({ kind:'nalot', k, side, x, y, r:orderById('nalot').r, t:wait, T:wait, n:0 });
   // samolot mija cel dokładnie wtedy, kiedy spadają bomby
   S.planes.push({ x:x + (side === 'p' ? -1 : 1)*900*(wait + BOMBS*BOMB_DT/2), y, v:side === 'p' ? 900 : -900, side, t:0 });
 }
@@ -137,7 +137,7 @@ function dropBomb(k){
       if (Math.hypot(Math.max(0, Math.abs(b.x - bx) - hx), Math.max(0, Math.abs(b.y - by) - hy)) <= 24) dmgTo(b, b.type === 'hq' ? 60 : ORD.E_BASE_DMG, null, true); }
     explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7); return;
   }
-  const dmg = k.side === 'p' ? 72 : 46;
+  const dmg = (k.side === 'p' ? 72 : 46)*(k.k || 1);
   for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg, null, true);
   hitBastion(k.side, bx, by, 42, 45);
   explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7);
@@ -233,9 +233,15 @@ export function tickOrders(dt){
     if (S.wave >= ORD.E_FROM){ S.eAir -= dt; if (S.eAir <= 0) S.eAir = (S.wave >= ORD.E_BASE_FROM && (S.eAirN = (S.eAirN||0) + 1) % 2 === 0 ? baseStrike() : enemyStrike()) ? ORD.E_EVERY*(1 - Math.min(0.4, (S.run.esc || 0)*0.025)) : 6; }
     eSiloTick(dt);
   }
+  tickAir(dt);
+}
+// to, co leci i spada: wspólne dla partii i wyprawy
+export function tickAir(dt){
+  if (S.kr && S.rally > 0) S.rally -= dt;
   for (let i = S.strikes.length - 1; i >= 0; i--){
     const k = S.strikes[i]; k.t -= dt;
     if (k.t > 0) continue;
+    if (k.ghost){ S.strikes.splice(i, 1); continue; }          // sam znacznik na ziemi (ostrzał wyprawy)
     if (k.kind === 'glowica'){ S.strikes.splice(i, 1); blast(k); continue; }
     const nb = k.max || BOMBS;
     while (k.n < nb && k.t <= -k.n*BOMB_DT){ dropBomb(k); k.n++; }
@@ -244,7 +250,7 @@ export function tickOrders(dt){
   for (let i = S.drops.length - 1; i >= 0; i--){
     const d = S.drops[i]; d.t += dt;
     if (d.t < DROP_FALL) continue;
-    spawn(d.type, 'p', d.x, d.y, d.road); explode(d.x, d.y, 6, CO.blue, 'puff'); S.drops.splice(i, 1);
+    spawn(d.type, 'p', d.x, d.y, d.road, null, d.vk || 1); explode(d.x, d.y, 6, CO.blue, 'puff'); S.drops.splice(i, 1);
   }
   for (let i = S.planes.length - 1; i >= 0; i--){ const p = S.planes[i]; p.t += dt; p.x += p.v*dt; if (p.t > 4) S.planes.splice(i, 1); }
 }

@@ -156,8 +156,11 @@ function* placements(env){
 /* Lista dla sceny: bryły (k = nazwa z propModels) i odciski na ziemi (k = 'decal',
    c = pole w atlasie TEX.decal).                                             */
 export function groundProps(env){
-  const out = [];
+  const out = [], pust = env.biome === 'pustynia', zima = env.biome === 'zima';
   for (const p of placements(env)){
+    // kraina wyprawy: na piaskach zamiast lasu kępy i głazy, na północy same iglaki
+    if (pust && (p.k === 'tree' || p.k === 'pine')){ if (p.h % 5 < 2) continue; p.k = p.h % 5 === 2 ? 'rock' : 'bush'; p.r *= 0.8; }
+    if (zima && p.k === 'tree') p.k = 'pine';
     const rot = (p.h % 628)/100, h = heightAt(env, p.x, p.y), e = rimK(env, p.x, p.y), dim = 0.10 + 0.90*e*e;
     if (p.k === 'crater') out.push({ k: 'decal', c: p.h & 1, x: p.x, y: p.y, r: p.r, a: 0.95, ang: 0 });          // leje mają wypalone światło: bez obrotu
     else if (p.k === 'scorch') out.push({ k: 'decal', c: 2 + (p.h >> 3 & 1), x: p.x, y: p.y, r: p.r, a: 0.55, ang: rot });

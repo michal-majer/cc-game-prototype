@@ -730,6 +730,15 @@ export const U = {
   lazik:{name:'Łazik',       hp:125, dmg:11, range:63,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true, ab:{id:'seria', name:'SERIA', cd:10, tell:0.35, desc:'co 10 s przez dwie sekundy strzela trzy razy szybciej'}},
   arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150, ab:{id:'zapora', name:'ZAPORA OGNIOWA', cd:18, tell:0.8, desc:'co 18 s kładzie trzy pociski wokół celu'}},
   kolos:{name:'Kolos',       hp:430, dmg:32, range:92,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6, ab:{id:'wstrzas', name:'WSTRZĄS', cd:15, tell:0.8, desc:'co 15 s podwójna salwa ogłusza wszystko wokół celu'}},
+  /* JEDNOSTKI WYPRAWY (`run`): występują tylko w trybie WYPRAWA (battle.js).
+     Partia i kampania ich nie znają, więc nie wchodzą do ikon kontr ani planów fal.
+       heal   — medyk: leczy najbliższego rannego zamiast strzelać
+       flame  — miotacz: pali wszystkich wokół celu, bez pocisku
+       air    — śmigłowiec: leci nad wszystkim; trafi go tylko ten, kto ma `aa`    */
+  snip: {name:'Snajper',     hp:44,  dmg:44, range:205, spd:23, rate:2.3,  sz:4,  strong:['inf','rkt','ogn','med'], ap:true, run:true},
+  ogn:  {name:'Miotacz',     hp:125, dmg:7,  range:44,  spd:29, rate:0.30, sz:4,  strong:['inf','rkt','snip','med'], ap:true, flame:{ r:24, max:4 }, arm:1, run:true},
+  med:  {name:'Medyk',       hp:80,  dmg:0,  range:120, spd:27, rate:9,    sz:4,  strong:[], heal:{ r:88, v:12 }, run:true},
+  heli: {name:'Śmigłowiec',  hp:170, dmg:15, range:125, spd:50, rate:0.55, sz:9,  strong:['tank','arty','kolos'], air:true, light:true, run:true},
   // ciężarówka konwoju (twists.js): bez broni, jedzie do celu; przechwycona płaci
   ciez: {name:'Ciężarówka',  hp:150, dmg:0,  range:0,   spd:19, rate:9,    sz:7,  strong:[], cargo:true},
 };
@@ -753,7 +762,7 @@ export const AB = {
    dało się jej policzyć wzrokiem. Ślad jest PODŁUŻNY (pojazd stoi lufą do wroga),
    więc szyk robi się szeroki, a nie głęboki. Zasięgi broni są większe od sumy
    śladów każdej pary, więc nikt przez to nie traci możliwości strzału.        */
-export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,12], arty:[15,10], kolos:[25,16], ciez:[14,8] };
+export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,12], arty:[15,10], kolos:[25,16], ciez:[14,8], snip:[7.2,7.2], ogn:[7.2,7.2], med:[7.2,7.2], heli:[17,12] };
 /* LUŹNY SZYK. Odstęp z FOOT mówi, jak blisko WOLNO stanąć; to mówi, gdzie każdy CHCE
    stać. Bez tego cały oddział celował w jeden punkt drogi (wróg dosłownie w jej oś)
    i rozpychanie robiło z niego zbitą kulę, w której strzelał co piąty.
@@ -779,8 +788,8 @@ export const NOUP = ['lab','silo'];
 /* KONTRY — jedno źródło prawdy dla walki i dla interfejsu. `strong` w tabeli U
    daje ×COUNTER; to samo pole karmi ikony na kaflach i w planie szturmu, więc
    interfejs nie może obiecać kontry, której walka nie liczy.                  */
-export const fighters = () => Object.keys(U).filter(k => !U[k].cargo);
-export const beats = t => (U[t] && U[t].strong) || [];
+export const fighters = () => Object.keys(U).filter(k => !U[k].cargo && !U[k].run);
+export const beats = t => ((U[t] && U[t].strong) || []).filter(k => !U[k].run);
 export const fears = t => fighters().filter(k => beats(k).includes(t));
 // budynek: produkcyjny dziedziczy kontry swojej jednostki; obrona stała z `ap`
 // bije pancerz, a bez `ap` tylko to, co pancerza nie ma (pancerz zjada jej serie)
@@ -788,7 +797,9 @@ export const bBeats = b => { const d = B[b]; if (!d) return [];
   if (d.unit) return beats(d.unit);
   if (!d.atk || b === 'hq') return [];
   return fighters().filter(k => d.atk.ap ? !!U[k].arm : !U[k].arm); };
-export const isSoldier = t => t==='inf' || t==='rkt';
+export const isSoldier = t => t==='inf' || t==='rkt' || t==='snip' || t==='ogn' || t==='med';
+// czym da się trafić w śmigłowiec: broń ręczna, rakiety i lekkie działka; armaty czołgów i haubice nie sięgają
+export const hitsAir = t => t==='inf' || t==='rkt' || t==='snip' || t==='lazik' || t==='heli';
 export const isArmored = t => t==='tank' || t==='kolos';
 
 // --- budynki wroga (skład fali) ---

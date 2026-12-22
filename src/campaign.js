@@ -64,6 +64,8 @@ export const MIS = () => S.mission || SKIRMISH;
 // WOJNA MAS (config.WAR) i rozkazy generała: tylko gra dowolna, nigdy pokaz pod menu
 export const isWar = () => !!(S.mission && S.mission.war) && !S.demo;
 export const feat = k => { const f = MIS().feats || {}; return f[k]; };
+// WYPRAWA (roguelike, battle.js): bitwa z mapy wyprawy, bez budowania bazy
+export const isRun = () => !!S.kr && !S.demo;
 export const isCampaign = () => !!(S.mission && !S.mission.skirmish);
 // Pasek budowy: lista `unlock` misji JEST drzewkiem techniki kampanii.
 // `req` z tabeli B działa tylko MIĘDZY budynkami obecnymi na tej liście —
