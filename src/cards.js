@@ -31,14 +31,14 @@ export const DECK = [
    f:()=>{ U.lazik.spd=72; }},
   {n:'CELOWNIKI',      k:'WOJSKO', d:'rakietowiec: zasięg 118 → 150',
    f:()=>{ U.rkt.range=150; }},
-  {n:'GŁĘBOKI ODWIERT',k:'RUDA',   d:'każda żyła +180 rudy, teraz',
-   f:()=>{ BAL.ORE_MAX=630; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
-             const g=S.grid[r][c]; if(g.seam) g.ore=Math.min(BAL.ORE_MAX,g.ore+180); } }},
+  {n:'GŁĘBOKI ODWIERT',k:'RUDA',   d:'każda żyła w bazie +220 rudy, teraz',
+   f:()=>{ BAL.ORE_MAX+=220; for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+             const g=S.grid[r][c]; if(g.seam) g.ore=Math.min(BAL.ORE_MAX,g.ore+220); } }},
   {n:'SPYCHACZE',      k:'RUDA',   d:'zaoranie żyły daje 70% zamiast 40%',
    f:()=>{ BAL.CLEAR_SALV=0.7; }},
   {n:'NOWE ZŁOŻE',     k:'RUDA',   d:'świeża bogata żyła (~5 kratek) w wolnym miejscu',
    f:()=>{ seedSeam(); }},
-  {n:'BRYGADY GÓRNICZE',k:'RUDA',  d:'każda rafineria +1 harvester za darmo (o ile ma wolną żyłę)',
+  {n:'BRYGADY GÓRNICZE',k:'RUDA',  d:'każda rafineria +1 harvester za darmo',
    f:()=>{ S.harvBonus=(S.harvBonus||0)+1; }},
   {n:'KOMPRESJA',      k:'RUDA',   d:'elektrownia +3 mocy (6 → 9)',
    f:()=>{ B.power.sup=9; }},

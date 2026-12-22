@@ -49,7 +49,7 @@ const BOMBS = 8, BOMB_DX = 25, BOMB_DT = 0.085;
 export function resetOrders(){
   S.ord = { pts:ORD.START, acc:0, cd:{}, used:{}, cost:{}, rate:1, squad:['inf','inf','inf','inf','inf','rkt','rkt'] };
   S.aim = null; S.rally = 0; S.strikes = []; S.drops = []; S.planes = [];
-  S.eAir = ORD.E_EVERY*0.5; S.eSilo = null; S.basHurtT = 0; S.nuke = 0;
+  S.eAirN = 0; S.eAir = ORD.E_EVERY*0.5; S.eSilo = null; S.basHurtT = 0; S.nuke = 0;
 }
 
 /* ------------------------------ GRACZ ----------------------------------- */
@@ -122,6 +122,11 @@ function hitBastion(side, x, y, r, dmg){
 }
 function dropBomb(k){
   const dir = k.side === 'p' ? 1 : -1, bx = k.x + dir*(k.n - (BOMBS - 1)/2)*BOMB_DX, by = k.y + (k.n % 2 ? 17 : -17) + Math.random()*10 - 5;
+  if (k.base){                                       // nalot na bazę: bomby biją w budynki (osłona z gniazda działa jak zawsze)
+    for (const b of S.buildings){ const hx = B[b.type].fp[0]*26, hy = B[b.type].fp[1]*26;
+      if (Math.hypot(Math.max(0, Math.abs(b.x - bx) - hx), Math.max(0, Math.abs(b.y - by) - hy)) <= 24) dmgTo(b, b.type === 'hq' ? 60 : ORD.E_BASE_DMG, null, true); }
+    explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7); return;
+  }
   const dmg = k.side === 'p' ? 58 : 46;
   for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg, null, true);
   hitBastion(k.side, bx, by, 42, 45);
@@ -156,6 +161,24 @@ export function enemyStrike(wait){
   say('◄ ICH NALOT — ROZPROSZ ALBO COFNIJ LINIĘ', 'bad'); siren();
   return true;
 }
+/* NALOT NA BAZĘ. Ciasna baza zbiera premie od sąsiadów (layout.js), ale jest też
+   najlepszym celem — to jest jej cena. GNIAZDO RAKIETOWE w pobliżu celu strąca
+   część bomb, więc obrona nieba też ma swoje miejsce na placu.                */
+function richSpot(r){
+  let best = null, bv = -1;
+  for (const b of S.buildings){ let v = 0;
+    for (const o of S.buildings) if (o.type !== 'hq' && Math.hypot(o.x - b.x, o.y - b.y) < r) v += B[o.type].cost*o.lvl;
+    if (b.type === 'hq') v *= 0.5; if (v > bv){ bv = v; best = b; } }
+  return best;
+}
+export function baseStrike(){
+  const c = richSpot(90); if (!c || S.buildings.length < 6) return false;
+  const aa = Math.min(2, S.buildings.filter(b => b.type === 'rnest' && b.powered && Math.hypot(b.x - c.x, b.y - c.y) < ORD.AA_R).length);
+  bombRun('e', c.x, c.y, ORD.E_WARN + 1);
+  const k = S.strikes[S.strikes.length - 1]; k.base = true; k.max = Math.ceil(BOMBS*(1 - ORD.AA*aa));
+  say('◄ NALOT NA BAZĘ — CEL: '+B[c.type].name+(aa ? ' · GNIAZDO RAKIETOWE STRĄCA CZĘŚĆ BOMB' : ' · GNIAZDO RAKIETOWE OBOK BY POMOGŁO'), aa ? 'warn' : 'bad'); siren();
+  return true;
+}
 function eSiloTick(dt){
   if (!S.eSilo){
     if (S.wave < ORD.E_SILO_FROM) return;
@@ -169,10 +192,7 @@ function eSiloTick(dt){
   if (S.eSilo.left > 0) return;
   S.eSilo.left = ORD.E_SILO;
   // cel: najcenniejsze skupisko w bazie, ale nie sam sztab — cios ma boleć, nie kończyć
-  let best = null, bv = -1;
-  for (const b of S.buildings){ let v = 0;
-    for (const o of S.buildings) if (o.type !== 'hq' && Math.hypot(o.x - b.x, o.y - b.y) < 110) v += B[o.type].cost*o.lvl;
-    if (b.type === 'hq') v *= 0.5; if (v > bv){ bv = v; best = b; } }
+  const best = richSpot(110);
   if (best) warhead('e', best.x, best.y, 5);
   say('☢ GŁOWICA LECI NA TWOJĄ BAZĘ', 'bad'); siren(); S.shake = Math.max(S.shake, 12);
 }
@@ -193,15 +213,16 @@ export function tickOrders(dt){
     if (b.charge >= ORD.SILO){ say('☢ GŁOWICA GOTOWA — [R]', 'good'); siren(); }
   }
   if (!S.bastion.dead){
-    if (S.wave >= ORD.E_FROM){ S.eAir -= dt; if (S.eAir <= 0) S.eAir = enemyStrike() ? ORD.E_EVERY*(1 - Math.min(0.4, (S.run.esc || 0)*0.025)) : 6; }
+    if (S.wave >= ORD.E_FROM){ S.eAir -= dt; if (S.eAir <= 0) S.eAir = (S.wave >= ORD.E_BASE_FROM && (S.eAirN = (S.eAirN||0) + 1) % 2 === 0 ? baseStrike() : enemyStrike()) ? ORD.E_EVERY*(1 - Math.min(0.4, (S.run.esc || 0)*0.025)) : 6; }
     eSiloTick(dt);
   }
   for (let i = S.strikes.length - 1; i >= 0; i--){
     const k = S.strikes[i]; k.t -= dt;
     if (k.t > 0) continue;
     if (k.kind === 'glowica'){ S.strikes.splice(i, 1); blast(k); continue; }
-    while (k.n < BOMBS && k.t <= -k.n*BOMB_DT){ dropBomb(k); k.n++; }
-    if (k.n >= BOMBS) S.strikes.splice(i, 1);
+    const nb = k.max || BOMBS;
+    while (k.n < nb && k.t <= -k.n*BOMB_DT){ dropBomb(k); k.n++; }
+    if (k.n >= nb) S.strikes.splice(i, 1);
   }
   for (let i = S.drops.length - 1; i >= 0; i--){
     const d = S.drops[i]; d.t += dt;

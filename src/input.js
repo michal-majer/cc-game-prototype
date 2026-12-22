@@ -7,7 +7,7 @@ import { B, CELL, BASE_X, BASE_Y, ROWS, COLS, CO, SELL_BACK, REPAIR_FRAC, SALV_C
 import { S, say } from './state.js';
 import { boom, resumeAudio, setMuted, isMuted } from './audio.js';
 import { explode } from './effects.js';
-import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt, edge } from './render.js';
+import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt, edge, setView, viewId } from './render.js';
 import { fits, unlocked, canUp, upCost, mkBuilding, recalcPower, clearCells,
          canMove, moveCost, moveBuilding, investedIn, fitsMoved } from './buildings.js';
 import { setStance, toggleStance, setArmyLane } from './sim.js';
@@ -111,7 +111,7 @@ function worldTap(px,py){
     say('ROZPOCZĘTO BUDOWĘ — '+B[S.sel].name,'good'); boom(0.15); recalcPower();
   } else {
     let kill=0; for (const [cc,rr] of cellsOf(S.sel,c,r)) if (rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&S.grid[rr][cc].seam) kill++;
-    if (S.grid[r][c].ore>0 || kill) toast('KRATKA ZAJĘTA PRZEZ ŻYŁĘ');
+    if (kill) toast('KRATKA ZAJĘTA PRZEZ ŻYŁĘ');
   }
 }
 
@@ -193,6 +193,7 @@ function initButtons(){
   // dwóch przycisków gracz przewijałby w tę i we w tę przy każdej fali.
   qs('cam-front').addEventListener('click', ()=>{ setFollow(cam.follow==='front'?'':'front'); });
   qs('cam-base').addEventListener('click',  ()=>{ setFollow(cam.follow==='base' ?'':'base');  });
+  qs('cam-view').addEventListener('click', ()=>setView(viewId==='iso' ? 'skos' : 'iso'));
   qs('mute-btn').addEventListener('click', ()=>{ setMuted(!isMuted()); });
   // W kampanii ten przycisk wraca DO MENU (skąd widać postęp i można powtórzyć
   // misję od punktu kontrolnego); w grze dowolnej zostaje „NOWA" z potwierdzeniem.
@@ -246,6 +247,7 @@ function initButtons(){
     if (L!==undefined && !e.ctrlKey && !e.metaKey) setArmyLane(L);
     // kamera: F = za frontem, B = na bazę (duża mapa, dwa punkty zainteresowania)
     if (e.code==='KeyF') setFollow(cam.follow==='front'?'':'front');
+    if (e.code==='KeyT') setView(viewId==='iso' ? 'skos' : 'iso');          // kąt kamery
     if (e.code==='KeyB') setFollow(cam.follow==='base' ?'':'base');
   });
 }

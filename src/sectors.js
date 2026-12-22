@@ -17,7 +17,7 @@ import { S, SECT, say } from './state.js';
 import { boom, siren } from './audio.js';
 import { growGrid } from './campaign.js';
 
-export function resetSect(){ for (const q of SECT){ q.cap=0; q.own=0; q.paid=false; } }
+export function resetSect(){ for (const q of SECT){ q.cap=0; q.own=0; q.paid=false; q.ore=q.oreMax||0; } }
 
 export function updSect(dt){
   for (const q of SECT){
@@ -36,7 +36,7 @@ export function updSect(dt){
       const K = sectKind(q.kind);
       const where = q.road>=0 ? ' · '+roadName(q.road) : '';
       if (o===1){
-        say('▶ '+K.name+' '+q.n+' ZAJĘTY'+where+' — '+K.desc,'good'); boom(0.35);
+        say('▶ '+K.name+' '+q.n+' ZAJĘTY'+where+' — '+sectDesc(q)+(q.oreMax ? ' · HARVESTERY RUSZAJĄ' : ''),'good'); boom(0.35);
         /* KAZDY zajety cel daje NOWE KRATKI, raz (FRONT.md §4.3: „zdobyty sektor
            daje nowe kratki, nie tylko kredyty"). To jest ta sama zasada dla
            wszystkich rodzajow — rodzaj decyduje o zysku CIAGLYM (kredyty, moc,
@@ -60,6 +60,8 @@ export function updSect(dt){
   }
 }
 
+// co daje cel: zysk rodzaju i, jeśli leży przy nim złoże, ile w nim zostało
+export const sectDesc = q => { const K=sectKind(q.kind), z=q.oreMax ? '◆ '+Math.round(q.ore/50)*50 : ''; return K.give==='ruda' ? z : K.desc+(z ? ' · '+z : ''); };
 export const secP = () => SECT.filter(q=>q.own===1).length;
 export const secE = () => SECT.filter(q=>q.own===-1).length;
 // ile ROZNYCH drog ma choc jeden Twoj cel — z tego liczy sie cel „n z 3 drog"

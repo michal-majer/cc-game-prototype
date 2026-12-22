@@ -167,7 +167,8 @@ export function applyRoadObjectives(){
       }
       SECT.push({ n:o.n || sectKind(o.kind).name, kind:o.kind || 'sztab',
                   road: roadCount()>1 ? i : -1, f:o.f,
-                  x, y:roadY(i, x), cap:0, own:0, paid:false });
+                  x, y:roadY(i, x), cap:0, own:0, paid:false,
+                  ore:o.ore||0, oreMax:o.ore||0, rate:o.rate||0 });      // złoże przy celu (economy.js)
     }
   }
 }
@@ -390,7 +391,7 @@ export function growGrid(){
     for (const b of S.buildings) b.c += 1;
     for (let r=0;r<ROWS;r++){
       if (!S.grid[r]) S.grid[r]=[];
-      S.grid[r].unshift({ore:0,seam:false,pull:false,b:null,prevOre:0});
+      S.grid[r].unshift({ore:0,seam:false,b:null});
     }
   }
   // Piksele budynku są liczone RAZ, przy stawianiu. Przeliczamy je po każdej
@@ -404,7 +405,7 @@ export function growGrid(){
   for (let r=0;r<ROWS;r++){
     if (!S.grid[r]) S.grid[r]=[];
     for (let c=0;c<COLS;c++)
-      if (!S.grid[r][c]) S.grid[r][c]={ore:0,seam:false,pull:false,b:null,prevOre:0};
+      if (!S.grid[r][c]) S.grid[r][c]={ore:0,seam:false,b:null};
   }
   say('▶ SAPERZY ROZSZERZYLI PLAC — NOWE KRATKI','good');
   return true;

@@ -20,7 +20,7 @@
 import * as PIXI from '../vendor/pixi.min.mjs';
 import {
   CO, U, B, BASE_X, BASE_Y, CELL, COLS, ROWS, BASE_R, LANE_Y, BAS_X,
-  STANCES, CAP_R, ORE_SIP, BAL, clamp, ringOf, cellAt, GRID_MAX_COLS, GRID_MAX_ROWS,
+  STANCES, CAP_R, BAL, ORE, LINK, clamp, cellAt, GRID_MAX_COLS, GRID_MAX_ROWS,
   corridorHalf, shapeId, fieldX1,
   roadY, roadHalf, roadCount, roadName, splitX, mergeX, fieldHalf, sectKind, ROAD_GAP, ROAD_W,
   FRONT_MAX
@@ -30,8 +30,10 @@ import { orderById, dropRange } from './orders.js';
 import { isWar } from './campaign.js';
 import { S, SECT, lineX } from './state.js';
 import { shellMark, crack } from './sim.js';
-import { radarLvl, canUp, maxLvl, fits, canMove, fitsMoved, moveCost } from './buildings.js';
-import { eTerrCtrl } from './sectors.js';
+import { siteRate } from './harvesters.js';
+import { linkAt, linkTo, linkOf, linkVal, linkText, placeText, roadBands, rankAt, roadAt, LINK_ICO, LINK_COL } from './layout.js';
+import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost } from './buildings.js';
+import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps } from './ground.js';
 import { init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
@@ -47,15 +49,33 @@ export const cam = { zoom:1, min:0.2, max:3, panX:0, panY:0,
                      follow:'front', _init:false };
 
 /* KĄT KAMERY. Patrzy z południowego zachodu i z góry: widać dachy oraz ściany
-   południowe i zachodnie, własne wojsko od pleców, wroga od czoła, a front
-   ucieka w głąb ekranu, w prawo i lekko w górę.
-   Trzy wektory mówią, o ile pikseli przesuwa się punkt na ekranie, gdy w świecie
+   południowe i zachodnie, własne wojsko od pleców, wroga od czoła. Dwa widoki:
+     · iso   IZOMETRIA (domyślna): kratki to romby, a droga biegnie po przekątnej
+             ekranu — przekątna jest najdłuższa, więc widać więcej pola z bliższa,
+     · skos  dawny widok: droga prawie pozioma.
+   Trzy wektory AX mówią, o ile pikseli przesuwa się punkt na ekranie, gdy w świecie
    przejdzie o jednostkę: na wschód (x), na południe (y), w górę (h).          */
-const YAW = 15*Math.PI/180, PITCH = 46*Math.PI/180;
-const AX = { xx: Math.cos(YAW), xy: -Math.sin(YAW)*Math.sin(PITCH),
-             zx: Math.sin(YAW), zy:  Math.cos(YAW)*Math.sin(PITCH),
-             hy: -Math.cos(PITCH) };
-const DET = AX.xx*AX.zy - AX.zx*AX.xy;
+const DEG = Math.PI/180;
+export const VIEWS = { iso:{ yaw:45, pitch:36, name:'IZOMETRIA' }, skos:{ yaw:15, pitch:46, name:'SKOS' } };
+const AX = { xx:1, xy:0, zx:0, zy:1, hy:-1 };
+let YAW = 0, PITCH = 1, DET = 1;
+export let viewId = 'iso';
+function setAngle(yaw, pitch){
+  YAW = yaw*DEG; PITCH = pitch*DEG;
+  AX.xx = Math.cos(YAW); AX.xy = -Math.sin(YAW)*Math.sin(PITCH);
+  AX.zx = Math.sin(YAW); AX.zy =  Math.cos(YAW)*Math.sin(PITCH);
+  AX.hy = -Math.cos(PITCH); DET = AX.xx*AX.zy - AX.zx*AX.xy;
+}
+// zmiana widoku: punkt pod środkiem ekranu zostaje na miejscu, zoom liczy się od nowa
+export function setView(id){
+  const v = VIEWS[id] || VIEWS.iso, live = !!groundRoot, m = live && bandMid(), c = live && screenToWorld(m.x, m.y);
+  viewId = VIEWS[id] ? id : 'iso'; setAngle(v.yaw, v.pitch);
+  try { localStorage.setItem('front.view', viewId); } catch (e) {}
+  if (live){ cam._init = false; resizeCam(); centerOn(c.x, c.y); clampCam(); }
+}
+{ let v = 'iso'; try { v = localStorage.getItem('front.view') || 'iso'; } catch (e) {}
+  const q = new URLSearchParams(location.search).get('kat');          // ?kat=45,35 — próba innego kąta
+  viewId = VIEWS[v] ? v : 'iso'; if (q) setAngle(...q.split(',').map(Number)); else setAngle(VIEWS[viewId].yaw, VIEWS[viewId].pitch); }
 let shx = 0, shy = 0;                         // drżenie ekranu (wstrząs)
 // świat → ekran; h to wysokość nad ziemią
 export function project(x, y, h = 0){
@@ -243,11 +263,14 @@ export function resizeCam(){
   // Zoom domyślny: Twoja droga i ZAPOWIEDŹ sąsiednich. Wszystkie trzy naraz robią
   // z jednostek piksele, a jedna odcina informację, że obok toczy się druga walka.
   const zRoad = roadCount()>1 ? bandH / ((ROAD_GAP*1.2 + ROAD_W)*AX.zy) : zFill;
-  cam.min = Math.min(zAll*0.9, zFill*0.8);
-  cam.max = Math.max(zFill*2.8, 2.6);
+  // w izometrii pas terenu leży po przekątnej: dalszy odjazd pokazywałby głównie pustkę obok mapy
+  cam.min = Math.max(Math.min(zAll*0.9, zFill*0.8), bandH/1480*clamp((YAW/DEG - 15)/30, 0, 1));
+  cam.max = clamp(zFill*2.8, 2.6, 4);
   // `camBase` — misja bez pola do oglądania (misja 1 to sama rozbudowa bazy)
   const zBase = bandH / (ROWS*CELL*1.7*AX.zy + COLS*CELL*Math.abs(AX.xy));
-  if (!cam._init){ cam.zoom = S.camBase ? zBase : Math.min(zRoad, sw/(TAC_W()*AX.xx)); cam._init=true; }
+  // na niskim ekranie (telefon poziomo) o zoomie decyduje plac budowy: ma się zmieścić cały
+  const zPlac = bandH*1.06 / (ROWS*CELL*AX.zy + COLS*CELL*Math.abs(AX.xy));
+  if (!cam._init){ cam.zoom = S.camBase ? zBase : Math.min(zRoad, sw/(TAC_W()*AX.xx), zPlac); cam._init=true; }
   cam.zoom = clamp(cam.zoom, cam.min, cam.max);
   clampCam();
 }
@@ -255,8 +278,10 @@ export function resizeCam(){
    prostokącie, z zapasem na to, ile świata mieści się od środka do krawędzi.  */
 export function clampCam(){
   cam.zoom = clamp(cam.zoom, cam.min, cam.max);
-  const m = bandMid(), c = screenToWorld(m.x - shx, m.y - shy);
-  const hx = (m.sw/2)/(cam.zoom*AX.xx)*0.82, hy = (m.bandH/2)/(cam.zoom*AX.zy)*0.78;
+  const m = bandMid(), c = screenToWorld(m.x + shx, m.y + shy);          // bez drżenia: wstrząs nie może przesuwać kamery
+  // im bardziej skośny widok, tym mniejszy zapas: rogi ekranu patrzą w inne miejsca niż jego boki
+  const iso = clamp((YAW/DEG - 15)/30, 0, 1);
+  const hx = (m.sw/2)/(cam.zoom*AX.xx)*(0.82 - 0.46*iso), hy = (m.bandH/2)/(cam.zoom*AX.zy)*(0.78 - 0.50*iso);
   const cx = WV.w <= hx*2 ? WV.x + WV.w/2 : clamp(c.x, WV.x + hx, WV.x + WV.w - hx);
   const cy = WV.h <= hy*2 ? WV.y + WV.h/2 : clamp(c.y, WV.y + hy, WV.y + WV.h - hy);
   if (Math.abs(cx - c.x) > 0.01 || Math.abs(cy - c.y) > 0.01) centerOn(cx, cy);
@@ -378,6 +403,7 @@ export function panTo(wx, wy){
 }
 function applyCam(){
   shx = shy = 0;
+  if (S.shake>0 && (S.state!=='play' || !S.speed)) S.shake=Math.max(0, S.shake-0.5);      // symulacja stoi, a wstrząs i tak ma zgasnąć
   if (S.shake>0){ shx=(Math.random()-0.5)*S.shake; shy=(Math.random()-0.5)*S.shake; }
   const z = cam.zoom;
   groundRoot.setFromMatrix(new PIXI.Matrix(z*AX.xx, z*AX.xy, z*AX.zx, z*AX.zy, cam.panX + shx, cam.panY + shy));
@@ -407,6 +433,12 @@ function wt(str,x,y,size,color,o={}){
 function wtEnd(){ for(let i=wtN;i<wtPool.length;i++) wtPool[i].visible=false; }
 // prostokąt PIONOWY na ekranie, zaczepiony w rzucie punktu P; wymiary w pikselach świata
 const sRect = (g, P, dx, dy, w, h) => g.rect(P.x + dx*cam.zoom, P.y + dy*cam.zoom, w*cam.zoom, h*cam.zoom);
+// napis z podkładką: czytelny na betonie, rudzie i dachach
+function tag(str, x, y, size, col, o={}){
+  const P=project(x,y,o.h||0), w=str.length*size*0.61+8;
+  sRect(gBars, P, -w/2, (o.dy||0)-size*0.75, w, size*1.5).fill({color:'#06090b', alpha:0.8});
+  wt(str, x, y, size, col, {bold:true, ...o});
+}
 
 /* ------------------------ świat: strefy/cele/linie ----------------------- */
 function dashV(g,x,y0,y1,color,alpha){
@@ -476,8 +508,10 @@ function drawWorld(){
     }
     wt(K.ico, q.x, qy, 11, col, {bold:true, h:MH});
     if (z >= 0.8){
-      wt(q.n, q.x, qy, 7, '#d4dee2', {bold:true, h:MH, dy:-19, alpha:0.9});
-      wt(K.desc, q.x, qy, 6.5, q.own===1?CO.warn:K.col, {bold:q.own===1, h:MH, dy:18, alpha:0.85});
+      const sd=sectDesc(q), sw=sd.length*4.7+8;
+      m.rect(P.x-sw/2*z, P.y+13*z, sw*z, 11*z).fill({color:'#06090b', alpha:0.66});
+      wt(q.n, q.x, qy, 8, '#e4ecef', {bold:true, h:MH, dy:-19});
+      wt(sd, q.x, qy, 7.5, q.own===1?CO.warn:K.col, {bold:true, h:MH, dy:18.5});
     }
   }
 
@@ -533,6 +567,8 @@ function drawCorridor(g){
     wt(roadName(i) + (on ? ' ◀ CAŁOŚĆ' : ''), lx, roadY(i, lx) - roadHalf(lx), 8, on ? CO.warn : '#b4c2c6', {bold:true, alpha:on ? 1 : 0.5, dy:-7});
   }
 }
+let siteKey='', siteVal=0;
+const LINKED = t => isWar() && B[t].fp[0]*B[t].fp[1]===1;           // ikony w kratkach tylko dla 1×1; większe czytają premię spod kursora
 function drawBaseGrid(g){
   // Siatka jest przygaszona, dopóki nic nie trzymasz — plac ma własne płyty.
   // Z narzędziem w ręku świeci mocniej, bo wtedy pytasz właśnie o kratki.
@@ -540,17 +576,10 @@ function drawBaseGrid(g){
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){
     const x=BASE_X+c*CELL, y=BASE_Y+r*CELL, cell=S.grid[r][c];
     g.rect(x+0.5,y+0.5,CELL-1,CELL-1).stroke({width:1,color:'#9fb3ba', alpha:ga});
-    if (cell.seam && !cell.b){
-      // Żyłę rysuje scena (kryształy tym większe i jaśniejsze, im zasobniejsza);
-      // tu zostaje to, czego z bryły nie wyczytasz: czy rośnie, czy się kończy.
-      const f=cell.ore/BAL.ORE_MAX;
-      if (cell.pull){
-        const net = cell.ore - (cell.prevOre==null?cell.ore:cell.prevOre);   // odrost − wydobycie w tej klatce
-        // uprawa sama pokazuje, ile jej zostało; napis tylko wtedy, gdy wydobycie ją zjada
-        if (f<=0.03)                 wt('WYJAŁOWIONA', x+CELL/2, y+CELL/2, 5.5, '#c8d4d6', {h:14, alpha:0.8});
-        else if (f<0.97 && net<=1e-6) wt('▼', x+CELL/2, y+CELL/2, 8, CO.red, {h:18, bold:true});
-      }
-    }
+    // z budynkiem w ręku wolna kratka mówi, jaką premię daje sąsiad (layout.js)
+    if (S.sel && B[S.sel] && LINKED(S.sel) && !cell.b && !oreBlocks(cell)){ const e=linkAt(S.sel,c,r,null,true); let i=0; for (const k in LINK_ICO) if (e[k]>0) wt(LINK_ICO[k], x+CELL/2, y+CELL/2, 15, LINK_COL[k], {h:2, bold:true, dx:(i++)*15-4}); }
+    // Żyłę rysuje scena (kryształów tyle, ile zasobu); napis tylko wtedy, gdy kratka się zwolniła.
+    if (cell.seam && !cell.b && !oreBlocks(cell)) wt('WYCZERPANA', x+CELL/2, y+CELL/2, 5.5, '#c8d4d6', {h:4, alpha:0.75});
   }
   g.rect(BASE_X-0.5,BASE_Y-0.5,COLS*CELL+1,ROWS*CELL+1).stroke({width:1.5,color:'#9fb3ba', alpha:(S.state==='play' && S.sel) ? 0.5 : 0.16});
 }
@@ -571,8 +600,8 @@ function drawBuildingsUi(){
     else if (b.type==='silo' && b.powered){ const left=ORD.SILO-(b.charge||0); label = left>0 ? '☢ '+Math.ceil(left)+' s' : '☢ GOTOWA [R]'; lcol = left>0 ? CO.warn : '#ff9a80'; }
     else if (b.type==='hq' && b.lvl>1){ label='SZTAB +'+Math.round((b.lvl-1)*BAL.HQ_STEP*100)+'%'; lcol='#c8d4d6'; }
     else if (b.type==='refinery'){
-      let seams=0; for (const [cc,rr] of ringOf(b.type,b.c,b.r)) if (S.grid[rr][cc].seam) seams++;
-      if (seams===0){ label='BEZ ZŁOŻA'; lcol=(t%700<350)?CO.warn:'#8a6f2a'; }
+      const w=S.harv.filter(h=>h.ref===b);
+      if (w.length && w.every(h=>h.state==='idle')){ label='HARVESTERY STOJĄ — BRAK RUDY'; lcol=(t%700<350)?CO.warn:'#8a6f2a'; }
     }
     let y=0;                                           // kolejne wiersze idą w górę od dachu
     if (label){
@@ -589,6 +618,10 @@ function drawBuildingsUi(){
       }
       y-=9;
     }
+    // premie od sąsiadów: ikona nad dachem, żeby dobry układ było widać bez klikania
+    if (!building && isWar()){ const e=linkOf(b), ks=Object.keys(LINK_ICO).filter(k=>e[k]>0);
+      ks.forEach((k,i)=>{ sRect(g,P,(i-(ks.length-1)/2)*15-6.5,y-13,13,13).fill({color:'#06090b', alpha:0.78}).stroke({width:1, color:LINK_COL[k], alpha:0.8}); wt(LINK_ICO[k], b.x, b.y, 10, LINK_COL[k], {bold:true, h:H, dx:(i-(ks.length-1)/2)*15, dy:y-6.5}); });
+      if (ks.length) y-=15; }
     if (b.hp<b.maxHp || building){
       const bw=Math.min(d.fp[0]*CELL-12, 64), f=building ? (b.buildMax>0 ? 1-b.build/b.buildMax : 1) : hf;
       sRect(g,P,-bw/2-1,y-6,bw+2,5).fill('#000000');
@@ -681,8 +714,10 @@ function drawStrikes(g){
     if (f>0) strikeShape(g,q.kind,q.x,q.y,1+0.7*f).stroke({width:1.5, color:col, alpha:0.7*(1-f)});
     if (q.t>0 && (q.side==='e' || q.kind==='glowica')) wt((q.kind==='glowica'?'☢ ':'✈ ')+q.t.toFixed(1), q.x, q.y, 13, q.side==='p'?CO.warn:'#ff8a7a', {bold:true});
   }
-  // zapłata za zabitych: „+3" nad poległym, tylko z bliska
-  if (cam.zoom>=0.75) for (const p of S.pops) wt('+'+p.n, p.x, p.y, 7, CO.warn, {bold:true, h:14+p.t*26, alpha:1-p.t/0.9});
+  // zapłata: „+3" nad poległym tylko z bliska, „+36" z harvestera zawsze i większe
+  for (const p of S.pops) if (p.ore || cam.zoom>=0.75) wt('+'+p.n, p.x, p.y, p.ore ? 9.5 : 7, p.ore ? '#ffd257' : CO.warn, {bold:true, h:14+p.t*26, alpha:1-p.t/0.9});
+  // wóz pod ogniem: pasek jak u jednostek
+  for (const h of S.harv) if (h.hp<ORE.HP && h.x>BASE_R){ const P=project(h.x,h.y,20), f=Math.max(0,h.hp/ORE.HP); sRect(gBars,P,-12,0,24,4).fill('#000000'); sRect(gBars,P,-11,1,22*f,2).fill(f>0.5?CO.ok:f>0.25?CO.warn:CO.red); }
 }
 // CELOWANIE: kształt rozkazu pod kursorem; desant pokazuje też, dokąd sięga
 function drawAim(g){
@@ -709,6 +744,19 @@ function drawOver(){
    .moveTo(sm.x,sm.y-sm.r).lineTo(sm.x,sm.y+sm.r).stroke({width:1,color:CO.red,alpha:pulse});
 }
 
+/* Co da to miejsce: rząd i droga (wojsko), premie od sąsiadów i linie do tych,
+   których wesprze zaplecze. Wspólne dla stawiania i przenoszenia.              */
+function drawLinks(g, t, c, r, skip){
+  const [w,h]=B[t].fp, cx=BASE_X+(c+w/2)*CELL, cy=BASE_Y+(r+h/2)*CELL, e=linkAt(t,c,r,skip,true), lt=linkText(e);
+  let dy=0; const put=(s,col)=>{ tag(s, cx, cy, 9.5, col, {h:34, dy}); dy+=14.5; };
+  if (B[t].unit) put(placeText(t,c,r), '#e6f2ff');
+  if (lt) put(lt, LINK_COL.prod);
+  for (const o of linkTo(t,c,r,skip)){ const L=LINK[t];
+    g.moveTo(cx,cy).lineTo(o.x,o.y).stroke({width:3, color:LINK_COL[L.k], alpha:0.85});
+    g.rect(BASE_X+o.c*CELL+3, BASE_Y+o.r*CELL+3, B[o.type].fp[0]*CELL-6, B[o.type].fp[1]*CELL-6).stroke({width:2, color:LINK_COL[L.k], alpha:0.9});
+    tag(LINK_ICO[L.k]+' '+linkVal(L.k,L.v), o.x, o.y, 9.5, LINK_COL[L.k], {h:30}); }
+}
+
 /* --------------------------------- podgląd budowy ------------------------ */
 function drawGhost(){
   const g=ghostG; g.clear();
@@ -727,12 +775,13 @@ function drawGhost(){
         const ok = fitsMoved(b,cell.c,cell.r) && S.money>=moveCost(b);
         for (let rr=cell.r; rr<cell.r+bh; rr++) for (let cc=cell.c; cc<cell.c+bw; cc++){
           const bad = cc<0||cc>=COLS||rr<0||rr>=ROWS ||
-            (S.grid[rr]&&S.grid[rr][cc]&&(S.grid[rr][cc].ore>0||(S.grid[rr][cc].b&&S.grid[rr][cc].b!==b)));
+            (S.grid[rr]&&S.grid[rr][cc]&&(oreBlocks(S.grid[rr][cc])||(S.grid[rr][cc].b&&S.grid[rr][cc].b!==b)));
           g.rect(BASE_X+cc*CELL+3, BASE_Y+rr*CELL+3, CELL-6, CELL-6)
            .fill({color:bad?CO.red:B[b.type].col, alpha:0.45});
         }
         g.rect(BASE_X+cell.c*CELL+1, BASE_Y+cell.r*CELL+1, bw*CELL-2, bh*CELL-2)
          .stroke({width:2, color: ok?B[b.type].col:CO.red});
+        if (isWar() && fitsMoved(b,cell.c,cell.r)) drawLinks(g, b.type, cell.c, cell.r, b);
       }
     } else if (cell){
       const bb=S.grid[cell.r][cell.c].b;
@@ -747,10 +796,23 @@ function drawGhost(){
      PRZED postawieniem, a nie wyczytać z zachowania armii. Prawa kolumna
      (najbliżej korytarza) świeci najmocniej i ma obwódkę: to pierwsza linia. */
   if (S.sel && B[S.sel] && B[S.sel].unit){
+    const war=isWar(), hot=cell && fits(S.sel,cell.c,cell.r), w=B[S.sel].fp[0];
     for (let c=0;c<COLS;c++){
       const przod = COLS>1 ? c/(COLS-1) : 1;          // 0 = tył, 1 = pierwsza linia
       g.rect(BASE_X+c*CELL+1, BASE_Y+1, CELL-2, ROWS*CELL-2)
-       .fill({color:CO.blue, alpha:0.04+0.26*przod});
+       .fill({color:CO.blue, alpha:0.03+0.22*przod});
+    }
+    // rzędy szyku: podpis pod placem; pasy dróg: linia między nimi i nazwa przy bramie
+    if (war){
+      let last='';
+      for (let c=0;c<COLS;c++){ const n=rankAt('barracks',c); if (n===last) continue; last=n;
+        let e=c; while (e<COLS && rankAt('barracks',e)===n) e++;
+        if (c) g.moveTo(BASE_X+c*CELL, BASE_Y).lineTo(BASE_X+c*CELL, BASE_Y+ROWS*CELL).stroke({width:1.5, color:CO.blue, alpha:0.6});
+        tag(n, BASE_X+(c+e)/2*CELL, BASE_Y+ROWS*CELL+20, 8.5, hot && rankAt(S.sel,cell.c)===n ? CO.warn : '#9fc4e0'); }
+      const band=roadBands();
+      if (band.length>2) for (let i=0;i<band.length-1;i++){ const y0=BASE_Y+band[i]*CELL, y1=BASE_Y+band[i+1]*CELL;
+        if (i) g.moveTo(BASE_X, y0).lineTo(BASE_X+COLS*CELL, y0).stroke({width:2.5, color:CO.ok, alpha:0.7});
+        tag(roadName(i)+' ►', BASE_X+COLS*CELL+40, (y0+y1)/2, 9.5, hot && roadAt(S.sel,cell.r)===i ? CO.warn : CO.ok, {h:4}); }
     }
     g.rect(BASE_X+(COLS-1)*CELL+1, BASE_Y+1, CELL-2, ROWS*CELL-2)
      .stroke({width:2, color:CO.ok, alpha:0.75});
@@ -762,10 +824,17 @@ function drawGhost(){
     const d=B[S.sel], [w,h]=d.fp;
     const ok = fits(S.sel,cell.c,cell.r) && S.money>=d.cost;
     for (let rr=cell.r; rr<cell.r+h; rr++) for (let cc=cell.c; cc<cell.c+w; cc++){
-      const bad = cc<0||cc>=COLS||rr<0||rr>=ROWS || (S.grid[rr]&&S.grid[rr][cc]&&(S.grid[rr][cc].ore>0||S.grid[rr][cc].b));
+      const bad = cc<0||cc>=COLS||rr<0||rr>=ROWS || (S.grid[rr]&&S.grid[rr][cc]&&(oreBlocks(S.grid[rr][cc])||S.grid[rr][cc].b));
       g.rect(BASE_X+cc*CELL+3, BASE_Y+rr*CELL+3, CELL-6, CELL-6).fill({color:bad?CO.red:d.col, alpha:0.5});
     }
     g.rect(BASE_X+cell.c*CELL+1, BASE_Y+cell.r*CELL+1, w*CELL-2, h*CELL-2).stroke({width:2,color:ok?d.col:CO.red});
+    if (isWar() && fits(S.sel,cell.c,cell.r)) drawLinks(g, S.sel, cell.c, cell.r, null);
+    // RAFINERIA mówi, ile zarobi W TYM miejscu — odległość od żył to cała jej cena
+    if (S.sel==='refinery' && fits(S.sel,cell.c,cell.r)){
+      const k=cell.c+','+cell.r+','+S.harv.length+','+Math.floor(now()/500);
+      if (k!==siteKey){ siteKey=k; siteVal=siteRate(cell.c,cell.r); }
+      tag('+'+siteVal.toFixed(1)+' kr./s', BASE_X+(cell.c+1)*CELL, BASE_Y+(cell.r+1)*CELL, 10, siteVal>8?CO.ok:siteVal>5?CO.warn:CO.red, {h:24});
+    }
   } else if (S.sel==='SELL' && cell){
     const g0=S.grid[cell.r][cell.c];
     if (g0.b){ const R={x:BASE_X+g0.b.c*CELL,y:BASE_Y+g0.b.r*CELL,w:B[g0.b.type].fp[0]*CELL,h:B[g0.b.type].fp[1]*CELL};

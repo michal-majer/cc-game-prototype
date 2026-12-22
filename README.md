@@ -13,7 +13,8 @@ Tauri); wersja w przeglądarce zostaje jako darmowe demo.
 Kamera jest oknem, nie skalowaniem do ekranu: domyślnie jedzie za frontem, misja
 startuje na bazie, a minimapa nad suwakiem linii pokazuje całość i okno widoku.
 `⌖ FRONT` / `⌂ BAZA` (klawisze `F` / `B`) wracają do prowadzenia, przeciągnięcie
-pola je zwalnia, kółko przybliża.
+pola je zwalnia, kółko przybliża. Widok jest **izometryczny** (droga biegnie po
+przekątnej ekranu); `◇ IZO` / `T` przełącza na dawny, płaski skos.
 
 **Zostajemy w przeglądarce — nie przepisujemy na Unity** (decyzja 14.09.2026). Kod jest
 skończony, a wszystko, co realnie poprawia grę, jest niezależne od silnika. Od 30.11.2026
@@ -44,12 +45,13 @@ To wszystko. Zero zależności do instalowania.
 - **✂ ROZBIÓRKA** → tap na budynek (zwrot 50%) albo na żyłę (zaoranie).
 - **Suwak linii** (nazwy OBRONA…NATARCIE) → ustawia, jak daleko wychodzą Twoi.
 - **Rozkaz drogowy** (przyciski po prawej nad paskiem budowy): nazwa drogi ściąga na
-  nią całą armię, ROZDZIEL rozkłada ją po równo. Każdy przycisk pokazuje cele swojej
+  nią całą armię, WG BAZY puszcza każdego drogą, którą wskazuje wiersz jego budynku
+  (w kampanii: ROZDZIEL, po równo). Każdy przycisk pokazuje cele swojej
   drogi i ile z nich trzymasz. Widoczne tylko tam, gdzie dróg jest więcej niż jedna.
 - **Kamera:** `⌖ FRONT` jedzie za linią styku, `⌂ BAZA` wraca na siatkę, przeciągnięcie
   pola zwalnia prowadzenie. **Minimapa** nad suwakiem linii: klik = przewiń tam.
 - **Klawiatura:** `1–5` linia, `←/→` linia, `Spacja` GOTÓW / natarcie / odwrót,
-  `+/−` prędkość, `1/2/3` wybór karty, `Z/X/C/V` drogi, `F/B` kamera, `Esc` odznacz / menu.
+  `+/−` prędkość, `1/2/3` wybór karty, `Z/X/C/V` drogi, `F/B` kamera, `T` kąt kamery, `Esc` odznacz / menu.
 - **Rozkazy generała** (gra dowolna, przyciski nad suwakiem linii): `Q` nalot, `W` desant,
   `E` zryw, `R` głowica z silosu. Rozkaz celowany wskazujesz tapnięciem w pole; `Esc` albo
   prawy przycisk myszy go odkłada.
@@ -66,7 +68,9 @@ src/
   config.js       WSZYSTKIE stałe i tablice balansu (+ BAL = 4 liczby ruchome)
   state.js        S — jeden współdzielony obiekt stanu + say() + SECT
   effects.js      wybuchy (cząsteczki)
-  economy.js      ruda: żyły, wydobycie, odrost
+  economy.js      ruda: układ żył, odrost, liczby dla HUD-u
+  harvesters.js   harwestery: kursy, wybór żyły albo złoża na froncie, odwrót, straty
+  layout.js       USTAWIENIE: droga z wiersza, rząd z kolumny, premie od sąsiadów
   sectors.js      cele na drogach: przejmowanie i zysk każdego rodzaju
   buildings.js    stawianie, moc, poziomy, technologia, walidacja kratek
   enemy.js        AI wroga, bastion, wywiad, kontry
@@ -353,8 +357,8 @@ Jak to jest zrobione:
   po nim krótką, jasną smugę od samej lufy; w celu zostają iskry i kurz.
 - **Wybuch** ma jądro błysku, kulę ognia, która stygnie w dym, odłamki, falę kurzu
   i ślad na ziemi. W wielkiej bitwie nowy dym jest rzadszy, żeby było widać jednostki.
-- **Ruda to plantacja**: kryształów stoi tyle, ile żyła ma zasobów — wydobycie ją
-  przerzedza, odrost widać jako dorastanie.
+- **Ruda**: kryształów stoi tyle, ile żyła ma zasobów — wydobycie ją przerzedza, odrost
+  widać jako dorastanie. Żyły w bazie są złote, bogate złoża na froncie fioletowe.
 - **Cele na drogach** to budowle, nie znaczniki: mini-sztab, most, skład, wieża i bateria
   stoją przy trakcie, każda z flagą w barwie właściciela.
 - **Rozkaz drogowy widać w polu**: droga, na którą posłałeś całą armię (przyciski po
@@ -365,8 +369,9 @@ Jak to jest zrobione:
   odległość od drogi), z której shader miesza powierzchnie. **Pole gry jest płaskie,
   reszta się wznosi**: skarpy i tarasy po bokach, trakty biegną dolinami. Ta sama mapa
   jest zdjęciem terenu na radarze. Liczone raz na misję.
-- **Kamera** (`src/render.js`) — rzut równoległy pod kątem, opisany trzema wektorami
-  ekranu (wschód, południe, góra). Dzięki temu „świat → ekran" jest liniowe: tap
+- **Kamera** (`src/render.js`) — rzut równoległy pod kątem (`VIEWS`: izometria 45°/36°
+  albo skos 15°/46°), opisany trzema wektorami ekranu (wschód, południe, góra). Inny kąt
+  do próby: `?kat=obrót,pochylenie` w adresie. Dzięki temu „świat → ekran" jest liniowe: tap
   w kratkę, minimapa i nakładka liczą się z tej samej macierzy co scena.
 - **Informacja** — paski zdrowia, znaczniki celów, siatka bazy i podgląd budowy to
   nakładka 2D nad sceną, więc nie gaśnie z nocą. Nazwy
@@ -498,10 +503,49 @@ Od misji 3 i w grze dowolnej, nad przyciskiem GOTÓW (`src/doctrine.js`):
 
 Bot mierzy każdą osobno: `DOKTRYNA=gwardia KAMPANIA=1 RUNS=2 node tools/bot-test.js`.
 
+## Ruda (gra dowolna)
+
+Kredyty **przywożą harwestery** (`src/harvesters.js`, liczby w `ORE` w `config.js`): kurs to
+dojazd, kopanie, powrót i zrzut, a kwota wpada dopiero przy rafinerii.
+
+- **Miejsce rafinerii** to jej cena: przy stawianiu widać, ile kr./s da w tym punkcie.
+- **Ulepszenie** dokłada wóz: rafineria I daje przy żyle ok. 10 kr./s, II ok. 15, III ok. 21.
+- **Żyły w bazie są skończone.** Dwie rafinerie III wybierają je w ok. 5 minut i zostaje
+  powolny odrost (ok. 8 kr./s). Wyczerpaną kratkę można zabudować. Kafelek rudy mówi, na jak
+  długo jeszcze starczy.
+- **Bogate złoża na froncie** (KOPALNIA, ODKRYWKA, PRZEDPOLE, ŚRODEK): trzymasz cel, więc wozy
+  same tam jadą, do trzech na złoże. Wróg w pobliżu zawraca je albo niszczy.
+
+Poprzednia wersja liczyła wydobycie z całego pola naraz: ruda rosła mimo kopania, a dwie
+rafinerie III dawały mniej niż dwie I (17 wobec 20 kr./s).
+
+## Ustawienie budynków (gra dowolna)
+
+Plac ma **10×8** kratek, sztab stoi w środku. Miejsce budynku decyduje o trzech rzeczach
+(`src/layout.js`, liczby w `LINK`, `FORM_DEPTH` i `FORM_SPREAD`), a podgląd przy stawianiu
+i przenoszeniu pokazuje wszystkie, zanim klikniesz:
+
+- **Wiersz = droga.** Na ROZWIDLENIACH plac dzieli się na pasy GÓRNA / ŚRODKOWA / DOLNA
+  i wojsko idzie drogą swojego pasa. Na jednej drodze wiersz to flanka.
+- **Kolumna = rząd w szyku.** Prawa strona to pierwsza linia: bliżej wroga, zbiera ogień.
+  Tył dochodzi później i strzela zza pleców.
+- **Sąsiedzi** (dotyk, także po skosie):
+
+| Zaplecze | Kogo wzmacnia | Premia (sufit) |
+|---|---|---|
+| ELEKTROWNIA / REAKTOR | budynki z wojskiem | +15% / +30% wojska (45%) |
+| LABORATORIUM | budynki z wojskiem | wychodzą weterani (+24% HP i ognia) |
+| RADAR | gniazda | +30% zasięgu |
+| GNIAZDO | wszystko poza działami | −35% obrażeń |
+
+**Ciasna baza ma swoją cenę**: od 9. fali co drugi nalot wroga idzie na najcenniejsze skupisko
+budynków, a jego głowica celuje tam samo. GNIAZDO RAKIETOWE w pobliżu strąca część bomb.
+Bot mierzy, ile waży rozstawienie: `USTAW=0` stawia byle gdzie.
+
 ## O co chodzi w grze
 
 Bastion po prawej **jest bazą wroga** — im bardziej go rozbijesz, tym słabsze jego
-fale. Żyły rudy odrastają, ale kratka pod budynkiem to martwa kratka. Zajęty teren
+fale. Żyły rudy w bazie się kończą (odrost jest powolny), a kratka pod budynkiem to martwa kratka. Zajęty teren
 (sektory) płaci Ci kredyty — a oddany płaci wrogowi. Bez radaru wroga widzisz
 dopiero w zwarciu; radar I pokazuje jego kształty na całym polu (typ rozpoznasz
 w zwarciu), radar II daje pełną widoczność. Co 3 fale (w grze dowolnej co 4) dostajesz kartę ze sztabu —

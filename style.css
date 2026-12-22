@@ -129,6 +129,7 @@ html,body{ margin:0; padding:0; height:100%; background:var(--bg); overflow:hidd
 #upgrade .up-info{ display:flex; flex-direction:column; line-height:1.25; min-width:0; }
 #up-name{ font-weight:700; font-size:12px; color:var(--txt); white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis; }
+#up-link{ font-size:9.5px; color:#cfd9dc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #up-link:empty{ display:none; }
 #up-eff{ font-size:10px; color:var(--ok); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #up-btn{ font-family:inherit; font-weight:700; font-size:12px; color:#0f1315; white-space:nowrap;
   background:var(--ok); border:none; border-radius:4px; padding:9px 12px; cursor:pointer; min-height:38px; }
@@ -786,3 +787,24 @@ html,body{ font-family:var(--ui); font-variant-numeric:tabular-nums; }
 @media (max-width:1240px){ .cc .seg .sd{ display:none; } }
 /* telefon poziomo: drogi to cztery niskie przyciski, bez drobnego druku */
 @media (max-height:520px){ #lanes{ gap:2px; } .lane-btn{ min-height:22px; padding:3px 9px; } .lane-btn .ln-s{ display:none; } .seg .sd{ display:none; } }
+
+/* trzy narzędzia w jednym rzędzie i długie nazwy budynków mieszczą się w całości */
+.tile.long .nm{ font-size:6.6px; letter-spacing:0; }
+.cc .tile.move ~ .repair .nm, .cc .tile.move .nm, .cc .tile.sell:has(~ .move) .nm{ left:22px; font-size:7.4px; letter-spacing:.2px; right:0; }
+.cc .tile.move .ico, .cc .tile.move ~ .repair .ico, .cc .tile.sell:has(~ .move) .ico{ left:4px; font-size:13px; }
+
+/* TELEFON POZIOMO: ekran ma ~390 px wysokości, a cztery paski jeden na drugim zostawiały
+   polu walki 50 px. Góra w jednym wierszu, dół niski, rozkazy i drogi w rogach pola. */
+@media (max-height:520px) and (max-width:899px){
+  #topbar{ flex-wrap:nowrap; gap:4px; padding-top:calc(4px + var(--safe-t)); }
+  #topbar .stat{ min-width:0; padding:2px 7px 3px; column-gap:4px; } #topbar .stat .big{ font-size:13px; } #topbar .stat .lbl{ font-size:7px; letter-spacing:.5px; }
+  #topbar .stat .bar, #topbar .stat .sub, #timer{ display:none !important; }
+  .ctrls{ flex-wrap:nowrap; gap:3px; } .ctrls .btn{ min-height:32px; padding:4px 8px; font-size:9px; letter-spacing:0; } .ctrls .btxt{ display:none; } #stance-btn{ display:none; }
+  #buildbar{ height:70px; padding-top:3px; padding-bottom:calc(3px + var(--safe-b)); }
+  #buildbar .tile{ height:62px; min-height:0; width:66px; min-width:66px; }
+  #stance-slider{ bottom:calc(72px + var(--safe-b)); height:24px; } #stance-slider .seg{ min-height:0; height:24px; padding:0 4px; }
+  #minimap, .orders-on #minimap{ bottom:calc(99px + var(--safe-b)); height:12px; }
+  #orders{ left:calc(8px + var(--safe-l)); right:auto; transform:none; bottom:calc(115px + var(--safe-b)); } .ord{ width:50px; height:40px; } .ord .ic{ font-size:12px; line-height:1; margin-top:2px; } .ord .k, .ord .key, .ord .kb{ display:none; }
+  #lanes, .orders-on #lanes{ bottom:calc(115px + var(--safe-b)); }
+  #intel{ display:none; } #log-toggle, .orders-on #log-toggle{ bottom:auto; top:calc(42px + var(--safe-t)); }
+}

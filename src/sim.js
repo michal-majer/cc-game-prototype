@@ -11,19 +11,20 @@ import {
   isHeavy, isSoldier, isArmored, BAL, BASE_INCOME,
   lanesAt, laneCY, laneHalf, corridorHalf, LANE_SHIFT, maxLanes, SPD_MUL,
   roadY, roadHalf, roadCount, roadName,
-  COLS, ROWS, CELL, FORM_DEPTH, FORM_SPREAD, TTK_MUL, clamp, WAR, ORD, EB
+  COLS, ROWS, CELL, TTK_MUL, clamp, WAR, ORD, EB
 } from './config.js';
-import { S, say, lineX } from './state.js';
+import { S, say, lineX, SECT } from './state.js';
 import { MIS, feat, goalDone, goalFailed, isWar } from './campaign.js';
 import { boom, siren } from './audio.js';
 import { explode } from './effects.js';
 import { twistWave, tickTwists, cargoStep, eRoads } from './twists.js';
 import { pmod, promote } from './doctrine.js';
-import { regrow, extract, oreTotal, seamsAlive, seamsTapped } from './economy.js';
+import { regrow, oreTotal, seamsAlive, seamsTapped } from './economy.js';
 import { updHarvesters } from './harvesters.js';
 import { updSect, terrIncome, eTerrCtrl, secE, secP, roadsHeld } from './sectors.js';
 import { eDecide, eBuild, eComp, eCompN, wavePlan, eHoldX } from './enemy.js';
 import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } from './buildings.js';
+import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
 import { tickOrders, RALLY } from './orders.js';
 import { autoFollowFront } from './render.js';
@@ -61,9 +62,9 @@ export function setArmyLane(n){
   const roads = roadCount();
   if (roads <= 1) return;
   if (n < 0){
-    pU.forEach((u,i)=> u.lane = i % roads);
+    pU.forEach((u,i)=> u.lane = u.home!=null ? u.home : i % roads);
     S.laneOrder = -1;
-    say('ROZDZIELIĆ SIŁY — '+roads+' DROGI','warn');
+    say(isWar() ? 'WEDŁUG BAZY — KAŻDY SWOJĄ DROGĄ' : 'ROZDZIELIĆ SIŁY — '+roads+' DROGI','warn');
   } else {
     const l = Math.min(n, roads-1);
     for (const u of pU) u.lane = l;
@@ -89,6 +90,7 @@ export function dmgTo(t, amount, srcType, ap){
   if (isWar() && (t===S.bastion || t.type==='hq')) d *= crack();
   if (t.type==='hq' && isWar() && S.hqShield>0) d *= WAR.SHIELD_K;
   if (t===S.bastion && isWar()){ if (S.bastion.shield>0) d *= WAR.SHIELD_K; S.basHurtT = 4; }
+  if (t.link && t.link.cover) d *= 1-t.link.cover;          // gniazdo obok osłania budynek (layout.js)
   t.hp -= d; t.flash=1;
   if (t.side==='e' && U[t.type]) S.eDmgWave += d;
   if (t===S.bastion && isWar()) bastionPhase(t);
@@ -131,7 +133,7 @@ function tickQueue(dt){
     const w=WAR.SUP[q.type]||0;
     if (!q.force && ((gate && q.side==='e') || sup[q.side]+w > supCap(q.side))) continue;
     sup[q.side]+=w;
-    if (!(q.b && q.b.hp<=0)) spawn(q.type,q.side,q.x,q.y,q.lane,q.form,q.b ? 1+WAR.VET*(q.b.lvl-1) : 1);
+    if (!(q.b && q.b.hp<=0)) spawn(q.type,q.side,q.x,q.y,q.lane,q.form,q.b ? 1+WAR.VET*(q.b.lvl-1+linkOf(q.b).vet) : 1);
     S.queue.splice(i--,1);
   }
 }
@@ -209,20 +211,6 @@ function pushOutOfBuildings(u){
   }
 }
 
-/* Szyk z UKŁADU BAZY. Kolumna → głębokość (prawa kolumna, czyli najbliżej
-   korytarza, stoi w pierwszej linii), wiersz → miejsce w poprzek drogi.
-   Liczone UŁAMKIEM siatki, nie w kratkach, żeby szyk czytał się tak samo na
-   6×3 co na 7×6 — i żeby nigdy nie wyszedł poza zasięgi broni.              */
-export function formOf(b){
-  if (!b || b.c == null || b.c < 0) return { d:0, s:0 };
-  const cSpan = Math.max(1, COLS-1), rSpan = Math.max(1, ROWS-1);
-  const [w,h] = B[b.type].fp;
-  const cMid = b.c + (w-1)/2, rMid = b.r + (h-1)/2;
-  return {
-    d: (cSpan - cMid) / cSpan * FORM_DEPTH,          // 0 = pierwsza linia
-    s: (rMid - rSpan/2) / (rSpan/2) * FORM_SPREAD,   // −1..1 w poprzek drogi
-  };
-}
 export function spawn(type,side,x,y,lane,form,vk=1){                // vk — wyszkolenie z poziomu budynku (WAR.VET)
   const d=U[type];
   // Sztab NIE mnoży już HP polowej armii — przetrwałość Twoich jednostek idzie z
@@ -232,15 +220,16 @@ export function spawn(type,side,x,y,lane,form,vk=1){                // vk — wy
   // `lane` — DROGA, na którą jednostka ma iść. Liczona z liczby DRÓG, nie
   // z miejsca narodzin: barak stoi w bazie, gdzie jest jeden wspólny korytarz,
   // więc inaczej cała armia szłaby pierwszą drogą do ręcznego rozkazu.
-  // Gracz: bieżący rozkaz (S.laneOrder; −1 = ROZDZIEL po równo). Wróg: rozkład AI.
+  // Gracz: bieżący rozkaz (S.laneOrder); przy −1 w wojnie decyduje WIERSZ budynku
+  // (form.home, layout.js), w kampanii podział po równo. Wróg: rozkład AI.
   const n = roadCount();
   const ln = lane != null ? Math.min(lane, n-1)
-           : side==='p' ? (S.laneOrder >= 0 ? Math.min(S.laneOrder, n-1)
+           : side==='p' ? (S.laneOrder >= 0 ? Math.min(S.laneOrder, n-1) : form && form.home!=null ? form.home
                                             : (S.pLaneRR = ((S.pLaneRR||0)+1) % n))
            : (er => er[(Math.random()*er.length)|0])(eRoads());
   S.units.push({type,side,x,y,vk,lane:ln,shift:0,hp,maxHp:hp,cd:Math.random()*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
                 ab: d.ab ? d.ab.cd*(0.35+Math.random()*0.65) : 0, abT:0, stunT:0, rapidT:0,
-                formD:(form&&form.d)||0, formS:(form&&form.s)||0});
+                formD:(form&&form.d)||0, formS:(form&&form.s)||0, home:form && form.home!=null ? form.home : null});
 }
 
 export function doWave(){
@@ -257,7 +246,7 @@ export function doWave(){
     // DOKTRYNA zmienia LICZBĘ wystawianych (MASA ×1.5, GWARDIA ×0.67). Ułamek się
     // kumuluje na budynku — fabryka z jednym czołgiem na falę daje przy MASIE
     // 1, 2, 1, 2…, a nie skok ×2 od zaokrąglenia. Przy LINII to dokładnie bCount.
-    b.acc = (b.acc == null ? 0.5 : b.acc) + bCount(b)*pmod('cnt')*(isWar() ? WAR.MASS : 1);      // start od połówki: pierwsza fala nie wypada na zero
+    b.acc = (b.acc == null ? 0.5 : b.acc) + bCount(b)*pmod('cnt')*(isWar() ? WAR.MASS*(1+linkOf(b).prod) : 1);      // start od połówki: pierwsza fala nie wypada na zero
     const ile = Math.floor(b.acc + 1e-6); b.acc -= ile;
     for (let i=0;i<ile;i++){
       const x=b.x+(Math.random()*10-5), y=b.y+(Math.random()*20-10);
@@ -390,15 +379,14 @@ export function update(dt){
   // SAPERZY: budynki same się naprawiają (ukończone, nie w budowie)
   const rep = pmod('repair');
   if (rep) for (const b of S.buildings) if (!(b.build>0) && b.hp<b.maxHp) b.hp=Math.min(b.maxHp, b.hp+b.maxHp*rep*dt);
-  // dochód: extract() zwraca rudę + darmowy trickle bazy; teren osobno. Rozbicie idzie
-  // do raportu końcowego (S.stat.inc) — bez tego balans ekonomii szedłby na wyczucie.
-  const got=extract(dt), base=BASE_INCOME*dt, terr=terrIncome()*dt;
-  S.money += got + terr;
-  if (S.stat){ S.stat.inc.ruda += got-base; S.stat.inc.baza += base; S.stat.inc.sektory += terr; }
+  // dochód: wozy zrzucają rudę (harvesters.js), baza ma darmowy trickle, teren płaci osobno.
+  // Rozbicie idzie do raportu końcowego (S.stat.inc) — bez tego balans szedłby na wyczucie.
+  const haul=updHarvesters(dt), base=BASE_INCOME*dt, terr=terrIncome()*dt;
+  S.money += haul.base + haul.front + base + terr;
+  if (S.stat){ S.stat.inc.ruda += haul.base; S.stat.inc.baza += base; S.stat.inc.sektory += terr + haul.front; }
   tickQueue(dt); tickOrders(dt);
   if (S.bastion.shield>0) S.bastion.shield -= dt;
   if (S.hqShield>0) S.hqShield -= dt;
-  updHarvesters(dt);   // wizualne pojazdy jeżdżące do żył (kosmetyka nad harvestPlan)
   S.timer -= dt;
   if (Number.isNaN(S.timer)) S.timer=waveInterval();
   if (S.timer<=0){ doWave(); S.timer=waveInterval(); }
@@ -419,10 +407,15 @@ export function update(dt){
     say('KREDYTY LEŻĄ — BRAK KRATEK. ULEPSZAJ SZTAB.','warn'); S.fullCd=25;
   }
   S.ecoCd -= dt;
-  if (S.ecoCd<=0 && S.wave>0 && seamsTapped()===0 && oreTotal()>0){
-    say('MARTWA EKONOMIA — RUDA LEŻY NIETKNIĘTA','bad'); siren(); S.ecoCd=15;
+  if (S.ecoCd<=0 && S.wave>0 && oreTotal()>0 && !S.buildings.some(b=>b.type==='refinery')){
+    say('BEZ RAFINERII NIE MA DOCHODU','bad'); S.ecoCd=40;
   }
-  if (!S.fieldDead && seamsAlive()===0 && S.wave>0){
+  // Ruda w bazie się kończy — raz, zanim zabraknie, i od razu z adresem następnej.
+  if (!S.oreWarn && S.wave>0 && S.harv.length && oreTotal() < S.oreStart*0.3){
+    S.oreWarn=true; const q=SECT.find(q=>q.oreMax && q.own!==1), h=SECT.find(q=>q.oreMax && q.own===1);
+    say('RUDA W BAZIE SIĘ KOŃCZY'+(q ? ' — ZAJMIJ ZŁOŻE: '+q.n : h ? ' — TRZYMAJ ZŁOŻE: '+h.n : ''),'warn');
+  }
+  if (!S.fieldDead && seamsAlive()===0 && S.wave>0 && !SECT.some(q=>q.oreMax)){
     S.fieldDead=true;
     say('▬▬ POLE MARTWE ▬▬','bad');
     say('Nie została ani jedna żyła. Nic nie odrośnie.','warn');
@@ -439,7 +432,7 @@ export function update(dt){
     if (!d.atk||!b.powered) continue;
     b.cd -= dt;
     if (b.cd>0) continue;
-    let tgt=null, bd=d.atk.range;
+    let tgt=null, bd=d.atk.range*(1+linkOf(b).range);
     for (const u of eU){ const dist=Math.hypot(u.x-b.x,u.y-b.y); if (dist<bd){ bd=dist; tgt=u; } }
     // Działa bazy (sztab, bunkry) — JEDYNE miejsce, gdzie pBuff() jeszcze działa:
     // upgrade sztabu podbija ogień obrony bazy, nie polowej armii.
@@ -565,7 +558,7 @@ export function update(dt){
       // zamrażał jednostkę DOKŁADNIE na linii — czołg parkował krok dalej niż jej
       // zasięg i farmił ją bezkarnie („piechota stoi, a czołg w nią strzela").
       let LIM = LIM0;
-      if (u.side==='p' && t && t.x > u.x && t.x <= LIM0 + ENGAGE_BAND){
+      if (u.side==='p' && t && t.x > u.x && t.x <= LIM0 + (isWar() ? u.formD||0 : 0) + ENGAGE_BAND){      // tylny rząd wchodzi do walki, w którą wszedł pierwszy
         /* ZASIĘG JEST OKRĘGIEM, NIE ODCINKIEM. Limit podejścia liczony po samym X
            (`t.x - range`) stawiał żołnierza dokładnie `range` PRZED celem — a gdy
            cel stał choć trochę z boku (szyk, oś drogi, tłok), w linii prostej
@@ -626,7 +619,11 @@ export function update(dt){
       if (ady > half){
         u.y += Math.sign(dy) * Math.min(LANE_SHIFT*dt, ady - half*0.5);
         u.shift = ady > half*1.6 ? 0.25 : 0;      // w przerzucie — render to pokazuje
-      } else if (u.shift>0) u.shift -= dt;
+      } else {
+        if (u.shift>0) u.shift -= dt;
+        // w marszu i na linii każdy schodzi na SWOJĄ stronę drogi (wiersz budynku); w walce rządzi cel
+        if (u.home!=null && u.fireT<=0 && ady>5) u.y += Math.sign(dy)*Math.min(U[u.type].spd*0.45*dt, ady);
+      }
     }
     // Tylko przy bazie (w polu nie ma budynków) i tylko dla STOJĄCYCH: idący
     // przez bazę ma przez nią przejść, a nie zakleszczyć się na ścianie.

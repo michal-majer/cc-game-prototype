@@ -22,6 +22,8 @@
      STYL      natarcie (domyślnie w kampanii) | obrona — jak bot ustawia linię
      BUDOWA    auto (domyślnie) | stary | obrona | pole | gracz — kolejność budowy, patrz niżej;
                w grze dowolnej „auto" to „gracz": ekonomia, potem kontry na skład wroga
+     USTAW     0 — bot stawia byle gdzie (najbliżej sztabu), zamiast korzystać z premii od sąsiadów,
+               pasów dróg i rzędów szyku (src/layout.js); do pomiaru, ile waży rozstawienie
      ROZKAZY   0 — bot nie używa rozkazów generała (NALOT/DESANT/ZRYW/GŁOWICA)
      DOKTRYNA  linia (domyślnie) | masa | gwardia | saperzy — doktryna gracza (src/doctrine.js);
                działa w misjach, które ją dają (3–6 i gra dowolna)
@@ -120,13 +122,27 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
   }, E.MASA));
 
   // ----------------------------- bot (w stronie) -----------------------------
-  await page.evaluate(async ({ SPEED, STYL, BUDOWA, WOLNO, ROZKAZY }) => {
+  await page.evaluate(async ({ SPEED, STYL, BUDOWA, WOLNO, ROZKAZY, USTAW }) => {
     const b = await import('/src/buildings.js'), e = await import('/src/economy.js');
     const { S } = await import('/src/state.js'), cfg = await import('/src/config.js'), { B } = cfg;
-    const ord = await import('/src/orders.js').catch(() => null);
+    const ord = await import('/src/orders.js').catch(() => null), lay = await import('/src/layout.js').catch(() => null);
     const sim = await import('/src/sim.js'), en = await import('/src/enemy.js'), cards = await import('/src/cards.js');
     const M = window.__m = { gt: 0, hqMin: 1, peakE: 0, peakP: 0, trace: [], lw: -1, side: 0, swing: 0, n: 0, fight: 0 };
     const count = t => S.buildings.filter(x => x.type === t).length;
+    /* Rozstawienie: premie od sąsiadów, wojsko po równo na drogi, artyleria i rakiety
+       z tyłu, reszta z przodu, zaplecze za sztabem i nie na żyle jedynej rafinerii.  */
+    const przyZyle = (t, c, r) => e.oreAround(t, c, r).n > 0;
+    function miejsce(t, c, r){
+      const p = lay.linkAt(t, c, r, null, true); let v = p.prod * 40 + p.vet * 6 + p.cover * 10 + p.range * 12;
+      for (const o of lay.linkTo(t, c, r)) v += { prod:6, vet:12, range:4, cover:3 }[cfg.LINK[t].k] * Math.min(3, B[o.type].cost / 200);
+      if (B[t].unit){
+        const n = {}; for (const x of S.buildings) if (B[x.type].unit){ const d = lay.roadAt(x.type, x.r); n[d] = (n[d] || 0) + B[x.type].cost; }
+        v += Math.abs(c - S.hq.c) - (n[lay.roadAt(t, r)] || 0) / 60;                      // znosi karę za odległość od sztabu w poziomie
+        v += (t === 'arty' || t === 'rocket' ? -1 : 1) * c * 0.8;
+      } else if (cfg.LINK[t] && t !== 'bunker' && t !== 'rnest') v -= c * 0.5;
+      if (t !== 'refinery' && S.buildings.filter(x => x.type === 'refinery').length < 2 && przyZyle(t, c, r)) v -= 14;
+      return v;
+    }
     // `front`: stawiaj przy wylocie korytarza (prawa kolumna), a nie przy sztabie
     function place(t, front){
       if (!B[t] || !b.unlocked(t) || S.money < B[t].cost) return false;
@@ -135,8 +151,9 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
         if (!b.fits(t, c, r)) continue;
         const n = t === 'refinery' ? e.oreAround(t, c, r).n : 0;
         if (t === 'refinery' && n === 0) continue;
-        const v = n * 100 - (front ? (cfg.COLS - c) * 3 + Math.abs(r - (cfg.ROWS - 1) / 2)
+        let v = n * 100 - (front ? (cfg.COLS - c) * 3 + Math.abs(r - (cfg.ROWS - 1) / 2)
                                    : Math.abs(c - S.hq.c) + Math.abs(r - S.hq.r));
+        if (USTAW && lay && S.mission && S.mission.war) v += miejsce(t, c, r);
         if (v > bv){ bv = v; best = [c, r]; }
       }
       if (!best) return false;
@@ -267,7 +284,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
     window.__obraz = on => { if (!WOLNO) on ? tick.start() : tick.stop(); };
     if (WOLNO){ const { app } = await import('/src/render.js');
       app.ticker.add(() => { if (S.state === 'play' && S.ready) M.gt += Math.min(0.05, app.ticker.deltaMS / 1000) * S.speed; }); }
-  }, { SPEED, STYL, BUDOWA, WOLNO, ROZKAZY: E.ROZKAZY !== '0' });
+  }, { SPEED, STYL, BUDOWA, WOLNO, ROZKAZY: E.ROZKAZY !== '0', USTAW: E.USTAW !== '0' });
 
   // ------------------------------ sterowanie ---------------------------------
   const go = async () => {          // odprawa misji: kliknij „naprzód", jeśli wisi

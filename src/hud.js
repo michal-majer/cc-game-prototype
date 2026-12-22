@@ -4,12 +4,13 @@
    ========================================================================= */
 
 import {
-  CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, ORE_SIP, EPATIENCE, EPAT_MASS, pl,
+  CO, B, U, BAR, STANCES, TERR_MAX, WAVE_TIME, EPATIENCE, EPAT_MASS, pl,
   beats, fears, bBeats, fighters, WAR
 } from './config.js';
 import { S, say, SECT } from './state.js';
 import { isMuted } from './audio.js';
-import { incomeRate, oreBreak, oreTotal, seamsAlive, seamsTapped } from './economy.js';
+import { linkOf, linkText, placeText } from './layout.js';
+import { incomeRate, oreStat, seamsAlive, fieldsOwned } from './economy.js';
 import { terrIncome } from './sectors.js';
 import { radarLvl, unlocked, reqText, canUp, upCost, upText } from './buildings.js';
 import { eComp, eCompN, eRatio, wavePlan } from './enemy.js';
@@ -20,7 +21,7 @@ import { updateOrders } from './ordersui.js';
 import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
          fieldX1, CAP_R, roadCount, roadName, roadY, roadHalf, fieldHalf,
          sectKind, splitX, mergeX } from './config.js';
-import { cam, viewport, panTo, fieldEnd, resizeCam, radar } from './render.js';
+import { cam, viewport, panTo, fieldEnd, resizeCam, radar, viewId } from './render.js';
 import { thumb3d, unitThumb3d } from './scene3d.js';
 import { PDOC, pdoc, setPdoc } from './doctrine.js';
 
@@ -87,12 +88,15 @@ let hoverTile = null;
 function tileInfo(){
   const box=qs('tileinfo'), bar=qs('buildbar');
   const el = hoverTile || [...bar.children].find(e => e.classList.contains('on'));
-  if (!el || S.state!=='play'){ box.classList.add('hidden'); return; }
+  // gdy kursor jest już na polu, dymek schodzi z drogi: tam rządzi podgląd miejsca (render.drawLinks)
+  if (!el || S.state!=='play' || (!hoverTile && S.wmouse.over && sideOn())){ box.classList.add('hidden'); if (!el) box._h = ''; return; }
   const t = s => { const n = el.querySelector(s); return n ? n.textContent : ''; };
   const kx = el.querySelector('.kx');
   const html = `<b>${t('.nm')}</b><div class="c">${t('.cost')}</div>` + (t('.desc') ? `<div class="d">${t('.desc')}</div>` : '')
-             + (kx && !el.classList.contains('lock') ? kx.innerHTML : '') + (el.classList.contains('rec') ? '<div class="r">▲ kontra na następną falę</div>' : '');
-  if (box._h !== html){ box.innerHTML = html; box._h = html; }
+             + (kx && sideOn() && !el.classList.contains('lock') ? kx.innerHTML : '') + (el.classList.contains('rec') ? '<div class="r">▲ kontra na następną falę</div>' : '');
+  if (box._h !== html){ box.innerHTML = html; box._h = html; box._t = performance.now(); }
+  // na telefonie dymek leży na polu: po chwili oddaje je pod stawianie (ponowne dotknięcie kafla pokazuje go znów)
+  if (!sideOn() && performance.now() - box._t > 2800){ box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
   const r = el.getBoundingClientRect(), w = box.offsetWidth || 220;
   if (sideOn()){                                             // panel z prawej: dymek wychodzi w lewo, na pole
@@ -184,7 +188,7 @@ function updateBar(){
     el.style.borderColor = S.sel===t ? d.col : '';
     el.querySelector('.ico').textContent = lock?'▪':d.ico;
     el.querySelector('.ico').style.color = lock?'#2b3538':d.col;
-    el.querySelector('.nm').textContent = d.name;
+    el.querySelector('.nm').textContent = d.name; el.classList.toggle('long', d.name.length>10);
     el.querySelector('.nm').style.color = lock?'#46555a':(afford?CO.txt:CO.dim);
     el.querySelector('.fp').textContent = d.fp[0]+'×'+d.fp[1];
     const costEl=el.querySelector('.cost'), descEl=el.querySelector('.desc');
@@ -199,7 +203,7 @@ function updateBar(){
       // Budynek wystawiający jednostki mówi wprost, że jego KRATKA to szyk —
       // inaczej reguła istnieje tylko w zachowaniu armii, czyli nie istnieje.
       let sub=d.desc||'';
-      if (d.unit) sub='co falę: '+(d.count||1)*(isWar()?WAR.MASS:1)+'× '+U[d.unit].name+' · kratka = miejsce w szyku';
+      if (d.unit) sub='co falę: '+(d.count||1)*(isWar()?WAR.MASS:1)+'× '+U[d.unit].name+(isWar() ? ' · wiersz = '+(roadCount()>1?'droga':'flanka')+', kolumna = rząd w szyku' : ' · kratka = miejsce w szyku');
       descEl.textContent=sub;
     }
   }
@@ -479,8 +483,8 @@ function updateLanes(){
   [...el.children].forEach(b=>{
     const l=+b.dataset.lane;
     b.style.display = (l>=n && l>=0) ? 'none' : '';
-    if (l<0) return;
     b.classList.toggle('on', S.laneOrder===l);
+    if (l<0){ if (isWar()){ b.querySelector('.ln-n').textContent='WG BAZY'; b.querySelector('.ln-s').textContent='wiersz = droga'; } else { b.querySelector('.ln-n').textContent='ROZDZIEL'; b.querySelector('.ln-s').textContent='po równo'; } return; }
     const own = SECT.filter(q=>q.road===l);
     const mine = own.filter(q=>q.own===1).length;
     b.querySelector('.ln-n').textContent = roadName(l);
@@ -577,26 +581,18 @@ export function updateHUD(){
   qs('pw-bar').style.width=(S.supply?Math.min(1,S.drain/S.supply)*100:0)+'%';
   qs('pw-bar').style.background = over?CO.bad:CO.power;
   qs('pw-note').textContent = over?(S.offBrown+' WYŁĄCZONE'):'';
-  // ruda
-  const ob=oreBreak(), ot=oreTotal(), of=S.oreStart?ot/S.oreStart:0, dry=of<0.25&&ob.rich>0;
-  qs('ore').textContent=Math.floor(ot);
-  qs('ore').style.color = dry?CO.bad:CO.ore;
-  qs('ore-bar').style.width=(Math.min(1,of)*100)+'%';   // odrost może przebić start — nie przelewaj paska
-  qs('ore-bar').style.background = dry?CO.bad:CO.ore;
+  // ruda w bazie: ile zostało i NA JAK DŁUGO, a gdy jej brak — dokąd po następną
+  const os=oreStat(), of=S.oreStart?os.total/S.oreStart:0, low=of<0.3;
+  qs('ore').textContent=Math.floor(os.total);
+  qs('ore').style.color = low?CO.bad:CO.ore;
+  qs('ore-bar').style.width=(Math.min(1,of)*100)+'%';
+  qs('ore-bar').style.background = low?CO.bad:CO.ore;
   let note='', ncol=CO.dim;
-  if (seamsAlive()===0){ note='POLE MARTWE — NIC NIE ODROŚNIE'; ncol=CO.bad; }
-  // Bez rafinerii „PRZENIEŚ RAFINERIĘ" jest radą nie do wykonania — a to jest
-  // podpowiedź, którą gracz widzi w misji 1, zanim cokolwiek postawi.
-  else if (seamsTapped()===0){
-    note = S.buildings.some(b=>b.type==='refinery')
-      ? '◄ RUDA LEŻY — PRZENIEŚ RAFINERIĘ'
-      : '◄ RUDA LEŻY — POSTAW RAFINERIĘ PRZY ZŁOŻU';
-    ncol=CO.bad;
-  }
-  else if (ob.rich>0){ const net=ob.richRate-ob.rich*ORE_SIP;
-    if (net<=0.5){ note='złoża się utrzymują — odrost nadąża'; ncol=CO.ok; }
-    else { note='złoża na '+Math.ceil(ot/net/WAVE_TIME)+' fal'; ncol=CO.dim; } }
-  else { note='SĄCZEK +'+ob.sipRate.toFixed(1)+'/s — BEZ KOŃCA'; ncol=CO.ok; }
+  const own=fieldsOwned(), next=SECT.find(q=>q.oreMax && q.own!==1), wozy=os.front ? 'na froncie '+os.front+' '+pl(os.front,'wóz','wozy','wozów') : '';
+  if (!S.buildings.some(b=>b.type==='refinery')){ note='◄ POSTAW RAFINERIĘ PRZY ŻYLE'; ncol=CO.bad; }
+  else if (low && !own.length && next){ note='◄ ZAJMIJ ZŁOŻE: '+next.n; ncol=CO.bad; }
+  else if (low){ note=wozy || (seamsAlive() ? 'resztki — wolny odrost' : 'pole martwe'); ncol=wozy?CO.ok:CO.warn; }
+  else { const t=os.left; note=(t<900 ? 'starczy na '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0') : 'odrost nadąża')+(wozy?' · '+wozy:''); ncol=t<90?CO.warn:wozy?CO.ok:CO.dim; }
   qs('ore-note').textContent=note; qs('ore-note').style.color=ncol;
   // fala
   // Plan fal: pokazuj, ILE ICH ZOSTAŁO, a nie ile budynków ma wróg — przy
@@ -627,7 +623,7 @@ export function updateHUD(){
   qs('intel').classList.toggle('hidden', !feat('radar'));
   const radar=radarLvl()>=2, comp=eComp();
   qs('intel-title').textContent = radar ? '▌ WYWIAD — '+S.doc.name+' · FALA '+(S.wave+1)
-    : '▌ BEZ RADARU · '+S.doc.name;
+    : (radarLvl()===1 ? '▌ RADAR I · ' : '▌ BEZ RADARU · ')+S.doc.name;
   qs('intel-title').style.color = radar?CO.intel:CO.bad;
   const compEl=qs('intel-comp');
   let compHTML;
@@ -681,6 +677,7 @@ export function updateHUD(){
 function updateCamBtns(){
   qs('cam-front').classList.toggle('on', cam.follow==='front');
   qs('cam-base').classList.toggle('on', cam.follow==='base');
+  const vb=qs('cam-view'); if (vb.dataset.v!==viewId){ vb.dataset.v=viewId; vb.innerHTML = viewId==='iso' ? '◇<span class="btxt"> IZO</span>' : '▱<span class="btxt"> SKOS</span>'; }
 }
 
 /* ---- panel ulepszenia budynku (po tapnięciu; koszt + efekt kolejnego poziomu) ---- */
@@ -690,6 +687,8 @@ function updateUpgradePanel(){
   if (!b){ el.classList.add('hidden'); if (S.upSel && !S.buildings.includes(S.upSel)) S.upSel=null; return; }
   el.classList.remove('hidden');
   qs('up-name').textContent = B[b.type].name+' '+'I'.repeat(b.lvl);
+  const war=isWar(), lt=linkText(linkOf(b));
+  qs('up-link').textContent = !war ? '' : (B[b.type].unit ? placeText(b.type,b.c,b.r) : '')+(B[b.type].unit && lt ? ' · ' : '')+lt;
   const can = canUp(b), btn=qs('up-btn');
   if (can){
     const cost=upCost(b), afford=S.money>=cost;

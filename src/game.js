@@ -16,7 +16,7 @@
    ========================================================================= */
 
 import { resetTables, tuneWar, WAR, DOCTRINES, BAS_HP, BAS_X, BASE_R, LANE_Y, START_MONEY,
-         FRONT_MIN, FRONT_MAX, COLS, ROWS, cellAt, setGrid, GRID_MAX_COLS,
+         FRONT_MIN, FRONT_MAX, COLS, ROWS, cellAt, hqCell, setGrid, GRID_MAX_COLS,
          CARRY_FRAC, CARRY_CAP, B, roadY, roadCount } from './config.js';
 import { S, say, SECT } from './state.js';
 import { siren, setQuiet } from './audio.js';
@@ -49,7 +49,7 @@ function buildField(m, carry){
   applyRoadObjectives();          // cele biorą się z DANYCH DRÓG misji
 
   S.grid=[];
-  for (let r=0;r<ROWS;r++){ S.grid[r]=[]; for(let c=0;c<COLS;c++) S.grid[r][c]={ore:0,seam:false,pull:false,b:null,prevOre:0}; }
+  for (let r=0;r<ROWS;r++){ S.grid[r]=[]; for(let c=0;c<COLS;c++) S.grid[r][c]={ore:0,seam:false,b:null}; }
   // Kampania: STAŁY układ z danych misji. Gra dowolna: losowanie (tam jest sensem).
   if (m.feats.ore !== false){ if (m.ore) oreFromMap(m.ore); else genOre(); }
   /* PRZEJŚCIE MIĘDZY MISJAMI JEST CIĄGŁE: plansza ROŚNIE, a to, co było, zostaje.
@@ -82,7 +82,7 @@ function buildField(m, carry){
   S.wave=0; S.frontX=(FRONT_MIN+FRONT_MAX)/2;
   S.deck=DECK.filter(c=>!c.war || m.war); S.draft=null;
   S.shake=0; S.state='play'; S.endReason=''; S.sel=null; S.upSel=null; S.moveSel=null; S.hadRadar=0; S.offBrown=0;
-  S.alertCd=0; S.ecoCd=0; S.fieldDead=false; S.newArm=0; S.fullCd=0;
+  S.alertCd=0; S.ecoCd=0; S.fieldDead=false; S.oreWarn=false; S.newArm=0; S.fullCd=0;
   S.hintT=0; S.hintsDone={};                                 // podpowiedzi misji od nowa
   S.camBase = !!m.camBase;                                   // kamera na samej bazie (misja 1)
   S.si = Math.min(1, Math.max(0, (m.feats.stance||1)-1));   // start na PRZEDPOLU, gdy suwak istnieje
@@ -113,7 +113,7 @@ function buildField(m, carry){
     S.money = (m.money != null ? m.money : START_MONEY) + (m.grant || 0) + zold;
     if (zold > 0) S.misZold = zold;
   }
-  if (!S.hq || !S.buildings.includes(S.hq)) S.hq = mkBuilding('hq', 0, Math.min(2, ROWS-2), true);
+  if (!S.hq || !S.buildings.includes(S.hq)) S.hq = mkBuilding('hq', hqCell().c, hqCell().r, true);
   // DOPIERO TERAZ, ze sztabem na siatce. Układ autorski tylko SPRAWDZAMY
   // (błąd w danych ma być widoczny, nie zamaskowany losowaniem); losowy
   // poprawiamy, żeby nie dało się zablokować misji jednym budynkiem.

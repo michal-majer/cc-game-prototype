@@ -1,42 +1,10 @@
 /* =========================================================================
-   FRONT — ruda: generacja żył, wydobycie, odrost, statystyki złóż.
+   FRONT — ruda: generacja żył, odrost, statystyki złóż. Wydobycie prowadzą
+   wozy (harvesters.js), liczby i powód zmiany są przy ORE w config.js.
    ========================================================================= */
 
-import { COLS, ROWS, BASE_INCOME, ORE_REGEN, ORE_SIP, ORE_YOUNG, BAL, ringOf } from './config.js';
-import { S, say } from './state.js';
-import { bRate, bHarv } from './buildings.js';
-
-// Globalny przydział harvesterów do żył (Map: rafineria → lista żył, jedna pozycja
-// na harvester). Najpierw ROZKŁADAMY po różnych żyłach — dwie rafinerie przy tym
-// samym złożu dzielą je między siebie — a gdy żył mniej niż harvesterów, 2-3
-// harvestery wchodzą na jedną żyłę (podwójny/potrójny drenaż). Round-robin po
-// rafineriach = równy podział; w rafinerii wybór żyły o najmniejszym obciążeniu,
-// remis → najbogatsza. Żyła z 2 harvesterami trafia do listy 2× → drenaż 2×.
-export function harvestPlan(){
-  const key=(cc,rr)=>rr*100+cc, load=new Map(), refs=[];
-  for (const b of S.buildings){
-    if (b.type!=='refinery' || !b.powered) continue;
-    const veins=[];
-    for (const [cc,rr] of ringOf(b.type,b.c,b.r)){ const g=S.grid[rr][cc]; if (g.seam) veins.push({cc,rr,g}); }
-    if (veins.length) refs.push({b, veins, slots:bHarv(b), out:[]});
-  }
-  let progress=true;
-  while (progress){
-    progress=false;
-    for (const rf of refs){
-      if (rf.out.length>=rf.slots) continue;
-      let best=null, bestLoad=Infinity, bestOre=-1;
-      for (const v of rf.veins){
-        const l=load.get(key(v.cc,v.rr))||0;
-        if (l<bestLoad || (l===bestLoad && v.g.ore>bestOre)){ best=v; bestLoad=l; bestOre=v.g.ore; }
-      }
-      rf.out.push(best); load.set(key(best.cc,best.rr), bestLoad+1); progress=true;
-    }
-  }
-  const plan=new Map();
-  for (const rf of refs) plan.set(rf.b, rf.out);
-  return plan;
-}
+import { COLS, ROWS, BASE_INCOME, ORE, BAL, ringOf, hqZone } from './config.js';
+import { S, SECT, say } from './state.js';
 
 /* ============================ UKŁAD ZŁÓŻ =================================
    Misja kampanii ma STAŁY, AUTORSKI układ pól. Losowa ruda znaczy, że każdy
@@ -57,7 +25,7 @@ export function harvestPlan(){
    Losowanie zostaje GRZE DOWOLNEJ, gdzie różnorodność jest sensem.           */
 export function oreFromMap(map){
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){ S.grid[r][c].ore=0; S.grid[r][c].seam=false; }
-  const rich = Math.round(BAL.ORE_MAX * (ORE_YOUNG + 0.12));
+  const rich = Math.round(BAL.ORE_MAX * ORE.START);
   for (let r=0;r<Math.min(ROWS, map.length);r++){
     const row = map[r] || '';
     for (let c=0;c<Math.min(COLS, row.length);c++){
@@ -101,20 +69,21 @@ export function genOre(){
   // misja 4 na 7×6). Sztywne „2 pola po 4–5 kratek" zjadłoby małą siatkę w całości
   // i nie zostawiło miejsca na rafinerię, która ma z tej rudy ciągnąć.
   const CELLS = COLS*ROWS;
-  const nSeeds = CELLS >= 30 ? 2 : 1;              // małe pole = jedno złoże
-  const size0  = Math.max(2, Math.min(5, Math.round(CELLS*0.10)));   // 7×6 → 4, 5×4 → 2, 5×3 → 2
-  const c0     = Math.min(2, COLS-1);              // kolumny 0–1 rezerwuje sztab
+  const nSeeds = CELLS >= 60 ? 3 : CELLS >= 30 ? 2 : 1;              // mały plac = jedno złoże, plac wojny = trzy
+  const size0  = Math.max(2, Math.min(5, Math.round(CELLS*0.10/Math.max(1, nSeeds-1))));   // 10×8 → 4, 7×6 → 4, 5×4 → 2
+  const ok = (c,r) => c>=0 && c<COLS && r>=0 && r<ROWS && !hqZone(c,r);
   const seeds=[];
-  const far = (c,r) => !seeds.some(s=>Math.abs(s.c-c)+Math.abs(s.r-r)<3);
+  const far = (c,r) => !seeds.some(s=>Math.abs(s.c-c)+Math.abs(s.r-r)<(nSeeds>2 ? 4 : 3));
   const seedIn = (r0,r1) => {
     r0=Math.max(0,Math.min(r0,ROWS-1)); r1=Math.max(r0,Math.min(r1,ROWS-1));
     for (let t=0;t<200;t++){
-      const c=c0+(Math.random()*Math.max(1,COLS-c0)|0), r=r0+(Math.random()*(r1-r0+1)|0);
-      if (far(c,r)){ seeds.push({c,r}); return; }
+      const c=(Math.random()*COLS)|0, r=r0+(Math.random()*(r1-r0+1)|0);
+      if (ok(c,r) && far(c,r)){ seeds.push({c,r}); return; }
     }
   };
-  seedIn(0, Math.max(0, Math.floor(ROWS/2)-1));     // pole górne
-  if (nSeeds>1) seedIn(Math.ceil(ROWS/2), ROWS-1);  // pole dolne (rozdzielone w pionie)
+  seedIn(0, Math.max(0, Math.floor(ROWS/2)-(nSeeds>2 ? 2 : 1)));      // pole górne
+  if (nSeeds>1) seedIn(Math.ceil(ROWS/2)+(nSeeds>2 ? 1 : 0), ROWS-1); // pole dolne (rozdzielone w pionie)
+  if (nSeeds>2) seedIn(0, ROWS-1);                                    // trzecie gdziekolwiek: co partię inny plan bazy
   // „Mniej, ale dłuższe": każde pole WIĘKSZE i głębsze, więc rafineria ciągnie
   // z niego dłużej, zanim spadnie do sączka.
   for (const s of seeds){
@@ -123,18 +92,12 @@ export function genOre(){
       const b=cells[(Math.random()*cells.length)|0];
       const d=[[0,1],[0,-1],[1,0],[-1,0]][(Math.random()*4)|0];
       const nc=b.c+d[0], nr=b.r+d[1];
-      if (nc<c0||nc>=COLS||nr<0||nr>=ROWS) continue;
-      if (cells.some(x=>x.c===nc&&x.r===nr)) continue;
+      if (!ok(nc,nr) || cells.some(x=>x.c===nc&&x.r===nr)) continue;
       cells.push({c:nc,r:nr});
     }
-    // MŁODA ruda — pola startują głębsze (ORE_YOUNG..+0.20 ≈ 16–36% z 450
-    // = ~72–162/kratkę): faza bogata trwa dłużej, a przy netto −1 pole schodzi
-    // wolno. Zaoranie i tak ograniczone przez SALV_CAP; odrost spoczynkowy dopełnia.
-    const mat = ORE_YOUNG + Math.random()*0.20;
+    const mat = ORE.START + (Math.random()-0.5)*0.2;      // jedno pole bywa trochę bogatsze od drugiego
     for (const x of cells){ S.grid[x.r][x.c].ore=Math.round(BAL.ORE_MAX*mat); S.grid[x.r][x.c].seam=true; }
   }
-  // placyk pod sztab: kolumny 0–1 zawsze wolne od rudy
-  for (let r=0;r<ROWS;r++) for (let c=0;c<Math.min(2,COLS);c++){ S.grid[r][c].ore=0; S.grid[r][c].seam=false; }
   // UWAGA: ensureRefinerySpot NIE jest wołane stąd. Musi zobaczyć siatkę ze
   // SZTABEM na niej, a sztab stawia się dopiero po genOre — inaczej gwarantuje
   // miejsca, które sztab zaraz zajmie (pomiar: 118 na 200 układów dawało się
@@ -195,13 +158,12 @@ export function ensureRefinerySpot(){
   const size = Math.max(2, cells.length);
   const clearOre = () => { for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){
       if (S.grid[r][c].seam){ S.grid[r][c].seam=false; S.grid[r][c].ore=0; } } };
-  const amount = cells.length ? S.grid[cells[0][1]][cells[0][0]].ore : Math.round(BAL.ORE_MAX*ORE_YOUNG);
-  const free = (c,r) => { const g=S.grid[r] && S.grid[r][c]; return g && !g.b && !g.seam; };
-  const c0 = Math.min(2, COLS-1);
+  const amount = cells.length ? S.grid[cells[0][1]][cells[0][0]].ore : Math.round(BAL.ORE_MAX*ORE.START);
+  const free = (c,r) => { const g=S.grid[r] && S.grid[r][c]; return g && !g.b && !g.seam && !hqZone(c,r); };
   const seedAt = () => {
     const blob=[];
     for (let t=0;t<60 && !blob.length;t++){
-      const c=c0+(Math.random()*Math.max(1,COLS-c0)|0), r=(Math.random()*ROWS)|0;
+      const c=(Math.random()*COLS)|0, r=(Math.random()*ROWS)|0;
       if (free(c,r)) blob.push([c,r]);
     }
     if (!blob.length) return false;
@@ -209,7 +171,7 @@ export function ensureRefinerySpot(){
       const [bc,br]=blob[(Math.random()*blob.length)|0];
       const [dc,dr]=[[1,0],[-1,0],[0,1],[0,-1]][(Math.random()*4)|0];
       const nc=bc+dc, nr=br+dr;
-      if (nc<c0||nc>=COLS||nr<0||nr>=ROWS) continue;
+      if (nc<0||nc>=COLS||nr<0||nr>=ROWS) continue;
       if (!free(nc,nr) || blob.some(x=>x[0]===nc&&x[1]===nr)) continue;
       blob.push([nc,nr]);
     }
@@ -236,10 +198,9 @@ export function ensureRefinerySpot(){
 // Karta bonus (NOWE ZŁOŻE): dokłada świeżą, bogatą żyłę w wolnym miejscu siatki.
 // Comeback-lever, gdy pola się wypaliły — „+1 ruda na planszy" z talii.
 export function seedSeam(){
-  const empty = (c,r) => { const g=S.grid[r]&&S.grid[r][c]; return g && !g.b && !g.seam && g.ore<=0; };
+  const empty = (c,r) => { const g=S.grid[r]&&S.grid[r][c]; return g && !g.b && !g.seam && g.ore<=0 && !hqZone(c,r); };
   const seeds=[];
-  const c0=Math.min(2,COLS-1);
-  for (let r=0;r<ROWS;r++) for (let c=c0;c<COLS;c++) if (empty(c,r)) seeds.push({c,r});
+  for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) if (empty(c,r)) seeds.push({c,r});
   if (!seeds.length){ say('BRAK MIEJSCA NA NOWĄ ŻYŁĘ','warn'); return false; }
   const s = seeds[(Math.random()*seeds.length)|0];
   const cells=[{c:s.c,r:s.r}], size=4+(Math.random()*2|0);   // 4–5 kratek, jak pola startowe
@@ -247,12 +208,12 @@ export function seedSeam(){
     const b=cells[(Math.random()*cells.length)|0];
     const d=[[0,1],[0,-1],[1,0],[-1,0]][(Math.random()*4)|0];
     const nc=b.c+d[0], nr=b.r+d[1];
-    if (nc<c0||nc>=COLS||nr<0||nr>=ROWS) continue;
+    if (nc<0||nc>=COLS||nr<0||nr>=ROWS) continue;
     if (!empty(nc,nr) || cells.some(x=>x.c===nc&&x.r===nr)) continue;
     cells.push({c:nc,r:nr});
   }
-  // Świeże złoże z karty jest BOGATE (~55% capa) — to nagroda, ma od razu robić robotę.
-  for (const x of cells){ S.grid[x.r][x.c].ore=Math.round(BAL.ORE_MAX*0.55); S.grid[x.r][x.c].seam=true; }
+  // Świeże złoże z karty jest PEŁNE — to nagroda, ma od razu robić robotę.
+  for (const x of cells){ S.grid[x.r][x.c].ore=Math.round(BAL.ORE_MAX); S.grid[x.r][x.c].seam=true; }
   say('◆ NOWE ZŁOŻE — '+cells.length+' KRATEK RUDY','good');
   return true;
 }
@@ -267,56 +228,29 @@ export function oreTotal(){
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) n+=S.grid[r][c].ore;
   return n;
 }
-export function incomeRate(){
-  let inc=BASE_INCOME;
-  for (const [b, veins] of harvestPlan()){
-    for (const {g} of veins) inc += g.ore > 5 ? bRate(b) : ORE_SIP;
-  }
-  return inc;
+// kr./s z tego, co wozy właśnie wożą (szacunek kursu, nie skoki przy zrzutach)
+export const incomeRate = () => BASE_INCOME + S.harv.reduce((v,h)=> v + h.rate, 0);
+/* Stan rudy dla HUD-u: ile zostało w bazie, na jak długo (s, Infinity = odrost
+   nadąża) i ile wozów pracuje na froncie.                                       */
+export function oreStat(){
+  let cells=0, drain=0, front=0;
+  for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) if (S.grid[r][c].seam && S.grid[r][c].ore<BAL.ORE_MAX) cells++;
+  for (const h of S.harv){ if (h.q) front++; else drain += h.rate; }
+  const total=oreTotal(), net=drain-cells*ORE.REGEN;
+  return { total, front, trucks:S.harv.length, left: net>0.3 ? total/net : Infinity };
 }
-export function oreBreak(){
-  let rich=0, richRate=0, sip=0;
-  for (const [b, veins] of harvestPlan()){
-    for (const {g} of veins){ if (g.ore>5){ rich++; richRate+=bRate(b); } else sip++; }
-  }
-  return {rich, richRate, sip, sipRate:sip*ORE_SIP};
-}
+export const fieldsOwned = () => SECT.filter(q=>q.oreMax && q.own===1);
 export function seamsAlive(){
   let n=0;
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++) if (S.grid[r][c].seam) n++;
   return n;
 }
-export function seamsTapped(){
-  let n=0;
-  for (const b of S.buildings){
-    if (b.type!=='refinery' || !b.powered) continue;
-    for (const [cc,rr] of ringOf(b.type,b.c,b.r)) if (S.grid[rr][cc].seam) n++;
-  }
-  return n;
-}
+export const seamsTapped = () => S.harv.filter(h=>h.g).length;      // ile wozów pracuje na żyłach w bazie
+// Odrost: żyły w bazie powoli (podłoga, z której da się wrócić), złoża na froncie szybciej.
 export function regrow(dt){
   for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++){
     const g=S.grid[r][c];
-    const tapped=g.pull;   // czynna w POPRZEDNIEJ klatce (extract ustawia pull po regrow)
-    g.pull=false;
-    if (!g.seam) continue;
-    g.prevOre = g.ore;   // migawka sprzed odrostu — trend (odrost vs wydobycie) liczy render
-    if (g.b || g.ore>=BAL.ORE_MAX) continue;
-    // czynna żyła odrasta wolno (=drenaż I poz., podtrzymanie + mały sączek),
-    // spoczynkowa szybko (odbicie pola, które zostawiłeś w spokoju)
-    g.ore = Math.min(BAL.ORE_MAX, g.ore + (tapped?ORE_SIP:ORE_REGEN)*dt);
+    if (g.seam && !g.b && g.ore<BAL.ORE_MAX) g.ore = Math.min(BAL.ORE_MAX, g.ore + ORE.REGEN*dt);
   }
-}
-export function extract(dt){
-  let got=BASE_INCOME*dt;
-  for (const [b, veins] of harvestPlan()){   // tylko żyły pod harvesterami; reszta odłogiem (patrz regrow)
-    for (const {g} of veins){
-      g.pull=true;
-      if (g.ore<=0) continue;
-      const take=Math.min(g.ore, bRate(b)*dt);
-      g.ore-=take; got+=take;
-      if (g.ore<=0){ g.ore=0; say('ŻYŁA WYPALONA — ODRASTA ALBO ZABUDUJ','warn'); }
-    }
-  }
-  return got;
+  for (const q of SECT) if (q.oreMax && q.ore<q.oreMax) q.ore = Math.min(q.oreMax, q.ore + ORE.F_REGEN*dt);
 }

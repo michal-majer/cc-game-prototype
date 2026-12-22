@@ -639,17 +639,19 @@ export const SKIRMISH = {
   id:'skirmish', skirmish:true, war:true, n:0, code:'ROZWIDLENIA',
   teach:'Wszystko naraz.', gen:'Front jak zawsze. Reszta losowa.',
   brief:['Losowa doktryna, losowe warianty pola, pełna eskalacja.'],
-  grid:[7,6], shape:'1-3-1', len:3200, money:null,
+  grid:[10,8], shape:'1-3-1', len:3200, money:null,      // duży plac: miejsce budynku to droga, rząd w szyku i sąsiedzi (layout.js)
   roadGap:390, roadW:150,
   roads:[
     { n:'GÓRNA',    y:-1, bow:0.36, sect:[{ kind:'most',    n:'MOST',    f:0.40 },
                                           { kind:'bateria', n:'BATERIA', f:0.76 }] },
-    { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'sztab',   n:'WĘZEŁ',   f:0.52 }] },
-    { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'sklad',   n:'SKŁAD',   f:0.38 },
+    // ZŁOŻA: `ore` = zasób, `rate` = kr./s, które daje tam jeden wóz (patrz ORE w config).
+    // Bliższe jest bezpieczniejsze, dalsze bogatsze i na drodze, którą wróg lubi iść.
+    { n:'ŚRODKOWA', y: 0, bow:0,    sect:[{ kind:'zloze',   n:'KOPALNIA',f:0.50, ore:5200, rate:8 }] },
+    { n:'DOLNA',    y: 1, bow:0.36, sect:[{ kind:'zloze',   n:'ODKRYWKA',f:0.30, ore:3600, rate:6.5 },
                                           { kind:'wieza',   n:'WIEŻA',   f:0.72 }] },
   ],
   unlock:null,                       // null = pełne drzewko z tabeli B (req jak dotąd)
-  feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true,
+  feats:feats({ stance:5, sectors:3, radar:2, cards:true, crates:true, doctrine:true, sell:true, repair:true, move:true,
                 upgrade:true, terrIncome:true }),
   goal:{ kind:'bastion' },
   enemy:{ doc:null, base:null, grow:1, spawnF:0.97, bastion:5200 },
@@ -667,8 +669,8 @@ export const SKIRMISH_1 = {
   shape:'1', len:1500,
   roadGap:undefined, roadW:undefined,
   roads:[
-    { n:'TRAKT', y:0, bow:0, sect:[{ kind:'sztab',   n:'PRZEDPOLE', f:0.28 },
-                                   { kind:'most',    n:'ŚRODEK',    f:0.52 },
+    { n:'TRAKT', y:0, bow:0, sect:[{ kind:'zloze',   n:'PRZEDPOLE', f:0.28, ore:3200, rate:6.5 },
+                                   { kind:'most',    n:'ŚRODEK',    f:0.52, ore:4600, rate:8 },
                                    { kind:'bateria', n:'NACISK',    f:0.76 }] },
   ],
 };

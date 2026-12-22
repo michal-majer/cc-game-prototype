@@ -22,6 +22,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
 import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf } from './config.js';
+import { fieldPos } from './harvesters.js';
 import { MB, buildingModel, unitModel, harvModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, crateModel, planeModel, paraModel, missileModel, barricadeModel, UNIT_DIM } from './mesh3d.js';
 import { TEX, U3, initSurfaces, surfMat, leafMat, groundMat } from './surface3d.js';
 import { HSTEP } from './ground.js';
@@ -37,12 +38,13 @@ const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2', SKYDEV = Q.get('sk
 const LV = [ { px: 0.5, ms: 0, sh: 0, post: 0 }, { px: 1, ms: 0, sh: 0, post: 1 }, { px: 1, ms: 0, sh: 2048, post: 1 }, { px: 1.25, ms: 4, sh: 2048, post: 2 }, { px: 2, ms: 4, sh: 4096, post: 2 } ];
 const USC = 1.3;        // jednostki rysowane o 30% większe niż ich ślad w symulacji — inaczej giną w terenie
 const VS = t => (t === 'inf' || t === 'rkt') ? 1.62 : USC;   // piechur jeszcze większy: ma być widać postać, nie kropkę
+const RICH = 34;        // kryształów w jednym złożu na froncie
 const NL = 6, MAXU = 320, MAXPOOL = 420, MAXP = 900, MAXS = 700, MAXT = 400, MAXD = 900, MAXR = 48, MAXC = 160;
 const R = (a, b) => a + Math.random()*(b - a);
 
 let renderer, scene, camera, hemi, sun, rtScene, rtA, rtB, rtC, rtD, rtAO, rtAO2, postScene, postCam, quad, matBlur, matFinal, matAO, matAOb;
-let matLit, matOff, matHurt, matBuild, matLimb, matLeaf, matGlow, matGlowRed, matOre;
-let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, harvMesh = [], bastion = null;
+let matLit, matOff, matHurt, matBuild, matLimb, matLeaf, matGlow, matGlowRed, matOre, matRich;
+let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, richMesh, harvMesh = [], bastion = null;
 /* Na jakim stopniu zacząć: telefon o jeden niżej, a sprzęt, który już raz musiał
    zejść, od razu tam, gdzie skończył (pamięć na trzy dni, potem próbuje od nowa). */
 function startQ(){
@@ -147,7 +149,7 @@ export function init3d(host){
   renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = LV[quality].sh > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setClearColor(0x020303, 1);
+  renderer.setClearColor(0x050704, 1);
   const cv = renderer.domElement;
   cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;';
   host.prepend(cv);
@@ -166,6 +168,7 @@ export function init3d(host){
   matGlow  = new THREE.MeshBasicMaterial({ vertexColors: true });
   matGlowRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.3, 0.2) });
   matOre   = surfMat({ emissive: 0xc46a08, emissiveIntensity: 0.34 });
+  matRich  = surfMat({ emissive: 0x7a1fd0, emissiveIntensity: 0.62 });         // bogata ruda na froncie: fiolet, żeby nie myliła się z bazą
   matLeaf  = leafMat();
 
   groundGroup = new THREE.Group(); scene.add(groundGroup);
@@ -186,7 +189,7 @@ export function init3d(host){
   }
 
   const PM = propModels();
-  oreMesh = inst(PM.shard, matOre, 64*9); plotMesh = inst(PM.plot.lit, matLit, 64); plotGlow = inst(PM.plotGlow, matGlow, 64, false);
+  richMesh = inst(PM.gem, matRich, 4*RICH); oreMesh = inst(PM.shard, matOre, 64*9); plotMesh = inst(PM.plot.lit, matLit, 64); plotGlow = inst(PM.plotGlow, matGlow, 64, false);
   flags = inst(PM.flag, matLit, 16);
   harvMesh = [inst(harvModel(false), matLit, 24), inst(harvModel(true), matLit, 24)];
   /* Jednostki: kadłub, wieża (własne macierze, bo się obraca) i światła. Światła
@@ -616,6 +619,22 @@ function syncField(dt){
     lamp(x, 8, z, 66, 0xffb030, (0.3 + 0.7*f)*(0.9 + 0.1*Math.sin(time*2 + c)), 0.5);
     if (f > 0.3 && Math.random() < dt*0.9*f) spark(x + R(-16, 16), R(8, 14), z + R(-16, 16), { vy: R(4, 10), life: R(0.5, 1.1), s: 5, c: 0xffd070, k: 2.6, f: 1 });   // refleksy na dojrzałej uprawie
   }
+  // BOGATE ZŁOŻA przy celach: kępa większych, fioletowych kryształów po południowej stronie drogi
+  let rn = 0;
+  for (const q of SECT){
+    if (!q.oreMax || rn >= 4*RICH) continue;
+    const p = fieldPos(q), f = Math.max(0, Math.min(1, q.ore/q.oreMax));
+    for (let i = 0; i < RICH; i++){
+      const g = Math.max(0, Math.min(1, f*RICH - (i*13) % RICH)); if (g <= 0.02) continue;
+      const a = i*2.39996, d = Math.sqrt((i + 0.6)/RICH), sz = 1.5 + ((i*29) % 10)/9*(1.2 - d*0.7), hue = ((i*61) % 10)/10;
+      dummy.position.set(p.x + Math.cos(a)*d*58, 0.4, p.y + Math.sin(a)*d*25); dummy.rotation.set(Math.sin(a)*0.22*d, i*1.7, -Math.cos(a)*0.22*d); dummy.scale.set(sz*(0.6 + 0.4*g), sz*g*1.35, sz*(0.6 + 0.4*g)); dummy.updateMatrix();
+      const v = (0.75 + 0.25*g)*(0.94 + 0.06*Math.sin(time*2 + i));
+      richMesh.setMatrixAt(rn, dummy.matrix); richMesh.setColorAt(rn, col.setRGB(v*(0.85 + 0.35*hue), v*(0.8 + 0.4*hue), v)); rn++;
+    }
+    lamp(p.x, 12, p.y, 120, 0xa050ff, (0.35 + 0.65*f)*(0.9 + 0.1*Math.sin(time*2 + p.x)), 0.7);
+    if (f > 0.1 && Math.random() < dt*3*f) spark(p.x + R(-50, 50), R(8, 18), p.y + R(-20, 20), { vy: R(5, 12), life: R(0.5, 1.2), s: 5, c: 0xc890ff, k: 2.8, f: 1 });
+  }
+  richMesh.count = rn; richMesh.instanceMatrix.needsUpdate = true; if (richMesh.instanceColor) richMesh.instanceColor.needsUpdate = true;
   oreMesh.count = n; oreMesh.instanceMatrix.needsUpdate = true; if (oreMesh.instanceColor) oreMesh.instanceColor.needsUpdate = true;
   plotMesh.count = plotGlow.count = np; plotMesh.instanceMatrix.needsUpdate = plotGlow.instanceMatrix.needsUpdate = true; if (plotGlow.instanceColor) plotGlow.instanceColor.needsUpdate = true;
   // cele na drogach: budowla danego rodzaju obok traktu + flaga w barwie właściciela
@@ -677,10 +696,11 @@ function syncField(dt){
   // harvestery
   const hn = [0, 0]; let hg = 0;
   for (const h of S.harv){
-    const k = (h.state === 'toBase' || h.state === 'dumping') ? 1 : 0; if (hn[k] >= 24) continue;
+    const k = h.load > 0 ? 1 : 0; if (hn[k] >= 24) continue;
     dummy.position.set(h.x, 0.2, h.y); dummy.rotation.set(0, -(h.ang || 0), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     harvMesh[k].setMatrixAt(hn[k]++, dummy.matrix);
     harvG.setMatrixAt(hg, dummy.matrix); harvG.setColorAt(hg, col.setScalar(0.55 + 0.45*Math.sin(time*7 + hg*2.1))); hg++;
+    if (h.flash > 0 && Math.random() < dt*20) spark(h.x + R(-6, 6), R(4, 12), h.y + R(-4, 4), { vy: R(10, 40), vx: R(-30, 30), life: 0.25, s: 2.6, c: 0xffe0a0, k: 5, g: 120 });
     if (h.state === 'mining'){ if (Math.random() < dt*12) spark(h.x + R(-4, 4), 3, h.y + R(-4, 4), { vy: R(16, 40), vx: R(-16, 16), life: 0.35, s: 2.6, c: 0xffd060, k: 4, g: 110 }); if (Math.random() < dt*4) puff(h.x + R(-6, 6), 4, h.y + R(-6, 6), { s0: 5, s1: 18, life: 1.1, a: 0.32, tone: [0.55, 0.38, 0.16], vy: R(6, 12) }); }
   }
   for (const k of [0, 1]){ harvMesh[k].count = hn[k]; harvMesh[k].instanceMatrix.needsUpdate = true; }
@@ -859,7 +879,7 @@ function shot(obj, cx, cyv, cz, half, size){
   matThumb = matThumb || new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: THUMB_FRAG, uniforms: { tSrc: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   matThumb.uniforms.tSrc.value = rt.texture; quad.material = matThumb; renderer.setRenderTarget(r8); renderer.render(postScene, postCam);
   renderer.readRenderTargetPixels(r8, 0, 0, size, size, buf);
-  renderer.setRenderTarget(null); renderer.setClearColor(0x020303, 1); rt.dispose(); r8.dispose(); s1.dispose(); U3.uPx.value = px; matGlow.color.setScalar(gc);
+  renderer.setRenderTarget(null); renderer.setClearColor(0x050704, 1); rt.dispose(); r8.dispose(); s1.dispose(); U3.uPx.value = px; matGlow.color.setScalar(gc);
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const ctx = cv.getContext('2d'), id = ctx.createImageData(size, size);
   for (let y = 0; y < size; y++) id.data.set(buf.subarray((size - 1 - y)*size*4, (size - y)*size*4), y*size*4);      // tekstura ma początek u dołu
