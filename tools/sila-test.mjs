@@ -25,10 +25,10 @@ else {
   const UN = Object.keys(W.CARDS).filter(k => W.CARDS[k].kind === 'unit'), SU = Object.keys(W.CARDS).filter(k => W.CARDS[k].kind === 'sup'), TR = Object.keys(W.TROF), DOC = Object.keys(W.STYLE);
   for (let i = 0; i < N; i++){
     zasiej((+(E.ZIARNO || 1))*100003 + i*7919); W.newWyprawa('piechota'); const R = W.R;
-    R.act = Math.min(2, (GL/6) | 0); R.u = W.shuffle(UN).slice(0, R.act ? 5 : 4); R.s = W.shuffle(SU).slice(0, 1); R.cards = [...R.u, ...R.s].map(id => ({ id, lvl:LVL })); R.trof = W.shuffle(TR).slice(0, Math.round(GL*0.4));
+    R.act = Math.min(2, (GL/6) | 0); R.u = W.shuffle(UN).slice(0, R.act ? 5 : 4); R.s = W.shuffle(SU).slice(0, 1); R.cards = [...R.u, ...R.s].map(id => ({ id, lvl:LVL, sp:LVL > 1 && W.SPEC[id] ? 1 + (Math.random()*2 | 0) : 0 })); R.trof = W.shuffle(TR).slice(0, Math.round(GL*0.4));
     const doc = DOC[i % DOC.length], n = { kind:E.RODZAJ || 'walka', c:GL % 6, r:0, to:[], depth:GL, doc, T:125, flags:W.shuffle(['sztab','sklad','wieza','bateria','most']).slice(0, R.act ? 4 : 3) };
     R.map = [[n]]; R.at = [0, 0]; const b = bitwa(n);
-    rows.push({ s:b.win ? Math.min(1000, b.dhp) : 1000, w:+b.win, t:b.t, doc, u:R.u, p:R.s, tr:R.trof, aw:[...(b.K.taken || [])], uz:b.uz, pary:b.K.zgrane || [] });
+    rows.push({ s:b.win ? Math.min(1000, b.dhp) : 1000, w:+b.win, t:b.t, doc, u:R.u, p:R.s, tr:R.trof, aw:[...(b.K.taken || [])], uz:b.uz, dr:R.cards.filter(c => c.sp).map(c => c.id + ' ' + c.sp + ' ' + W.droga(c).n) });
   }
 }
 if (E.JSON) log(JSON.stringify(rows));
@@ -37,6 +37,6 @@ else {
   log(`${rows.length} bitew · głębokość ${GL} · wygrane ${Math.round(100*sr(rows.map(r => r.w)))}% · strata sztabu śr. ${Math.round(sr(rows.map(r => r.s)))} · czas ${Math.round(sr(rows.map(r => r.t)))} s`);
   const tab = (tyt, get, styl) => { const ids = [...new Set(rows.flatMap(get))], L = ids.map(id => { const a = rows.filter(r => get(r).includes(id)), b = rows.filter(r => !get(r).includes(id)), A = a.map(r => r.s), Z = b.map(r => r.s);
       return { id, n:a.length, d:sr(Z) - sr(A), e:Math.sqrt(va(A)/(A.length || 1) + va(Z)/(Z.length || 1)), w:sr(a.map(r => r.w)), st:styl ? ['fala','pancer','ogien','lot'].map(k => { const q = a.filter(r => r.doc === k), z = b.filter(r => r.doc === k); return Math.round(sr(z.map(r => r.s)) - sr(q.map(r => r.s))); }) : null }; }).sort((a, b) => b.d - a.d);
-    log('\n' + tyt + (styl ? '                       fala pancer ogien lot' : '')); for (const x of L) log(`  ${x.id.padEnd(20)} ${(x.d > 0 ? '+' : '') + Math.round(x.d)}`.padEnd(29) + `± ${Math.round(x.e)}`.padEnd(7) + ` wygrane ${Math.round(100*x.w)}% z ${x.n}` + (x.st ? '   ' + x.st.map(v => String(v).padStart(5)).join('') : '')); };
-  tab('KARTY ODDZIAŁÓW', r => r.u, true); tab('WSPARCIE', r => r.p, true); if (rows.some(r => r.tr.length)) tab('TROFEA', r => r.tr); tab('AWANSE', r => r.aw); if (rows.some(r => r.pary && r.pary.length)) tab('ZGRANIE', r => r.pary || []);
+    log('\n' + tyt + (styl ? '                       fala pancer ogien lot' : '')); for (const x of L) log(`  ${x.id.padEnd(28)} ${(x.d > 0 ? '+' : '') + Math.round(x.d)}`.padEnd(37) + `± ${Math.round(x.e)}`.padEnd(7) + ` wygrane ${Math.round(100*x.w)}% z ${x.n}` + (x.st ? '   ' + x.st.map(v => String(v).padStart(5)).join('') : '')); };
+  tab('KARTY ODDZIAŁÓW', r => r.u, true); tab('WSPARCIE', r => r.p, true); if (rows.some(r => r.tr.length)) tab('TROFEA', r => r.tr); tab('AWANSE', r => r.aw); if (rows.some(r => r.dr && r.dr.length)) tab('SPECJALIZACJE', r => r.dr || []);
 }

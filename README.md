@@ -85,7 +85,8 @@ src/
   doctrine.js     doktryna gracza (doktryny wroga są w config)
   twists.js       haczyki misji i zrzuty
   run.js          WYPRAWA: mapa, karty, trofea, sklepy, zdarzenia (zasady bez obrazu)
-  battle.js       bitwa wyprawy: oddziały z kart, wsparcie, awanse, rozkazy
+  battle.js       bitwa wyprawy: oddziały z kart, wsparcie, awanse, rozkazy, stany na polu
+  kariera.js      KARIERA: stopnie, zadania na dziś i medale (to, co zostaje między wyprawami)
   sim.js          rdzeń: obrażenia, spawn, fala, krok update(dt), linia
   orders.js       rozkazy generała, silos i lotnictwo wroga (zasady)
   render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
@@ -98,7 +99,7 @@ src/
   ground.js       TEREN Z KODU: wysokości, mapa sterująca gruntu, rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
   ordersui.js     panel rozkazów, celowanie, limit armii, zegar głowicy wroga (DOM)
-  runui.js        ekrany wyprawy: mapa, nagroda, magazyn, warsztat, skład
+  runui.js        ekrany wyprawy: dobór, mapa, nagroda, droga karty, magazyn, warsztat, skład, kariera
   staffmap.js     mapa sztabowa: rzeźba, lasy, rzeki i żywa linia frontu
   skin.js         ramki, przyciski i panele rysowane w kodzie
   icons.js        własne ikony (pismo składane przez tools/ikony.py)
@@ -110,6 +111,7 @@ src/
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        DŹWIĘK Z KODU: broń, sygnały, muzyka idąca za walką; rejestr własnych próbek
+  drgania.js      DRGANIA telefonu, tam gdzie przeglądarka to umie
   reklama.js      REKLAMY ZA NAGRODĘ: wtyczka na dostawcę, bez niego nie ma żadnych przycisków
   zakup.js        PAKIET DOWÓDCY: jednorazowy zakup, też wtyczka na dostawcę
   i18n.js         JĘZYK: warstwa na wyjściu (DOM i napisy na polu), polski zostaje w kodzie
@@ -170,8 +172,8 @@ POPRAWKI="E.rate=6;SALWA.dmg=20" node tools/wyprawa-test.mjs  # próba innych li
 ```
 
 `tools/sila-test.mjs` mierzy pojedyncze klocki: losuje talię, trofea i wsparcie, rozgrywa jedną bitwę
-i porównuje stratę sztabu z daną kartą i bez niej (plus znaczy, że karta pomaga). Awanse i zgranie czytaj
-ostrożnie, bo zależą od przebiegu bitwy i od siły kart w parze.
+i porównuje stratę sztabu z daną kartą i bez niej (plus znaczy, że karta pomaga). Awanse i drogi z poziomu II czytaj
+ostrożnie: zależą od przebiegu bitwy, a w losowej talii droga rzadko ma się z czym spotkać.
 
 ```bash
 for z in 1 2 3 4; do JSON=1 N=120 GLEB=9 BOT=kolej ZIARNO=$((z*100)) node tools/sila-test.mjs > s$z.json & done; wait
@@ -181,6 +183,10 @@ PLIKI="s1.json s2.json s3.json s4.json" node tools/sila-test.mjs      # jedna ta
 `BOT=kolej` wysyła karty równo po kolei, więc mierzy karty, a nie gust bota. `SKNERA=0/50/100/150` każe
 botowi `gracz` trzymać taką rezerwę, a `ROZKAZY=0` zabiera mu „Trzymaj” przed szturmem i „Cofnij”, gdy jest słabszy.
 Wiersz `tłok` pilnuje, ile jednostek stoi na polu: powyżej 25 po pół minuty bitwa robi się kupą.
+
+`PLAN=ogien|cel|polegli|okop|kasa|wsparcie|jedna` każe botowi ciągnąć karty, drogi i trofea w jedną stronę.
+To sposób na pomiar, czy z mechanik da się złożyć różne talie. Gra tych nazw nie zna i graczowi ich nie pokazuje.
+`NOWY=1` to pierwsza gra w życiu: dwa oddziały, bez doboru.
 
 Boty pokazują różnice między wersjami, nie trudność dla człowieka. Małe próby mocno się wahają:
 o balansie mów dopiero od kilkunastu wypraw, licząc je równolegle z różnym `ZIARNO`.
@@ -378,6 +384,7 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 |---|---|
 | `src/battle.js` | bitwa: talia, dochód, punkty na drodze, awanse, dowódca wroga, bossowie. Stan w `S.kr` (`null` = to nie wyprawa) |
 | `src/run.js` | wyprawa: karty, trofea, mapa węzłów, zdarzenia, magazyn, sława i zapis (`front.wyprawa`, `front.wyprawa.meta`) |
+| `src/kariera.js` | stopnie, trzy zadania na dziś i medale; wszystko płaci sławą (`front.kariera`) |
 | `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
 
 **Bitwa** trwa zwykle 1–2,5 minuty. Zasady, które robią tempo:
@@ -407,7 +414,7 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   pod mapą frontu, a karty dostają znak, czy to biją, czy od tego giną (`battle.ocena`). Kontra jest
   dzięki temu planem, a nie odpowiedzią po fakcie.
 
-**Pierwsza gra** pomija wybór korpusu i mapę: z menu prosto do bitwy, która czeka, aż gracz wyśle
+**Pierwsza gra** pomija wybór korpusu, dobór i mapę: z menu prosto do bitwy z dwoma oddziałami, która czeka, aż gracz wyśle
 pierwszy oddział. Dymki `NAUKA` (`runui.js`) stoją przy tym, o czym mówią, pojawiają się, gdy to ma
 sens, i znikają, gdy gracz to zrobił. Kolejne bitwy nie mają żadnych podpowiedzi.
 
@@ -425,8 +432,27 @@ i zaczyna się od nowa; nie da się jej ominąć.
 
 **Cele dodatkowe** (`battle.CELE`): każda bitwa poza pierwszą ma jeden, widoczny na mapie i na pasku bitwy
 (czas, straty sztabu, liczba oddziałów, komplet punktów, odparte szturmy, weterani). Zaliczony daje 16 żołdu.
-**Zgranie** (`run.ZGRANIE`): dziesięć par kart, które razem w składzie dostają premię. Każda karta ma dokładnie
-dwóch partnerów, a ekran nagrody i magazyn pokazują, z czym nowa karta się zgra.
+
+**Zalążek zamiast gotowej talii.** Uwaga gracza z 23.12.2026: „Może nie powinniśmy zaczynać z 4 jednostkami a 2-3?”.
+Korpus daje dwa oddziały, jedno wsparcie i jedno trofeum. Trzeci oddział wybierasz z trzech przed pierwszą bitwą,
+czwarty przychodzi z nagród, piąte miejsce otwiera pierwszy boss. Przy każdej bitwie na mapie stoi jedna pewna
+nagroda (`run.rozpisz`), więc trasa jest wyborem talii, a „Losuj od nowa” wymienia propozycje za żołd.
+
+**Talie wynikają z mechanik.** Uwagi gracza z 23.12.2026: „brakuje mi różnych buildów, wygląda to dość losowo”
+i „Buildy nie mogą być oczywiste - raczej mechaniki muszą dać możliwość”. Dlatego nie ma nazwanych taktyk, kompletów,
+progów „3 z 5” ani podpowiedzi „to pasuje do Twojej talii”. Są za to klocki, które o sobie nawzajem nie wiedzą:
+
+- **stany na polu** (`battle.stany`): płonie, namierzony, ogłuszony, okopany. Jedne karty je wywołują, inne z nich żyją;
+- **drogi** (`run.SPEC`): na poziomie II każda karta wybiera jedną z dwóch, na całą wyprawę. Razem dwadzieścia;
+- **trofea od zasobów**: polegli, kolejność kart, niewydana kasa, rany sztabu, mała armia, zmiana rozkazu, drugie
+  uderzenie wsparcia. Trofeum nie jest proponowane, gdy w talii nic nie mogłoby go uruchomić (`gdy`), i to jedyny filtr.
+
+Ekran tłumaczy słowa użyte w opisie („Płonie: traci zdrowie przez 4 s”), ale nigdy nie mówi, co z czym łączyć.
+Nowy klocek dopisuj tak samo: ma wywoływać stan albo z niego korzystać, a nie wymieniać z nazwy inną kartę.
+
+**Kariera** (`kariera.js`): trzynaście stopni, trzy zadania na dany dzień, dwanaście medali po trzy stopnie. Płaci sławą,
+czyli tą samą walutą, która odblokowuje karty, trofea i pięć korpusów (`run.TOR`, do 2700 sławy). Świadomie nie ma energii,
+skrzynek, odliczania ani kary za opuszczony dzień. Po przegranej pierwszy przycisk to „Jeszcze raz” tym samym korpusem.
 
 **Sterowanie:** `1–6` karty, `Q/W` wsparcie, `A/S/D` cofnij, trzymaj, naprzód, `Spacja` trzymaj albo
 naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszystko jest pod kciukiem.
@@ -437,17 +463,20 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 **Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
-**Balans (23.12.2026, boty z `tools/wyprawa-test.mjs`, nowe ziarna, po 24 wyprawy na wiersz):**
+**Balans (23.12.2026, boty z `tools/wyprawa-test.mjs`, po 24 wyprawy na komórkę, start od dwóch oddziałów i dobór):**
 
-| bot | piechota | pancerny | desant | co robi |
-|---|---|---|---|---|
-| `gracz` | 63% | 67% | 71% | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów |
-| `sredni` | 50% | 58% | 58% | patrzy tylko na to, co stoi na polu |
-| `klikacz` | 0% | – | – | karty po kolei, zawsze „Naprzód” |
+| bot | piechota | pancerny | desant | ogniowy | karna | co robi |
+|---|---|---|---|---|---|---|
+| `gracz` | 58% | 75% | 58% | 67% | 71% | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów |
+| `sredni` | 54% | 54% | 42% | – | – | patrzy tylko na to, co stoi na polu |
+| `klikacz` | 0% | – | – | – | – | karty po kolei, zawsze „Naprzód” |
 
-Przy 24 wyprawach błąd jednego wiersza to ok. ±10 punktów, więc różnice między korpusami są szumem,
-a różnica między `gracz` i `sredni` (67% i 56% z 72 wypraw) jest mała i niepewna. Rozkaz dnia: `gracz` 21/32, `sredni` 17/32,
-z dużymi różnicami między datami.
+Przy 24 wyprawach błąd jednej komórki to ok. ±10 punktów, więc większość różnic między korpusami jest szumem.
+Razem: `gracz` 79 ze 120, `sredni` 36 z 72. Rozkaz dnia: `gracz` 13/16, `sredni` 9/16.
+
+**Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
+w namierzonych 9/16, wsparcie 12/16, kasa 11/16, polegli 9/16, jedna karta w kółko 9/12, okopywanie 8/12 z korpusem
+pancernym i tylko 5/24 z korpusem piechoty. Bez planu: 9/16. Kierunek ma więc sens tam, gdzie pasuje do niego początek talii.
 
 **Tempo.** Uwaga gracza z 23.12.2026: „szybko pojawia się duża armia i zaczyna się masshowanie”. Wcześniej średnio stało
 na polu 37 jednostek (razem z wrogiem), a po 30 s też 37. Teraz jest ich 18–20, a po 30 s 21–24, i wychodzi 6–8 kart
@@ -457,7 +486,7 @@ rzutami (`RB.E.pulse`) i mniejsze oddziały mocniejszych żołnierzy (`KREPA`).
 **Krzywa trudności** (`RB.E.luk`): siła wroga liczy się z `K.d`, a nie wprost z głębokości, więc początek jest łagodny,
 a trzeci akt trudniejszy od drugiego. Wcześniej trzeci akt był łatwiejszy niż boss drugiego.
 
-**Siła kart** (`tools/sila-test.mjs`, 480 bitew na głębokości 9): od −54 (haubice, potem lekko wzmocnione) do +44
+**Siła kart** (`tools/sila-test.mjs`, 480 bitew na głębokości 9, pomiar sprzed dróg i nowych trofeów): od −54 (haubice, potem lekko wzmocnione) do +44
 (miotacze), przy błędzie ±22. Przed strojeniem rozrzut wynosił od −324 do +200.
 
 ## Gra dowolna: wojna mas, rozkazy, silos
@@ -640,6 +669,10 @@ Kolejny język to jeden plik w `src/lang/` i jego kod w `i18n.wybierz`. Kampania
 przetłumaczona, bo nic do niej nie prowadzi.
 
 ## Link i ekran telefonu
+
+Gdy gracz wyjdzie z gry w środku bitwy (telefon, inna aplikacja), wyprawa staje w pauzie, a w bitwie ekran nie gaśnie.
+Przyciski, sygnały i wsparcie potwierdza krótkie drganie (`src/drgania.js`), wyłączane w menu i w pauzie. iPhone nie
+pozwala na to przeglądarce, więc przełącznika tam nie widać.
 
 `index.html` ma kartę linku (plakat `assets/plakat.jpg`), a `manifest.webmanifest` pozwala dodać grę do
 ekranu telefonu. Plakat i ikony robi `node tools/plakat.js` z prawdziwej bitwy.
