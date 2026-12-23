@@ -38,7 +38,7 @@ import { initInput, worldTap } from './input.js';
 import { MISSIONS, WORLDS, SKIRMISH, SKIRMISHES, worldOf } from './missions.js';
 import { applyMission, applyRoadObjectives, snapshot, restoreBase, replayCards,
          finishMission, isCampaign, MIS, loadProgress } from './campaign.js';
-import { initBattle, deploy, useSupport, setStanceK } from './battle.js';
+import { initBattle, deploy, useSupport, setStanceK, RB } from './battle.js';
 import { initWyprawa, openWyprawa, runEnded, onRunScreen, debugRun } from './runui.js';
 import { initMenu, showMenu, showBrief, showMissionEnd, hideMenu } from './menu.js';
 
@@ -330,7 +330,7 @@ async function main(){
   app.ticker.add(()=>{
     const nowT=performance.now(); nastroj(nowT);
     if (onRunScreen()){ last=nowT; prevState=S.state; return; }            // mapa wyprawy zasłania pole w całości: scena stoi
-    const raw=Math.min(0.05,(nowT-last)/1000)*(S.slow||1); last=nowT;
+    const raw=Math.min(0.05,(nowT-last)/1000)*(S.slow||1)*(S.kr ? RB.TEMPO : 1); last=nowT;
     if (S.state==='menu' && S.demo) demoStep(raw);
     else for (let i=0;i<S.speed;i++) update(raw);
     // przejście play → koniec misji: raport i OCENA SZTABU zbierane RAZ

@@ -302,11 +302,19 @@ export function clampCam(){
   if (Math.abs(cx - c.x) > 0.01 || Math.abs(cy - c.y) > 0.01) centerOn(cx, cy);
 }
 
+/* WYPRAWA: kamera trzyma się NASZEJ czołówki, a nie środka między wojskami. Na dłuższej planszy ten środek był przez
+   pierwsze sekundy pustą drogą i gracz nie widział nikogo. Patrzymy trochę przed pierwszego, a gdy nikogo nie ma, na wyjście z bazy. */
+function krWidok(){
+  let p = null, e = null; for (const u of S.units){ if (u.hp <= 0) continue; if (u.side === 'p'){ if (!u.air && (p === null || u.x > p)) p = u.x; } else if (!u.tyl && (e === null || u.x < e)) e = u.x; }
+  if (p === null) return e === null ? BASE_R + 130 : clamp(e - 90, BASE_R + 60, BASE_R + 130);
+  return p + clamp(e === null ? 90 : (e - p)/2, -60, 90);
+}
 // Punkt, na którym kamera ma się trzymać w trybie prowadzonym.
 function followPoint(){
   if (cam.follow==='base') return { x: BASE_X + COLS*CELL/2, y: BASE_Y + ROWS*CELL/2 };
   // Gdy gracz skupił armię na JEDNEJ drodze, kamera jedzie TĄ drogą.
   const r = (S.laneOrder != null && S.laneOrder >= 0) ? S.laneOrder : -1;
+  if (S.kr && !S.bastion.dead){ const x = krWidok(); return { x, y:AXIS(x) }; }
   return { x: S.frontX, y: r >= 0 ? roadY(r, S.frontX) : AXIS(S.frontX) };
 }
 /* PRZEWIJANIE KRAWĘDZIĄ (jak w RTS-ach): kursor myszy przy lewej/prawej

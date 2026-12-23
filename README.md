@@ -388,7 +388,7 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 | `src/kariera.js` | stopnie, trzy zadania na dziś i medale; wszystko płaci sławą (`front.kariera`) |
 | `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
 
-**Bitwa** trwa zwykle 1–2,5 minuty. Zasady, które robią tempo:
+**Bitwa** trwa zwykle 2–3,5 minuty. Cała biegnie na 80% zegara (`RB.TEMPO`, uwaga gracza z 23.12.2026: „za szybkie to wszystko”). Zasady, które robią tempo:
 - **jedna karta = jedna jednostka** (uwagi gracza z 23.12.2026: „może mniej jednostek”, „nie wiem, czy nie zawsze powinno
   spawnować po 1, chyba że umiejętności to zwiększają”, „limit jednostek jest dziwny”). Więcej wystawiają tylko droga
   „Pospolite ruszenie”, awans „Pełne drużyny” i trofea. Limit to zwykła liczba jednostek na polu (`RB.CAP`, 10), bez wag.
@@ -406,11 +406,12 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 - **ciosy bossa** (`battle.CIOS`): zapowiedź na ziemi i jedna dobra odpowiedź, szarża każe się cofnąć, a rakiety
   przeczekać na „Trzymaj”. Dobra odpowiedź odsłania bossa: przez 7 s bierze o 70% więcej obrażeń;
 - **wszyscy wychodzą ze swojej bazy** (uwaga gracza: „zawsze z bazy jednostki powinny wychodzić”). Drogę do frontu pokonują
-  szybkim marszem (`RB.MARSZ`), dopóki w pobliżu nie ma wroga: od kliknięcia do pierwszego strzału mija ok. 10 s;
+  równą kolumną (`RB.MARSZ`: 62 px/s, nikt nie idzie więcej niż 1,5 raza szybciej od siebie). Wcześniejsze 2,4 raza wyglądało
+  jak ślizganie: nogi nie nadążały przez 23% czasu, teraz przez 2%. Kamera trzyma się naszej czołówki (`render.krWidok`);
 - **budynki przy drodze** (`battle.PUNKT`, uwaga gracza: „nie bardzo wiadomo, co dają, muszą być bardziej strategiczne, a walka
   o nie bardziej zażarta”). Każdy robi jedną rzecz dla tego, kto go trzyma, i napis przy nim mówi jaką: kasa polowa płaci,
   skład przyspiesza karty, łączność wsparcie, bateria strzela, przeprawa daje miejsca. Dopóki trzyma go wróg, to samo działa
-  przeciw Tobie. Punktów broni okopana załoga (`RB.ZAL`). Po zdobyciu masz 11 s na decyzję (`RB.WYBOR`): działo za 45,
+  przeciw Tobie. Punktów broni okopana załoga (`RB.ZAL`), a samo przejęcie trwa 24 s w pojedynkę i 15 s w trzech (`RB.CAP_N`). Po zdobyciu masz 11 s na decyzję (`RB.WYBOR`): działo za 45,
   które trzyma punkt, albo ogień, 80 kredytów od ręki i budynek stracony dla obu stron. Wróg wraca: odsieczą w trakcie
   zdobywania (`RB.ODSIECZ`), kontratakiem (`RB.KONTRA`) i desantem na zdobyte tyły, zapowiedzianym 4 s wcześniej (`RB.DYW`).
   Bez działa i bez reakcji odbija co trzeci–czwarty punkt, przy dziale co dziesiąty;
@@ -453,6 +454,7 @@ i zaczyna się od nowa; nie da się jej ominąć.
 
 **Siedem terenów** (`run.TEREN`). Uwaga gracza z 23.12.2026: „3 mapki takie same, wygląda jak powtórka tego samego” i „chyba
 dłuższa plansza”. Teren zmienia kształt drogi, długość, liczbę i rodzaj budynków oraz to, co stoi przy drodze (`ground.js`).
+Po drugiej prośbie o dłuższą planszę wszystkie urosły o jedną trzecią (2100–3500 px).
 Sąsiednie węzły na mapie dostają różne tereny, a opis węzła mówi, jaki i co na nim jest do zajęcia.
 
 **Zasięgi i rytm strzału** (`RB.BRON`). Uwaga gracza: „czołgi czy rakietowcy praktycznie 0 zasięgu, musi być fajna animacja
@@ -475,7 +477,8 @@ progów „3 z 5” ani podpowiedzi „to pasuje do Twojej talii”. Są za to k
 - **trofea od zasobów**: polegli, kolejność kart, niewydana kasa, rany sztabu, mała armia, zmiana rozkazu, drugie
   uderzenie wsparcia. Trofeum nie jest proponowane, gdy w talii nic nie mogłoby go uruchomić (`gdy`), i to jedyny filtr.
 
-Ekran tłumaczy słowa użyte w opisie („Płonie: traci zdrowie przez 4 s”), ale nigdy nie mówi, co z czym łączyć.
+Cel w dwóch stanach naraz bierze 2,2 raza więcej obrażeń, w trzech 3,5 (`RB.KOMBO`), i ma nad sobą „×2,2”. Na poziomie III droga działa mocniej (`d3`).
+Ekran tłumaczy słowa użyte w opisie („Płonie: traci zdrowie przez 6 s”), ale nigdy nie mówi, co z czym łączyć.
 Nowy klocek dopisuj tak samo: ma wywoływać stan albo z niego korzystać, a nie wymieniać z nazwy inną kartę.
 
 **Kariera** (`kariera.js`): trzynaście stopni, trzy zadania na dany dzień, dwanaście medali po trzy stopnie. Płaci sławą,
@@ -491,22 +494,20 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 **Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
-**Balans (23.12.2026, boty z `tools/wyprawa-test.mjs`, po 10 wypraw na komórkę, start od dwóch oddziałów i dobór):**
+**Balans (23.12.2026, po wydłużeniu planszy, boty z `tools/wyprawa-test.mjs`, po 8 wypraw na korpus):**
 
-| bot | piechota | pancerny | desant | ogniowy | karna | co robi |
-|---|---|---|---|---|---|---|
-| `gracz` | 5/10 | 3/10 | 5/10 | 5/10 | 8/10 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów |
-| `sredni` | 3/10 | 2/10 | 4/10 | – | – | patrzy tylko na to, co stoi na polu |
-| `klikacz` | 0/10 | – | – | – | – | karty po kolei, zawsze „Naprzód” |
+| bot | piechota | pancerny | desant | co robi |
+|---|---|---|---|---|
+| `gracz` | 2/8 | 2/8 | 4/8 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 0/8 | 0/8 | 3/8 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
+| `klikacz` | – | – | 0/8 | karty po kolei, zawsze „Naprzód” (zmierzony przy słabszym wrogu) |
 
-Razem: `gracz` 26 z 50, `sredni` 9 z 30. Pojedyncza komórka ma błąd ok. ±15 punktów, więc porównuj sumy, nie korpusy.
-Przed uwagą gracza „dość łatwo się gra” było 79 ze 120 i 36 z 72. Najwięcej zmienił początek: w zwykłej bitwie pierwszego
-frontu sztab traci ok. 100 zamiast 60. Pierwsza bitwa nowego gracza zostaje łatwa (24/24), jego pierwsza wyprawa to 3/12.
-Rozkaz dnia: `gracz` 13/14, `sredni` 7/14.
+Razem: przemyślany wybór 8 z 24, losowy 3 z 24. Pojedyncza komórka mocno się waha, więc porównuj sumy. Pierwsza bitwa nowego
+gracza jest łatwa (28/28) i trwa półtorej minuty.
 
 **Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
 w namierzonych 9/16, wsparcie 12/16, kasa 11/16, polegli 9/16, jedna karta w kółko 9/12, okopywanie 8/12 z korpusem
-pancernym i tylko 5/24 z korpusem piechoty. Bez planu: 9/16. Pomiar sprzed zmniejszenia oddziałów. Kierunek ma więc sens tam, gdzie pasuje do niego początek talii.
+pancernym i tylko 5/24 z korpusem piechoty. Bez planu: 9/16. Pomiar sprzed zmniejszenia oddziałów i zmian z końca 23.12.2026, do powtórzenia. Kierunek ma więc sens tam, gdzie pasuje do niego początek talii.
 
 **Tempo.** Uwaga gracza z 23.12.2026: „szybko pojawia się duża armia i zaczyna się masshowanie”. Wcześniej średnio stało
 na polu 37 jednostek (razem z wrogiem), potem 18–20, a po drugiej uwadze („może mniej jednostek”) jest ich 10–11, po 30 s 13.
@@ -516,7 +517,12 @@ między rzutami (`RB.E.pulse`) i mniejsze oddziały mocniejszych żołnierzy (`K
 **Krzywa trudności** (`RB.E.luk`): siła wroga liczy się z `K.d`, a nie wprost z głębokości, więc początek jest łagodny,
 a trzeci akt trudniejszy od drugiego. Wcześniej trzeci akt był łatwiejszy niż boss drugiego.
 
-Pod koniec wróg dobija do limitu wojska, więc większy dochód już go nie wzmacnia; robi to `RB.E.vk`, czyli mocniejszy żołnierz.
+**Zapas wroga ma sufit** (`RB.E.zapas`). Premia szturmu mnożyła kiedyś cały zapas dowódcy, więc po 200 s miał 114 tysięcy kredytów,
+stał zawsze pod limitem i zabijanie go niczego nie zmieniało: silna talia nie wygrywała częściej niż przypadkowa. Teraz dochód wroga
+rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
+
+**Zgranie talii** mierzy `tools/zgranie-test.mjs`: te same karty i poziomy, raz z pasującymi drogami i trofeami, raz z wylosowanymi.
+Do zrobienia: talie „cel” i „wsparcie” wypadają w nim gorzej niż przypadkowy zestaw trofeów.
 
 **Siła kart** (`tools/sila-test.mjs`, 440 bitew na głębokości 9): od −71 (haubica) do +90 (czołg) przy błędzie ±20. Po tym pomiarze
 czołg osłabiono, haubicę, śmigłowiec i „Zryw” wzmocniono, a „Desant” wraca wolniej; powtórki całej tabeli jeszcze nie było.
