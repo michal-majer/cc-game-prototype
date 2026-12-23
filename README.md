@@ -496,7 +496,7 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
 **Rozkazy wroga** (`battle.dowodca`, `RB.WROG`; gracz: „przeciwnik też może trzymać pozycję i powinien”). Dowódca okopuje się
-przy swoim wysuniętym punkcie i rusza na szturm, po stracony punkt albo gdy ma 1,5 raza więcej siły. Trzyma ok. 22 s, atakuje ok. 14 s.
+przy swoim wysuniętym punkcie i rusza na szturm, po stracony punkt albo gdy ma 1,8 raza więcej siły. Trzyma ok. 17 s, atakuje ok. 14 s.
 Okopany bierze o 26% mniej, ale haubica, miotacz i wsparcie biją go bez osłony.
 Jego limit (`E_CAP`) liczy tylko tych w polu. Gdy liczył też załogi punktów, rozbicie załogi ostrzałem odblokowywało mu wojsko
 i gracz z ostrzałem wygrywał rzadziej niż bez niego.
@@ -507,10 +507,10 @@ i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 
 | bot | piechota | pancerny | desant | co robi |
 |---|---|---|---|---|
-| `gracz` | 5/6 | 1/6 | 2/6 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
-| `gracz` z `WYBORY=los` | 1/6 | 0/6 | 0/6 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
+| `gracz` | 4/6 | 1/6 | 2/6 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 0/6 | 0/6 | 0/6 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
-Razem: przemyślany wybór 8 z 18, losowy 1 z 18. Pojedyncza komórka mocno się waha, więc porównuj sumy. Pierwsza bitwa nowego
+Razem: przemyślany wybór 7 z 18, losowy 0 z 18. Pojedyncza komórka mocno się waha, więc porównuj sumy. Pierwsza bitwa nowego
 gracza jest łatwa (16/16) i trwa ok. 2 minut. Korpus pancerny odstaje i czeka na poprawkę.
 
 **Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
