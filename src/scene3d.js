@@ -644,7 +644,7 @@ function syncUnits(dt){
   const out = (x, z) => { const a = x - view.gx, b = z - view.gy; return Math.abs(a*cy + b*sy) > hx || Math.abs((b*cy - a*sy)*sp) > hy; };
   for (const u of S.units){
     idx++;
-    const p = u.side === 'p', foot = isFoot(u.type), air = !!u.air, base = p ? 0 : Math.PI, d = U[u.type], D = UNIT_DIM[u.type], vs = VS(u.type)*wzrost(u), walk = u.moveT > 0, V = VEH[u.type];
+    const p = u.side === 'p', foot = isFoot(u.type), air = !!u.air, base = p ? 0 : Math.PI, d = U[u.type], D = UNIT_DIM[u.type], vs = VS(u.type)*wzrost(u), walk = u.moveT > 0 || u.krok === true, V = VEH[u.type];
     /* KIERUNEK. Kadłub i nogi obracają się za ruchem, wieża i tułów — za celem.
        Prędkość bierzemy z przesunięcia między klatkami, wygładzoną.           */
     if (u._ha == null){ u._ha = u._ta = base; u._px = u.x; u._py = u.y; u._vx = u._vy = 0; }
@@ -657,7 +657,7 @@ function syncUnits(dt){
     const shot = u.muzT > g.mz + 0.01, cast = u.castT > 0.29 && shot; g.mz = u.muzT || 0;
     if (foot){
       // stopa ma stać w miejscu na ziemi, więc faza kroku idzie z przebytej drogi
-      g.am += ((walk && v > 4 ? 0.56*Math.min(1, 0.45 + v/38) : 0) - g.am)*Math.min(1, dt*7); g.ph += Math.min(v, 90)*dt*0.295;
+      g.am += ((walk && v > 4 ? 0.56*Math.min(1, 0.45 + v/38) : 0) - g.am)*Math.min(1, dt*7); g.ph += Math.min(v, 135)*dt*0.295;
       g.aim += ((aim != null || u.fireT > 0 ? 1 : 0) - g.aim)*Math.min(1, dt*6); rytm(u, g, dt, shot, g.am < 0.12); if (shot) g.r0 = u.type === 'rkt' || u.type === 'snip' ? 1.5 : 1; g.r0 = Math.max(0, g.r0 - dt*(RYTM[u.type] || RYTM.inf).od);
     } else if (air){
       // lot: nos w dół przy rozpędzaniu, przechył w zakręcie, a w zawisie lekkie kołysanie

@@ -32,7 +32,7 @@ export const insygnia = i => i < 5 ? { ico:'wyzej', n:i } : { ico:'gwiazda', n:i
 const ZADANIA = [
   [ { l:'won', n:2, t:'Wygraj 2 bitwy' }, { l:'kills', n:60, t:'Rozbij 60 oddziałów wroga' }, { l:'punkty', n:8, t:'Zajmij 8 punktów na drodze' }, { l:'wspar', n:8, t:'Wezwij wsparcie 8 razy' } ],
   [ { l:'odparte', n:3, t:'Odeprzyj 3 szturmy' }, { l:'cele', n:2, t:'Zalicz 2 cele dodatkowe' }, { l:'wet', n:8, t:'Wychowaj 8 weteranów' }, { l:'kontry', n:12, t:'Wyślij 12 oddziałów z zielonym znakiem' } ],
-  [ { l:'boss', n:1, t:'Rozbij bossa' }, { l:'elity', n:1, t:'Wygraj z elitą' }, { l:'gladko', n:3, t:'Wygraj 3 bitwy, w których sztab straci najwyżej 5%' }, { l:'szybko', n:2, t:'Wygraj 2 bitwy przed upływem 75 sekund' } ],
+  [ { l:'boss', n:1, t:'Rozbij bossa' }, { l:'elity', n:1, t:'Wygraj z elitą' }, { l:'gladko', n:3, t:'Wygraj 3 bitwy, w których sztab straci najwyżej 5%' }, { l:'szybko', n:2, t:'Wygraj 2 bitwy przed upływem 100 sekund' } ],
 ];
 export const ZA_ZADANIE = [10, 15, 20], ZA_KOMPLET = 15;
 
@@ -83,6 +83,6 @@ export function poBitwie(n, K, R, win, strata, cel){
   for (const id of R.trof) if (TROF[id]) dod(k.trof, id);
   if (win) for (const c of R.cards) if (c.sp && SPEC[c.id] && R.u.includes(c.id)) dod(k.spec, c.id + c.sp);
   return dolicz(k, { kills:K.kills, punkty:K.zdob, odparte:K.odparte, wet:K.wetN || 0, kontry:K.kontry || 0, wspar:K.sup.reduce((s, c) => s + c.used, 0),
-    won:+win, boss:+(win && n.kind === 'boss'), elity:+(win && n.kind === 'elita'), cele:+!!cel, gladko:+(win && strata <= 0.05), szybko:+(win && K.t < 75) });
+    won:+win, boss:+(win && n.kind === 'boss'), elity:+(win && n.kind === 'elita'), cele:+!!cel, gladko:+(win && strata <= 0.05), szybko:+(win && K.t < 100) });
 }
 export function poWyprawie(o){ return dolicz(czytaj(), { wyprawy:+(o.win && !o.daily), rozkazy:+(!!o.daily && !o.tren) }); }
