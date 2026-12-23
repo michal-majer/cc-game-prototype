@@ -18,6 +18,11 @@
      kolos       dwa działa na zmianę, fala po ziemi przy trafieniu
      śmigłowiec  dwa kartacze spod skrzydeł, kurz idzie po ziemi do celu
 
+   KAŻDA BROŃ MA TEŻ SWÓJ RYTM (RYTM niżej, drugie zdanie gracza z tego samego dnia: „musi być fajna animacja ataku,
+   odpowiedni czas animacji dla każdej jednostki”). Strzał składa się z trzech części: przygotowanie, które widać, zanim
+   padnie, sam strzał i powrót do gotowości. Rakietowiec klęka, wypuszcza rakietę, a potem opuszcza rurę i ładuje;
+   piechur strzela krótką serią i zaraz jest gotowy. Czasy mieszczą się w przerwie między strzałami (battle.RB.BRON).
+
    ILE TEGO WIDAĆ, WYNIKA Z SIŁY, A NIE Z OZDOBY. `g` (0–3) to logarytm tego,
    ile razy mocniej jednostka bije od zwykłej (battle.krMoc): poziom karty,
    belki weterana, trofea, awanse. Ta sama liczba powiększa błysk, smugę,
@@ -27,6 +32,7 @@
    ========================================================================= */
 
 import { S } from './state.js';
+import { U } from './config.js';
 import { krMoc, spcFx } from './battle.js';
 
 let F = null;
@@ -42,8 +48,26 @@ export const ranga = u => u.side === 'p' ? Math.min(2, Math.max((u.lvl || 1) - 1
 
 // barwa smugi: nasi od błękitu przez biel do złota, wróg od czerwieni do pomarańczu
 const barwa = (u, g) => u.side === 'p' ? (g > 1.9 ? 0xffd890 : g > 0.9 ? 0xbfeaff : 0x6fc0ff) : (g > 1 ? 0xffb060 : 0xff6a4a);
-const SERIA = { inf:[3, 0.07], lazik:[4, 0.05], heli:[4, 0.06] };                    // ile smug w serii i co ile sekund
-const ODRZUT = { tank:2.6, arty:4, kolos:2.2, lazik:0.5, rkt:1.5, snip:1.6, inf:0.35 };      // o ile strzał cofa całą jednostkę
+const SERIA = { inf:[4, 0.085], lazik:[8, 0.055], heli:[7, 0.07] };                  // ile smug w serii i co ile sekund
+/* pre — ile sekund przed strzałem widać przygotowanie · kl — jak nisko klęka · trz — ile po strzale zostaje na kolanie
+   prz — [od, do, jak nisko] po strzale przeładowuje · od — jak szybko broń wraca po odrzucie (na sekundę) · bryla — jak szybko wraca cała sylwetka */
+export const RYTM = {
+  inf:  { pre:0.25, kl:0,    trz:0,   prz:[0.62, 1.05, 0.4], od:9,   bryla:7 },
+  rkt:  { pre:0.75, kl:1,    trz:0.7, prz:[0.8, 2.1, 1],     od:1.9, bryla:2.6 },
+  snip: { pre:1.4,  kl:1,    trz:0.9, prz:[0.45, 1.15, 0.45], od:2.6, bryla:4 },
+  ogn:  { pre:0.2,  kl:0.18, trz:0.6, prz:null,              od:8,   bryla:7 },
+  med:  { pre:0,    kl:0.3,  trz:0,   prz:null,              od:6,   bryla:7 },
+  lazik:{ pre:0.3, od:1/0.25, bryla:5 }, heli:{ pre:0.3, od:1/0.2, bryla:5 },
+  tank: { pre:0.45, od:1/0.75, bryla:1.9, dym:0.9 }, kolos:{ pre:0.5, od:1/0.6, bryla:1.8, dym:0.8 }, arty:{ pre:0.9, od:1/1.1, bryla:1.5, dym:1.5 },
+};
+const garb = (t, a, b) => t <= a || t >= b ? 0 : Math.min(1, (t - a)/0.22)*Math.min(1, (b - t)/0.28);      // szybko w dół, chwila na dole, szybko w górę
+/* co robi ciało między strzałami: v.kl klęk, v.prz przeładowanie, v.go gotowość 0–1 przed strzałem */
+export function rytm(u, v, dt, shot, stoi){
+  const r = RYTM[u.type]; if (!r) return; v.ts = shot ? 0 : (v.ts == null ? 9 : v.ts) + dt;
+  const cel = stoi && u.aimT > 0.7 && !(u.stunT > 0), blisko = cel && u.cd > 0 && u.cd < r.pre; v.go = blisko ? 1 - u.cd/r.pre : 0;
+  if (r.kl != null){ const k = stoi && (blisko || v.ts < r.trz || (u.type === 'med' && u.hzT > 0)) ? r.kl : 0; v.kl = (v.kl || 0) + clamp(k - (v.kl || 0), -dt*4.2, dt*4.2); v.prz = stoi && r.prz ? garb(v.ts, r.prz[0], r.prz[1])*r.prz[2] : Math.max(0, (v.prz || 0) - dt*5); }
+}
+const ODRZUT = { tank:3.6, arty:5, kolos:2.6, lazik:0.5, rkt:1.5, snip:1.6, inf:0.35 };      // o ile strzał cofa całą jednostkę
 
 /* JĘZYK OGNIA u wylotu: smużka, która wylatuje z lufy i gaśnie po kilku klatkach. */
 function jezyk(x, h, z, ca, sa, s, c, k, life = 0.085){ F.spark(x + ca*s*2.6, h, z - sa*s*2.6, { vx:ca*150, vz:-sa*150, vy:0, g:1, life, s, c, k }); }
@@ -114,8 +138,8 @@ function wstega(u, v, m, dt, t){
   if (raz(dt, 26)){ const f = Math.random(); F.spark(x1 + dx*f, h1 + (h2 - h1)*f + Math.sin(f*3.1416)*up, z1 + dz*f, { vx:R(-8, 8), vy:R(-4, 10), vz:R(-8, 8), life:0.5, s:3.4, c, k:2.4 }); }
   F.spark(x1, h1, z1, { life:0.05, s:(9 + 2*g)*(0.8 + 0.2*Math.sin(t*12)), c, k:1.8*k, f:1 });
   if (!kt) F.light({ x:x2, h:20, z:z2, range:78 + 12*g, color:c, k:(0.6 + 0.15*g)*k, prio:1.35 });
-  // ranny: krążek światła, fala od stóp i krzyżyki w górę
-  const b = fr(t*1.25 + v.seed), r = 8 + 13*b + 3*g; if (!kt) F.glow(x2, z2, 21 + 3*g, c, 0.42*k); if (!kt) F.ring(x2, z2, r, (zas ? 1.3 : 0.25)*(1 - b)*k*1.7, 1.7*(1 - b)*k, (zas ? 0.3 : 0.75)*(1 - b)*k);
+  // ranny: krążek światła i krzyżyki w górę
+  if (!kt) F.glow(x2, z2, 21 + 3*g, c, 0.42*k);
   for (let i = raz(dt, (2.6 + 1.1*g)/(1 + kt)); i > 0; i--) F.spark(x2 + R(-10, 10), R(14, 22), z2 + R(-3, 3), { f:4, vy:R(34, 46), life:R(0.9, 1.25), s:R(9, 11) + 1.6*g, c:zas && Math.random() < 0.5 ? 0xffd84a : c, k:1.15 });
   F.glow(u.x, u.y, 15, c, 0.28*k);
   const bicie = fr(t*1.7); v.r0 = Math.max(v.r0, bicie < 0.12 ? 0.55 : 0);
@@ -125,7 +149,7 @@ function wstega(u, v, m, dt, t){
    lufy w świecie, a — kąt lufy, shot — strzał padł w tej klatce.                   */
 export function atak(u, v, m, a, dt, shot, foot, t){
   const ca = Math.cos(a), sa = Math.sin(a), T = u.type, p = u.side === 'p';
-  if (shot){ const g = v.g = stopien(u), k = 1 + 0.2*g; v.bk = Math.min(1.4, 0.9 + 0.15*g);
+  if (shot){ const g = v.g = stopien(u), k = 1 + 0.2*g; v.bk = Math.min(1.4, 0.9 + 0.15*g); if (T === 'kolos') v.dr = 0.2;
     if (T === 'tank' || T === 'kolos' || T === 'arty'){ const w = T === 'tank' ? 1 : T === 'arty' ? 1.3 : 1.25;
       jezyk(m[0], m[1], m[2], ca, sa, 4.6*w*k, 0xffb058, 3.8, 0.12); jezyk(m[0], m[1], m[2], ca, sa, 2.8*w*k, 0xfff0c8, 5, 0.09);
       for (const s of [-1, 1]) jezyk(m[0], m[1], m[2], ca*0.35 + s*sa*0.93, sa*0.35 - s*ca*0.93, 2.6*w*k, 0xff9a48, 3, 0.09);      // hamulec wylotowy: ogień na boki
@@ -136,14 +160,18 @@ export function atak(u, v, m, a, dt, shot, foot, t){
       for (let i = 0; i < 5; i++) F.puff(m[0] - ca*(18 + i*5), m[1] + R(-1, 2), m[2] + sa*(18 + i*5), { s0:4 + i, s1:(18 + i*3)*k, life:R(0.6, 1), a:0.5, tone:0.62, vx:-ca*(75 - i*8), vz:sa*(75 - i*8), vy:R(2, 8), drag:2.8, heat:0.9, hl:0.14 }); }
     else if (T === 'snip'){ jezyk(m[0], m[1], m[2], ca, sa, 3.2*k, 0xfff0d0, 5, 0.1); for (let i = 0; i < 3; i++) F.puff(m[0] + ca*i*5, m[1], m[2] - sa*i*5, { s0:3, s1:13, life:0.8, a:0.32, tone:0.6, vx:ca*32, vz:-sa*32, vy:4, drag:2.4 }); kurzWkolo(m[0], m[2], 4, 4, 18); }
   }
-  if (v.bk > 0) v.bk = Math.max(0, v.bk - dt*(foot ? 7 : 4.2));
+  const r = RYTM[T] || { bryla:5 }; if (v.bk > 0) v.bk = Math.max(0, v.bk - dt*r.bryla);
+  // lufa dymi jeszcze chwilę po strzale; przed strzałem żarzy się, im bliżej, tym mocniej
+  if (r.dym && v.ts < r.dym && raz(dt, 16*(1 - v.ts/r.dym))) F.puff(m[0] + ca*2, m[1] + 1, m[2] - sa*2, { s0:3, s1:13, life:R(0.8, 1.3), a:0.34, tone:0.62, vx:ca*6, vz:-sa*6, vy:R(12, 20), drag:1.2 });
+  if (v.go > 0 && (T === 'tank' || T === 'kolos' || T === 'arty' || T === 'rkt')) F.spark(m[0], m[1], m[2], { life:0.05, s:2 + 5*v.go, c:p ? 0x9fd8ff : 0xffa070, k:1 + 2*v.go, f:1 });
+  if (T === 'kolos' && v.dr > 0 && (v.dr -= dt) <= 0){ v.brl ^= 1; if (v.brl) v.r1 = 1; else v.r0 = 1; const b = v.brl ? 5.8 : -5.8; jezyk(m[0] + sa*b, m[1], m[2] + ca*b, ca, sa, 4.8, 0xffb058, 3.8, 0.11); F.spark(m[0] + sa*b, m[1], m[2] + ca*b, { life:0.06, s:34, c:0xffd890, k:3, f:1 }); v.bk = Math.max(v.bk, 0.8); }
   if (v.ser){ const s = v.ser; s.t -= dt; for (let i = 0; i < 3 && s.n > 0 && s.t <= 0; i++){ naboj(u, v, m, ca, sa, foot); s.n--; s.t += s.dt; } if (s.n <= 0) v.ser = null; else if (foot) v.r0 = Math.max(v.r0, 0.3); }
   if (T === 'ogn'){
     if (v.fl > 0){ v.fl -= dt; if (u.stunT > 0) v.fl = 0; else struga(u, v, m, dt, t); }
     else F.spark(m[0], m[1] + 0.6, m[2], { life:0.05, s:4.2 + 1.2*Math.sin(t*21 + v.seed*30), c:0xff9a3a, k:2.6 });      // płomyk na dyszy: broń gotowa
   } else if (T === 'med') wstega(u, v, m, dt, t);
-  else if (T === 'snip' && u.aimT > 0 && u.cd < 0.75 && u.cd > 0 && !(u.stunT > 0) && u.moveT <= 0){      // promień celownika przed strzałem
-    const k = 1 - u.cd/0.75; F.belka(m[0], m[1], m[2], u.ax, 8, u.ay, 0.34, p ? 0x4ab8ff : 0xff3a2a, 0.5 + 1.8*k); F.spark(u.ax, 9, u.ay, { life:0.05, s:3 + 3*k, c:p ? 0x7fd0ff : 0xff5040, k:2.4 }); }
+  else if (T === 'snip' && v.go > 0){      // promień celownika przed strzałem
+    const k = v.go*v.go; F.belka(m[0], m[1], m[2], u.ax, 8, u.ay, 0.34, p ? 0x4ab8ff : 0xff3a2a, 0.5 + 1.8*k); F.spark(u.ax, 9, u.ay, { life:0.05, s:3 + 3*k, c:p ? 0x7fd0ff : 0xff5040, k:2.4 }); }
 }
 // o ile strzał cofa całą bryłę (jednostki świata), wzdłuż lufy
 export const cofniecie = (u, v) => v.bk > 0 ? v.bk*v.bk*(ODRZUT[u.type] || 0) : 0;
@@ -151,9 +179,14 @@ export const cofniecie = (u, v) => v.bk > 0 ? v.bk*v.bk*(ODRZUT[u.type] || 0) : 
 /* CO JEST LEPSZE, TO WIDAĆ, zanim jeszcze strzeli: rozżarzony wylot u wzmocnionych,
    błysk i pierścień przy awansie na weterana, złote iskry u pobudzonych Zastrzykiem. */
 export function wyroznij(u, v, m, dt, t){
-  if (u.rank > 0 && v.rk !== u.rank){ if (v.rk != null || u.kv) { F.shock({ x:u.x, z:u.y, r:46, t:0, dur:0.55, c:[2.2, 1.6, 0.5] }); F.spark(u.x, 16, u.y, { life:0.3, s:44, c:0xffd860, k:2.2, f:1 });
+  if (u.rank > 0 && v.rk !== u.rank){ if (v.rk != null || u.kv) { F.spark(u.x, 16, u.y, { life:0.3, s:44, c:0xffd860, k:2.2, f:1 });
       for (let i = 0; i < 10; i++) F.spark(u.x + R(-7, 7), R(2, 12), u.y + R(-5, 5), { vy:R(50, 95), vx:R(-14, 14), vz:R(-8, 8), g:60, life:R(0.5, 0.9), s:2.6, c:0xffd860, k:3.6 }); } }
   v.rk = u.rank || 0;
+  /* DOBRZE CZY ŹLE DOBRANA BROŃ (sim.dmgTo, tabela battle.BIJE): słabe trafienie odbija się szarymi iskrami, mocne wyrywa ogień.
+     Kto patrzy na walkę, widzi, że piechota nic czołgowi nie robi, zanim policzy paski.                                    */
+  const H = 6 + U[u.type].sz*0.5, hh = u.type === 'heli' ? 40 : 8;
+  if (u.odb > 0){ if (!(v.odb > 0)) for (let i = 0; i < 4; i++) F.spark(u.x + R(-H, H)*0.6, hh + R(0, 6), u.y + R(-3, 3), { vx:R(-60, 60), vy:R(40, 100), vz:R(-30, 30), g:190, life:R(0.25, 0.4), s:1.9, c:0xc9d4da, k:2 }); v.odb = 0.22; u.odb -= dt; } else v.odb = Math.max(0, (v.odb || 0) - dt);
+  if (u.traf > 0){ if (!(v.traf > 0)){ F.spark(u.x, hh + 3, u.y, { life:0.1, s:20 + H, c:0xffc060, k:2.6, f:1 }); for (let i = 0; i < 6; i++) F.spark(u.x + R(-H, H)*0.5, hh, u.y, { vx:R(-80, 80), vy:R(50, 130), vz:R(-40, 40), g:170, life:R(0.3, 0.55), s:2.8, c:0xffa040, k:4 }); } v.traf = 0.3; u.traf -= dt; } else v.traf = Math.max(0, (v.traf || 0) - dt);
   const g = u.side === 'p' ? v.g || 0 : 0; if (g > 1.2 && u.type !== 'ogn' && u.type !== 'med') F.spark(m[0], m[1], m[2], { life:0.05, s:2.4 + 1.3*g, c:g > 1.9 ? 0xffc050 : 0x8fdcff, k:1.5 + 0.35*Math.sin(t*6 + v.seed*20) });
   if (u.side === 'p' && S.kr && ((u.healT > 0 && spcFx('med') === 1) || S.kr.muszT > 0) && raz(dt, 9)) F.spark(u.x + R(-6, 6), R(3, 10), u.y + R(-4, 4), { vy:R(46, 80), g:20, life:0.4, s:2.4, c:0xffe04a, k:3.4 });
 }

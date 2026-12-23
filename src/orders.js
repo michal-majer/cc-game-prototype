@@ -29,7 +29,7 @@ import { S, say } from './state.js';
 import { ORD, U, B, CO, BASE_R, roadCount, roadY, clamp } from './config.js';
 import { isWar } from './campaign.js';
 import { dmgTo, spawn, distTo } from './sim.js';
-import { razy } from './battle.js';
+import { razy, razyE } from './battle.js';
 import { eRatio, eTier } from './enemy.js';
 import { tier } from './buildings.js';
 import { secP } from './sectors.js';
@@ -139,7 +139,7 @@ function dropBomb(k){
     explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7); return;
   }
   const dmg = (k.side === 'p' ? 72 : 46)*(k.k || 1);
-  for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg*(S.kr ? razy(u) : 1), null, true);
+  for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg*(S.kr ? k.side === 'p' ? razyE(u) : razy(u) : 1), null, true);
   hitBastion(k.side, bx, by, 42, 45);
   explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7);
 }
@@ -167,7 +167,7 @@ export function cluster(side, r, xMin = -1e9){
   return best;
 }
 export function enemyStrike(wait){
-  const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < (S.kr ? 3 : 5)) return false;
+  const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < (S.kr ? 2 : 5)) return false;
   bombRun('e', c.x, c.y, wait || ORD.E_WARN, S.kr ? 1.4 : 1);        // w wyprawie jest mniej ludzi, za to twardszych
   say('Ich nalot! Cofnij linię.', 'bad'); siren();
   return true;
@@ -251,7 +251,7 @@ export function tickAir(dt){
   for (let i = S.drops.length - 1; i >= 0; i--){
     const d = S.drops[i]; d.t += dt;
     if (d.t < DROP_FALL) continue;
-    spawn(d.type, 'p', d.x, d.y, d.road, null, d.vk || 1); explode(d.x, d.y, 6, CO.blue, 'puff'); S.drops.splice(i, 1);
+    const u = spawn(d.type, d.side || 'p', d.x, d.y, d.road, null, d.vk || 1); if (u && d.q){ u.tyl = u.zal = d.q; u.zx = d.q.x + 4; } explode(d.x, d.y, 6, d.side ? CO.red : CO.blue, 'puff'); S.drops.splice(i, 1);
   }
   for (let i = S.planes.length - 1; i >= 0; i--){ const p = S.planes[i]; p.t += dt; p.x += p.v*dt; if (p.t > 4) S.planes.splice(i, 1); }
 }

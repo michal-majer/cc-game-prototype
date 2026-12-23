@@ -20,8 +20,11 @@
 import { CELL } from './config.js';
 
 // Deterministyczne mieszanie po pozycji: ta sama mapa wygląda tak samo po każdym wejściu.
+// ZI przesuwa cały szum: bitwy wyprawy mają własne ziarno (run.mission), więc dwie na tej samej krainie nie wyglądają tak samo.
+let ZI = 0;
+export const setZiarno = z => { ZI = z | 0; };
 function hash2(a, b){
-  let n = (Math.imul(a|0, 73856093) ^ Math.imul(b|0, 19349663)) >>> 0;
+  let n = (Math.imul((a|0) + ZI, 73856093) ^ Math.imul(b|0, 19349663)) >>> 0;
   n ^= n >>> 13; n = Math.imul(n, 1274126177) >>> 0;
   return (n ^ (n >>> 16)) >>> 0;
 }
@@ -37,12 +40,26 @@ const smooth = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t*t*(3 - 2*t); };
 const big = (x, y) => vnoise(x/338, y/338)*0.82 + vnoise(x/135, y/135)*0.18 - 0.5;      // wielkie plamy: to one krzywią granice
 const inYard = (env, x, y, m) => x > env.yard.x - m && x < env.yard.x + env.yard.w + m && y > env.yard.y - m && y < env.yard.y + env.yard.h + m;
 
+/* CO STOI PRZY DRODZE (run.TEREN.char): las — gęstość drzew, wys — wysokość wzgórz, blisko — o ile bliżej drogi
+   zaczynają się skarpy, boj — ile lejów, zapór i wraków na samej drodze, dom — ruiny domów wzdłuż drogi.        */
+const CHAR = {
+  '':      { las:1,    wys:1,    blisko:0,    boj:1,   dom:0 },
+  pole:    { las:0.75, wys:0.7,  blisko:-0.2, boj:0.9, dom:0.12 },
+  las:     { las:2.3,  wys:0.75, blisko:0,    boj:0.7, dom:0 },
+  skaly:   { las:0.7,  wys:1.75, blisko:0.55, boj:0.9, dom:0 },
+  ruiny:   { las:0.45, wys:0.55, blisko:-0.3, boj:1.6, dom:0.8 },
+  step:    { las:0.3,  wys:0.3,  blisko:-0.4, boj:0.8, dom:0.05 },
+  wzgorze: { las:1.2,  wys:1.5,  blisko:0.2,  boj:0.9, dom:0.06 },
+  front:   { las:0.3,  wys:1.1,  blisko:0,    boj:2.2, dom:0.2 },
+};
+const char = env => CHAR[env.char] || CHAR[''];
+
 // Rodzaj gruntu w punkcie — ta sama reguła co w mapie sterującej, dla rozstawiania obiektów.
 function matAt(env, x, y){
   if (inYard(env, x, y, 18)) return 'plac';
   const n = big(x, y);
   if (env.trackT(x, y) + n*0.85 < 0.95) return 'ziemia';
-  const v = env.outerT(y) + n*0.80;
+  const v = env.outerT(x, y) + n*0.80;
   if (v < 0.84) return 'trawa';
   if (v < 0.96) return 'krzaki';
   return vnoise(x/260 + 91, y/260 + 57) > 0.58 ? 'kamien' : 'las';
@@ -64,9 +81,9 @@ const TER = 34;                        // wysokość jednego tarasu
 function rawHeight(env, x, y){
   if (!env.relief) return 0;
   const k = flatK(env, x, y); if (k <= 0) return 0;
-  const w = vnoise(x/105 + 17, y/105 + 23)*0.30 + vnoise(x/43 + 3, y/43 + 29)*0.10, t = env.trackT(x, y) - w, o = env.outerT(y) - w; if (t < 1.6 && o < 0.90) return 0;      // `w` wygryza w skarpie zatoki
+  const C = char(env), w = vnoise(x/105 + 17, y/105 + 23)*0.30 + vnoise(x/43 + 3, y/43 + 29)*0.10, t = env.trackT(x, y) - w, o = env.outerT(x, y) - w, t0 = 1.6 - C.blisko; if (t < t0 && o < 0.90) return 0;      // `w` wygryza w skarpie zatoki
   const n = vnoise(x/230 + 3, y/230 + 8)*0.62 + vnoise(x/74 + 11, y/74 + 2)*0.38, m = vnoise(x/31 + 5, y/31 + 9);
-  const hill = smooth((t - 1.6)/2.2)*(6 + 34*n), rim = smooth((o - 0.90)/0.40)*(30 + 104*n);
+  const hill = smooth((t - t0)/2.2)*(6 + 34*n)*C.wys, rim = smooth((o - 0.90)/0.40)*(30 + 104*n)*C.wys;
   let h = (hill + rim)*(y > env.axisY ? 0.55 : 1)*k;
   const q = h/TER + (m - 0.5)*0.22, f = Math.floor(q), step = (f + smooth((q - f - 0.42)/0.26))*TER;        // taras: płasko → urwisko → płasko
   h = h*0.34 + Math.max(0, step)*0.66;
@@ -91,9 +108,9 @@ const CSTEP = 4;
 export function controlMap(env){
   const M = env.margin, X = Math.floor(env.x - M), Y = Math.floor(env.y - M), w = Math.ceil((env.w + 2*M)/CSTEP), h = Math.ceil((env.h + 2*M)/CSTEP), d = new Uint8Array(w*h*4);
   for (let j = 0; j < h; j++){
-    const y = Y + (j + 0.5)*CSTEP, o = env.outerT(y);
+    const y = Y + (j + 0.5)*CSTEP;
     for (let i = 0; i < w; i++){
-      const x = X + (i + 0.5)*CSTEP, k = (j*w + i)*4, n = big(x, y), t0 = env.trackT(x, y), yard = inYard(env, x, y, 30);
+      const x = X + (i + 0.5)*CSTEP, k = (j*w + i)*4, n = big(x, y), o = env.outerT(x, y), t0 = env.trackT(x, y), yard = inYard(env, x, y, 30);
       const t = (yard ? Math.min(t0, 0.3) : t0) + n*0.85, v = o + n*0.8, p = vnoise(x/64 + 7, y/64 + 3), q = vnoise(x/23 + 31, y/23 + 17);
       // trawa zaczyna się na poboczu, a kępami wchodzi też na sam trakt — tym rzadziej, im bliżej bastionu
       const far = Math.max(0, Math.min(1, (x - env.startX)/Math.max(1, env.endX - env.startX)));
@@ -114,7 +131,7 @@ export function controlMap(env){
 const rimK = (env, x, y) => { const M = env.margin, e = Math.min(x - env.x + M, env.x + env.w + M - x, y - env.y + M, env.y + env.h + M - y)/env.fade; return Math.max(0, Math.min(1, e)); };      // 0 na skraju świata, 1 w jego środku
 function* placements(env){
   const T = 26, M = env.margin, gx0 = Math.floor((env.x - M)/T), gx1 = Math.ceil((env.x + env.w + M)/T), gy0 = Math.floor((env.y - M)/T), gy1 = Math.ceil((env.y + env.h + M)/T);
-  const span = Math.max(1, env.endX - env.startX);
+  const span = Math.max(1, env.endX - env.startX), C = char(env), L = Math.min(1.5, C.las);
   for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++){
     const hh = hash2(gx*3 + 11, gy*5 + 29), roll = hh % 100;
     const x = gx*T + T/2 + (((hh >>> 17) % 100)/100 - 0.5)*T*0.8, y = gy*T + T/2 + (((hh >>> 23) % 100)/100 - 0.5)*T*0.8;
@@ -125,21 +142,21 @@ function* placements(env){
     if (slope > 0.55){ if (roll < 26) yield { k: 'cliff', x, y, r: 0.7 + sz*0.9, h: hh }; else if (roll < 44) yield { k: 'rock', x, y, r: 0.8 + sz*1.3, h: hh }; continue; }
     const dead = Math.max(0, Math.min(1, (x - env.startX)/span)) > 0.72 && (hh >>> 7) % 3 !== 0;            // pod bastionem las jest wypalony
     switch (matAt(env, x, y)){
-      case 'las':    if (roll < 62) yield { k: dead ? 'snag' : 'tree', x, y, r: 1.05 + sz*0.75, h: hh }; else if (roll < 78) yield { k: 'bush', x, y, r: 0.9 + sz*0.8, h: hh }; break;
+      case 'las':    if (roll < 62*Math.min(1.3, 0.4 + 0.6*C.las)) yield { k: dead ? 'snag' : 'tree', x, y, r: 1.05 + sz*0.75, h: hh }; else if (roll < 78) yield { k: 'bush', x, y, r: 0.9 + sz*0.8, h: hh }; break;
       case 'kamien': if (roll < 22) yield { k: 'rock', x, y, r: 0.7 + sz*1.5, h: hh }; else if (roll < 28) yield { k: 'cliff', x, y, r: 0.5 + sz*0.6, h: hh }; else if (roll < 44) yield { k: 'pine', x, y, r: 0.95 + sz*0.6, h: hh }; break;
-      case 'krzaki': if (roll < 26) yield { k: 'bush', x, y, r: 0.9 + sz*0.9, h: hh }; else if (roll < 40) yield { k: dead ? 'snag' : 'tree', x, y, r: 0.95 + sz*0.6, h: hh }; else if (roll < 46) yield { k: 'rock', x, y, r: 0.4 + sz*0.8, h: hh }; break;
+      case 'krzaki': if (roll < 26) yield { k: 'bush', x, y, r: 0.9 + sz*0.9, h: hh }; else if (roll < 26 + 14*L*L) yield { k: dead ? 'snag' : 'tree', x, y, r: 0.95 + sz*0.6, h: hh }; else if (roll > 93) yield { k: 'rock', x, y, r: 0.4 + sz*0.8, h: hh }; break;
       case 'trawa': {
         // ZAGAJNIKI między drogami: drzewa stoją kępami (szum), nie rozsypane równo,
         // i trzymają się z dala od traktu — tam ma być widać walkę.
-        const t = env.trackT(x, y), grove = t > 1.45 && vnoise(x/120 + 40, y/120 + 9) > 0.55;
-        if (grove && roll < 46) yield { k: dead ? 'snag' : 'tree', x, y, r: 0.95 + sz*0.7, h: hh };
+        const t = env.trackT(x, y), grove = t > 1.45 - 0.2*(L - 1) && vnoise(x/120 + 40, y/120 + 9) > 0.55 - 0.32*(L - 1);
+        if (grove && roll < 46 + 14*(L - 1)) yield { k: dead ? 'snag' : 'tree', x, y, r: 0.95 + sz*0.7, h: hh };
         else if (roll < (grove ? 60 : 9)) yield { k: 'bush', x, y, r: 0.6 + sz*0.6, h: hh };
         else if (roll > 95) yield { k: 'rock', x, y, r: 0.3 + sz*0.6, h: hh };
         break;
       }
       case 'ziemia': {
         if (x < env.startX + 2*CELL || x > env.endX - 30) break;
-        const far = Math.min(1, (x - env.startX)/span), ch = 4 + 12*far, side = env.trackT(x, y) > 0.62;      // im bliżej bastionu, tym gęściej
+        const far = Math.min(1, (x - env.startX)/span), ch = (4 + 12*far)*C.boj, side = env.trackT(x, y) > 0.62;      // im bliżej bastionu, tym gęściej
         if (roll < ch) yield { k: 'crater', x, y, r: 12 + sz*20, h: hh };
         else if (roll < ch*1.35) yield { k: 'scorch', x, y, r: 16 + sz*22, h: hh };
         else if (roll < ch*1.75) yield { k: 'gravel', x, y, r: 14 + sz*18, h: hh };
@@ -157,7 +174,14 @@ function* placements(env){
    c = pole w atlasie TEX.decal).                                             */
 export function groundProps(env){
   const out = [], pust = env.biome === 'pustynia', zima = env.biome === 'zima';
+  /* RUINY: domy po obu stronach drogi, dwa rzędy, bokiem do niej. Miasteczko stoi, step jest pusty. */
+  const C = char(env), domy = []; if (C.dom) for (let x = env.startX + 150; x < env.endX - 330; x += 74) for (const st of [-1, 1]) for (const rz of [0, 1]){
+    const q = hash2(Math.round(x) + rz*7, st*31 + 5); if ((q % 100)/100 > C.dom*(rz ? 0.7 : 1)) continue;
+    const xx = x + (q >>> 8) % 26 - 13, y = env.roadY(xx) + st*(env.roadHalf(xx) + 34 + rz*62 + (q >>> 13) % 14), h = heightAt(env, xx, y); if (inFort(env, xx, y) || inYard(env, xx, y, 60) || h > 30) continue;
+    domy.push([xx, y]); out.push({ k: ['dom1', 'dom2', 'dom3', 'dom2'][(q >>> 18) & 3], x: xx, y, s: 1.05 + ((q >>> 20) % 10)/40, h, r: (st < 0 ? 0 : Math.PI) + ((q >>> 5) % 10 - 5)*0.03 }); }
+  const wDomu = p => domy.some(d => Math.abs(d[0] - p.x) < 34 && Math.abs(d[1] - p.y) < 30);
   for (const p of placements(env)){
+    if (domy.length && p.k !== 'crater' && p.k !== 'scorch' && p.k !== 'gravel' && wDomu(p)) continue;
     if (inFort(env, p.x, p.y) && p.k !== 'crater' && p.k !== 'scorch' && p.k !== 'gravel') continue;                // nic nie wyrasta z murów ani z dziedzińca
     // kraina wyprawy: na piaskach zamiast lasu kępy i głazy, na północy same iglaki
     if (pust && (p.k === 'tree' || p.k === 'pine')){ if (p.h % 5 < 2) continue; p.k = p.h % 5 === 2 ? 'rock' : 'bush'; p.r *= 0.8; }

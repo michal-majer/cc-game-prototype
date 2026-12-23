@@ -321,7 +321,7 @@ export function glowMat(){
 /* ---------------------------- MATERIAŁ JEDNOSTEK ---------------------------
    Modele z units3d.js. Ruch części liczy się w shaderze, z trzech wektorów na
    egzemplarz, więc trzysta jednostek to dalej kilkanaście wywołań rysowania:
-     piechota  iA: faza kroku, wykrok, skręt tułowia, odrzut   iB.x: broń przy oku
+     piechota  iA: faza kroku, wykrok, skręt tułowia, odrzut   iB: broń przy oku, klęczy, przeładowuje
      kadłub    iA: droga lewej i prawej gąsienicy, skręt kół, rozłożenie podpór
      wieża     iA: odrzut lufy 1 i 2, podniesienie lufy, obrót luf kartacza
      pojazdy   iB: przechył w przód i na bok, ugięcie zawieszenia
@@ -351,23 +351,25 @@ void rx(inout vec3 p, inout vec3 n, vec2 o, float a){ p.yz = rt(p.yz - o, a) + o
 void pose(inout vec3 p, inout vec3 n){
   float k = floor(aA.x + .001);
 #ifdef FOOT
-  float ph = iA.x, am = iA.y, aim = iB.x, rc = iA.w, dead = iC.w, tm = uTime + iC.x*40., st = aim*(1. - min(1., am*2.4))*(1. - dead), cyc = ph/6.28319;
-  float fs = fract(cyc*2.)*.5, drop = 6.2*(1. - cos(am*(1. - 4.*fs))) + st*.42 + dead*.8;
+  float ph = iA.x, am = iA.y, aim = iB.x, rc = iA.w, dead = iC.w, tm = uTime + iC.x*40., kl = iB.y*(1. - min(1., am*2.4))*(1. - dead), rl = iB.z*(1. - dead), st = aim*(1. - min(1., am*2.4))*(1. - dead)*(1. - kl), cyc = ph/6.28319;
+  float fs = fract(cyc*2.)*.5, drop = 6.2*(1. - cos(am*(1. - 4.*fs))) + st*.42 + kl*2.9 + dead*.8;
   if (k < 12.5){
     /* KROK: noga podporowa cofa się ze stałą prędkością (stopa stoi w miejscu na ziemi),
        druga zgina kolano i wraca do przodu. W pozycji strzeleckiej stoi się w rozkroku.  */
     float f = fract(cyc + (aA.y > 0. ? 0. : .5)), th, kn, g = (f - .5)*2.;
     if (f < .5){ th = am*(1. - 4.*f); kn = -.10*am; } else { th = -am*cos(g*3.14159); kn = -am*2.2*sin(g*3.14159); }
+    // klęk: jedno kolano na ziemi, druga noga zgięta z przodu
+    th += kl*(aA.y > 0. ? -.05 : 1.38); kn += kl*(aA.y > 0. ? -1.42 : -1.38);
     th += st*(aA.y > 0. ? -.30 : .48) + dead*(aA.y > 0. ? .95 : .2); kn += st*(aA.y > 0. ? -.24 : -.72) - dead*(aA.y > 0. ? 1.5 : .45);
     if (k > 11.5) rz(p, n, vec2(-.1, 1.), -(th + kn)*(1. - dead) - (f > .5 ? am*.5*sin(g*3.14159) : 0.));
     if (k > 10.5) rz(p, n, vec2(.2, 3.5), kn);
     rz(p, n, vec2(0., 6.2), th);
   } else if (k > 19.5){
     float br = sin(tm*1.9), calm = 1. - min(1., am*2.4);
-    if (k > 21.5){ p.x -= rc*1.15; rz(p, n, vec2(0., 9.7), aA.y*(1. - aim)*(1. - dead) + rc*.07 + br*.022*calm + dead*1.2 + sin(ph*2.)*.05*am); }
-    else if (k > 20.5){ ry(p, n, vec2(.1, 0.), (1. - aim)*calm*(sin(tm*.43) + sin(tm*.71 + 2.))*.38 + sin(ph)*.12*am); rz(p, n, vec2(0., 10.6), dead*.6 - rc*.03); }
+    if (k > 21.5){ p.x -= rc*1.15 + rl*.5; p.y -= rl*.9; rz(p, n, vec2(0., 9.7), aA.y*(1. - aim)*(1. - dead) - rl*.62 + rc*.10 + br*.022*calm + dead*1.2 + sin(ph*2.)*.05*am); }
+    else if (k > 20.5){ ry(p, n, vec2(.1, 0.), (1. - aim)*calm*(sin(tm*.43) + sin(tm*.71 + 2.))*.38 + sin(ph)*.12*am); rz(p, n, vec2(0., 10.6), dead*.6 - rc*.03 - rl*.34); }
     p.y += br*.07*calm*smoothstep(6.5, 10., p.y);
-    rz(p, n, vec2(0., 6.6), -am*.24 - st*.10 + rc*.06 + dead*.55); rx(p, n, vec2(6.6, 0.), sin(ph)*.07*am);
+    rz(p, n, vec2(0., 6.6), -am*.24 - st*.10 - rl*.10 + rc*.09 + dead*.55); rx(p, n, vec2(6.6, 0.), sin(ph)*.07*am);
     ry(p, n, vec2(0.), iA.z - sin(ph)*.24*am);
   }
   p.y -= drop;
