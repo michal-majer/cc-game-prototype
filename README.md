@@ -2,7 +2,8 @@
 
 Strategiczny auto-battler / dieslowe RTS z boku. Budujesz budynki na siatce,
 jednostki maszerują i walczą same — Ty podejmujesz decyzje ekonomiczne,
-przestrzenne i kontrujące, oraz ustawiasz linię natarcia.
+przestrzenne i kontrujące, oraz ustawiasz linię natarcia. Główny tryb to **WYPRAWA**:
+roguelike, w którym zamiast budować bazę wrzucasz na front oddziały z talii (opis niżej).
 
 Pole walki to **scena 3D zrobiona w kodzie** (three.js): modele, tekstury, teren,
 dym i wybuchy — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
@@ -64,6 +65,7 @@ To wszystko. Zero zależności do instalowania.
 ```
 index.html        #stage (płótno sceny 3D + nakładka) + cały HUD jako DOM overlay
 style.css         HUD: mobile-first, ostry i klikalny na dotyk
+run.css           ekrany i pasek wyprawy
 vendor/
   three.module.min.js   three.js r170 (MIT) — scena 3D pola walki
   pixi.min.mjs          PixiJS 8 — nakładka 2D nad sceną (paski, etykiety, siatka)
@@ -79,15 +81,26 @@ src/
   buildings.js    stawianie, moc, poziomy, technologia, walidacja kratek
   enemy.js        AI wroga, bastion, wywiad, kontry
   cards.js        talia (ulepszenia ze sztabu) + otwarcia
+  doctrine.js     doktryna gracza (doktryny wroga są w config)
+  twists.js       haczyki misji i zrzuty
+  run.js          WYPRAWA: mapa, karty, trofea, sklepy, zdarzenia (zasady bez obrazu)
+  battle.js       bitwa wyprawy: oddziały z kart, wsparcie, awanse, rozkazy
   sim.js          rdzeń: obrażenia, spawn, fala, krok update(dt), linia
   orders.js       rozkazy generała, silos i lotnictwo wroga (zasady)
   render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
   scene3d.js      SCENA 3D: światła, cienie, instancje jednostek, dym i ogień, postprocess
-  mesh3d.js       BRYŁY Z KODU: budynki, jednostki, twierdza, drzewa, ruda (klocki → siatki)
+  mesh3d.js       BRYŁY Z KODU: budynki, twierdza, drzewa, ruda (klocki → siatki)
+  kit3d.js        WARSZTAT JEDNOSTEK: fazowane bryły, toczenie, gąsienice, wypiekany cień zakamarków
+  units3d.js      MODELE JEDNOSTEK, harwestera i samolotów (trzy stopnie szczegółu)
+  unitworker.js   wątek w tle, który te modele buduje, żeby bitwa się nie zacinała
   surface3d.js    POWIERZCHNIE Z KODU: tekstury pieczone na GPU + materiały pancerza, liści, gruntu
   ground.js       TEREN Z KODU: wysokości, mapa sterująca gruntu, rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
   ordersui.js     panel rozkazów, celowanie, limit armii, zegar głowicy wroga (DOM)
+  runui.js        ekrany wyprawy: mapa, nagroda, magazyn, warsztat, skład
+  staffmap.js     mapa sztabowa: rzeźba, lasy, rzeki i żywa linia frontu
+  skin.js         ramki, przyciski i panele rysowane w kodzie
+  icons.js        własne ikony (pismo składane przez tools/ikony.py)
   input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
   meta.js         warianty pola (modyfikatory) + eskalacja między runami
                   (localStorage) + metryki i RAPORT KOŃCOWY do analizy
@@ -96,12 +109,13 @@ src/
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        proceduralne boom/siren + rejestr własnych próbek
+assets/fonts/     Saira i szablon (OFL) oraz pismo z ikonami
 assets/           stare arkusze PNG (nieużywane) i miejsce na dźwięki — patrz assets/README.md
 ```
 
 Zależności idą w jedną stronę:
 `config → state → (economy · sectors · buildings · enemy · cards · sim · meta) → render · hud · input → game`.
-Obraz ma własny łańcuszek obok: `surface3d → mesh3d → scene3d · ground → render`.
+Obraz ma własny łańcuszek obok: `surface3d → mesh3d · kit3d → units3d → scene3d · ground → render`.
 Cały balans jest w `src/config.js` — te same stałe co w oryginale.
 
 ## Warianty runu, eskalacja i raport (meta.js)
@@ -304,6 +318,49 @@ i 6 — 8/8, czyli jak przedtem.)
 Skupienie armii na jednej drodze przestawia też kamerę na tę drogę. Przy kształcie
 `'1'` droga jest jedna i cały mechanizm jest niewidoczny.
 
+## Wyprawa: tryb główny, roguelike
+
+Decyzja z 22.12.2026: rozgrywka ma iść w stronę Warpipsa (wrzucasz oddziały z talii, one walczą
+same), z rogalikową wyprawą dookoła, i być od niego lepsza obrazem i tempem. Partie z budową bazy
+zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scenie.
+
+| plik | co robi |
+|---|---|
+| `src/battle.js` | bitwa: talia, dochód, punkty na drodze, awanse, dowódca wroga, bossowie. Stan w `S.kr` (`null` = to nie wyprawa) |
+| `src/run.js` | wyprawa: karty, trofea, mapa węzłów, zdarzenia, magazyn, sława i zapis (`front.wyprawa`, `front.wyprawa.meta`) |
+| `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
+
+**Bitwa** trwa zwykle 1–2,5 minuty. Zasady, które robią tempo:
+- posiłki wychodzą spod **przedostatniego** zdobytego punktu, więc od kliknięcia do walki są sekundy,
+  a atakujący i tak ma dalej niż obrońca;
+- punkty dają różne rzeczy (posterunek płaci, skład skraca odnowienie, łączność wsparcie, bateria
+  strzela, przeprawa podnosi limit);
+- co kilkanaście sekund **rakiety lecą w sztab**, a sztab ma jedną wytrzymałość na całą wyprawę:
+  przeciąganie bitwy kosztuje;
+- mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 165 s wróg się wykrwawia,
+  więc żadna bitwa nie stoi w miejscu;
+- gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA).
+
+**Wyprawa** to trzy fronty (zielona dolina, piaski, biała północ), każdy z mapą rozgałęzionych
+węzłów i bossem. Karta ma trzy poziomy, ta sama karta drugi raz podnosi poziom. Trofea to mnożniki
+albo flagi zmieniające zasady; wszystko mówi jednym słownikiem (`battle.addMods`: `dmg`, `hp:foot`,
+`rate:veh`…), więc nowe trofeum to jeden wiersz w `run.TROF`. Przerwana bitwa czeka na mapie
+i zaczyna się od nowa; nie da się jej ominąć.
+
+**Sterowanie:** `1–6` karty, `Q/W` wsparcie, `A/S/D` cofnij, trzymaj, naprzód, `Spacja` trzymaj albo
+naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszystko jest pod kciukiem.
+
+**Nowe jednostki** (tylko w wyprawie, `U[..].run`): snajper, miotacz ognia, medyk, śmigłowiec.
+Śmigłowca trafiają tylko piechota, rakietowcy, snajperzy, łaziki i inne śmigłowce (`config.hitsAir`).
+
+**Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
+(liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
+
+**Balans (22.12.2026, boty w stronie, małe próby):** bot, który dobiera kontry i cofa się, gdy jest
+słabszy, wygrywa 13 z 34 wypraw (piechota 6/13, pancerny 2/9, desant 5/12); klikający losowo 0 z 5.
+Wygrana wyprawa to 12–22 minuty samej walki. Bitwa trwa średnio 50–130 s, elitarne dłużej;
+po 210 s rakiety w sztab lecą coraz częściej, żeby pat się kończył. Liczby siedzą w `battle.RB`.
+
 ## Gra dowolna: wojna mas, rozkazy, silos
 
 Obie mapy gry dowolnej (`war:true` w `missions.js`) grają na osobnym zestawie liczb `WAR`
@@ -370,10 +427,14 @@ Jak to jest zrobione:
 - **Powierzchnie** (`src/surface3d.js`) — przy starcie shader wypieka tekstury: ziemię,
   trawę, skałę, ściółkę, asfalt, beton, blachę, liście, kłęby dymu i atlas odcisków
   (leje, osmalenia, ślady gąsienic). Pancerz i budynki mają materiał PBR, który odbija
-  niebo, a krawędzie płyt same dostają przetarcia i spoiny.
+  niebo, a krawędzie płyt same dostają przetarcia i spoiny. Szwy i nity liczą się z wymiarów
+  ściany, zacieki idą od okapów, brud siedzi w zakamarkach. Okna, świetliki, żar i słoje
+  laboratorium maluje osobny materiał świateł. Słabszy telefon rysuje same szwy (`uDet`).
 - **Bryły** (`src/mesh3d.js`) — budowniczy siatek zna skrzynie ze ściętymi krawędziami,
   profile, rury, walce, głazy i belki. Pas na dachu i pancerzu ma barwę strony. Każdy
   obiekt ma siatkę oświetlaną i świecącą (okna, lampy), a pojazdy i działa osobną wieżę.
+  Cień otoczenia wypieka się raz, w wierzchołkach. Drzewo to karty z gałęziami, których
+  normalne patrzą od środka korony, a po łąkach rosną kępy traw.
 - **Scena** (`src/scene3d.js`) — słońce z cieniem i światło nieba; sześć najważniejszych
   lamp w kadrze to prawdziwe światła, reszta kładzie na ziemi plamę blasku. Wieże
   obracają się za celem, budynek w budowie **wyrasta z płyty**, okna gasną bez prądu,
@@ -382,7 +443,7 @@ Jak to jest zrobione:
   między nimi w kilka sekund, a w nocy lampy i reflektory grają pierwsze skrzypce.
 - **Strzał to pocisk, nie kreska**: symulacja zgłasza odcinek lufa→cel, a scena puszcza
   po nim krótką, jasną smugę od samej lufy; w celu zostają iskry i kurz.
-- **Wybuch** ma jądro błysku, kulę ognia, która stygnie w dym, odłamki, falę kurzu
+- **Wybuch** ma jądro błysku z językami ognia, iskry-smużki, kulę ognia, która stygnie w dym, odłamki, falę kurzu
   i ślad na ziemi. W wielkiej bitwie nowy dym jest rzadszy, żeby było widać jednostki.
 - **Ruda**: kryształów stoi tyle, ile żyła ma zasobów — wydobycie ją przerzedza, odrost
   widać jako dorastanie. Żyły w bazie są złote, bogate złoża na froncie fioletowe.

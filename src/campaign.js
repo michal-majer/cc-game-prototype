@@ -64,6 +64,8 @@ export const MIS = () => S.mission || SKIRMISH;
 // WOJNA MAS (config.WAR) i rozkazy generała: tylko gra dowolna, nigdy pokaz pod menu
 export const isWar = () => !!(S.mission && S.mission.war) && !S.demo;
 export const feat = k => { const f = MIS().feats || {}; return f[k]; };
+// WYPRAWA (roguelike, battle.js): bitwa z mapy wyprawy, bez budowania bazy
+export const isRun = () => !!S.kr && !S.demo;
 export const isCampaign = () => !!(S.mission && !S.mission.skirmish);
 // Pasek budowy: lista `unlock` misji JEST drzewkiem techniki kampanii.
 // `req` z tabeli B działa tylko MIĘDZY budynkami obecnymi na tej liście —
@@ -237,18 +239,18 @@ export function goalDone(){
 export function goalText(m){
   const mi = m || MIS();
   const g = mi.goal || {};
-  const fal = n => n+' '+pl(n,'FALĘ','FALE','FAL');
-  const drog = n => n+' '+pl(n,'DROGĘ','DROGI','DRÓG');
+  const fal = n => n+' '+pl(n,'falę','fale','fal');
+  const drog = n => n+' '+pl(n,'drogę','drogi','dróg');
   const rn = (mi.roads || []).length || roadCount();
   switch (g.kind){
-    case 'money':   return 'ZAROBIĆ '+g.target+' KREDYTÓW';
-    case 'waves':   return 'ODEPRZYJ '+fal(g.target);
+    case 'money':   return 'Zarób '+g.target+' kredytów';
+    case 'waves':   return 'Odeprzyj '+fal(g.target);
     case 'sectors': return g.target>1
-                      ? 'ZAJMIJ '+g.target+' '+pl(g.target,'CEL','CELE','CELÓW')+' NA DROGACH'
-                      : 'ZAJMIJ CEL';
-    case 'roads':   return 'OPANUJ '+g.target+' Z '+rn+' DRÓG';
-    case 'hold':    return 'UTRZYMAJ '+drog(g.target)+' PRZEZ '+fal(g.waves||1);
-    case 'bastion': return 'ZNISZCZ BASTION';
+                      ? 'Zajmij '+g.target+' '+pl(g.target,'cel','cele','celów')+' na drogach'
+                      : 'Zajmij cel';
+    case 'roads':   return 'Opanuj '+g.target+' z '+rn+' dróg';
+    case 'hold':    return 'Utrzymaj '+drog(g.target)+' przez '+fal(g.waves||1);
+    case 'bastion': return 'Zniszcz bastion';
     default:        return '—';
   }
 }
@@ -356,7 +358,7 @@ export function finishMission(win){
 
   const line = [r.word, 'Fala '+S.wave, 'Straty '+loss]
     .concat(m.goal && m.goal.kind==='bastion' ? ['Bastion '+basPct+'%'] : [])
-    .join(' · ');
+    .join('. ');
 
   if (win){
     const p = loadProgress();
@@ -407,7 +409,7 @@ export function growGrid(){
     for (let c=0;c<COLS;c++)
       if (!S.grid[r][c]) S.grid[r][c]={ore:0,seam:false,b:null};
   }
-  say('▶ SAPERZY ROZSZERZYLI PLAC — NOWE KRATKI','good');
+  say('Saperzy rozszerzyli plac. Masz nowe kratki.','good');
   return true;
 }
 

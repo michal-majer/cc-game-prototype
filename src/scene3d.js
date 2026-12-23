@@ -2,8 +2,8 @@
    FRONT — SCENA 3D (three.js)
 
    Pole walki w pełnym świetle dnia: materiały fizyczne (szorstkość, metal,
-   odbicia nieba), słońce z ostrym cieniem, bryły z mesh3d.js, grunt i pancerz
-   z surface3d.js. Symulacja o niczym tu nie wie: scena co klatkę CZYTA stan gry
+   odbicia nieba), słońce z ostrym cieniem, bryły z mesh3d.js, jednostki
+   z units3d.js, grunt i pancerz z surface3d.js. Symulacja o niczym tu nie wie: scena co klatkę CZYTA stan gry
    (S) i ustawia pod niego bryły. HUD i cała informacja (paski, etykiety,
    siatka) zostają w nakładce 2D nad tym płótnem.
 
@@ -23,8 +23,9 @@ import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
 import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf, cellAt } from './config.js';
 import { fieldPos } from './harvesters.js';
-import { MB, buildingModel, unitModel, harvModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, harvGlow, crateModel, planeModel, paraModel, missileModel, barricadeModel, UNIT_DIM } from './mesh3d.js';
-import { TEX, U3, GUARD, initSurfaces, surfMat, leafMat, groundMat } from './surface3d.js';
+import { MB, setDetail, buildingModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, crateModel, chuteModel, missileModel, barricadeModel } from './mesh3d.js';
+import { UNIT_DIM, isFoot, askModel, readyModel } from './units3d.js';
+import { TEX, U3, GUARD, initSurfaces, surfMat, glowMat, unitMat, unitDepth, leafMat, groundMat } from './surface3d.js';
 import { HSTEP } from './ground.js';
 import { radarLvl, fits, fitsMoved } from './buildings.js';
 import { wavePlan } from './enemy.js';
@@ -37,14 +38,15 @@ const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2', SKYDEV = Q.get('sk
    krzywa tonalna, 1 poświata, 2 poświata i AO.                               */
 const LV = [ { px: 0.5, ms: 0, sh: 0, post: 0 }, { px: 1, ms: 0, sh: 0, post: 1 }, { px: 1, ms: 0, sh: 2048, post: 1 }, { px: 1.25, ms: 4, sh: 2048, post: 2 }, { px: 2, ms: 4, sh: 4096, post: 2 } ];
 const USC = 1.3;        // jednostki rysowane o 30% większe niż ich ślad w symulacji — inaczej giną w terenie
-const VS = t => (t === 'inf' || t === 'rkt') ? 1.62 : USC;   // piechur jeszcze większy: ma być widać postać, nie kropkę
+export const HELI_H = 46;                                    // wysokość lotu śmigłowca (render.js wiesza na niej pasek)
+const VS = t => isFoot(t) ? 1.62 : t === 'heli' ? 1.5 : USC;   // piechur jeszcze większy: ma być widać postać, nie kropkę
 const RICH = 34;        // kryształów w jednym złożu na froncie
 const NL = 6, MAXU = 320, MAXPOOL = 420, MAXP = 900, MAXS = 700, MAXT = 400, MAXD = 900, MAXR = 48, MAXC = 160;
 const R = (a, b) => a + Math.random()*(b - a);
 
 let renderer, scene, camera, hemi, sun, rtScene, rtA, rtB, rtC, rtD, rtAO, rtAO2, postScene, postCam, quad, matBright, matBlur, matFinal, matAO, matAOb;
-let matLit, matOff, matHurt, matBuild, matLimb, matLeaf, matGlow, matGlowRed, matOre, matRich;
-let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, richMesh, harvMesh = [], bastion = null;
+let matLit, matOff, matHurt, matBuild, matFoot, matVeh, depFoot, depVeh, matLeaf, matProp, matGlow, matGlowRed, matOre, matRich;
+let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, richMesh, bastion = null;
 /* Na jakim stopniu zacząć: telefon o jeden niżej, a sprzęt, który już raz musiał
    zejść, od razu tam, gdzie skończył (pamięć na trzy dni, potem próbuje od nowa). */
 function startQ(){
@@ -54,8 +56,8 @@ function startQ(){
   return q;
 }
 let plotMesh, plotGlow, marks, rings, chunks, objGroup, objKey = '', quality = startQ(), slow = 0;
-let harvG, clouds, genv = null, crateLit, crateGlow, crateChute, air = {}, paras, barrG = null, sky = 0, night = 0.2;
-const uglow = {}, uturret = {}, streaks = [], drift = [];
+let clouds, genv = null, crateLit, crateGlow, crateChute, air = {}, paras, barrG = null, sky = 0, night = 0.2;
+const streaks = [], drift = [];
 const beams = [], decals = [], shocks = [], objs = [], debris = [];
 const plights = [], lreq = [], units = {}, bviews = new Map(), wrecks = [], flashes = [], burns = [];
 const dummy = new THREE.Object3D(), col = new THREE.Color(), _warm = new THREE.Color(1, 0.94, 0.78), v3 = new THREE.Vector3();
@@ -121,8 +123,18 @@ void main(){
    TEX.puff z normalną, więc dym ma jasną stronę od słońca; `heat` rozżarza jego
    gęste miejsca — ta sama cząsteczka jest najpierw kulą ognia, a potem dymem. */
 const PT_VERT = `attribute float size; attribute vec4 pcol; attribute vec3 aux; uniform float uScale; varying vec4 vC; varying vec3 vA;
-void main(){ vC = pcol; vA = aux; gl_PointSize = max(1.5, size*uScale); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+void main(){ vC = pcol; vA = aux; gl_PointSize = max(1.5, size*uScale); vec4 mv = modelViewMatrix*vec4(position, 1.); mv.z += size*.55; gl_Position = projectionMatrix*mv; }`;      // ku kamerze o promień: inaczej dolną połowę błysku ucina grunt
+/* Iskry i błyski. vA.x: 0 — żarzący punkt, 1 — gwiazda wylotowa, 2 — wybuch (małe
+   jądro, gorąca obwódka i poszarpane języki, które z czasem uciekają na zewnątrz),
+   3 — smużka: rozgrzany odłamek rozciągnięty wzdłuż lotu, z ogonem za sobą.       */
 const SPARK_FRAG = `varying vec4 vC; varying vec3 vA; void main(){ vec2 q = gl_PointCoord*2. - 1.; float d = dot(q, q); if (d > 1.) discard; float a = (1. - d)*(1. - d);
+  if (vA.x > 2.5){ float cs = cos(vA.y), sn = sin(vA.y); vec2 r = vec2(q.x*cs - q.y*sn, q.x*sn + q.y*cs); float u = r.x*.5 + .5, w = abs(r.y)*vA.z/(.25 + u); a = max(0., 1. - w*w)*u*u*u*smoothstep(1., .9, u);
+    gl_FragColor = vec4(mix(vC.rgb*vec3(1., .55, .30), vC.rgb*1.5, u*u)*a*1.5, 1.); return; }
+  if (vA.x > 1.5){ float r = sqrt(d), t = atan(q.y, q.x) + vA.y, k = vA.z;
+    float jz = .5 + .24*sin(t*3. + vA.y*7.) + .16*sin(t*7. - vA.y*3.) + .10*sin(t*13. + vA.y);                         // długość języka zależna od kąta
+    float R = (.34 + .62*jz)*(.62 + .5*k), tong = smoothstep(R, R*.25, r), core = smoothstep(.34*(1. - k*.7), .0, r);
+    float shell = tong*smoothstep(k*.55 - .12, k*.55 + .16, r + .06);
+    gl_FragColor = vec4(vec3(1., .93, .78)*core*core*3.4*(1. - k*k) + vec3(1., .46, .10)*shell*shell*1.75*(1. - k) + vec3(1., .30, .05)*a*a*.34*(1. - k), 1.)*vC.a*vec4(vec3(vC.r), 1.); return; }
   if (vA.x > .5){ float t = atan(q.y, q.x) + vA.y; float s = pow(abs(cos(t*2.5)), 9.); a = a*a*.9 + pow(1. - sqrt(d), 2.)*s*1.3; }
   gl_FragColor = vec4(vC.rgb*a, 1.); }`;
 const PUFF_FRAG = `uniform sampler2D tPuff; uniform vec3 uSun; uniform vec3 uAmb; varying vec4 vC; varying vec3 vA;
@@ -167,14 +179,15 @@ export function init3d(host){
   sun.castShadow = LV[quality].sh > 0; sun.shadow.mapSize.setScalar(LV[quality].sh || 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.1; sun.shadow.radius = 1.6;
   for (let i = 0; i < NL; i++){ const l = new THREE.PointLight(0xffffff, 0, 200, 1.2); scene.add(l); plights.push(l); }
 
-  matLit   = surfMat(); matLimb = surfMat({}, { limbs: true });
-  matOff   = surfMat({ color: 0x77706e }); matHurt = surfMat({ color: 0xa3978e });
+  U3.uDet.value = quality > 2 ? 1 : 0; setDetail(quality < 4); renderer.info.autoReset = false;
+  matLit   = surfMat(); matFoot = unitMat(true); matVeh = unitMat(false); depFoot = unitDepth(true); depVeh = unitDepth(false);
+  matOff   = surfMat({ color: 0x77706e }, { still: true }); matHurt = surfMat({ color: 0xa3978e });
   matBuild = surfMat({ side: THREE.DoubleSide }, { build: true });
-  matGlow  = new THREE.MeshBasicMaterial({ vertexColors: true });
+  matGlow  = glowMat();
   matGlowRed = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.3, 0.2) });
-  matOre   = surfMat({ emissive: 0xc46a08, emissiveIntensity: 0.34 });
-  matRich  = surfMat({ emissive: 0x7a1fd0, emissiveIntensity: 0.62 });         // bogata ruda na froncie: fiolet, żeby nie myliła się z bazą
-  matLeaf  = leafMat();
+  matOre   = surfMat({ emissive: 0xff8a10, emissiveIntensity: 0.50 }, { ore: true });
+  matRich  = surfMat({ emissive: 0x8a2cf0, emissiveIntensity: 0.66 }, { ore: true });         // bogata ruda na froncie: fiolet, żeby nie myliła się z bazą
+  matLeaf  = leafMat(); matProp = surfMat({}, { snow: true });
 
   groundGroup = new THREE.Group(); scene.add(groundGroup);
   propGroup = new THREE.Group(); scene.add(propGroup);
@@ -196,24 +209,19 @@ export function init3d(host){
   const PM = propModels();
   richMesh = inst(PM.gem, matRich, 4*RICH); oreMesh = inst(PM.shard, matOre, 64*9); plotMesh = inst(PM.plot.lit, matLit, 64); plotGlow = inst(PM.plotGlow, matGlow, 64, false);
   flags = inst(PM.flag, matLit, 16);
-  harvMesh = [inst(harvModel(false), matLit, 24), inst(harvModel(true), matLit, 24)];
-  /* Jednostki: kadłub, wieża (własne macierze, bo się obraca) i światła. Światła
-     biorą TE SAME macierze co kadłub i rysują się tylko dla żywych — wraki stoją
-     w tabeli za nimi i zostają ciemne. Piechota ma drugi atrybut: fazę kroku.  */
-  for (const t of Object.keys(U)) for (const s of ['p', 'e']){ const md = unitModel(t, s), k = t + s, foot = t === 'inf' || t === 'rkt';
-    units[k] = inst(md.lit, foot ? matLimb : matLit, MAXU); uglow[k] = inst(md.glow, matGlow, MAXU, false); uglow[k].instanceMatrix = units[k].instanceMatrix;
-    if (foot){ units[k].ph = new THREE.InstancedBufferAttribute(new Float32Array(MAXU*2), 2); units[k].ph.setUsage(THREE.DynamicDrawUsage); md.lit.setAttribute('iPh', units[k].ph); }
-    if (md.tur){ uturret[k] = inst(md.tur, matLit, MAXU); uturret[k].piv = md.piv; } }
-  harvG = inst(harvGlow(), matGlow, 48, false);
+  // jednostki, harwestery i samoloty: lekkie modele zamawiamy od razu, powstają w tle
+  for (const t of Object.keys(U)) for (const c of ['p', 'e']) units[t + c] = unitRec(t, c, MAXU);
+  units.harv = unitRec('harv', '', 24); units.harvf = unitRec('harv', 'f', 24); for (const c of ['p', 'e']) units['plane' + c] = unitRec('plane', c, 4);
+  for (const k in units) askModel(units[k].t, units[k].side, quality < 2 ? 0 : 1);
   { const CM = crateModel(); crateLit = inst(CM.lit, matLit, 6); crateGlow = inst(CM.glow, matGlow, 6, false); crateChute = inst(CM.chute, matLit, 6); }
   // lotnictwo, skoczkowie i głowice (rozkazy generała)
-  for (const s of ['p', 'e']){ const md = planeModel(s); air[s] = [inst(md.lit, matLit, 4), inst(md.glow, matGlow, 4, false)]; }
-  { const md = missileModel(); air.m = [inst(md.lit, matLit, 3), inst(md.glow, matGlow, 3, false)]; paras = inst(paraModel(), matLit, 40); }
+  { const md = missileModel(); air.m = [inst(md.lit, matLit, 3), inst(md.glow, matGlow, 3, false)]; paras = inst(chuteModel(), matLit, 40); }
   // odłamki: kawałki blachy lecące po wybuchu
   { const m = new MB(); m.mat('dark').rock(0, 0, 0, 1.6, 0x2b2724, 3, 0.5, 5, 4); m.box(-2, -0.2, -0.8, 3.4, 0.5, 1.8, 0x3a332c); chunks = inst(m.geometry(), matLit, MAXC); }
   // cienie chmur sunące nad polem
   clouds = inst(pg, new THREE.MeshBasicMaterial({ map: radialTex([[0, 'rgba(4,8,18,.36)'], [0.5, 'rgba(4,8,18,.24)'], [1, 'rgba(4,8,18,0)']]), transparent: true, depthWrite: false, depthTest: false }), 10, false);
   clouds.renderOrder = 1;
+  wx = inst(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: radialTex([[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,255,255,.7)'], [1, 'rgba(255,255,255,0)']]), transparent: true, depthWrite: false }), NWX, false); wx.renderOrder = 6;
 
   smokePts = points(MAXS, true); addPts = points(MAXP, false); addPts.renderOrder = 5; smokePts.renderOrder = 4;
   // smugi pocisków: cienkie, jasne belki lecące od lufy do celu
@@ -252,10 +260,29 @@ function mark(d){ if (decals.length >= MAXD) decals.shift(); d.t = 0; decals.pus
 /* ------------------------------- TEREN ---------------------------------- */
 function clearGroup(g){ for (const c of [...g.children]){ g.remove(c); if (c.userData.own){ c.geometry.dispose(); if (c.userData.mat) c.userData.mat.dispose(); } if (c.isInstancedMesh) c.dispose(); } }
 let gmat = null;
+/* KRAINY WYPRAWY: barwa liści i kurzu, tonacja obrazu i to, co lata w powietrzu.
+   Barwę gruntu miesza shader (surface3d.groundMat) po numerze `i`.               */
+const BIOM = {
+  dolina:   { i: 0, hull: 0x8a7256, dust: [0.40, 0.31, 0.215], leaf: [1, 1, 1],        tint: [1, 1, 1],          pog: '' },
+  pustynia: { i: 1, hull: 0xb08a5a, dust: [0.60, 0.45, 0.29],  leaf: [1.5, 1.12, 0.7], tint: [1.045, 1, 0.93],   pog: 'pyl' },
+  zima:     { i: 2, hull: 0xb9c2cc, dust: [0.72, 0.76, 0.82],  leaf: [0.9, 1.02, 1.1], tint: [0.965, 1, 1.05],   pog: 'snieg' },
+};
+let biom = BIOM.dolina, wx = null;
+/* POGODA: garść płatków w pudle, które jedzie z kamerą; płatek, który wyleciał
+   jedną ścianą, wraca drugą, więc nigdy nie trzeba ich dosypywać.                */
+const NWX = 420;
+function weather(v, dt){
+  const kind = S.demo || !S.kr ? '' : biom.pog, n = kind && quality >= 1 ? (kind === 'snieg' ? NWX : 150) : 0; wx.count = n; if (!n) return;
+  const W = v.sw/v.zoom*1.5 + 200, H = 260, D = v.sh/v.zoom*2 + 300, sn = kind === 'snieg', t = time;
+  for (let i = 0; i < n; i++){ const a = (i*0.6180339) % 1, b = (i*0.7548776) % 1, c = (i*0.5698402) % 1, sp = 0.7 + a*0.7, m = (q, s) => ((q % s) + s) % s;
+    const x = v.gx - W/2 + m(b*W + t*(sn ? 34 : 230)*sp - v.gx, W), z = v.gy - D/2 + m(c*D + t*(sn ? 12 : 16)*sp - v.gy, D), y = sn ? H - m(a*H + t*46*sp, H) : 6 + a*70 + Math.sin(t*2 + i)*6;
+    dummy.position.set(x + (sn ? Math.sin(t*1.6 + i)*9 : 0), y, z); dummy.quaternion.copy(camera.quaternion); const s = sn ? 2.2 + a*2.6 : 2.4; dummy.scale.set(sn ? s : 34 + b*40, s, 1); dummy.updateMatrix(); wx.setMatrixAt(i, dummy.matrix); }
+  wx.instanceMatrix.needsUpdate = true; wx.material.opacity = sn ? 0.85 : 0.16; wx.material.color.setRGB(...(sn ? [0.95, 0.97, 1] : [0.85, 0.66, 0.42]));
+}
 // env — miary i siatka wysokości z ground.js, ctrl — mapa sterująca, props — lista obiektów i odcisków
 export function setGround(env, ctrl, props){
   clearGroup(groundGroup); clearGroup(propGroup); if (gmat){ gmat.userData.tex.dispose(); gmat.dispose(); }
-  genv = env; drift.length = 0;
+  genv = env; drift.length = 0; const B = BIOM[env.biome] || BIOM.dolina; U3.uBio.value = B.i; U3.uDust.value.set(B.hull); for (let i = 0; i < 3; i++) DUST[i] = B.dust[i]; biom = B; sky = S.sky || 0;
   for (let i = 0; i < 9; i++) drift.push({ x: env.x - 300 + Math.random()*(env.w + 600), z: env.y + Math.random()*env.h, r: R(300, 620), v: R(9, 15), ph: R(0, 6.28) });
   ctrl.road = new THREE.Vector2(19, 0); gmat = groundMat(ctrl);
   // siatka terenu w płatach 48 × 48 oczek (płat poza kadrem nie kosztuje); normalne z różnic wysokości
@@ -269,14 +296,29 @@ export function setGround(env, ctrl, props){
   }
   // obiekty: instancje w kubełkach co 700 jednostek, żeby poza kadrem odpadały całe zagajniki
   const PM = propModels(), by = {}, dec = props.filter(p => p.k === 'decal');
+  relics = { list: props.filter(p => p.k === 'wreck'), up: false };
   for (const p of props) if (p.k !== 'decal' && PM[p.k]) (by[p.k + '|' + Math.floor(p.x/700)] ||= []).push(p);
-  for (const [key, list] of Object.entries(by)){ const k = key.split('|')[0], tree = k === 'tree' || k === 'pine' || k === 'bush';
+  for (const [key, list] of Object.entries(by)){ const k = key.split('|')[0], tree = k === 'tree' || k === 'pine' || k === 'bush', low = k === 'tuft' || k === 'reed';
     for (const part of ['lit', 'leaf']){ if (!PM[k][part]) continue;
-      const m = new THREE.InstancedMesh(PM[k][part], part === 'leaf' ? matLeaf : matLit, list.length); m.castShadow = m.receiveShadow = true;
+      const m = new THREE.InstancedMesh(PM[k][part], part === 'leaf' ? matLeaf : matProp, list.length); m.castShadow = !low; m.receiveShadow = true;
       list.forEach((p, i) => { const f = (p.r*7.3) % 1, g = (p.r*3.1) % 1; dummy.position.set(p.x, (p.h || 0) - (tree ? 0.4 : 1), p.y); dummy.rotation.set(0, p.r, 0); dummy.scale.set(p.s, p.s*(tree ? 0.9 + f*0.35 : 1), p.s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
-        const v = (0.78 + f*0.40)*(p.dim == null ? 1 : p.dim); m.setColorAt(i, part === 'leaf' ? col.setRGB(v*(0.92 + g*0.42), v*(0.98 + g*0.06), v*0.9) : col.setRGB(v, v, v*0.97)); });
+        const v = (0.78 + f*0.40)*(p.dim == null ? 1 : p.dim); m.setColorAt(i, part === 'leaf' ? col.setRGB(v*(0.92 + g*0.42)*biom.leaf[0], v*(0.98 + g*0.06)*biom.leaf[1], v*0.9*biom.leaf[2]) : col.setRGB(v, v, v*0.97)); });
       m.computeBoundingSphere(); propGroup.add(m); } }
   if (dec.length){ const m = decalMesh(dec.length); dec.forEach((d, i) => putDecal(m, i, d, d.a)); m.count = dec.length; m.renderOrder = 0; m.userData.own = true; m.userData.mat = m.material; propGroup.add(m); }
+}
+/* WRAKI NA MAPIE to te same modele, co na polu, tylko dawno wypalone: część bez
+   wieży, część z wieżą przekrzywioną. Stają, gdy wątek w tle skończy modele.   */
+let relics = null;
+function syncRelics(){
+  const T = [['tank', 'e'], ['tank', 'p'], ['arty', 'e'], ['lazik', 'p']], lv = quality < 2 ? 0 : 1, md = T.map(q => askModel(...q, lv)); if (md.some(m => !m)) return;
+  relics.up = true; const by = {};
+  relics.list.forEach((p, i) => (by[(Math.floor(p.r*37.7) % 7 < 4 ? i % 2 : 2 + i % 2) + '|' + Math.floor(p.x/700)] ||= []).push(p));
+  for (const key in by){ const L = by[key], q = md[+key[0]], n = L.length, zero = v4(n), iA = v4(n), iB = v4(n), iC = v4(n);
+    const make = (geo, a, b) => { const m = new THREE.InstancedMesh(dress(geo, a, b, iC), matVeh, n); m.customDepthMaterial = depVeh; m.castShadow = m.receiveShadow = true; propGroup.add(m); return m; }, hull = make(q.lit, iA, iB), tur = make(q.tur, iA, zero);
+    L.forEach((p, i) => { const f = fr(p.r*7.3), g = fr(p.r*3.1), s = USC*(p.s || 1); put4(iB, i, (f - 0.5)*0.16, (g - 0.5)*0.2, -0.8, 0); put4(iC, i, f, 1, 1, 0.9995); put4(iA, i, 0, 0, 0, 0);
+      dummy.position.set(p.x, p.h || 0, p.y); dummy.rotation.set(0, p.r, 0, 'XYZ'); dummy.scale.set(s, s, s); dummy.updateMatrix(); hull.setMatrixAt(i, dummy.matrix);
+      const off = g > 0.62; M2.makeRotationFromEuler(_e.set(off ? 2.9 : (f - 0.5)*0.24, f*5, (g - 0.5)*0.2, 'YXZ')); if (off) M2.setPosition(-4 + f*6, 4.6, 15 + g*3); else M2.setPosition(q.piv[0], q.piv[1] - 1, 0); tur.setMatrixAt(i, M0.copy(dummy.matrix).multiply(M2)); });
+    hull.computeBoundingSphere(); tur.computeBoundingSphere(); }
 }
 export function setPlaza(p, x, y){
   if (plazaMesh){ scene.remove(plazaMesh); plazaMesh.material.map.dispose(); plazaMesh.material.dispose(); plazaMesh.geometry.dispose(); }
@@ -313,7 +355,7 @@ function ring(x, z, r, cr, cg, cb){
   dummy.position.set(x, 1.0, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(r*2.15, 1, r*2.15); dummy.updateMatrix();
   rings.setMatrixAt(nring, dummy.matrix); rings.setColorAt(nring, col.setRGB(cr, cg, cb)); nring++;
 }
-// iskra / błysk; f: 1 = gwiazda
+// iskra / błysk; f: 1 = gwiazda, 2 = jądro wybuchu; z ciążeniem (g) rysuje się jako smużka
 function spark(x, y, z, o = {}){
   if (P.d.length >= MAXP) P.d.shift();
   P.d.push({ x, y, z, vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, t: 0, life: o.life || 0.4, s: o.s || 6, c: o.c || 0xffb050, k: o.k || 2.2, g: o.g || 0, f: o.f || 0, r: R(0, 6.28) });
@@ -367,13 +409,14 @@ function burst(x, z, n, c, kind){
   }
   const rad = 6 + s*0.6;
   flashes.push({ x, h: 12, z, range: rad*7, color: 0xffa048, k: 1.5, t: 0, dur: 0.18 + s*0.003 });
-  spark(x, 6 + rad*0.4, z, { life: 0.09 + s*0.0008, s: rad*5.4, c: 0xfff0cc, k: 4.2, f: 1 });                // jądro: jeden oślepiający błysk
+  spark(x, 6 + rad*0.4, z, { life: 0.15 + s*0.0012, s: rad*5.6, c: 0xffffff, k: 1.5, f: 2 });                // jądro: jeden oślepiający błysk z językami ognia
   for (let i = 0, k = 4 + (s/9 | 0); i < k; i++){ const a = R(0, 6.28), q = R(0, rad)*0.45;                 // kula ognia, która w połowie życia staje się dymem
     puff(x + Math.cos(a)*q, R(4, 6 + rad*0.6), z + Math.sin(a)*q*0.8, { vx: Math.cos(a)*rad*1.1, vz: Math.sin(a)*rad*0.8, vy: R(12, 26) + rad*0.6, life: R(0.8, 1.4) + s*0.007, s0: rad*R(1.1, 1.6), s1: rad*R(2.4, 3.4), a: 0.86, heat: R(0.95, 1.30), hl: 0.42, tone: 0.075, drag: 1.6 }); }
   for (let i = 0, k = 1 + (s/12 | 0); i < k; i++) puff(x + R(-rad, rad)*0.5, R(6, 12), z + R(-rad, rad)*0.4, { s0: rad*1.3, s1: rad*R(3.4, 5), life: R(1.2, 2.2) + s*0.02, a: 0.42, tone: 0.10, heat: 0.35, hl: 0.25, vy: R(18, 32) });
   if (s >= 22) for (let i = 0; i < 12; i++){ const a = i*0.5236 + R(-0.2, 0.2), sp = R(40, 70) + s*0.5;     // pierścień kurzu po ziemi
     puff(x + Math.cos(a)*rad*0.6, 3, z + Math.sin(a)*rad*0.45, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(3, 8), s0: rad*0.8, s1: rad*2.8, life: R(1.1, 1.9), a: 0.42, tone: DUST, drag: 1.8 }); }
-  for (let i = 0, k = 5 + (s/4 | 0); i < k; i++){ const a = R(0, 6.28), sp = R(30, 80 + s*1.6);
+  for (let i = 0, k = (5 + (s/4 | 0))*(1 - 0.7*Math.min(1, P.d.length/220)); i < k; i++){ const a = R(0, 6.28), sp = R(30, 80 + s*1.6);      // w tłoku rzadziej: widać jednostki, nie same iskry
+   
     spark(x, R(2, 8), z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(24, 80 + s), life: R(0.3, 0.8), s: R(2, 3.6), c: i % 3 ? 0xffa030 : 0xfff0b0, k: 4, g: 150 }); }
   if (s >= 12) for (let i = 0, k = 2 + (s/9 | 0); i < k; i++) chunk(x, 5, z, R(16, 40 + s), R(50, 90 + s*0.9), R(0.5, 0.9 + s*0.012), s >= 26 && i % 3 === 0);
   if (s >= 12) mark({ c: 2 + (Math.random()*2 | 0), x, y: z, r: rad*1.25, a: 0.8, ang: R(0, 6.28), life: 90 });     // ślad zostaje na ziemi
@@ -382,7 +425,7 @@ function burst(x, z, n, c, kind){
 }
 function writePoints(pts, list, dt, smoke){
   const at = pts.geometry.attributes, pos = at.position.array, size = at.size.array, pc = at.pcol.array, ax = at.aux.array;
-  let n = 0, w = 0;
+  const e = [...camera.matrixWorld.elements]; let n = 0, w = 0;
   for (const p of list){
     p.t += dt; if (p.t >= p.life) continue; list[w++] = p;
     p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
@@ -395,7 +438,10 @@ function writePoints(pts, list, dt, smoke){
     const k = p.t/p.life;
     pos[n*3] = p.x; pos[n*3+1] = p.y; pos[n*3+2] = p.z;
     if (smoke){ const f = 1 - (1 - k)*(1 - k); size[n] = p.s0 + (p.s1 - p.s0)*f; pc[n*4] = p.c[0]; pc[n*4+1] = p.c[1]; pc[n*4+2] = p.c[2]; pc[n*4+3] = p.a*(k < 0.08 ? k/0.08 : k < 0.35 ? 1 : 1 - (k - 0.35)/0.65); ax[n*3] = p.i; ax[n*3+1] = p.r; ax[n*3+2] = Math.max(0, p.heat*(1 - k/p.hl)); }
-    else { size[n] = p.s*(1 - k*0.5); col.set(p.c); const f = p.k*(1 - k*k); pc[n*4] = col.r*f; pc[n*4+1] = col.g*f; pc[n*4+2] = col.b*f; pc[n*4+3] = 1; ax[n*3] = p.f; ax[n*3+1] = p.r; }
+    else { size[n] = p.s*(1 - k*0.5); col.set(p.c); const f = p.k*(1 - k*k); pc[n*4] = col.r*f; pc[n*4+1] = col.g*f; pc[n*4+2] = col.b*f; pc[n*4+3] = 1; ax[n*3] = p.f; ax[n*3+1] = p.r; ax[n*3+2] = k;
+      if (p.f === 2){ size[n] = p.s; pc[n*4] = pc[n*4+1] = pc[n*4+2] = p.k; }
+      else if (p.g > 0){ const sx = p.vx*e[0] + p.vy*e[1] + p.vz*e[2], sy = p.vx*e[4] + p.vy*e[5] + p.vz*e[6], v = Math.hypot(sx, sy);       // leci: smużka wzdłuż ruchu na ekranie
+        if (v > 12){ const L = 1 + Math.min(7, v*0.055); size[n] = p.s*(1 - k*0.4)*L; ax[n*3] = 3; ax[n*3+1] = Math.atan2(sy, sx); ax[n*3+2] = L*1.9; } } }
     n++;
   }
   pts.geometry.setDrawRange(0, n);
@@ -485,48 +531,143 @@ function syncBuildings(dt){
   }
   for (const [b, v] of bviews) if (!v.seen){ scene.remove(v.g); bviews.delete(b); }
 }
+/* ------------------------------- JEDNOSTKI -------------------------------
+   Każdy typ i strona to jeden rekord: kadłub i wieża (osobne siatki, bo wieża
+   ma własną macierz). Ruch części liczy shader (POSE w surface3d.js), scena
+   podaje mu na egzemplarz trzy wektory: iA, iB i iC.
+
+   STOPIEŃ SZCZEGÓŁU wybiera się co klatkę na typ: ile pikseli przypada na
+   jednostkę świata, jaka jest jakość i ile trójkątów stoi razem w kadrze.
+   Modele przychodzą z wątku w tle; póki pełnego nie ma, rysuje się lżejszy.  */
+const BUDGET = [0, 0, 4.5e5, 1.0e6, 2.4e6], TRI = { foot: [1400, 3000, 7200], veh: [2400, 7600, 21000] };
+let dens = 1, cap = 2;
+const fr = x => x - Math.floor(x);
+const unitRec = (t, side, max) => ({ t, side, max, foot: isFoot(t), n: 0, last: 0, lv: 1, geo: [], hull: null, tur: null, piv: null });
+const v4 = max => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max*4), 4); a.setUsage(THREE.DynamicDrawUsage); return a; };
+const put4 = (at, i, x, y, z, w) => { const a = at.array; i *= 4; a[i] = x; a[i+1] = y; a[i+2] = z; a[i+3] = w; };
+// geometria modelu z dołożonymi danymi na egzemplarz (wierzchołki są wspólne, bez kopii)
+const dress = (g, a, b, c) => { const q = new THREE.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.setIndex(g.index); q.setAttribute('iA', a); q.setAttribute('iB', b); q.setAttribute('iC', c); return q; };
+function useModel(r, md, lv){
+  if (!r.hull){
+    r.a = v4(r.max); r.b = v4(r.max); r.c = v4(r.max); if (md.tur){ r.ta = v4(r.max); r.tb = v4(r.max); r.piv = md.piv; }
+    const make = () => { const m = inst(undefined, r.foot ? matFoot : matVeh, r.max); m.customDepthMaterial = r.foot ? depFoot : depVeh; return m; };
+    r.hull = make(); if (md.tur) r.tur = make();
+  }
+  const g = r.geo[lv] || (r.geo[lv] = { hull: dress(md.lit, r.a, r.b, r.c), tur: md.tur && dress(md.tur, r.ta, r.tb, r.c) });
+  if (r.hull.geometry !== g.hull){ r.hull.geometry = g.hull; if (r.tur) r.tur.geometry = g.tur; } r.lv = lv;
+}
+function beginUnits(){
+  if (relics && !relics.up) syncRelics();
+  const want = r => { if (quality < 2) return 0; const lim = r.foot ? 2.1 : 1.4; return dens > (r.lv === 2 ? lim*0.92 : lim) ? 2 : dens < (r.lv === 0 ? 0.85 : 0.75) ? 0 : 1; };
+  const sum = q => { let s = 0; for (const k in units){ const r = units[k]; if (r.last) s += r.last*TRI[r.foot ? 'foot' : 'veh'][Math.min(q, want(r))]; } return s; };
+  const lim = BUDGET[quality]; let q = 2; while (q > 0 && sum(q) > lim*(q > cap ? 0.8 : 1)) q--; cap = q;
+  for (const k in units){ const r = units[k]; r.n = 0; if (r.hull && !r.last) continue;      // zmiana szczegółu tylko dla tych, których widać
+    let lv = Math.min(cap, want(r)), md = askModel(r.t, r.side, lv); if (!md){ if (r.hull) continue; for (const o of [1, 0, 2]) if ((md = askModel(r.t, r.side, quality < 2 ? 0 : o))){ lv = quality < 2 ? 0 : o; break; } }
+    if (md && (!r.hull || r.lv !== lv)) useModel(r, md, lv); }
+}
+function flushUnits(){
+  const up = (at, n) => { at.clearUpdateRanges(); at.addUpdateRange(0, n*at.itemSize); at.needsUpdate = true; };
+  for (const k in units){ const r = units[k], n = r.n; r.last = n; if (!r.hull) continue; r.hull.count = n; if (r.tur) r.tur.count = n; if (!n) continue;
+    up(r.hull.instanceMatrix, n); up(r.a, n); up(r.b, n); up(r.c, n); if (r.tur){ up(r.tur.instanceMatrix, n); up(r.ta, n); up(r.tb, n); } }
+}
+const _e = new THREE.Euler(), M0 = new THREE.Matrix4(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4();
+// wstawia egzemplarz i zwraca jego numer (−1: brak miejsca albo modelu)
+function put(k, M, ax, ay, az, aw, bx, by, bz, seed, tint, dmg, dead){
+  const r = units[k]; if (r.n >= r.max) return -1; const i = r.n++; if (!r.hull) return -1;
+  r.hull.setMatrixAt(i, M); put4(r.a, i, ax, ay, az, aw); put4(r.b, i, bx, by, bz, 0); put4(r.c, i, seed, tint, dmg, dead); return i;
+}
+// wieża siedzi na kadłubie, który się kołysze — ten sam przechył co w shaderze, tylko policzony tutaj
+function putTur(k, i, M, yaw, pitch, roll, heave, r0, r1, el, spin){
+  const r = units[k]; if (i < 0 || !r.tur) return;
+  M1.makeRotationFromEuler(_e.set(roll, 0, pitch, 'XYZ')).setPosition(0, 3, 0); M2.makeRotationY(yaw).setPosition(r.piv[0], r.piv[1] + heave - 3, 0);
+  M0.copy(M).multiply(M1).multiply(M2); r.tur.setMatrixAt(i, M0); put4(r.ta, i, r0, r1, el, spin);
+}
+/* Czym różnią się pojazdy w ruchu: hw — pół rozstawu gąsienic, wb — rozstaw osi
+   (tylko kołowe: skręcają przednie koła), rec — odrzut lufy, kick — jak mocno
+   strzał buja kadłubem, k i c — sprężyna i tłumienie zawieszenia.             */
+const VEH = {
+  tank:  { hw: 6.4, rec: 3.4, kick: 1.15, k: 90, c: 8 },
+  lazik: { hw: 5.3, wb: 13.4, rec: 0, kick: 0.16, k: 150, c: 9 },
+  arty:  { hw: 5.6, rec: 5.5, kick: 1.5, k: 80, c: 9, el: 0.22, sup: 1.05 },
+  kolos: { hw: 9.2, rec: 4.4, kick: 0.42, k: 60, c: 8, twin: 2.9 },
+  ciez:  { hw: 4.6, wb: 16.3, rec: 0, kick: 0, k: 110, c: 8 },
+  heli:  { hw: 4, rec: 0.5, kick: 0, k: 60, c: 8, air: true },
+};
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function syncUnits(dt){
-  const rl = radarLvl(), n = {}; let nveh = 0;
-  for (const k in units) n[k] = 0;
-  // kadłub (x, y, z, obrót, przechył), wieża (własny kąt i odrzut), faza kroku dla piechoty
-  const put = (key, x, y, z, ry, rz, tint, sc, ta, tr = 0, ph = 0, amp = 0, ty = 0) => {
-    const m = units[key], i = n[key]; if (i >= MAXU) return;
-    dummy.position.set(x, y, z); dummy.rotation.set(0, ry, rz, 'YXZ'); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
-    m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.setScalar(tint)); n[key] = i + 1; if (m.ph) m.ph.setXY(i, ph, amp);
-    const t = uturret[key]; if (!t) return; const c = Math.cos(ry), s = Math.sin(ry);
-    dummy.position.set(x + (t.piv[0]*c)*sc - Math.cos(ta)*tr, y + t.piv[1]*sc + ty, z - (t.piv[0]*s)*sc + Math.sin(ta)*tr); dummy.rotation.set(0, ta, ty ? ty*0.03 : rz, 'YXZ'); dummy.updateMatrix(); t.setMatrixAt(i, dummy.matrix); t.setColorAt(i, col.setScalar(tint));
-  };
-  let idx = 0; const sm = Math.min(1, dt*5);
-  for (const u of S.units) if (u.type !== 'inf' && u.type !== 'rkt') nveh++;
+  const rl = radarLvl(); let nveh = 0; beginUnits();
+  let idx = 0; const sm = Math.min(1, dt*5), h = Math.min(dt, 0.04);
+  for (const u of S.units) if (!isFoot(u.type)) nveh++;
+  // co stoi poza kadrem, tego nie rysujemy (zapas na cień i wysokie bryły)
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), sp = Math.sin(view.pitch), hx = view.sw/(2*view.zoom) + 60, hy = view.sh/(2*view.zoom) + 60;
+  const out = (x, z) => { const a = x - view.gx, b = z - view.gy; return Math.abs(a*cy + b*sy) > hx || Math.abs((b*cy - a*sy)*sp) > hy; };
   for (const u of S.units){
     idx++;
-    const p = u.side === 'p', foot = u.type === 'inf' || u.type === 'rkt', base = p ? 0 : Math.PI, d = U[u.type], D = UNIT_DIM[u.type], vs = VS(u.type), walk = u.moveT > 0;
-    /* KIERUNEK. Kadłub obraca się za ruchem, wieża (i cały piechur) za celem.
+    const p = u.side === 'p', foot = isFoot(u.type), air = !!u.air, base = p ? 0 : Math.PI, d = U[u.type], D = UNIT_DIM[u.type], vs = VS(u.type)*(u.sc || 1), walk = u.moveT > 0, V = VEH[u.type];
+    /* KIERUNEK. Kadłub i nogi obracają się za ruchem, wieża i tułów — za celem.
        Prędkość bierzemy z przesunięcia między klatkami, wygładzoną.           */
-    if (u._ha == null){ u._ha = u._ta = base; u._px = u.x; u._py = u.y; u._vx = u._vy = 0; u._st = R(0, 6.28); }
+    if (u._ha == null){ u._ha = u._ta = base; u._px = u.x; u._py = u.y; u._vx = u._vy = 0; }
+    const g = u._v || (u._v = { seed: Math.random(), ph: R(0, 6.28), am: 0, aim: 0, l: 0, r: 0, st: 0, w: 0, spin: 0, roll: 0, p: 0, pv: 0, q: 0, qv: 0, y: 0, yv: 0, v: 0, r0: 0, r1: 0, el: 0, sup: 0, brl: 0, mz: 0 });
     if (dt > 0){ u._vx += ((u.x - u._px)/dt - u._vx)*sm; u._vy += ((u.y - u._py)/dt - u._vy)*sm; } u._px = u.x; u._py = u.y;
-    const v = Math.hypot(u._vx, u._vy), aim = u.aimT > 0 && u.ax != null ? Math.atan2(-(u.ay - u.y), u.ax - u.x) : null; if (u.aimT > 0) u.aimT -= dt;
-    const head = foot && aim != null ? aim : walk && v > 7 ? Math.atan2(-u._vy, u._vx) : aim == null && !walk ? base : u._ha;
-    u._ha = turn(u._ha, head, dt*(foot ? 9 : 2.6)); u._ta = turn(u._ta, aim != null ? aim : u._ha, dt*4.5); u._st += dt*Math.min(1.6, v/26)*(foot ? 12 : 0);
-    if (!S.demo && (!(p || u.nearT > 0 || rl >= 1) || !(p || u.seenT > 0))) continue;     // niewidoczny albo sam kontakt radarowy
-    const y = walk ? (foot ? Math.abs(Math.cos(u._st))*0.9 : Math.sin(time*20 + idx)*0.18) : 0;
-    const shot = u.fireT > 0.38, a = uturret[u.type + u.side] ? u._ta : u._ha, ca = Math.cos(a), sa = Math.sin(a);
-    put(u.type + u.side, u.x - (shot && foot ? ca*0.6 : 0), y, u.y, u._ha, shot && !foot ? 0.035*Math.cos(u._ta - u._ha) : 0, u.stunT > 0 ? 0.5 : u.flash > 0 ? 1 + u.flash*1.6 : 1, vs, u._ta, shot ? 2.6 : 0, u._st, walk ? 0.62 : 0);
-    if (!foot){
-      if (night > 0.45 && u.type !== 'arty') oval(u.x + Math.cos(u._ha)*(16 + d.sz*1.6), u.y - Math.sin(u._ha)*(16 + d.sz*1.6), 40, 17, u._ha, p ? 0xfff2cc : 0xffb0a0, 0.45*night);   // światła pojazdu
-      if (walk && v > 9){                                                      // kurz spod gąsienic i ślady na ziemi
-        if (Math.random() < dt*(nveh > 40 ? 1.2 : 3)) puff(u.x - Math.cos(u._ha)*D[0]*0.7*vs, 3, u.y + Math.sin(u._ha)*D[0]*0.7*vs + R(-6, 6), { s0: 6 + d.sz*0.4, s1: 18 + d.sz, life: R(0.9, 1.6), a: 0.26, tone: DUST, vy: R(3, 8), vx: R(0, 6) });
-        const sz = u.type === 'kolos' ? 19 : u.type === 'lazik' || u.type === 'ciez' ? 9.6 : 12.4; if (u._mx == null) { u._mx = u.x; u._my = u.y; }
-        if (Math.hypot(u.x - u._mx, u.y - u._my) > sz*1.9){ u._mx = u.x; u._my = u.y; if (nveh < 70 || Math.random() < 0.5) mark({ c: u.type === 'lazik' || u.type === 'ciez' ? 5 : 4, x: u.x, y: u.y, r: sz, a: 0.5, ang: u._ha, life: 22 }); }
-      }
+    const v = Math.min(140, Math.hypot(u._vx, u._vy)), aim = u.aimT > 0 && u.ax != null ? Math.atan2(-(u.ay - u.y), u.ax - u.x) : null; if (u.aimT > 0) u.aimT -= dt;
+    const go = walk && v > 7 ? Math.atan2(-u._vy, u._vx) : null, head = air ? aim ?? go ?? base : foot ? go ?? aim ?? base : go ?? (aim == null && !walk ? base : u._ha), a0 = u._ha;
+    u._ha = turn(u._ha, head, dt*(foot ? 8 : air ? 3.2 : 2.6)); u._ta = turn(u._ta, aim != null ? aim : u._ha, dt*(foot ? 9 : 4.5));
+    // strzał poznajemy po tym, że licznik błysku podskoczył
+    const shot = u.muzT > g.mz + 0.01, cast = u.castT > 0.29 && shot; g.mz = u.muzT || 0;
+    if (foot){
+      // stopa ma stać w miejscu na ziemi, więc faza kroku idzie z przebytej drogi
+      g.am += ((walk && v > 4 ? 0.56*Math.min(1, 0.45 + v/38) : 0) - g.am)*Math.min(1, dt*7); g.ph += Math.min(v, 90)*dt*0.295;
+      g.aim += ((aim != null || u.fireT > 0 ? 1 : 0) - g.aim)*Math.min(1, dt*6); if (shot) g.r0 = 1; g.r0 = Math.max(0, g.r0 - dt*(u.type === 'rkt' ? 3 : 7));
+    } else if (air){
+      // lot: nos w dół przy rozpędzaniu, przechył w zakręcie, a w zawisie lekkie kołysanie
+      const w = dt > 0 ? turn(0, u._ha - a0, 1)/dt : 0, k = Math.min(1, dt*2.6); if (shot) g.r0 = 1; g.r0 = Math.max(0, g.r0 - dt/0.2);
+      g.p += ((walk ? -0.17 : -0.02) + 0.02*Math.sin(time*1.3 + g.seed*40) - g.p)*k; g.q += (clamp(w*0.22, -0.3, 0.3) + 0.03*Math.sin(time*1.1 + g.seed*70) - g.q)*k; g.y = Math.sin(time*1.7 + g.seed*6.28)*2;
+    } else {
+      const w = dt > 0 ? turn(0, u._ha - a0, 1)/dt : 0, f = go != null ? v*Math.cos(turn(0, go - u._ha, 9))/vs : 0, q = u._ta - u._ha;
+      g.l += (f - w*V.hw)*dt; g.r += (f + w*V.hw)*dt; if (V.wb) g.st += (clamp(Math.atan(V.wb*w/Math.max(6, f)), -0.55, 0.55) - g.st)*Math.min(1, dt*7);
+      if (shot){ const k = V.kick*(cast ? 1.5 : 1); g.pv += k*Math.cos(q); g.qv += k*Math.sin(q)*1.2; g.yv -= k*3; if (V.twin && !cast){ g.brl ^= 1; if (g.brl) g.r1 = 1; else g.r0 = 1; } else g.r0 = g.r1 = 1; }
+      g.r0 = Math.max(0, g.r0 - dt/0.42); g.r1 = Math.max(0, g.r1 - dt/0.42);
+      // zawieszenie: ruszanie zadziera przód, hamowanie nurkuje, zakręt przechyla na zewnątrz, a nierówności kołyszą
+      const rough = Math.min(1, f/18), acc = dt > 0 ? clamp((f - g.v)*5, -70, 70) : 0; g.v += (f - g.v)*sm;
+      g.pv += (acc*0.0010*V.k*0.35 - V.k*(g.p + rough*0.010*Math.sin(time*7.3 + g.seed*40)) - V.c*g.pv)*h; g.p += g.pv*h;
+      g.qv += (clamp(f*w*0.0011, -0.05, 0.05)*V.k - V.k*(g.q + rough*0.014*Math.sin(time*5.1 + g.seed*70)) - V.c*g.qv)*h; g.q += g.qv*h; g.p = clamp(g.p, -0.16, 0.16); g.q = clamp(g.q, -0.14, 0.14);      // przeskok pozycji nie może przewrócić kadłuba
+      g.yv += (-V.k*1.4*(g.y - rough*0.10*Math.sin(time*11 + g.seed*90)) - V.c*1.3*g.yv)*h; g.y += g.yv*h;
+      if (u.type === 'lazik'){ g.spin += ((u.fireT > 0 || u.abT > 0 ? 34 : 0) - g.spin)*Math.min(1, dt*(u.fireT > 0 ? 9 : 1.6)); g.roll = (g.roll + g.spin*dt) % 6.28319; }
+      if (V.sup){ const on = aim != null && !walk ? 1 : 0; g.sup += clamp(on - g.sup, -dt*1.6, dt*1.6); g.el += clamp((on ? V.el : walk ? -0.26 : 0) - g.el, -dt*0.7, dt*0.7); }
     }
-    // wylot lufy w świecie
-    const ox = foot ? 0 : (D[1])*vs, mx = u.x + ca*(foot ? D[1]*vs : ox) + (foot ? sa*2.1*vs : 0), mz = u.y - sa*(foot ? D[1]*vs : ox) + (foot ? ca*2.1*vs : 0), mh = D[2]*vs;
+    const up = air ? HELI_H : 0;
+    // wylot lufy w świecie: stąd idzie błysk, smuga i pocisk
+    const a = foot || units[u.type + u.side].piv || u.type !== 'ciez' ? u._ta : u._ha, ca = Math.cos(a), sa = Math.sin(a), side = foot ? (u.type === 'rkt' ? 3.05 : u.type === 'med' ? 2.4 : 1.95) : V.twin && !(u.castT > 0) ? (g.brl ? -V.twin : V.twin) : 0;
+    const mx = u.x + (ca*D[1] + sa*side)*vs, mz = u.y + (-sa*D[1] + ca*side)*vs, mh = D[2]*vs + up, m3 = u._mz || (u._mz = [0, 0, 0]); m3[0] = mx; m3[1] = mh; m3[2] = mz;
+    if (!S.demo && (!(p || u.nearT > 0 || rl >= 1) || !(p || u.seenT > 0))) continue;     // niewidoczny albo sam kontakt radarowy
+    if (out(u.x, u.y)){ if (u.flash > 0) u.flash -= 0.06; continue; }
+    const key = u.type + u.side, hp = u.hp/u.maxHp, tint = u.stunT > 0 ? 0.5 : u.flash > 0 ? 1 + u.flash*0.8 : 1, hurt = clamp((0.62 - hp)/0.62, 0, 1)*0.85;
+    if (S.kr) krFx(u, p, foot, d, dt);
+    dummy.position.set(u.x, up, u.y); dummy.rotation.set(0, u._ha, 0, 'XYZ'); dummy.scale.set(vs, vs, vs); dummy.updateMatrix();
+    if (foot) put(key, dummy.matrix, g.ph, g.am, clamp(turn(0, u._ta - u._ha, 9), -1.15, 1.15), g.r0*g.r0, g.aim, 0, 0, g.seed, tint, hurt*0.7, 0);
+    else {
+      const i = put(key, dummy.matrix, g.l, g.r, g.st, air ? (time*38 + idx) % 6.28319 : g.sup*(V.sup || 0), g.p, g.q, g.y, g.seed, tint, hurt, 0);
+      putTur(key, i, dummy.matrix, u._ta - u._ha, g.p, g.q, g.y, g.r0*g.r0*V.rec, (V.twin ? g.r1*g.r1 : g.r0*g.r0)*V.rec, g.el, g.roll);
+      if (air){ if (Math.random() < dt*3){ const q = R(0, 6.28); puff(u.x + Math.cos(q)*26, 2, u.y + Math.sin(q)*20, { s0: 8, s1: 26, life: 0.9, a: 0.18, tone: DUST, vx: Math.cos(q)*36, vz: Math.sin(q)*28, vy: 3 }); } }      // podmuch wirnika
+      else if (night > 0.45 && u.type !== 'arty') oval(u.x + Math.cos(u._ha)*(16 + d.sz*1.6), u.y - Math.sin(u._ha)*(16 + d.sz*1.6), 40, 17, u._ha, p ? 0xfff2cc : 0xffb0a0, 0.45*night);   // światła pojazdu
+      const bx = u.x - Math.cos(u._ha)*D[0]*0.7*vs, bz = u.y + Math.sin(u._ha)*D[0]*0.7*vs;
+      if (!air && walk && v > 9){                                              // kurz spod gąsienic, spaliny i ślady na ziemi
+        if (Math.random() < dt*(nveh > 40 ? 1.2 : 3)) puff(bx, 3, bz + R(-6, 6), { s0: 6 + d.sz*0.4, s1: 18 + d.sz, life: R(0.9, 1.6), a: 0.26, tone: DUST, vy: R(3, 8), vx: R(0, 6) });
+        if (nveh < 40 && Math.random() < dt*2) puff(bx, 9*vs, bz, { s0: 3, s1: 11, life: R(0.5, 0.9), a: 0.22, tone: 0.10, vy: R(10, 18), vx: R(0, 5) });
+        const sz = u.type === 'kolos' ? 19 : V.wb ? 9.6 : 12.4; if (u._mx == null) { u._mx = u.x; u._my = u.y; }
+        if (Math.hypot(u.x - u._mx, u.y - u._my) > sz*1.9){ u._mx = u.x; u._my = u.y; if (nveh < 70 || Math.random() < 0.5) mark({ c: V.wb ? 5 : 4, x: u.x, y: u.y, r: sz, a: 0.5, ang: u._ha, life: 22 }); }
+      }
+      // ranny pojazd dymi, a ledwo żywy się pali
+      if (hp < 0.42 && Math.random() < dt*(nveh > 40 ? 2 : 5)*(1.2 - hp)) puff(u.x + R(-3, 3), D[0]*0.62*vs + up, u.y + R(-3, 3), { s0: 5, s1: 20 + d.sz, life: R(1.1, 2), a: 0.42, tone: 0.06, vy: R(16, 26), vx: R(3, 9), heat: hp < 0.2 ? R(0.7, 1) : 0, hl: 0.3 });
+    }
     if (u.muzT > 0){                                                         // błysk z lufy
       const k = Math.min(1, u.muzT/0.16), z = d.sz;
       spark(mx, mh, mz, { life: 0.05, s: (foot ? 13 : 18 + z*2.4), c: 0xffd890, k: 3.2*k, f: 1 });
+      if (shot && !foot && !air && V.rec) puff(mx - ca*D[1]*0.25*vs, 2, mz + sa*D[1]*0.25*vs, { s0: 10, s1: 34 + z*2, life: R(0.6, 0.9), a: 0.24, tone: DUST, vy: 6, vx: 0 });      // podmuch zwiewa kurz spod lufy
+      if (shot && u.type === 'rkt') puff(mx - ca*16*vs, mh, mz + sa*16*vs, { s0: 5, s1: 20, life: 0.8, a: 0.5, tone: 0.6, vx: -ca*40, vz: sa*40, vy: 4, drag: 2.5, heat: 0.8, hl: 0.15 });      // odrzut gazów z tyłu wyrzutni
+      if (shot && (u.type === 'inf' || u.type === 'lazik' || u.type === 'snip' || air) && dens > 1.2) spark(mx - ca*D[1]*0.6*vs, mh, mz + sa*D[1]*0.6*vs, { vx: sa*R(18, 34), vz: ca*R(18, 34), vy: R(16, 34), g: 150, life: 0.45, s: 1.5, c: 0xffc860, k: 1.6 });      // łuska
       if (k > 0.85){ lreq.push({ x: mx, h: mh + 2, z: mz, range: 60 + z*8, color: 0xffc070, k: 1.2, prio: 1.4 }); if (!foot && Math.random() < 0.5) puff(mx + ca*4, mh, mz - sa*4, { s0: 5 + z*0.4, s1: 14 + z*1.4, life: 0.8, a: 0.32, tone: 0.42, vx: ca*26, vz: -sa*26, vy: 5, drag: 2.4, heat: 0.7, hl: 0.12 }); }
-      if (foot) glow(mx, mz, 20, 0xffc070, 0.35*k); else oval(mx + ca*14, mz - sa*14, 52 + z*3, 24, a, 0xffc070, 0.5*k);      // odblask strzału na ziemi
+      if (foot) glow(mx, mz, 20, 0xffc070, 0.35*k); else if (!air) oval(mx + ca*14, mz - sa*14, 52 + z*3, 24, a, 0xffc070, 0.5*k);      // odblask strzału na ziemi
     }
     /* UMIEJĘTNOŚĆ. Ładowanie widać z daleka: pierścień ZBIEGA SIĘ do jednostki,
        a u wylotu lufy rośnie światło w barwie strony. Odpalenie to większy błysk;
@@ -544,25 +685,64 @@ function syncUnits(dt){
       for (let i = 0; i < 2; i++){ const q = time*8 + idx + i*3.14; spark(u.x + Math.cos(q)*(5 + d.sz*0.6), hh, u.y + Math.sin(q)*4, { life: 0.05, s: 3.4, c: 0xfff080, k: 4 }); } }
     if (u.flash > 0) u.flash -= 0.06;
   }
-  for (const k in units) uglow[k].count = n[k];                              // światła tylko dla żywych
-  // poległych zgłasza symulacja; tu zostają jako wrak albo ciało, które po chwili zapada się w ziemię
+  syncWrecks(dt, out);
+}
+/* POLEGLI. Symulacja zgłasza śmierć, tu zostaje ciało albo wrak: piechur pada,
+   czołgowi wybuch zrywa wieżę (część spada obok, do góry dnem), a po chwili
+   wszystko zapada się w ziemię.                                              */
+const TURH = { tank: 5, lazik: 4, arty: 6, kolos: 8.5 };
+function syncWrecks(dt, out){
   if (S.deaths && S.deaths.length){
     for (const d of S.deaths){
-      const foot = d.type === 'inf' || d.type === 'rkt', ry = (d.p ? 0 : Math.PI) + R(-0.6, 0.6);
-      wrecks.push({ key: d.type + (d.p ? 'p' : 'e'), x: d.x, z: d.y, t: 0, life: foot ? 5 : 16, foot, ry, rz: foot ? (Math.random() < 0.5 ? 1.5 : -1.5) : R(-0.07, 0.07), ta: ry + R(-1.4, 1.4), tv: R(50, 90) });
-      if (!foot){ burns.push({ x: d.x, z: d.y, t: R(5, 10), size: 2.4 + U[d.type].sz*0.34 }); mark({ c: 2 + (Math.random()*2 | 0), x: d.x, y: d.y, r: 14 + U[d.type].sz*1.6, a: 0.85, ang: R(0, 6.28), life: 70 }); }
+      const foot = isFoot(d.type), key = d.type + (d.p ? 'p' : 'e'), g = d.u && d.u._v || { seed: Math.random(), l: 0, r: 0, st: 0, ph: 0, am: 0 }, ry = d.u && d.u._ha != null ? d.u._ha : (d.p ? 0 : Math.PI) + R(-0.6, 0.6), vs = VS(d.type);
+      const w = { sc: d.sc || 1, fall: d.type === 'heli' ? HELI_H : 0, up: 0, tilt: 0, spin: 0, key, type: d.type, x: d.x, z: d.y, t: 0, life: foot ? 5 : 16, foot, ry: ry + (foot ? R(-0.5, 0.5) : 0), g, rz: foot ? (Math.random() < 0.65 ? 1.5 : -1.5) : R(-0.05, 0.05), rx: foot ? R(-0.25, 0.25) : R(-0.07, 0.07), ta: d.u && d.u._ta != null ? d.u._ta - ry : R(-1, 1) };
+      if (TURH[d.type]){ const off = Math.random() < (d.type === 'kolos' ? 0.3 : 0.45), a = R(0, 6.28), sp = R(14, 30);
+        w.up = off ? R(105, 150) : R(26, 44); w.off = off; w.vx = off ? Math.cos(a)*sp : 0; w.vz = off ? Math.sin(a)*sp : 0; w.spin = R(-3, 3); w.tilt = off ? 3.14159*(Math.random() < 0.6 ? 1 : 0) + R(-0.3, 0.3) : R(-0.09, 0.09); w.flip = off ? (Math.random() < 0.5 ? 6.28319 : 0) : 0; }
+      wrecks.push(w);
+      if (!foot && d.type !== 'heli'){ burns.push({ x: d.x, z: d.y, t: R(5, 10), size: 2.4 + U[d.type].sz*0.34 }); mark({ c: 2 + (Math.random()*2 | 0), x: d.x, y: d.y, r: 14 + U[d.type].sz*1.6, a: 0.85, ang: R(0, 6.28), life: 70 }); }
       if (wrecks.length > 110) wrecks.shift();
     }
     S.deaths.length = 0;
   }
   let nw = 0;
   for (const w of wrecks){ w.t += dt; if (w.t >= w.life) continue; wrecks[nw++] = w;
-    const sink = Math.max(0, (w.t - (w.life - 1.8))/1.8), fly = w.foot ? 0 : Math.max(0, w.tv*w.t - 75*w.t*w.t);      // wieża wylatuje w górę i spada na kadłub
-    put(w.key, w.x, (w.foot ? 1.8 : 0) - sink*(w.foot ? 5 : 20), w.z, w.ry, w.foot ? w.rz*Math.min(1, w.t*4) : w.rz, w.foot ? 0.62 : 0.13, VS(w.key.slice(0, -1)), w.ta + fly*0.05, 0, 0, 0, fly); }
+    if (w.fall > 0){                                                          // śmigłowiec spada w korkociągu, dymiąc, i wybucha o ziemię
+      w.fall -= dt*(20 + 95*w.t); w.ry += dt*(3 + 5*w.t); w.x += Math.cos(w.ry)*dt*14; w.z -= Math.sin(w.ry)*dt*14; if (Math.random() < dt*34) puff(w.x, w.fall + 8, w.z, { s0: 8, s1: 28, life: 1.3, a: 0.6, tone: 0.05, heat: 0.8, hl: 0.3 });
+      if (w.fall <= 0){ w.fall = 0; w.t = 0.2; burst(w.x, w.z, 40); burns.push({ x: w.x, z: w.z, t: 8, size: 5 }); mark({ c: 3, x: w.x, y: w.z, r: 30, a: 0.85, ang: R(0, 6.28), life: 70 }); } }
+    if (out(w.x, w.z)) continue;
+    const vs = VS(w.type)*w.sc, g = w.g, sink = Math.max(0, (w.t - (w.life - 1.8))/1.8), f = w.t/w.life;
+    if (w.foot){                                                              // kolana puszczają, ciało leci i raz odbija się od ziemi
+      const q = Math.min(1, w.t*2.7), fall = q < 1 ? q*q : 1 - 0.05*Math.max(0, Math.sin((w.t - 0.37)*14))*Math.exp(-(w.t - 0.37)*7);
+      dummy.position.set(w.x - Math.cos(w.ry)*w.rz*3*q, 2.4*q - sink*6, w.z + Math.sin(w.ry)*w.rz*3*q); dummy.rotation.set(w.rx*q, w.ry, w.rz*fall, 'YXZ'); dummy.scale.set(vs, vs, vs); dummy.updateMatrix();
+      put(w.key, dummy.matrix, g.ph, g.am*(1 - q), 0, 0, 0, 0, 0, g.seed, 1, 0.5, Math.min(1, w.t*3));
+      continue; }
+    const dead = w.fall > 0 ? 0.04 : 0.075 + 0.92*f, s = Math.min(1, w.t*5);
+    dummy.position.set(w.x, w.fall - sink*22, w.z); dummy.rotation.set(0, w.ry, 0, 'XYZ'); dummy.scale.set(vs, vs, vs); dummy.updateMatrix();
+    const i = put(w.key, dummy.matrix, g.l, g.r, g.st, 0, w.rz*s, w.rx*s, -0.5*s, g.seed, 1, 1, dead), r = units[w.key]; if (i < 0 || !r.tur) continue;
+    if (!w.off){ const y = Math.max(0, w.up*w.t - 90*w.t*w.t)/vs, on = y > 0 ? 0 : 1; putTur(w.key, i, dummy.matrix, w.ta + w.spin*0.06*Math.min(1, w.t), w.rz*s + (y > 0 ? y*0.02 : w.tilt), w.rx*s, -0.5*s + y - 0.2*on, 0, 0, -0.13*s, 0); continue; }
+    // zerwana wieża: lot po łuku z koziołkiem i twarde lądowanie
+    const G = 95, h0 = r.piv[1]*vs, h1 = Math.cos(w.tilt) < 0 ? TURH[w.type]*vs*0.82 : 0.4, T = (w.up + Math.sqrt(w.up*w.up + 4*G*(h0 - h1)))/(2*G), t = Math.min(w.t, T), q = t/T;
+    if (w.t >= T && !w.hit){ w.hit = 1; puff(w.x + w.vx*T, 3, w.z + w.vz*T, { s0: 12, s1: 44, life: 1.2, a: 0.4, tone: DUST, vy: 8 }); chunk(w.x + w.vx*T, 4, w.z + w.vz*T, 40, 50, 0.7); }
+    if (t < T && Math.random() < dt*30) puff(w.x + w.vx*t, h0 + w.up*t - G*t*t, w.z + w.vz*t, { s0: 5, s1: 15, life: 0.8, a: 0.5, tone: 0.06, heat: 0.9, hl: 0.3, vy: 4, vx: 0 });
+    dummy.position.set(w.x + r.piv[0]*Math.cos(w.ry)*vs + w.vx*t, h0 + w.up*t - G*t*t - sink*22, w.z - r.piv[0]*Math.sin(w.ry)*vs + w.vz*t); dummy.rotation.set((w.tilt + w.flip)*q, w.ry + w.ta + w.spin*t, 0.12*q, 'YXZ'); dummy.updateMatrix();
+    r.tur.setMatrixAt(i, dummy.matrix); put4(r.ta, i, 0, 0, -0.16*q, 0);
+  }
   wrecks.length = nw;
-  for (const k in units) for (const m of [units[k], uturret[k]]) if (m){ m.count = n[k]; if (!n[k]) continue; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (m.ph) m.ph.needsUpdate = true; }
+}
+/* ŚLADY WYPRAWY na jednostkach: elita i boss mają czerwony krąg, osłona niebieski,
+   leczony żołnierz zielone iskry. Płonący pas napalmu pali się naprawdę.          */
+function krFx(u, p, foot, d, dt){
+  if (u.boss) ring(u.x, u.y, 46 + 3*Math.sin(time*4), 1.5, 0.3, 0.16); else if (u.elite) ring(u.x, u.y, 13 + d.sz, 1.2, 0.35, 0.12);
+  if (p && S.kr.shield > 0) ring(u.x, u.y, 12 + d.sz + Math.sin(time*7 + u.x)*1.5, 0.3, 0.8, 1.6);
+  if (p && S.rally > 0 && Math.random() < dt*3) spark(u.x + R(-6, 6), 3, u.y + R(-5, 5), { vy: R(20, 44), life: 0.45, s: 3, c: 0xffc850, k: 3 });
+  if (u.healT > 0){ u.healT -= dt; if (Math.random() < dt*9) spark(u.x + R(-6, 6), R(4, 16), u.y + R(-5, 5), { vy: R(14, 30), life: 0.55, s: 3.4, c: 0x70ffa0, k: 3 }); }
+}
+function syncKr(dt){ if (!S.kr) return;
+  for (const f of S.kr.fires){ if (f.wait > 0) continue; for (let i = 0; i < 3; i++) fireAt(f.x + R(-0.8, 0.8)*f.r, 2, f.y + R(-0.6, 0.6)*f.r, 9*Math.min(1, f.t), dt*1.4); glow(f.x, f.y, f.r*2, 0xff7a30, 0.5*Math.min(1, f.t)); }
+  if (S.kr.boss && !S.kr.boss.dead){ const u = S.kr.boss.u, k = u.hp/u.maxHp; if (k < 0.55) fireAt(u.x, u.air ? HELI_H + 10 : 22, u.y, 5 + 6*(1 - k), dt); }
 }
 function syncBastion(dt){
+  syncKr(dt);
   const b = S.bastion, plan = wavePlan();
   const kind = (plan && plan.length === 0 && !b.target) ? '' : (b.target ? 'f' : 'o');
   const half = Math.max(60, corridorHalf(b.x)), key = kind + (kind === 'f' ? Math.max(130, Math.round(half/8)*8) : '');
@@ -597,7 +777,7 @@ function syncAir(dt){
     if (n[q.side] >= 4) continue;
     const dir = q.v > 0 ? 1 : -1, bank = Math.sin(time*2 + q.y)*0.08;
     dummy.position.set(q.x, ALT, q.y); dummy.rotation.set(bank, dir > 0 ? 0 : Math.PI, 0, 'XYZ'); dummy.scale.setScalar(1.45); dummy.updateMatrix();
-    for (const k of air[q.side]) k.setMatrixAt(n[q.side], dummy.matrix); n[q.side]++;
+    put('plane' + q.side, dummy.matrix, 0, 0, 0, 0, 0, 0, 0, fr(q.y*0.37), 1, 0, 0); n[q.side]++;
     for (const s of [-1, 1]){ puff(q.x - dir*44, ALT - 1, q.y + s*5, { s0: 5, s1: 14, life: 0.7, a: 0.20, tone: 0.75, vy: 0, vx: 0, heat: 0.8, hl: 0.10 }); spark(q.x - dir*46, ALT - 1, q.y + s*5, { life: 0.05, s: 12, c: 0xffb060, k: 3 }); }
   }
   for (const k of (S.strikes || [])){
@@ -614,8 +794,8 @@ function syncAir(dt){
     if (np >= 40 || d.t < 0) continue;
     const f = Math.max(0, 1 - d.t/DROP_FALL), sway = Math.sin(time*2.6 + d.x)*0.16*f;
     dummy.position.set(d.x + sway*30, f*ALT, d.y); dummy.rotation.set(0, 0, sway); dummy.scale.setScalar(1.4); dummy.updateMatrix(); paras.setMatrixAt(np++, dummy.matrix);
+    put('infp', dummy.matrix, time*2 + d.x, 0.16, 0, 0, 0.35, 0, 0, fr(d.x*0.31 + d.y*0.17), 1, 0, 0);
   }
-  for (const s of ['p', 'e']) for (const k of air[s]){ k.count = n[s]; k.instanceMatrix.needsUpdate = true; }
   for (const k of air.m){ k.count = nm; k.instanceMatrix.needsUpdate = true; }
   paras.count = np; paras.instanceMatrix.needsUpdate = true;
   // osłona bastionu na progu fazy: zimny pierścień wokół murów
@@ -722,17 +902,16 @@ function syncField(dt){
     if (Math.random() < dt*14) puff(f.x, h + 4, f.y, { s0: 5, s1: 22, life: 1.8, a: 0.35, tone: 0.7, vy: R(4, 10) });
     if (Math.random() < dt*20) spark(f.x + R(-3, 3), h - 2, f.y + R(-3, 3), { vy: R(-30, -8), vx: R(-10, 10), life: R(0.4, 0.9), s: 2.4, c: 0xffd890, k: 3 }); }
   // harvestery
-  const hn = [0, 0]; let hg = 0;
   for (const h of S.harv){
-    const k = h.load > 0 ? 1 : 0; if (hn[k] >= 24) continue;
-    dummy.position.set(h.x, 0.2, h.y); dummy.rotation.set(0, -(h.ang || 0), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-    harvMesh[k].setMatrixAt(hn[k]++, dummy.matrix);
-    harvG.setMatrixAt(hg, dummy.matrix); harvG.setColorAt(hg, col.setScalar(0.55 + 0.45*Math.sin(time*7 + hg*2.1))); hg++;
+    const q = h._v || (h._v = { x: h.x, y: h.y, a: h.ang || 0, l: 0, r: 0, st: 0, drum: 0, w: 0, seed: Math.random(), p: 0, pv: 0, v: 0 }), a = -(h.ang || 0), ca = Math.cos(a), sa = Math.sin(a);
+    if (dt > 0){ const f = (h.x - q.x)*ca - (h.y - q.y)*sa, w = turn(0, a - q.a, 1), v = f/dt; q.l += f - w*4.5; q.r += f + w*4.5; q.st += (Math.max(-0.5, Math.min(0.5, 13*w/Math.max(0.3, Math.abs(f)))) - q.st)*Math.min(1, dt*8);
+      q.w += ((h.state === 'mining' ? 9 : 0) - q.w)*Math.min(1, dt*3); q.drum -= q.w*dt; q.pv += (-90*q.p - 9*q.pv + (Math.max(-60, Math.min(60, v)) - q.v)*0.9 + (h.state === 'mining' ? R(-5, 5) : 0))*Math.min(dt, 0.04); q.p += q.pv*Math.min(dt, 0.04); q.v += (Math.max(-60, Math.min(60, v)) - q.v)*Math.min(1, dt*4); }
+    q.x = h.x; q.y = h.y; q.a = a;
+    dummy.position.set(h.x, 0.2, h.y); dummy.rotation.set(0, a, 0, 'XYZ'); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    put(h.load > 0 ? 'harvf' : 'harv', dummy.matrix, q.l, q.r, q.st, q.drum, q.p, 0, 0, q.seed, h.flash > 0 ? 1 + h.flash : 1, 0, 0);
     if (h.flash > 0 && Math.random() < dt*20) spark(h.x + R(-6, 6), R(4, 12), h.y + R(-4, 4), { vy: R(10, 40), vx: R(-30, 30), life: 0.25, s: 2.6, c: 0xffe0a0, k: 5, g: 120 });
     if (h.state === 'mining'){ if (Math.random() < dt*12) spark(h.x + R(-4, 4), 3, h.y + R(-4, 4), { vy: R(16, 40), vx: R(-16, 16), life: 0.35, s: 2.6, c: 0xffd060, k: 4, g: 110 }); if (Math.random() < dt*4) puff(h.x + R(-6, 6), 4, h.y + R(-6, 6), { s0: 5, s1: 18, life: 1.1, a: 0.32, tone: [0.55, 0.38, 0.16], vy: R(6, 12) }); }
   }
-  for (const k of [0, 1]){ harvMesh[k].count = hn[k]; harvMesh[k].instanceMatrix.needsUpdate = true; }
-  harvG.count = hg; harvG.instanceMatrix.needsUpdate = true; if (harvG.instanceColor) harvG.instanceColor.needsUpdate = true;
   // linia frontu
   frontWall.visible = !S.bastion.dead && S.state !== 'menu';
   if (frontWall.visible){
@@ -748,9 +927,15 @@ function syncShots(dt){
      linii, żeby dało się przeczytać, kto do kogo strzela.                        */
   for (const t of S.tracers){
     if (t._s) continue; t._s = 1;
+    if (t.flame){                                                            // miotacz: strumień ognia, nie smuga
+      const m = t.by && t.by._mz, ax = m ? m[0] : t.x1, ay = m ? m[1] : 11, az = m ? m[2] : t.y1, L = Math.hypot(t.x2 - ax, t.y2 - az) || 1, fx = (t.x2 - ax)/L, fz = (t.y2 - az)/L;
+      for (let i = 0; i < 4; i++){ const f = i/4; puff(ax + fx*L*0.55*f, ay, az + fz*L*0.55*f, { s0: 5 + 5*f, s1: 20 + 12*f, life: R(0.26, 0.42), a: 0.8, heat: 1.3, hl: 0.95, tone: 0.05, vx: fx*L*1.5 + R(-8, 8), vz: fz*L*1.5 + R(-8, 8), vy: R(-6, 8), drag: 1.5 }); }
+      lreq.push({ x: (t.x1 + t.x2)/2, h: 12, z: (t.y1 + t.y2)/2, range: 110, color: 0xff8030, k: 1.3, prio: 1.35 }); if (Math.random() < 0.12) mark({ c: 2, x: t.x2, y: t.y2, r: 16, a: 0.5, ang: R(0, 6.28), life: 30 });
+      continue; }
     let x1 = t.x1, z1 = t.y1, h1 = 9.5; const w = t.w || 1, q = Math.hypot(t.x2 - x1, t.y2 - z1) || 1, ux = (t.x2 - x1)/q, uz = (t.y2 - z1)/q;
     // strzał z działa bunkra albo baszty: smuga i błysk zaczynają się przy lufie
     let gun = null; if (S.bastion && x1 === S.bastion.x && z1 === S.bastion.y && bastion && bastion.guns && bastion.guns.length){ let bd = 1e9; for (const m of bastion.guns){ const e = Math.hypot(t.x2 - x1 - m.position.x, t.y2 - z1 - m.position.z); if (e < bd){ bd = e; gun = [x1 + m.position.x, m.position.y + 7, z1 + m.position.z, 38]; } } }
+    else if (t.by && t.by._mz){ const m = t.by._mz; x1 = m[0]; h1 = m[1]; z1 = m[2]; }
     else for (const [b, v] of bviews) if (b.x === x1 && b.y === z1){ gun = v.md.piv ? [v.g.position.x + v.md.piv[0], v.md.piv[1] + 4, v.g.position.z + v.md.piv[2], 22] : [x1, v.md.h*0.6, z1, 8]; break; }
     if (gun){ x1 = gun[0] + ux*gun[3]; z1 = gun[2] + uz*gun[3]; h1 = gun[1]; spark(x1, h1, z1, { life: 0.07, s: 20 + gun[3]*0.8, c: 0xffd890, k: 3.4, f: 1 }); lreq.push({ x: x1, h: h1, z: z1, range: 110, color: 0xffc070, k: 1.2, prio: 1.4 }); }
     const d = Math.hypot(t.x2 - x1, t.y2 - z1);
@@ -784,9 +969,12 @@ function syncShots(dt){
     if (p.arc && p.x0 != null){ const all = Math.hypot(p.tx - p.x0, p.ty - p.y0) || 1, f = Math.min(1, Math.hypot(p.x - p.x0, p.y - p.y0)/all); h = 9 + Math.sin(f*Math.PI)*24; }   // granat leci lobem
     else if (shell){ if (p._d == null) p._d = Math.hypot(p.tx - p.x, p.ty - p.y) || 1; const f = 1 - Math.min(1, Math.hypot(p.tx - p.x, p.ty - p.y)/p._d); h = 22*(1 - f) + Math.sin(f*Math.PI)*p._d*0.16; }
     if (p.mark){ const pulse = 0.7 + 0.3*Math.sin(time*18); ring(p.tx, p.ty, 26, 2.6*pulse, 0.6*pulse, 0.25*pulse); }   // tu spadnie
-    spark(p.x, h, p.y, { life: 0.05, s: p.arc ? 7 : shell ? 13 : 12, c: shell && !p.arc ? 0xfff0b0 : 0xffb060, k: 4.4 });
-    if (!p.arc && Math.random() < dt*(shell ? 26 : 60)) puff(p.x, h, p.y, { s0: shell ? 4 : 5, s1: shell ? 10 : 15, life: shell ? 0.5 : 1.0, a: shell ? 0.25 : 0.5, tone: 0.72, vy: 3, vx: 0, heat: shell ? 0 : 0.9, hl: 0.12 });
-    lreq.push({ x: p.x, h, z: p.y, range: shell ? 90 : 70, color: 0xffa050, k: 0.6, prio: 1.2 });
+    // pocisk wychodzi z lufy, nie ze środka jednostki: różnica rozpływa się na początku lotu
+    if (p._m == null){ const m = p.by && p.by._mz; p._m = m ? [m[0] - p.x, m[1], m[2] - p.y, p.x, p.y] : 0; }
+    let px = p.x, pz = p.y; if (p._m){ const m = p._m, q = Math.max(0, 1 - Math.hypot(p.x - m[3], p.y - m[4])/45); px += m[0]*q; pz += m[2]*q; h += (m[1] - h)*q; }
+    spark(px, h, pz, { life: 0.05, s: p.arc ? 7 : shell ? 13 : 12, c: shell && !p.arc ? 0xfff0b0 : 0xffb060, k: 4.4 });
+    if (!p.arc && Math.random() < dt*(shell ? 26 : 60)) puff(px, h, pz, { s0: shell ? 4 : 5, s1: shell ? 10 : 15, life: shell ? 0.5 : 1.0, a: shell ? 0.25 : 0.5, tone: 0.72, vy: 3, vx: 0, heat: shell ? 0 : 0.9, hl: 0.12 });
+    lreq.push({ x: px, h, z: pz, range: shell ? 90 : 70, color: 0xffa050, k: 0.6, prio: 1.2 });
   }
   if (S.booms && S.booms.length){ for (const b of S.booms) burst(b.x, b.y, b.n, b.c, b.k); S.booms.length = 0; }
   for (let i = burns.length - 1; i >= 0; i--){ const b = burns[i]; b.t -= dt; if (b.t <= 0){ burns.splice(i, 1); continue; } fireAt(b.x, 6, b.z, b.size*Math.min(1, 0.4 + b.t/4), dt*0.8); }
@@ -814,13 +1002,17 @@ function syncDebris(dt){
    v: { sw, sh, zoom, yaw, pitch, gx, gy (punkt świata na środku ekranu), menu } */
 const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _l = new THREE.Vector3(), _t = new THREE.Vector3();
 const mix3 = (c, a, b, d, nk, dk) => c.setRGB(a[0]*(1-nk-dk) + b[0]*nk + d[0]*dk, a[1]*(1-nk-dk) + b[1]*nk + d[1]*dk, a[2]*(1-nk-dk) + b[2]*nk + d[2]*dk);
-function setQuality(q){
-  quality = q; const L = LV[q]; renderer.shadowMap.enabled = sun.castShadow = L.sh > 0;
+// do pomiarów (?debug): stopień jakości, wywołania rysowania i trójkąty ostatniej klatki
+export const info3d = () => ({ q: quality, ...lastInfo });
+export function setQuality(q){
+  quality = q; const L = LV[q]; U3.uDet.value = q > 2 ? 1 : 0; renderer.shadowMap.enabled = sun.castShadow = L.sh > 0;
   if (L.sh && sun.shadow.mapSize.x !== L.sh){ sun.shadow.mapSize.setScalar(L.sh); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
   if (rtScene.samples !== L.ms){ rtScene.dispose(); rtScene.samples = L.ms; }
   matFinal.uniforms.uPost.value = L.post; iw = 0;
 }
+let lastInfo = {};
 export function frame3d(v, dt){
+  lastInfo = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; renderer.info.reset();
   view = v; time += dt; npool = 0; nring = 0; lreq.length = 0; nbeam = 0; U3.uTime.value = time;
   for (const b of beams) b.visible = false;
   // JAKOŚĆ SAMA SCHODZI, gdy sprzęt nie wyrabia: trzy sekundy poniżej progu zdejmują jeden stopień.
@@ -832,7 +1024,7 @@ export function frame3d(v, dt){
     iw = w; ih = h; renderer.setSize(w, h, false); rtScene.setSize(w, h);
     const q = L.px > 1 && k > 1.3 ? 3 : 2; for (const r of [rtA, rtB]) r.setSize(Math.ceil(w/q), Math.ceil(h/q)); for (const r of [rtC, rtD]) r.setSize(Math.ceil(w/q/3), Math.ceil(h/q/3)); for (const r of [rtAO, rtAO2]) r.setSize(Math.ceil(w/2), Math.ceil(h/2));
   }
-  U3.uPx.value = 1/(v.zoom*k);
+  U3.uPx.value = 1/(v.zoom*k); dens = v.zoom*k;
   // kamera: rzut równoległy pod kątem; środek ekranu patrzy na (gx, gy)
   const cp = Math.cos(v.pitch), sp = Math.sin(v.pitch), cy = Math.cos(v.yaw), sy = Math.sin(v.yaw), dx = sy*cp, dyv = -sp, dz = -cy*cp, D = 4000;
   camera.left = -v.sw/(2*v.zoom); camera.right = -camera.left; camera.top = v.sh/(2*v.zoom); camera.bottom = -camera.top;
@@ -844,8 +1036,8 @@ export function frame3d(v, dt){
   const nk = Math.max(0, -sky), dk = Math.max(0, sky); night = 0.16 + 0.84*nk + 0.30*dk;
   mix3(sun.color, [1, 0.885, 0.70], [0.55, 0.70, 1], [1, 0.60, 0.30], nk, dk); sun.intensity = 5.2 - 3.0*nk - 0.3*dk;
   mix3(hemi.color, [0.62, 0.76, 1], [0.36, 0.50, 0.95], [0.80, 0.62, 0.72], nk, dk); mix3(hemi.groundColor, [0.42, 0.33, 0.22], [0.10, 0.11, 0.18], [0.34, 0.22, 0.18], nk, dk); hemi.intensity = 0.95 + 0.25*nk + 0.35*dk;
-  scene.environmentIntensity = 0.62 - 0.30*nk; matGlow.color.setScalar(0.55 + 0.6*nk + 0.3*dk);
-  matFinal.uniforms.uTint.value.set(1 - 0.10*nk + 0.03*dk, 1 - 0.01*nk - 0.02*dk, 1 + 0.12*nk - 0.06*dk); matFinal.uniforms.uExp.value = 0.98 + 0.25*nk;
+  scene.environmentIntensity = 0.62 - 0.30*nk; matGlow.color.setScalar(0.55 + 0.6*nk + 0.3*dk); U3.uGlow.value = 0.70 + 0.6*nk + 0.3*dk; U3.uRim.value.setRGB(0.30, 0.40, 0.56).multiplyScalar(1 - 0.45*nk - 0.25*dk);
+  matFinal.uniforms.uTint.value.set(1 - 0.10*nk + 0.03*dk, 1 - 0.01*nk - 0.02*dk, 1 + 0.12*nk - 0.06*dk); matFinal.uniforms.uExp.value = (0.98 + 0.25*nk)*(biom.i === 2 && !v.menu ? 0.86 : 1); { const T = matFinal.uniforms.uTint.value; T.x *= biom.tint[0]; T.y *= biom.tint[1]; T.z *= biom.tint[2]; } weather(v, dt);
   for (const p of [smokePts]){ const c = sun.color, i = sun.intensity*0.24; p.material.uniforms.uSun.value.set(c.r*i, c.g*i, c.b*i); const q = 0.30 + 0.25*hemi.intensity; p.material.uniforms.uAmb.value.set(hemi.color.r*q, hemi.color.g*q, hemi.color.b*q); }
   // słońce z południowego zachodu (o świcie z południowego wschodu): ściany od strony kamery są w świetle, cienie idą w bok
   _l.set(-1 + 1.75*dk, 0.98 - 0.36*dk + 0.2*nk, 0.36 + 0.40*dk).normalize();
@@ -855,7 +1047,7 @@ export function frame3d(v, dt){
   sun.target.position.copy(_t); sun.position.copy(_t).addScaledVector(_l, 2200);
   const sc = sun.shadow.camera; sc.left = -rv; sc.right = rv; sc.top = rv; sc.bottom = -rv; sc.near = 200; sc.far = 4400; sc.updateProjectionMatrix();
 
-  syncBuildings(dt); syncUnits(dt); syncBastion(dt); syncField(dt); syncAir(dt); syncShots(dt); syncDebris(dt);
+  syncBuildings(dt); syncUnits(dt); syncBastion(dt); syncField(dt); syncAir(dt); flushUnits(); syncShots(dt); syncDebris(dt);
   if (night > 0.3) glow(BASE_X + COLS*CELL/2, BASE_Y + ROWS*CELL/2, 420, 0x5a74b0, 0.30*nk);
   for (let i = shocks.length - 1; i >= 0; i--){ const q = shocks[i]; q.t += dt; if (q.t >= q.dur){ shocks.splice(i, 1); continue; }
     const f = q.t/q.dur, g = (1 - f)*(1 - f), c = q.c || [1.6, 1.2, 0.8];
@@ -894,21 +1086,21 @@ export function frame3d(v, dt){
 // krzywa tonalna i zapis w ośmiu bitach: bufora półzmiennoprzecinkowego nie każda karta pozwala odczytać
 let matThumb = null;
 const THUMB_FRAG = `uniform sampler2D tSrc; varying vec2 vUv; void main(){ vec4 t = texture2D(tSrc, vUv); float a = clamp(t.a, 0., 1.); vec3 x = a > 0. ? t.rgb/a : vec3(0.); x = clamp((x*(2.51*x + .03))/(x*(2.43*x + .59) + .14), 0., 1.); gl_FragColor = vec4(pow(x, vec3(1./2.2)), a); }`;
-function shot(obj, cx, cyv, cz, half, size){
+function shot(obj, cx, cyv, cz, half, size, kat = 40, obr = 15){
   const sc = new THREE.Scene(); sc.environment = TEX.env; sc.environmentIntensity = 0.75;
   sc.add(new THREE.HemisphereLight(0xa8c4ff, 0x6a5a48, 1.1));
   const s1 = new THREE.DirectionalLight(0xffe4be, 5.4); s1.position.set(cx - 900, cyv + 820, cz + 420); s1.target.position.set(cx, cyv, cz); sc.add(s1, s1.target);
   if (renderer.shadowMap.enabled){ s1.castShadow = true; s1.shadow.mapSize.setScalar(1024); s1.shadow.normalBias = half/110; s1.shadow.bias = -0.0006; const q = s1.shadow.camera; q.left = q.bottom = -half*1.5; q.right = q.top = half*1.5; q.near = 200; q.far = 2400; obj.traverse(o => { if (o.isMesh && o.material !== matGlow) o.castShadow = o.receiveShadow = true; }); }
   sc.add(obj);
-  const yaw = 15*Math.PI/180, pitch = 40*Math.PI/180, cp = Math.cos(pitch);
+  const yaw = obr*Math.PI/180, pitch = kat*Math.PI/180, cp = Math.cos(pitch);
   const c2 = new THREE.OrthographicCamera(-half, half, half, -half, 1, 4000);
   c2.position.set(cx - Math.sin(yaw)*cp*1500, cyv + Math.sin(pitch)*1500, cz + Math.cos(yaw)*cp*1500); c2.lookAt(cx, cyv, cz);
-  const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4, type: THREE.HalfFloatType }), r8 = new THREE.WebGLRenderTarget(size, size), buf = new Uint8Array(size*size*4), px = U3.uPx.value, gc = matGlow.color.r; U3.uPx.value = 2*half/size; matGlow.color.setScalar(0.8);
+  const rt = new THREE.WebGLRenderTarget(size, size, { samples: 4, type: THREE.HalfFloatType }), r8 = new THREE.WebGLRenderTarget(size, size), buf = new Uint8Array(size*size*4), px = U3.uPx.value, gc = matGlow.color.r, gu = U3.uGlow.value; U3.uPx.value = 2*half/size; matGlow.color.setScalar(0.8); U3.uGlow.value = 0.9;
   renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, c2);
   matThumb = matThumb || new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: THUMB_FRAG, uniforms: { tSrc: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
   matThumb.uniforms.tSrc.value = rt.texture; quad.material = matThumb; renderer.setRenderTarget(r8); renderer.render(postScene, postCam);
   renderer.readRenderTargetPixels(r8, 0, 0, size, size, buf);
-  renderer.setRenderTarget(null); renderer.setClearColor(0x050704, 1); rt.dispose(); r8.dispose(); s1.dispose(); U3.uPx.value = px; matGlow.color.setScalar(gc);
+  renderer.setRenderTarget(null); renderer.setClearColor(0x050704, 1); rt.dispose(); r8.dispose(); s1.dispose(); U3.uPx.value = px; matGlow.color.setScalar(gc); U3.uGlow.value = gu;
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const ctx = cv.getContext('2d'), id = ctx.createImageData(size, size);
   for (let y = 0; y < size; y++) id.data.set(buf.subarray((size - 1 - y)*size*4, (size - y)*size*4), y*size*4);      // tekstura ma początek u dołu
@@ -927,12 +1119,25 @@ export function thumb3d(type, size = 144){
    bryła co na polu, w barwie strony; wróg patrzy w lewo, nasi w prawo.        */
 export function unitThumb3d(type, side, size = 72){
   if (!renderer || !U[type]) return null;
-  const md = unitModel(type, side), g = new THREE.Group(), foot = type === 'inf' || type === 'rkt';
-  g.add(new THREE.Mesh(md.lit, matLit), new THREE.Mesh(md.glow, matGlow));
-  if (md.tur){ const t = new THREE.Mesh(md.tur, matLit); t.position.set(md.piv[0], md.piv[1], 0); g.add(t); }
+  const md = readyModel(type, side), g = new THREE.Group(), foot = isFoot(type), add = geo => { const m = new THREE.Mesh(geo, foot ? matFoot : matVeh); m.customDepthMaterial = foot ? depFoot : depVeh; g.add(m); return m; };
+  add(md.lit); if (md.tur) add(md.tur).position.set(md.piv[0], md.piv[1], 0);
   g.rotation.y = side === 'e' ? Math.PI + 0.35 : -0.35;
   md.lit.computeBoundingBox(); const bb = md.lit.boundingBox, hh = UNIT_DIM[type][0];
   const half = foot ? hh*0.62 : Math.max(bb.max.x - bb.min.x, hh*1.2)*0.60;
   return shot(g, 0, hh*0.45, 0, half, size);
+}
+/* PORTRET NA KARTĘ: ten sam model, ale duży, widziany z wysokości żołnierza.
+   Piechota stoi drużyną, bo karta wysyła drużynę, a nie jednego człowieka.    */
+const DRUZYNA = { inf:3, rkt:3, ogn:2, med:2, snip:1 };
+export const isSquad = t => (DRUZYNA[t] || 1) > 1;
+export function unitArt3d(type, size = 288, ilu = DRUZYNA[type] || 1){
+  if (!renderer || !U[type]) return null;
+  const md = readyModel(type, 'p'), g = new THREE.Group(), foot = isFoot(type), hh = UNIT_DIM[type][0], n = ilu;
+  for (let i = 0; i < n; i++){ const k = new THREE.Group(), add = geo => { const m = new THREE.Mesh(geo, foot ? matFoot : matVeh); m.customDepthMaterial = foot ? depFoot : depVeh; k.add(m); return m; };
+    add(md.lit); if (md.tur) add(md.tur).position.set(md.piv[0], md.piv[1], 0);
+    k.rotation.y = -0.62 + (n > 1 ? (i - 1)*0.16 : 0); if (n > 1) k.position.set((i - (n - 1)/2)*hh*0.62, 0, i === 1 && n === 3 ? hh*0.42 : 0); g.add(k); }
+  md.lit.computeBoundingBox(); const bb = md.lit.boundingBox;
+  const half = foot ? hh*(n > 1 ? 0.92 : 0.62) : Math.max(bb.max.x - bb.min.x, hh*1.2)*0.52;
+  return shot(g, 0, hh*0.46, 0, half, size, foot ? 14 : 20, 8);
 }
 export function clear3d(){ for (const l of [streaks, wrecks, flashes, burns, decals, shocks, debris, P.d, SM.d]) l.length = 0; decT = 0; }

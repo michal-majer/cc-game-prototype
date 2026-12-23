@@ -156,8 +156,12 @@ function* placements(env){
 /* Lista dla sceny: bryły (k = nazwa z propModels) i odciski na ziemi (k = 'decal',
    c = pole w atlasie TEX.decal).                                             */
 export function groundProps(env){
-  const out = [];
+  const out = [], pust = env.biome === 'pustynia', zima = env.biome === 'zima';
   for (const p of placements(env)){
+    if (inFort(env, p.x, p.y) && p.k !== 'crater' && p.k !== 'scorch' && p.k !== 'gravel') continue;                // nic nie wyrasta z murów ani z dziedzińca
+    // kraina wyprawy: na piaskach zamiast lasu kępy i głazy, na północy same iglaki
+    if (pust && (p.k === 'tree' || p.k === 'pine')){ if (p.h % 5 < 2) continue; p.k = p.h % 5 === 2 ? 'rock' : 'bush'; p.r *= 0.8; }
+    if (zima && p.k === 'tree') p.k = 'pine';
     const rot = (p.h % 628)/100, h = heightAt(env, p.x, p.y), e = rimK(env, p.x, p.y), dim = 0.10 + 0.90*e*e;
     if (p.k === 'crater') out.push({ k: 'decal', c: p.h & 1, x: p.x, y: p.y, r: p.r, a: 0.95, ang: 0 });          // leje mają wypalone światło: bez obrotu
     else if (p.k === 'scorch') out.push({ k: 'decal', c: 2 + (p.h >> 3 & 1), x: p.x, y: p.y, r: p.r, a: 0.55, ang: rot });
@@ -167,8 +171,19 @@ export function groundProps(env){
     else out.push({ k: p.k, x: p.x, y: p.y, s: p.r, r: rot, h });
     out[out.length - 1].dim = dim;
   }
+  /* RUNO: kępy traw i ziół. Rosną tam, gdzie mapa sterująca maluje zieleń, gęściej
+     w plamach szumu i na skraju lasu; na trakcie nie ma ich wcale.               */
+  const T = 19, M = env.margin; for (let gy = Math.floor((env.y - M)/T); gy <= (env.y + env.h + M)/T; gy++) for (let gx = Math.floor((env.x - M)/T); gx <= (env.x + env.w + M)/T; gx++){
+    const q = hash2(gx*7 + 5, gy*11 + 3), x = gx*T + ((q >>> 9) % 19), y = gy*T + ((q >>> 14) % 19), roll = q % 100, m = matAt(env, x, y); if (m === 'ziemia' || roadNear(env, x, y) || inYard(env, x, y, 34) || inFort(env, x, y)) continue;
+    const e = rimK(env, x, y); if (e < 0.5) continue; const h = heightAt(env, x, y); if (h > 4 && Math.hypot(heightAt(env, x + 9, y) - heightAt(env, x - 9, y), heightAt(env, x, y + 9) - heightAt(env, x, y - 9))/18 > 0.5) continue;
+    const gest = (m === 'trawa' ? 46 : m === 'krzaki' ? 40 : m === 'las' ? 26 : 8)*(vnoise(x/70 + 11, y/70 + 3) > 0.46 ? 1 : 0.4)*(pust ? 0.35 : zima ? 0.4 : 1); if (roll > gest) continue;
+    out.push({ k: pust || zima || (q >>> 21) % 6 === 0 ? 'reed' : 'tuft', x, y, s: 0.75 + ((q >>> 18) % 10)/13, r: (q % 628)/100, h, dim: 0.10 + 0.90*e*e });
+  }
   return out;
 }
+// twierdza: drugi płaski obszar, bez zapasu na skarpę
+const inFort = (env, x, y) => { const f = env.flats && env.flats[1]; return !!f && x > f.x + 14 && x < f.x + f.w - 14 && y > f.y + 22 && y < f.y + f.h - 22; };
+const roadNear = (env, x, y) => env.roadD(x, y) < 26;
 
 /* Plac bazy: betonowe płyty pod siatką, asfaltowa opaska dookoła i żółte
    szewrony przy wyjeździe na trakt. Dwa piksele na jednostkę. Osobne płótno, bo

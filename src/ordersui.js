@@ -12,6 +12,7 @@ import { ORDERS, orderById, orderBlock, orderSrc, leftOf, fireOrder, siloState }
 import { supply, supCap, stretch, reserve, crack, frontK } from './sim.js';
 import { resumeAudio } from './audio.js';
 import { toast } from './hud.js';
+import { I, ic } from './icons.js';
 import { cam, setFollow } from './render.js';
 
 const qs = id => document.getElementById(id);
@@ -37,7 +38,7 @@ export function aimTap(x, y){
 export function initOrders(){
   const el = qs('orders');
   el.innerHTML = `<div id="ord-row">`
-    + ORDERS.map(o => `<button class="ord" data-o="${o.id}"><i class="cdn"></i><span class="k">${o.key}</span><span class="ic">${o.ico}</span>`
+    + ORDERS.map(o => `<button class="ord" data-o="${o.id}"><i class="cdn"></i><span class="k">${o.key}</span>${ic(o.ico)}`
       + `<span class="on">${o.name}</span><span class="oc"></span></button>`).join('') + `</div><div id="ord-tip" class="hidden"></div>`;
   el.addEventListener('click', e => { const b = e.target.closest('[data-o]'); if (b){ resumeAudio(); pressOrder(b.dataset.o); b.blur(); } });
   el.addEventListener('mouseover', e => { const b = e.target.closest('[data-o]'); el._h = b && !touch() ? b.dataset.o : null; });
@@ -59,19 +60,19 @@ export function updateOrders(){
     // chwila, w której rozkaz wraca, ma być widoczna kątem oka
     if (b._why && !why) { b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); } b._why = why;
     set(b.querySelector('.cdn'), 'height', Math.round(left*100) + '%');
-    set(b.querySelector('.ic'), 'text', src ? o.ico : '▪');
-    set(b.querySelector('.oc'), 'text', !src ? B[o.req].short : src < 2 ? (S.buildings.some(x => x.type === o.req && x.build > 0) ? 'budowa' : 'prąd!') : left > 0 ? Math.ceil(o.silo ? s.left : leftOf(o)) + ' s' : 'GOTOWY');
+    set(b.querySelector('.ic'), 'text', src ? I[o.ico] : I.klodka);
+    set(b.querySelector('.oc'), 'text', !src ? B[o.req].short : src < 2 ? (S.buildings.some(x => x.type === o.req && x.build > 0) ? 'w budowie' : 'brak prądu') : left > 0 ? Math.ceil(o.silo ? s.left : leftOf(o)) + ' s' : 'gotowe');
   }
   const tip = qs('ord-tip'), t = S.aim || el._h;
   tip.classList.toggle('hidden', !t);
-  if (t){ const o = orderById(t); set(tip, 'html', S.aim ? `<b>${o.name}</b> — ${touch() ? 'przytrzymaj pole, przesuń znacznik i puść' : 'wskaż miejsce na polu'} · ${touch() ? 'przycisk odkłada' : '[Esc] anuluje'}` : `<b>${o.name}</b> · daje ${B[o.req].name} · ładuje się ${o.silo ? ORD.SILO : o.cd} s · ${o.d}`); }
+  if (t){ const o = orderById(t); set(tip, 'html', S.aim ? `<b>${o.name}.</b> ${touch() ? 'Przytrzymaj pole, przesuń znacznik i puść. Drugie dotknięcie przycisku odkłada.' : 'Wskaż miejsce na polu. Esc odkłada.'}` : `<b>${o.name}.</b> ${o.d} Daje to ${B[o.req].name.toLowerCase()}, ładuje się ${o.silo ? ORD.SILO : o.cd} s.`); }
 }
 function updateArmy(){
   const n = supply('p'), cap = supCap('p'), r = reserve('p'), full = n >= cap - (r ? 4 : 1);      // na kolosa czekają 4 wolne miejsca, to też jest limit
   set(qs('army'), 'text', Math.floor(n) + ' / ' + cap);
   set(qs('army'), 'color', full ? 'var(--warn)' : '');
   set(qs('army-bar'), 'width', Math.min(100, 100*n/cap) + '%');
-  set(qs('army-note'), 'text', stretch('p') > 0.12 ? 'długie linie −' + Math.round(stretch('p')*100) + '%' : full ? 'LIMIT · odwód ' + r : r ? 'wychodzi ' + r : S.topTier < 3 ? 'limit T' + S.topTier + ' · T' + (S.topTier + 1) + ' daje +20' : 'limit zaopatrzenia');
+  set(qs('army-note'), 'text', stretch('p') > 0.12 ? 'daleko od bazy: −' + Math.round(stretch('p')*100) + '% limitu' : full ? 'limit, czeka ' + r : r ? 'wychodzi ' + r : S.topTier < 3 ? 'T' + (S.topTier + 1) + ' da +20 miejsc' : 'jest miejsce');
 }
 function updateThreat(on){
   const el = qs('threat'), s = S.eSilo, k = crack();
@@ -79,7 +80,7 @@ function updateThreat(on){
   el.classList.toggle('hidden', !war); if (!war) return;
   const stop = s && S.basHurtT > 0, t = s ? Math.max(0, Math.ceil(s.left)) : 0;
   el.classList.toggle('hot', !!s && !stop && t <= 20);
-  set(el, 'html', (s ? `<b>☢ ICH GŁOWICA ${Math.floor(t/60)}:${String(t % 60).padStart(2, '0')}</b><span>${stop ? 'WSTRZYMANA — bijesz w bastion' : 'ostrzał bastionu zatrzymuje zegar'}</span>` : '')
-    + (k > 1 ? `<span class="cr">MURY PĘKAJĄ · obrażenia ×${k.toFixed(1)}</span>` : '')
-    + (S.wave >= WAR.SIEGE.from ? `<span class="cr">OSTRZAŁ BIJE W ${frontK() >= 0.5 ? 'ICH BASTION' : 'TWÓJ SZTAB'}</span>` : ''));
+  set(el, 'html', (s ? `<b>${ic('glowica')}Ich głowica ${Math.floor(t/60)}:${String(t % 60).padStart(2, '0')}</b><span>${stop ? 'Zegar stoi, bo bijesz w bastion' : 'Bij w bastion, żeby zatrzymać zegar'}</span>` : '')
+    + (k > 1 ? `<span class="cr">Mury pękają: obrażenia ×${k.toFixed(1)}</span>` : '')
+    + (S.wave >= WAR.SIEGE.from ? `<span class="cr">Artyleria bije w ${frontK() >= 0.5 ? 'ich bastion' : 'Twój sztab'}</span>` : ''));
 }

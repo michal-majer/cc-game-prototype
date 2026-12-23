@@ -104,7 +104,7 @@ export function eDecide(){
      Tak samo po OSTATNIEJ fali skończonego szturmu — nie mają na co czekać. */
   const E = MIS().enemy || {};
   const final = isWar() && S.wave >= WAR.FINAL;
-  if (final && S.wave===WAR.FINAL && !S.finalSaid){ S.finalSaid=true; S.waveFlash={ title:'OSTATNI SZTURM', sub:'front na wrogiej połowie = ostrzał bazy' }; say('▲ OSTATNI SZTURM — NIE COFNĄ SIĘ','bad'); siren(); }
+  if (final && S.wave===WAR.FINAL && !S.finalSaid){ S.finalSaid=true; S.waveFlash={ title:'Ostatni szturm', sub:'Już się nie cofną' }; say('Ostatni szturm. Już się nie cofną.','bad'); siren(); }
   if (E.assault || final || (E.waves && S.wave > E.waves)){
     if (S.eStance!=='push'){ S.eStance='push'; S.ePush=ECOMMIT; }
     return;
@@ -117,7 +117,7 @@ export function eDecide(){
   if (shelled && r >= EHOLD_R){
     if (S.eStance!=='push'){
       S.eStance='push';
-      say('NIE DAJĄ SIĘ OSTRZELIWAĆ — SZARŻUJĄ','bad');
+      say('Nie dają się ostrzeliwać, szarżują!','bad');
       siren(); S.shake=Math.max(S.shake,10);
     }
     S.eHoldT=0;
@@ -145,12 +145,12 @@ export function eDecide(){
     const pelny = isWar() && S.eHoldT >= WAR.IDLE && czeka >= WAR.E_RESERVE*0.6 && supply('e') >= supCap('e')*0.85;
     if (r > EPUSH_R || massPush || pelny){
       S.eStance='push'; S.eHoldT=0; S.ePush=ECOMMIT;
-      say('▲ SZTURM — RUSZA '+n+' JEDNOSTEK','bad');
+      say('Szturm! Rusza '+n+' jednostek.','bad');
       siren(); boom(0.6); S.shake=Math.max(S.shake,14);
     }
   } else if (S.ePush-=ETHINK, S.ePush<=0 && r < EHOLD_R){
     S.eStance='hold'; S.eHoldT=0;
-    say('ONI SIĘ COFAJĄ ZA SWOJĄ LINIĘ','good');
+    say('Cofają się za swoją linię','good');
   }
 }
 // Bastion JEST ich bazą: uszkodzony trwale osłabia produkcję (podłoga 0.45).
@@ -230,7 +230,7 @@ export function eBuild(){
   const counters = S.wave >= ECOUNTER_FROM;
   if (counters && pTanks >= 2 && eRkt < pTanks && S.eArmCd <= 0){
     S.eBase.push('rocket'); S.eArmCd = 2; S.eBuildN++;
-    say(radarLvl()>=1 ? 'WYWIAD: ODPOWIADAJA RAKIETAMI' : 'ZA ICH LINIA — DLUGIE RURY', radarLvl()>=1?'intel':'warn');
+    say(radarLvl()>=1 ? 'Wywiad: stawiają na rakiety' : 'Za ich linią widać długie rury', radarLvl()>=1?'intel':'warn');
     return;
   }
   // Kontra na masówkę rakiet gracza: piechota. Rakietowiec (50 HP) obrywa ×2 od
@@ -243,7 +243,7 @@ export function eBuild(){
   // piechota realnie PRZELICZA rakiety i karze ich spam, gdy pancerka związuje front.
   if (counters && pRkts >= 2 && eBar < pRkts + Math.ceil(pRkts/2) && S.eArmCd <= 0){
     S.eBase.push('barracks'); S.eArmCd = 2; S.eBuildN++;
-    say(radarLvl()>=1 ? 'WYWIAD: SYPIA PIECHOTE POD RAKIETY' : 'ZA ICH LINIA — TUPOT BUTOW', radarLvl()>=1?'intel':'warn');
+    say(radarLvl()>=1 ? 'Wywiad: wystawiają piechotę przeciw rakietom' : 'Za ich linią tupot butów', radarLvl()>=1?'intel':'warn');
     return;
   }
   // Kontra na masówkę PIECHOTY gracza: łaziki. Łazik ma strong:['inf'] (×2 przez
@@ -254,12 +254,12 @@ export function eBuild(){
   // enemy dosypuje warsztat na każde ~2 baraki — łaziki kontrują tupot butów.
   if (counters && pInf >= 3 && eWork < Math.ceil(pInf/2) && S.eArmCd <= 0){
     S.eBase.push('workshop'); S.eArmCd = 2; S.eBuildN++;
-    say(radarLvl()>=1 ? 'WYWIAD: WYSYLAJA LAZIKI POD PIECHOTE' : 'ZA ICH LINIA — WARKOT SILNIKOW', radarLvl()>=1?'intel':'warn');
+    say(radarLvl()>=1 ? 'Wywiad: wysyłają łaziki na piechotę' : 'Za ich linią warkot silników', radarLvl()>=1?'intel':'warn');
     return;
   }
   if (counters && pWheels >= 3 && eBar < pWheels*2 && S.eArmCd <= 0){
     S.eBase.push('barracks'); S.eArmCd = 2; S.eBuildN++;
-    say(radarLvl()>=1 ? 'WYWIAD: SYPIA BARAKI — IDA TLUMEM' : 'ZA ICH LINIA — GWAR', radarLvl()>=1?'intel':'warn');
+    say(radarLvl()>=1 ? 'Wywiad: stawiają baraki, pójdą tłumem' : 'Za ich linią gwar', radarLvl()>=1?'intel':'warn');
     return;
   }
   S.eCounterCd--;
@@ -268,7 +268,7 @@ export function eBuild(){
   if (counters && (!isWar() || eTier() >= 2) && pArty >= 2 && eArty < Math.ceil(pArty/2) && S.eCounterCd <= 0){
     S.eBase.push('arty');
     S.eCounterCd = 3; S.eBuildN++;
-    say(radarLvl()>=1 ? 'WYWIAD: ODPOWIADAJĄ KONTRBATERIĄ' : 'DALEKIE HUKI ZZA ICH LINII',
+    say(radarLvl()>=1 ? 'Wywiad: ściągają własną artylerię' : 'Zza ich linii słychać dalekie huki',
         radarLvl()>=1?'intel':'warn');
     return;
   }
@@ -280,6 +280,6 @@ export function eBuild(){
   for (let t of list){
     if (isWar()) t = inTier(t);
     S.eBase.push(t);
-    if (radarLvl()>=2) say('WYWIAD: '+EB[t].name,'intel');
+    if (radarLvl()>=2) say('Wywiad: postawili '+EB[t].name.toLowerCase(),'intel');
   }
 }

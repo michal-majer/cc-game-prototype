@@ -23,6 +23,7 @@ export const hasTech  = t => S.buildings.some(b=>b.type===t && b.powered);
 // drogach — dlatego „wieza na gornej drodze" jest realna alternatywa dla radaru
 // za 350 kr., a nie ozdoba.
 export const radarLvl = () => {
+  if (S.kr) return 2;                                      // wyprawa nie ma radaru: pole widać całe
   let m=0; for (const b of S.buildings) if (b.type==='radar' && b.powered) m=Math.max(m,b.lvl);
   m += sectRadar();
   if (S.night) m = Math.max(0, m-1);                  // noc: radar ślepnie o poziom (haczyk finału, twists.js)
@@ -32,12 +33,12 @@ export const radarLvl = () => {
 // na cały świat (FRONT.md §4.5 — dziś 13 budynków i 17 kart od razu); w grze
 // dowolnej `allows` przepuszcza wszystko i zostaje samo drzewko `req`.
 export const unlocked = t => allows(t) && missionReq(t).every(hasTech);
-export const reqText  = t => missionReq(t).map(x=>B[x].name).join(' + ');
+export const reqText  = t => missionReq(t).map(x=>B[x].name.toLowerCase()).join(' i ');
 // Próg technologii (gra dowolna): 1 na start, 2 z radarem, 3 z laboratorium. Wyznacza też sufit poziomów.
 export const tier     = () => hasTech('lab') ? 3 : hasTech('radar') ? 2 : 1;
 export const maxLvl   = () => isWar() ? tier()+1 : hasTech('lab') ? MAXLVL+1 : MAXLVL;
 // czemu budynek nie idzie wyżej: '' = to już naprawdę koniec
-export const lvlGate  = b => isWar() && !NOUP.includes(b.type) && b.lvl < 4 ? 'poziom '+'I'.repeat(b.lvl+1).replace('IIII','IV')+' wymaga: '+B[TECH.GATE[tier()+1] || 'lab'].name : '';
+export const lvlGate  = b => isWar() && !NOUP.includes(b.type) && b.lvl < 4 ? 'Poziom '+'I'.repeat(b.lvl+1).replace('IIII','IV')+' otwiera '+B[TECH.GATE[tier()+1] || 'lab'].name.toLowerCase() : '';
 
 export const bSup   = b => B[b.type].sup ? B[b.type].sup + (b.lvl-1)*4 : 0;
 export const bDrn   = b => B[b.type].drn ? B[b.type].drn + (b.lvl-1)   : 0;
@@ -56,7 +57,7 @@ export const pBuff  = () => S.hq ? 1 + (S.hq.lvl-1)*BAL.HQ_STEP : 1;
 export function upText(b){
   const d=B[b.type];
   if (b.type==='hq') return 'działa bazy +'+Math.round(b.lvl*BAL.HQ_STEP*100)+'%';
-  if (d.unit) return (bCount(b)+1)*(isWar() ? WAR.MASS : 1)+'× '+U[d.unit].name+' co falę';
+  if (d.unit) return (bCount(b)+1)*(isWar() ? WAR.MASS : 1)+'× '+U[d.unit].name.toLowerCase()+' co falę';
   if (d.sup)  return '+'+(bSup(b)+4)+' mocy';
   if (b.type==='refinery') return '+1 harvester (razem '+(bHarv(b)+1)+')';
   if (d.atk)  return 'obrażenia '+Math.round(d.atk.dmg*(1+b.lvl*0.5));
@@ -141,14 +142,14 @@ export function moveBuilding(b, c, r){
 export function clearCells(b){ for (const [cc,rr] of cellsOf(b.type,b.c,b.r)) S.grid[rr][cc].b=null; }
 
 export function killBuilding(b){
-  if (b.type!=='hq'){ say('OBIEKT UTRACONY — '+B[b.type].name,'bad'); if (S.stat) S.stat.lost++; }
+  if (b.type!=='hq'){ say('Straciliśmy budynek: '+B[b.type].name,'bad'); if (S.stat) S.stat.lost++; }
   clearCells(b);
   S.buildings.splice(S.buildings.indexOf(b),1);
   if (b._view){ b._view.destroy({children:true}); b._view=null; }
   explode(b.x,b.y,26,B[b.type].col);
   S.shake=Math.max(S.shake,9); boom(0.35);
   if (B[b.type].boom){
-    say('REAKTOR EKSPLODOWAŁ','bad');
+    say('Reaktor wyleciał w powietrze','bad');
     explode(b.x,b.y,60,'#fff6c0'); S.shake=Math.max(S.shake,20); boom(0.7);
     const hit=new Set();
     for (const [cc,rr] of ringOf(b.type,b.c,b.r)){
@@ -175,11 +176,11 @@ export function recalcPower(){
   }
   for (const b of S.buildings) b.powered = bReady(b) && !b.brown;
   relink();                                        // sąsiedztwo zależy od tego, kto ma prąd
-  if (nBrown>S.offBrown) say('PRZECIĄŻENIE — '+nBrown+' '+plObj(nBrown)+' WYŁĄCZONE','bad');
+  if (nBrown>S.offBrown) say('Przeciążenie: '+nBrown+' '+plObj(nBrown)+' bez prądu','bad');
   S.offBrown=nBrown;
   const r=radarLvl();
-  if (S.hadRadar>r && r===0) say('UTRATA ŁĄCZNOŚCI — WYWIAD OFFLINE','bad');
-  if (S.hadRadar<r && r===1) say('RADAR I — WIDZISZ ICH KSZTAŁTY; TYP ROZPOZNASZ W ZWARCIU','good');
-  if (S.hadRadar<r && r===2) say('RADAR II — PEŁNA WIDOCZNOŚĆ','good');
+  if (S.hadRadar>r && r===0) say('Nie mamy radaru. Wywiad milczy.','bad');
+  if (S.hadRadar<r && r===1) say('Radar działa. Widzisz ich sylwetki, typ poznasz w zwarciu.','good');
+  if (S.hadRadar<r && r===2) say('Radar na poziomie II. Znasz skład następnej fali.','good');
   S.hadRadar=r;
 }

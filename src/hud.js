@@ -23,8 +23,9 @@ import { maxLanes, BASE_X, BASE_Y, BASE_R, CELL, COLS, ROWS, LANE_Y, LANE_HALF,
          fieldX1, CAP_R, roadCount, roadName, roadY, roadHalf, fieldHalf,
          sectKind, splitX, mergeX } from './config.js';
 import { cam, viewport, panTo, fieldEnd, resizeCam, radar, viewId } from './render.js';
-import { thumb3d, unitThumb3d } from './scene3d.js';
+import { thumb3d, unitThumb3d, unitArt3d, isSquad } from './scene3d.js';
 import { PDOC, pdoc, setPdoc } from './doctrine.js';
+import { I, ic } from './icons.js';
 
 // Miniatura budynku na kafel paska budowy — ten sam model 3D, który stanie na siatce,
 // przycięty do samej bryły.
@@ -44,18 +45,28 @@ function thumb(t){ return t in thumbs ? thumbs[t] : (thumbs[t] = crop(thumb3d(t)
    renderuje się raz z modelu 3D, a potem wstawia się go samą nazwą klasy —
    plan szturmu i dymki przerysowują się często, więc nie wozimy w nich danych. */
 let iconsReady = false;
-function ensureIcons(){
+export function ensureIcons(){
   if (iconsReady) return; iconsReady = true;
   let css = '';
-  for (const t of fighters()) for (const sd of ['p', 'e']){ const u = crop(unitThumb3d(t, sd, 72)); if (u) css += `.ui-${t}-${sd}{background-image:url(${u})}`; }
+  for (const t of Object.keys(U).filter(k => !U[k].cargo)) for (const sd of ['p', 'e']){ const u = crop(unitThumb3d(t, sd, 72)); if (u) css += `.ui-${t}-${sd}{background-image:url(${u})}`; }
   for (const t of BAR){ const u = thumb(t); if (u) css += `.bi-${t}{background-image:url(${u})}`; }
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 }
+// duże portrety na karty wyprawy: po jednym na raz, żeby ekran nie czekał na wszystkie; do tego czasu karta pokazuje miniaturę
+let artQ = null;
+export function ensureArt(list){
+  if (artQ) return; artQ = [...list]; const st = document.head.appendChild(document.createElement('style'));
+  const next = () => { const t = artQ.shift(); if (!t) return; const u = crop(unitArt3d(t)), m = isSquad(t) ? crop(unitArt3d(t, 192, 1)) : '';      // .um: jeden żołnierz na małe kafle, drużyna byłaby tam nieczytelna
+    if (u) st.append(`.ua-${t}${m ? '' : `, .um-${t}`}{background-image:url(${u}) !important}` + (m ? `.um-${t}{background-image:url(${m}) !important}` : '')); setTimeout(next, 30); };
+  setTimeout(next, 30);
+}
+const put = (el, t) => { if (el.textContent !== t) el.textContent = t; };
 const uico = (t, sd = 'e') => `<i class="ui ui-${t}-${sd}" title="${U[t].name}"></i>`;
 const bico = t => `<i class="ui bi-${t}" title="${B[t].name}"></i>`;
 
 const qs = id => document.getElementById(id);
-const KCOL = {WOJSKO:CO.blue, RUDA:CO.ore, KRATKI:CO.ok, 'WRÓG':CO.red, WROG:CO.red, ROZKAZY:CO.warn};
+// rodzaj karty: barwa i ikona
+const KART = { Wojsko:['#7cc0ff','wojsko'], Pancerz:['#a9c9e6','plyty'], Pojazdy:['#6fe0cf','tryby'], Zaplecze:['#ffb648','sklad'], Ruda:['#ffb648','ruda'], Baza:['#62dd93','kratki'], Wróg:['#ff8a70','lowca'], Rozkazy:['#ffc83d','zryw'] };
 let logShown='', compShown='';
 
 /* --------------------------- PANEL DOWODZENIA ----------------------------
@@ -65,7 +76,10 @@ let logShown='', compShown='';
    szufladami, więc nasłuchy i odczyty nie wiedzą, w którym układzie są.      */
 const WIDE = matchMedia('(min-width:900px) and (min-height:521px)');
 const TALL = matchMedia('(min-height:690px)');
-export const sideOn = () => WIDE.matches;
+let plain = false, krHud = null;                          // wyprawa ma własny pasek (runui.js), więc klasyczny HUD i boczny panel schodzą z ekranu
+export const setKrHud = f => { krHud = f; };
+export function setPlainHud(on){ if (plain === on) return; plain = on; document.body.classList.toggle('run', on); layoutSide(); resizeCam(); }
+export const sideOn = () => WIDE.matches && !plain;
 export function layoutSide(){
   const on = sideOn(), app = qs('app'), tb = qs('topbar');
   document.body.classList.toggle('cc', on);
@@ -94,7 +108,7 @@ function tileInfo(){
   const t = s => { const n = el.querySelector(s); return n ? n.textContent : ''; };
   const kx = el.querySelector('.kx');
   const html = `<b>${t('.nm')}</b><div class="c">${t('.cost')}</div>` + (t('.desc') ? `<div class="d">${t('.desc')}</div>` : '')
-             + (kx && sideOn() && !el.classList.contains('lock') ? kx.innerHTML : '') + (el.classList.contains('rec') ? '<div class="r">▲ kontra na następną falę</div>' : '');
+             + (kx && sideOn() && !el.classList.contains('lock') ? kx.innerHTML : '') + (el.classList.contains('rec') ? '<div class="r">Dobra odpowiedź na następną falę</div>' : '');
   if (box._h !== html){ box.innerHTML = html; box._h = html; box._t = performance.now(); }
   if (S.place){ box.classList.add('hidden'); return; }                        // opis pokazuje pasek POSTAW
   // na telefonie dymek leży na polu: po chwili oddaje je pod stawianie (ponowne dotknięcie kafla pokazuje go znów)
@@ -133,9 +147,9 @@ export function buildBar(){
       const ct=document.createElement('span'); ct.className='ct'; ct.innerHTML=bt.slice(0,3).map(k=>uico(k,'e')).join(''); el.appendChild(ct);
       const fr = un ? fears(un) : [], ab = un && U[un].ab;
       const kx=document.createElement('span'); kx.className='kx';
-      kx.innerHTML = `<div class="k"><span>BIJE</span>${bt.map(k=>uico(k,'e')).join('')}</div>`
-                   + (fr.length ? `<div class="k"><span>BOI SIĘ</span>${fr.map(k=>uico(k,'e')).join('')}</div>` : '')
-                   + (ab ? `<div class="a"><b>${ab.name}</b> ${ab.desc}</div>` : '');
+      kx.innerHTML = `<div class="k"><span>Bije</span>${bt.map(k=>uico(k,'e')).join('')}</div>`
+                   + (fr.length ? `<div class="k"><span>Boi się</span>${fr.map(k=>uico(k,'e')).join('')}</div>` : '')
+                   + (ab ? `<div class="a"><b>${ab.name}.</b> ${ab.desc}</div>` : '');
       el.appendChild(kx);
     }
     const pic = thumb(t);
@@ -146,23 +160,23 @@ export function buildBar(){
   bar.classList.toggle('tools', !!(feat('sell') || feat('move') || feat('repair')));
   if (feat('sell')){
   const sell=document.createElement('div'); sell.className='tile sell'; sell.dataset.type='SELL';
-  sell.innerHTML=`<span class="ico">✂</span><span class="nm">ROZBIÓRKA</span>`+
-                 `<span class="cost warn">zwrot ≤50%</span><span class="desc">obiekty 50% wartości (wg HP) · żyły 40%</span>`;
+  sell.innerHTML=`<span class="ico">${I.rozbierz}</span><span class="nm">Rozbierz</span>`+
+                 `<span class="cost warn">zwrot do 50%</span><span class="desc">Budynek zwraca połowę wartości, jeśli jest cały. Zaorana żyła zwraca 40%.</span>`;
   sell.addEventListener('click', ()=>{ S.sel = S.sel==='SELL'?null:'SELL'; S.upSel=null; });
   bar.appendChild(sell);
   }
   if (feat('move')){
   const mv=document.createElement('div'); mv.className='tile move'; mv.dataset.type='MOVE';
-  mv.innerHTML=`<span class="ico">✥</span><span class="nm">PRZESUŃ</span>`+
+  mv.innerHTML=`<span class="ico">${I.przesun}</span><span class="nm">Przesuń</span>`+
                `<span class="cost warn">25% wartości</span>`+
-               `<span class="desc">chwyć budynek, wskaż kratkę · na czas przeprowadzki jest martwy</span>`;
+               `<span class="desc">Wskaż budynek, a potem nową kratkę. W czasie przeprowadzki nie działa.</span>`;
   mv.addEventListener('click', ()=>{ S.sel = S.sel==='MOVE'?null:'MOVE'; S.upSel=null; S.moveSel=null; });
   bar.appendChild(mv);
   }
   if (feat('repair')){
   const rep=document.createElement('div'); rep.className='tile repair'; rep.dataset.type='REPAIR';
-  rep.innerHTML=`<span class="ico">✚</span><span class="nm">NAPRAWA</span>`+
-                `<span class="cost warn">wg braków HP</span><span class="desc">przywraca pełne HP · drożej im większe uszkodzenie</span>`;
+  rep.innerHTML=`<span class="ico">${I.klucz}</span><span class="nm">Napraw</span>`+
+                `<span class="cost warn">cena zależy od uszkodzeń</span><span class="desc">Przywraca budynkowi pełną wytrzymałość.</span>`;
   rep.addEventListener('click', ()=>{ S.sel = S.sel==='REPAIR'?null:'REPAIR'; S.upSel=null; });
   bar.appendChild(rep);
   }
@@ -191,25 +205,20 @@ function updateBar(){
     el.classList.toggle('rec', !lock && thr.length>0 && bBeats(t).includes(thr[0]));
     el.classList.toggle('poor', !lock && !afford);
     el.classList.toggle('on', S.sel===t);
-    el.style.borderColor = S.sel===t ? d.col : '';
-    el.querySelector('.ico').textContent = lock?'▪':d.ico;
-    el.querySelector('.ico').style.color = lock?'#2b3538':d.col;
-    el.querySelector('.nm').textContent = d.name; el.classList.toggle('long', d.name.length>10);
-    el.querySelector('.nm').style.color = lock?'#46555a':(afford?CO.txt:CO.dim);
-    el.querySelector('.fp').textContent = d.fp[0]+'×'+d.fp[1];
+    el.querySelector('.nm').textContent = d.name;
     const costEl=el.querySelector('.cost'), descEl=el.querySelector('.desc');
-    el.querySelector('.pr').textContent = lock ? '— —' : d.cost;
+    { const pr = el.querySelector('.pr'); if (pr._l !== lock || pr._c !== d.cost){ pr._l = lock; pr._c = d.cost; pr.innerHTML = lock ? ic('klodka') : d.cost; } }
     el.querySelector('.own').textContent = own[t] ? '×'+own[t] : '';
     el.classList.toggle('wip', wip[t] != null); if (wip[t] != null) el.querySelector('.clk').style.setProperty('--p', Math.round(wip[t]*100)+'%');
-    if (lock){ costEl.textContent='wymaga: '+reqText(t); costEl.style.color='#3d4b4f'; descEl.textContent=''; }
+    if (lock){ costEl.textContent='Najpierw postaw: '+reqText(t); costEl.style.color=''; descEl.textContent=d.desc||''; }
     else {
-      const extra = d.sup?' · +'+d.sup+' mocy' : (d.drn?' · −'+d.drn+' mocy':'');
+      const extra = d.sup?', daje '+d.sup+' mocy' : (d.drn?', bierze '+d.drn+' mocy':'');
       costEl.textContent = d.cost+' kr.'+extra;
-      costEl.style.color = afford?CO.warn:'#5a6467';
+      costEl.style.color = afford?'':CO.red;
       // Budynek wystawiający jednostki mówi wprost, że jego KRATKA to szyk —
       // inaczej reguła istnieje tylko w zachowaniu armii, czyli nie istnieje.
       let sub=d.desc||'';
-      if (d.unit) sub='co falę: '+(d.count||1)*(isWar()?WAR.MASS:1)+'× '+U[d.unit].name+(isWar() ? ' · wiersz = '+(roadCount()>1?'droga':'flanka')+', kolumna = rząd w szyku' : ' · kratka = miejsce w szyku');
+      if (d.unit) sub='Co falę wystawia '+(d.count||1)*(isWar()?WAR.MASS:1)+'× '+U[d.unit].name.toLowerCase()+(isWar() ? '. Wiersz to '+(roadCount()>1?'droga':'flanka')+', kolumna to rząd w szyku.' : '. Kratka to miejsce w szyku.');
       descEl.textContent=sub;
     }
   }
@@ -218,13 +227,13 @@ function updateBar(){
 // nagłówek progu: zamknięty → budynek, który go otwiera (albo postęp jego budowy); otwarty → tylko T1/T2/T3
 function updateTier(el, wip){
   const n=+el.dataset.tier, gate=TECH.GATE[n], open=tier()>=n, p=wip[gate];
-  const s = n===1 ? 'START' : open ? 'OTWARTE' : sideOn() ? 'otwiera '+B[gate].name : B[gate].short.replace('.',''), k = p!=null ? Math.round(p*100) : open ? 100 : 0;
+  const s = n===1 ? 'od początku' : open ? 'otwarty' : sideOn() ? 'otwiera go '+B[gate].name.toLowerCase() : B[gate].name, k = p!=null ? Math.round(p*100) : open ? 100 : 0;
   el.classList.toggle('open', open); el.classList.toggle('wip', p!=null);
   if (el.children[1].textContent!==s) el.children[1].textContent=s;
   if (el._k!==k){ el._k=k; el.style.setProperty('--p', k+'%'); }
 }
 function onBuildTile(t){
-  if (!unlocked(t)){ say('WYMAGA: '+reqText(t).toUpperCase(),'warn'); toast('WYMAGA: '+reqText(t)); return; }
+  if (!unlocked(t)){ toast('Najpierw postaw: '+reqText(t)); return; }
   S.sel = S.sel===t ? null : t; S.upSel=null;
 }
 
@@ -257,12 +266,9 @@ export function renderCards(){
   qs('cards-title').textContent=S.draftT;
   qs('cards-sub').textContent=S.draftS;
   (S.draft||[]).forEach((c,i)=>{
-    const col=KCOL[c.k]||CO.txt;
-    const el=document.createElement('div'); el.className='card';
-    el.style.borderTopColor=col;
-    el.innerHTML=`<div class="k" style="color:${col}">${c.k}</div>`+
-                 `<div class="n">${c.n}</div><div class="d">${c.d}</div>`+
-                 `<div class="num">[${i+1}]</div>`;
+    const [col, ico]=KART[c.k]||['#cfe0e6','gwiazda'];
+    const el=document.createElement('button'); el.className='card'; el.style.setProperty('--k', col);
+    el.innerHTML=`<span class="i">${ic(c.ico||ico)}</span><span class="k">${c.k}</span><span class="n">${c.n}</span><span class="d">${c.d}</span><span class="num">${i+1}</span>`;
     el.addEventListener('click', ()=>takeCard(c));
     row.appendChild(el);
   });
@@ -277,15 +283,15 @@ export function syncOverlays(){
   const over = (S.state==='win'||S.state==='over');
   // W kampanii ekran końca robi menu (OCENA SZTABU) — stary raport runu zostaje
   // grze dowolnej, gdzie mierzy warianty i eskalację.
-  qs('end').classList.toggle('hidden', !over || isCampaign());
+  qs('end').classList.toggle('hidden', !over || isCampaign() || !!S.kr);
   if (over && !isCampaign()){
     const win=S.state==='win';
-    const t=qs('end-title'); t.textContent=win?'ZWYCIĘSTWO':'PRZEGRANA'; t.className=win?'win':'lose';
+    const t=qs('end-title'); t.textContent=win?'ZWYCIĘSTWO':'PORAŻKA'; t.className=win?'win':'lose';
     qs('end-reason').textContent=S.endReason;
-    const mods = (S.run && S.run.mods.length) ? ' · '+S.run.mods.map(m=>m.name).join(' + ') : '';
-    qs('end-stats').textContent=S.doc.name+mods;
+    const mods = (S.run && S.run.mods.length) ? '. '+S.run.mods.map(m=>m.name).join(' i ') : '';
+    qs('end-stats').textContent='Przeciwnik: '+S.doc.name+mods;
     const rep=qs('end-report');
-    if (rep) rep.innerHTML = (S.report||[]).map(l=>`<div class="rl">${l}</div>`).join('');
+    if (rep) rep.innerHTML = (S.report||[]).map(l => Array.isArray(l) ? `<div class="rep-k"><b>${l[0]}</b><small>${l[1]}</small></div>` : `<div class="rep-d">${l}</div>`).join('');
   }
   qs('ready').classList.toggle('hidden', !(S.state==='play' && !S.ready));
 }
@@ -415,8 +421,8 @@ function updateObjective(){
   // „do 6. fali" jest regułą, o której gracz dowiaduje się dopiero po porażce.
   const before = (MIS().goal||{}).before;
   qs('obj-lbl').textContent = (before && !done)
-    ? 'CEL — ZOSTAŁO FAL: '+Math.max(0, before - S.wave)
-    : 'CEL — MISJA '+MIS().n;
+    ? 'Cel. Zostało fal: '+Math.max(0, before - S.wave)
+    : 'Cel misji '+MIS().n;
   qs('obj-lbl').style.color = (before && !done && before - S.wave <= 1) ? CO.bad : '';
   qs('obj-txt').textContent = goalText();
   qs('obj-bar').style.width = Math.min(100, target? 100*now/target : 0)+'%';
@@ -426,8 +432,8 @@ function updateObjective(){
   // właśnie tu jest treść misji 4: nie zdobycie dróg, tylko ich utrzymanie.
   // Czasownik świadomie neutralny: kredytów się nie „trzyma", a dróg tak.
   const after = (MIS().goal||{}).after;
-  qs('obj-num').textContent = done ? '✔ OSIĄGNIĘTY'
-    : (after && S.wave < after && target && now >= target) ? 'ZALICZY SIĘ OD FALI '+after
+  qs('obj-num').textContent = done ? 'Osiągnięty'
+    : (after && S.wave < after && target && now >= target) ? 'Zaliczy się od fali '+after
     : now+' / '+target;
 }
 /* --------------------------- PLAN SZTURMU --------------------------------
@@ -469,21 +475,21 @@ function updateWavePlan(){
     // to jest właśnie ta informacja, na której planuje się rozbudowę. Radar II
     // dokłada liczby, więc dalej ma za co brać pieniądze.
     let txt = (jawne || n <= S.wave+1)
-      ? (Object.keys(comp).map(k=>`<span class="wu">${comp[k]}${uico(k,'e')}</span>`).join('') || '—')
-      : (Object.keys(comp).map(k=>uico(k,'e')).join('') || '—');
+      ? (Object.keys(comp).map(k=>`<span class="wu">${comp[k]}${uico(k,'e')}</span>`).join('') || 'nikt')
+      : (Object.keys(comp).map(k=>uico(k,'e')).join('') || 'nikt');
     // przy NASTĘPNEJ fali: czym ją bić (budynki, które już wolno stawiać)
     if (stan === 'next'){
       const thr = nextThreats(), kon = thr.length ? bar().filter(t => unlocked(t) && bBeats(t).includes(thr[0])).slice(0,2) : [];
-      if (kon.length) txt += `<span class="wk">◂ ${kon.map(bico).join('')}</span>`;
+      if (kon.length) txt += `<span class="wk">${ic('cofnij')}${kon.map(bico).join('')}</span>`;
     }
     html += `<div class="wp-row ${stan}${skok}"><span class="wp-n">${n}</span>` +
             `<span class="wp-sila"><i style="width:${Math.round(100*sily[i]/max)}%"></i></span>` +
             `<span class="wp-txt">${txt}</span></div>`;
   }
-  if (doI < N) html += `<div class="wp-row"><span class="wp-n">⋯</span>` +
+  if (doI < N) html += `<div class="wp-row"><span class="wp-n"></span>` +
                        `<span class="wp-sila"></span><span class="wp-txt">i jeszcze ${N-doI}</span></div>`;
   if (html !== planShown){ qs('wp-rows').innerHTML = html; planShown = html; }
-  qs('wp-lbl').textContent = 'PLAN SZTURMU · ' + N + ' ' + pl(N,'FALA','FALE','FAL');
+  qs('wp-lbl').textContent = 'Plan szturmu: ' + N + ' ' + pl(N,'fala','fale','fal');
 }
 
 /* Rozkaz DROGOWY. Pokazuje się tylko tam, gdzie dróg jest więcej niż jedna.
@@ -498,14 +504,14 @@ function updateLanes(){
     const l=+b.dataset.lane;
     b.style.display = (l>=n && l>=0) ? 'none' : '';
     b.classList.toggle('on', S.laneOrder===l);
-    if (l<0){ if (isWar()){ b.querySelector('.ln-n').textContent='WG BAZY'; b.querySelector('.ln-s').textContent='wiersz = droga'; } else { b.querySelector('.ln-n').textContent='ROZDZIEL'; b.querySelector('.ln-s').textContent='po równo'; } return; }
+    if (l<0){ if (isWar()){ b.querySelector('.ln-n').textContent='Według bazy'; b.querySelector('.ln-s').textContent='wiersz to droga'; } else { b.querySelector('.ln-n').textContent='Rozdziel'; b.querySelector('.ln-s').textContent='po równo'; } return; }
     const own = SECT.filter(q=>q.road===l);
     const mine = own.filter(q=>q.own===1).length;
     b.querySelector('.ln-n').textContent = roadName(l);
     // zrzut na tej drodze albo zawał — to są powody, żeby ją wybrać (albo nie)
     const crate = (S.crates||[]).some(c=>c.road===l), quiet = (S.quiet||[]).includes(l);
-    b.querySelector('.ln-s').textContent = (quiet ? 'zawał  ' : crate ? '▼ zrzut  ' : '') + (own.length
-      ? own.map(q=>sectKind(q.kind).ico).join(' ')+'  '+mine+'/'+own.length : '—');
+    const h = (quiet ? '<span class="zawal">zawał</span>' : crate ? '<span class="zrzut">zrzut</span>' : '') + (own.length ? own.map(q=>ic(sectKind(q.kind).ico)).join('')+' '+mine+'/'+own.length : ''), ls = b.querySelector('.ln-s');
+    if (ls._h !== h){ ls._h = h; ls.innerHTML = h; }
     b.classList.toggle('crate', crate);
     b.classList.toggle('done', own.length>0 && mine===own.length);
   });
@@ -520,11 +526,11 @@ function updatePdoc(){
   const on = S.state==='play' && !S.ready && !!feat('doctrine');
   el.classList.toggle('hidden', !on);
   if (!on){ pdocShown = ''; return; }
-  if (!el._b){ el._b = 1; el.addEventListener('click', e => { const b = e.target.closest('[data-pd]'); if (b){ setPdoc(b.dataset.pd); say('DOKTRYNA: '+pdoc().name, 'good'); } }); }
+  if (!el._b){ el._b = 1; el.addEventListener('click', e => { const b = e.target.closest('[data-pd]'); if (b){ setPdoc(b.dataset.pd); say('Doktryna: '+pdoc().name, 'good'); } }); }
   const cur = pdoc().id;
   if (cur === pdocShown) return;
   pdocShown = cur;
-  el.innerHTML = `<div class="pd-h">DOKTRYNA</div><div class="pd-row">`
+  el.innerHTML = `<div class="pd-h">Wybierz doktrynę</div><div class="pd-row">`
     + PDOC.map(d => `<button class="pd-b ${d.id===cur?'on':''}" data-pd="${d.id}"><b>${d.name}</b><i>${d.tag}</i></button>`).join('')
     + `</div><div class="pd-d">` + pdoc().lines.map(l => `<span>${l}</span>`).join('') + `</div>`;
 }
@@ -533,9 +539,10 @@ function updatePdoc(){
 /* Baner nadejścia fali — duże „FALA n" na środku pola, z podpisem, co idzie.
    Wywoływany z doWave, bo to jedyne miejsce, które wie, że fala WYSZŁA.      */
 export function waveBanner(n, sub, title){
+  if (S.demo) return;                                  // w pokazie pod menu baner wchodziłby na tytuł
   const el=qs('wavebanner');
   if (!el) return;
-  el.innerHTML = `<span class="wb-n">${title || 'FALA '+n}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
+  el.innerHTML = `<span class="wb-n">${(title || 'Fala '+n).toUpperCase()}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
   el.classList.remove('on'); void el.offsetWidth;    // restart animacji przy szybkich falach
   el.classList.add('on');
 }
@@ -558,7 +565,7 @@ function updateLog(){
   logShown=key;
   el.innerHTML = S.log.map(l=>{
     if (l._n!==l.n){ l._n=l.n; l._b=tn; }                   // nowa albo powtórzona — zegar od zera
-    return `<div class="ln" style="color:${K[l.kind]||CO.crt};animation-delay:-${((tn-l._b)/1000).toFixed(2)}s">${l.txt+(l.n>1?' ×'+l.n:'')}</div>`;
+    return `<div class="ln" style="--k:${K[l.kind]||CO.crt};animation-delay:-${((tn-l._b)/1000).toFixed(2)}s">${l.txt+(l.n>1?' ×'+l.n:'')}</div>`;
   }).join('');
 }
 
@@ -577,6 +584,9 @@ function syncTopH(){
 
 /* ------------------------------- pełny HUD ------------------------------- */
 export function updateHUD(){
+  if (S.kr && !S.demo){
+    if (S.waveFlash){ waveBanner(0, S.waveFlash.sub, S.waveFlash.title); S.waveFlash=null; }
+    if (krHud) krHud(); updateLog(); return; }
   syncTopH();
   // kredyty
   const ir=incomeRate(), ti=terrIncome();
@@ -586,27 +596,27 @@ export function updateHUD(){
   // nie trzymasz), nie ze stałej — bo każda misja ma inny zestaw celów.
   const pot = SECT.reduce((v,q)=> v + (sectKind(q.kind).give==='kredyty' ? sectKind(q.kind).val : 0), 0);
   const lost = Math.max(0, pot - ti);
-  qs('cr-break').textContent='ruda '+Math.round(ir)+' · teren '+Math.round(ti)+(lost>0?' ▼'+Math.round(lost):'');
+  qs('cr-break').textContent='ruda '+Math.round(ir)+', teren '+Math.round(ti)+(lost>0?', do wzięcia '+Math.round(lost):'');
   // moc
   const over=S.offBrown>0;
   qs('pw').textContent=S.drain+' / '+S.supply;
-  qs('pw').style.color = over?CO.bad:CO.power;
-  qs('pw-lbl').style.color = over?CO.bad:CO.dim;
+  qs('pw').style.color = over?CO.bad:'';
+  qs('pw-lbl').style.color = over?CO.bad:'';
   qs('pw-bar').style.width=(S.supply?Math.min(1,S.drain/S.supply)*100:0)+'%';
   qs('pw-bar').style.background = over?CO.bad:CO.power;
-  qs('pw-note').textContent = over?(S.offBrown+' WYŁĄCZONE'):'';
+  qs('pw-note').textContent = over?(S.offBrown+' bez prądu'):'';
   // ruda w bazie: ile zostało i NA JAK DŁUGO, a gdy jej brak — dokąd po następną
   const os=oreStat(), of=S.oreStart?os.total/S.oreStart:0, low=of<0.3;
   qs('ore').textContent=Math.floor(os.total);
-  qs('ore').style.color = low?CO.bad:CO.ore;
+  qs('ore').style.color = low?CO.bad:'';
   qs('ore-bar').style.width=(Math.min(1,of)*100)+'%';
   qs('ore-bar').style.background = low?CO.bad:CO.ore;
   let note='', ncol=CO.dim;
-  const own=fieldsOwned(), next=SECT.find(q=>q.oreMax && q.own!==1), szyby=Math.round(shaftIncome()), wozy=[os.front ? 'na froncie '+os.front+' '+pl(os.front,'wóz','wozy','wozów') : '', szyby ? 'szyb +'+szyby+'/s' : ''].filter(Boolean).join(' · ');
-  if (!S.buildings.some(b=>b.type==='refinery')){ note='◄ POSTAW RAFINERIĘ PRZY ŻYLE'; ncol=CO.bad; }
-  else if (low && !own.length && next){ note='◄ ZAJMIJ ZŁOŻE: '+next.n; ncol=CO.bad; }
-  else if (low){ note=wozy || (seamsAlive() ? 'resztki — wolny odrost' : 'pole martwe'); ncol=wozy?CO.ok:CO.warn; }
-  else { const t=os.left; note=(t<900 ? 'starczy na '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0') : 'odrost nadąża')+(wozy?' · '+wozy:''); ncol=t<90?CO.warn:wozy?CO.ok:CO.dim; }
+  const own=fieldsOwned(), next=SECT.find(q=>q.oreMax && q.own!==1), szyby=Math.round(shaftIncome()), wozy=[os.front ? 'na froncie '+os.front+' '+pl(os.front,'wóz','wozy','wozów') : '', szyby ? 'szyb +'+szyby+'/s' : ''].filter(Boolean).join(', ');
+  if (!S.buildings.some(b=>b.type==='refinery')){ note='postaw rafinerię przy żyle'; ncol=CO.bad; }
+  else if (low && !own.length && next){ note='zajmij złoże: '+next.n; ncol=CO.bad; }
+  else if (low){ note=wozy || (seamsAlive() ? 'zostały resztki' : 'żyły wyczerpane'); ncol=wozy?CO.ok:CO.warn; }
+  else { const t=os.left; note=(t<900 ? 'starczy na '+Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0') : 'odrasta na bieżąco')+(wozy?', '+wozy:''); ncol=t<90?CO.warn:wozy?CO.ok:CO.dim; }
   qs('ore-note').textContent=note; qs('ore-note').style.color=ncol;
   // fala
   // Plan fal: pokazuj, ILE ICH ZOSTAŁO, a nie ile budynków ma wróg — przy
@@ -627,53 +637,52 @@ export function updateHUD(){
   qs('wave-bar').style.width = (koniec ? 0 : Math.max(0, Math.min(1, 1 - S.timer/(dt0||1)))*100)+'%';
   qs('wave-bar').style.background = S.timer < 6 ? CO.bad : CO.warn;
   qs('timer').textContent = koniec ? 'to była ostatnia'
-    : 'kontakt 0:'+String(Math.max(0,Math.ceil(S.timer))).padStart(2,'0');
+    : 'następna za 0:'+String(Math.max(0,Math.ceil(S.timer))).padStart(2,'0');
   qs('timer').style.color = koniec ? CO.ok : (S.timer<5?CO.bad:CO.dim);
   qs('ebase').textContent = plan
-    ? (koniec ? 'ich szturm wyczerpany' : 'zostało fal: '+(plan.length-S.wave))
-    : 'ich baza: '+S.eBase.length+' ob.';
+    ? (koniec ? 'więcej nie przyjdzie' : 'zostało fal: '+(plan.length-S.wave))
+    : 'ich baza: '+S.eBase.length+' '+pl(S.eBase.length,'budynek','budynki','budynków');
 
   // wywiad — panel istnieje tylko w misjach, które dały radar (w 1–2 byłby ikoną)
   qs('intel').classList.toggle('hidden', !feat('radar'));
   const radar=radarLvl()>=2, comp=eComp();
-  qs('intel-title').textContent = radar ? '▌ WYWIAD — '+S.doc.name+' · FALA '+(S.wave+1)
-    : (radarLvl()===1 ? '▌ RADAR I · ' : '▌ BEZ RADARU · ')+S.doc.name;
-  qs('intel-title').style.color = radar?CO.intel:CO.bad;
+  { const el = qs('intel-title'), h = ic('radar') + (radar ? S.doc.name+', fala '+(S.wave+1) : S.doc.name+(radarLvl()===1 ? '' : ', bez radaru')); if (el._h !== h){ el._h = h; el.innerHTML = h; } }
+  qs('intel-title').style.color = radarLvl()?'':CO.bad;
   const compEl=qs('intel-comp');
   let compHTML;
   if (radar){
     const ks=Object.keys(comp);
-    compHTML = ks.length ? ks.map(k=>`<span class="u">${U[k].name} ×${comp[k]}</span>`).join('') : '—';
+    compHTML = ks.length ? ks.map(k=>`<span class="u">${uico(k,'e')}${comp[k]}</span>`).join('') : '';
   } else compHTML = '';                                    // bez radaru nie ma czego pokazać — więc nie ma linijki
   if (compHTML!==compShown){ compEl.innerHTML=compHTML; compShown=compHTML; }
-  qs('intel-hint').textContent='⚑ '+S.doc.hint;
+  qs('intel-hint').textContent=S.doc.hint;
   const eN=S.units.filter(u=>u.side==='e').length, r=eRatio();
   const intent=qs('intel-intent');
   if (!radar){ intent.textContent=''; }
-  else if (S.eStance==='push'){ intent.textContent='▲ SZTURM — IDĄ · '+eN+' · ×'+r.toFixed(2); intent.style.color=CO.bad; }
-  else if (eN<6 && !S.bastion.dead){ intent.textContent='▶ OKNO — ICH STRONA PUSTA · NACIERAJ'; intent.style.color=CO.ok; }
-  else if (r<0.75 && !S.bastion.dead){ intent.textContent='▶ PRZEWAGA ×'+(1/r).toFixed(1)+' — NACIERAJ'; intent.style.color=CO.ok; }
+  else if (S.eStance==='push'){ intent.textContent='Szturmują: '+eN+' '+pl(eN,'jednostka','jednostki','jednostek'); intent.style.color=CO.bad; }
+  else if (eN<6 && !S.bastion.dead){ intent.textContent='Ich strona jest pusta. Nacieraj!'; intent.style.color=CO.ok; }
+  else if (r<0.75 && !S.bastion.dead){ intent.textContent='Masz przewagę ×'+(1/r).toFixed(1)+'. Nacieraj!'; intent.style.color=CO.ok; }
   else { const pat=EPATIENCE*Math.max(0.25,1-eN/(EPAT_MASS*(isWar()?WAR.MASS:1)));
-    intent.textContent='masują '+eN+' · ×'+r.toFixed(2)+' · RUSZAJĄ ZA '+Math.max(0,Math.ceil(pat-S.eHoldT))+' s';
-    intent.style.color=S.eHoldT>pat*0.6?CO.warn:CO.dim; }
+    intent.textContent='Zbierają siły ('+eN+'), ruszą za '+Math.max(0,Math.ceil(pat-S.eHoldT))+' s';
+    intent.style.color=S.eHoldT>pat*0.6?CO.warn:''; }
   // bieżące ulepszenia Twojej armii (karty)
   const pb=S.pBonus;
   const dn = pdoc().id!=='linia' ? pdoc().name : '';
   qs('intel-army').textContent = (pb.atkS||pb.armS||pb.atkA||pb.armA)
-    ? '▐ '+(dn||'TWOI')+' — żołnierze ⚔+'+pb.atkS+' ⛊+'+pb.armS+'  ·  opancerzeni ⚔+'+pb.atkA+' ⛊+'+pb.armA : (dn ? '▐ DOKTRYNA: '+dn : '');
+    ? 'Żołnierze: atak +'+pb.atkS+', pancerz +'+pb.armS+'. Pojazdy: atak +'+pb.atkA+', pancerz +'+pb.armA : (dn ? 'Doktryna: '+dn : '');
 
   // kontrolki
   const stN = feat('stance')||0;
   const push=stN>=2 && S.si===stN-1, sb=qs('stance-btn');
   sb.classList.toggle('hidden', stN < 2);
-  sb.textContent=(push?'▶▶ ':'▮▮ ')+STANCES[S.si].n;
+  sb.textContent=STANCES[S.si].n;
   sb.classList.toggle('push', push);
-  qs('speed-btn').textContent='» '+S.speed+'×';
+  put(qs('speed-btn').lastElementChild, S.speed+'×');
   qs('speed-btn').classList.toggle('on', S.speed>1);
   const armed=S.newArm>0;
-  qs('new-btn').textContent = isCampaign() ? '☰ MENU' : (armed?'PEWNO?':'⟲ NOWA');
+  put(qs('new-btn').firstElementChild, isCampaign() ? I.menu : I.nowa); put(qs('new-btn').lastElementChild, isCampaign() ? 'Menu' : armed ? 'Na pewno?' : '');
   qs('new-btn').classList.toggle('on', armed);
-  qs('mute-btn').textContent=isMuted()?'♪ ✕':'♪ WŁ.';
+  put(qs('mute-btn').firstElementChild, isMuted() ? I.cisza : I.glosnik);
 
   updatePlace();
   updatePower();
@@ -692,7 +701,7 @@ export function updateHUD(){
 function updateCamBtns(){
   qs('cam-front').classList.toggle('on', cam.follow==='front');
   qs('cam-base').classList.toggle('on', cam.follow==='base');
-  const vb=qs('cam-view'); if (vb.dataset.v!==viewId){ vb.dataset.v=viewId; vb.innerHTML = viewId==='iso' ? '◇<span class="btxt"> IZO</span>' : '▱<span class="btxt"> SKOS</span>'; }
+  const vb=qs('cam-view'); if (vb.dataset.v!==viewId){ vb.dataset.v=viewId; vb.firstElementChild.textContent = viewId==='iso' ? I.izo : I.skos; }
 }
 
 /* ---- panel ulepszenia budynku (po tapnięciu; koszt + efekt kolejnego poziomu) ---- */
@@ -705,24 +714,24 @@ function updateUpgradePanel(){
   el.classList.remove('hidden');
   qs('up-name').textContent = B[b.type].name+' '+'I'.repeat(b.lvl).replace('IIII','IV');
   const war=isWar(), lt=linkText(linkOf(b));
-  qs('up-link').textContent = !war ? '' : (B[b.type].unit ? placeText(b.type,b.c,b.r) : '')+(B[b.type].unit && lt ? ' · ' : '')+lt;
+  qs('up-link').textContent = !war ? '' : (B[b.type].unit ? placeText(b.type,b.c,b.r) : '')+(B[b.type].unit && lt ? ', ' : '')+lt;
   const can = canUp(b), btn=qs('up-btn');
   if (can){
     const cost=upCost(b), afford=S.money>=cost;
-    qs('up-eff').textContent = '▲ '+upText(b);
+    qs('up-eff').textContent = 'Po ulepszeniu: '+upText(b);
     qs('up-eff').style.color = CO.ok;
-    btn.style.display=''; btn.textContent='ULEPSZ · '+cost+' kr';
+    btn.style.display=''; btn.textContent='Ulepsz za '+cost+' kr.';
     btn.classList.toggle('poor', !afford);
   } else {
     const gate = b.build>0 ? 'w budowie' : lvlGate(b);
-    qs('up-eff').textContent = gate || 'MAKS. POZIOM';
+    qs('up-eff').textContent = gate || 'Najwyższy poziom';
     qs('up-eff').style.color = gate ? CO.warn : CO.dim;
     btn.style.display='none';
   }
   const hurt = b.hp < b.maxHp - 1 && !(b.build>0), sel = qs('up-sell'), arm = sel._b===b && sel._t > performance.now();
   const small = (id, s) => { const n = qs(id).lastElementChild; if (n.textContent!==s) n.textContent = s; };
-  qs('up-move').classList.toggle('hidden', !feat('move') || !canMove(b)); small('up-move', moveCost(b)+' kr');
-  qs('up-fix').classList.toggle('hidden', !feat('repair') || !hurt);     if (hurt) small('up-fix', repairCost(b)+' kr');
-  sel.classList.toggle('hidden', !feat('sell') || b.type==='hq'); small('up-sell', '+'+sellBack(b)+' kr');
-  sel.classList.toggle('arm', arm); const w = arm ? 'NA PEWNO?' : b.build>0 ? 'ANULUJ' : 'ROZBIERZ'; if (sel.children[1].textContent!==w) sel.children[1].textContent = w;
+  qs('up-move').classList.toggle('hidden', !feat('move') || !canMove(b)); small('up-move', moveCost(b)+' kr.');
+  qs('up-fix').classList.toggle('hidden', !feat('repair') || !hurt);     if (hurt) small('up-fix', repairCost(b)+' kr.');
+  sel.classList.toggle('hidden', !feat('sell') || b.type==='hq'); small('up-sell', '+'+sellBack(b)+' kr.');
+  sel.classList.toggle('arm', arm); const w = arm ? 'Na pewno?' : b.build>0 ? 'Anuluj' : 'Rozbierz'; if (sel.children[1].textContent!==w) sel.children[1].textContent = w;
 }
