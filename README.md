@@ -93,6 +93,7 @@ src/
   scene3d.js      SCENA 3D: światła, cienie, instancje jednostek, dym i ogień, postprocess
   mesh3d.js       BRYŁY Z KODU: budynki, twierdza, drzewa, ruda (klocki → siatki)
   kit3d.js        WARSZTAT JEDNOSTEK: fazowane bryły, toczenie, gąsienice, wypiekany cień zakamarków
+  ataki3d.js      WYGLĄD ATAKÓW: płomień, wiązka medyka, serie, odrzut i to, że lepszy strzela okazalej
   units3d.js      MODELE JEDNOSTEK, harwestera i samolotów (trzy stopnie szczegółu)
   unitworker.js   wątek w tle, który te modele buduje, żeby bitwa się nie zacinała
   surface3d.js    POWIERZCHNIE Z KODU: tekstury pieczone na GPU + materiały pancerza, liści, gruntu
@@ -168,7 +169,7 @@ czegokolwiek: ładuje prawdziwe `src/`, a obraz i interfejs podmienia na atrapy.
 ```bash
 RUNS=8 BOT=sredni node tools/wyprawa-test.mjs                 # typowy gracz
 ROZKAZ=1 RUNS=6 BOT=sredni node tools/wyprawa-test.mjs        # sześć kolejnych rozkazów dnia
-POPRAWKI="E.rate=6;SALWA.dmg=20" node tools/wyprawa-test.mjs  # próba innych liczb bez zmiany kodu
+POPRAWKI="E.rate=6;DZIALA.dmg=20" node tools/wyprawa-test.mjs  # próba innych liczb bez zmiany kodu
 ```
 
 `tools/sila-test.mjs` mierzy pojedyncze klocki: losuje talię, trofea i wsparcie, rozgrywa jedną bitwę
@@ -388,8 +389,9 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 | `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
 
 **Bitwa** trwa zwykle 1–2,5 minuty. Zasady, które robią tempo:
-- **mało kliknięć, każde waży**: oddział jest nieduży (5 piechurów, 2 czołgi), za to żołnierz jest w wyprawie
-  wart półtora zwykłego (`battle.KREPA`, po obu stronach), a karta wychodzi co ok. 8 s. Tempo trzyma cena,
+- **mało jednostek, każda waży**: uwaga gracza z 23.12.2026: „może mniej jednostek, żeby pojedyncze jednostki miały większy
+  sens”. Karta wysyła 3 piechurów, 2 łaziki albo 1 czołg, a żołnierz jest wart dwa–trzy razy tyle co w grze dowolnej
+  (`battle.KREPA`, po obu stronach; stałe obrażenia od min, ognia i wsparcia skaluje `razy`). Tempo trzyma cena,
   nie odnowienie. Laboratorium wypisuje je w wierszu `tempo`; powyżej 10 kart na minutę zaczyna się klikanie na wyścigi;
 - **rezerwa pracuje** (`RB.REZ`): każde 50 kredytów w kasie, do trzech razy, przyspiesza dochód. Czekanie na
   lepszą kartę jest ruchem, a nie przerwą;
@@ -402,8 +404,14 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   a atakujący i tak ma dalej niż obrońca;
 - punkty dają różne rzeczy (posterunek płaci, skład skraca odnowienie, łączność wsparcie, bateria
   strzela, przeprawa podnosi limit);
-- co kilkanaście sekund **rakiety lecą w sztab**, a sztab ma jedną wytrzymałość na całą wyprawę:
-  przeciąganie bitwy kosztuje;
+- **sztab ostrzeliwują działa przy punktach wroga** (`RB.DZIALA`, `battle.dziala`): przy każdym punkcie, który trzyma wróg,
+  stoi czerwone działo z licznikiem „w sztab za N s”. Milknie, gdy tylko wejdziesz w strefę punktu, a wybucha, gdy go odbijesz.
+  Wcześniej rakiety leciały w sztab znikąd i gracz pytał, „dlaczego bastion strzela do bazy”. Bastion strzela tylko do wojska
+  pod murami. Sztab ma jedną wytrzymałość na całą wyprawę, więc przeciąganie bitwy kosztuje;
+- **„Naprzód” idzie od punktu do punktu** (`battle.krLinia`): oddział najpierw zajmuje punkt po drodze, dopiero potem rusza na mury;
+- **mury są odcinkiem, nie kropką** (`sim.mur`, `sim.celY`): każdy strzela w kawałek ściany przed sobą. Wcześniej wszyscy celowali
+  w jej środek i pod bastionem się przepychali (strzelało 78% wojska pod murami, teraz 93%). Zasięg bastionu to 150 px od ściany, rysuje
+  go czerwona linia, a haubica i snajper biją dalej. Mapa ma 1480–1640 px, więc ostatni punkt leży poza tym zasięgiem;
 - mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 210 s wróg się wykrwawia,
   więc żadna bitwa nie stoi w miejscu;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
@@ -463,31 +471,40 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 **Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
-**Balans (23.12.2026, boty z `tools/wyprawa-test.mjs`, po 24 wyprawy na komórkę, start od dwóch oddziałów i dobór):**
+**Balans (23.12.2026, boty z `tools/wyprawa-test.mjs`, po 10 wypraw na komórkę, start od dwóch oddziałów i dobór):**
 
 | bot | piechota | pancerny | desant | ogniowy | karna | co robi |
 |---|---|---|---|---|---|---|
-| `gracz` | 58% | 75% | 58% | 67% | 71% | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów |
-| `sredni` | 54% | 54% | 42% | – | – | patrzy tylko na to, co stoi na polu |
-| `klikacz` | 0% | – | – | – | – | karty po kolei, zawsze „Naprzód” |
+| `gracz` | 5/10 | 3/10 | 5/10 | 5/10 | 8/10 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów |
+| `sredni` | 3/10 | 2/10 | 4/10 | – | – | patrzy tylko na to, co stoi na polu |
+| `klikacz` | 0/10 | – | – | – | – | karty po kolei, zawsze „Naprzód” |
 
-Przy 24 wyprawach błąd jednej komórki to ok. ±10 punktów, więc większość różnic między korpusami jest szumem.
-Razem: `gracz` 79 ze 120, `sredni` 36 z 72. Rozkaz dnia: `gracz` 13/16, `sredni` 9/16.
+Razem: `gracz` 26 z 50, `sredni` 9 z 30. Pojedyncza komórka ma błąd ok. ±15 punktów, więc porównuj sumy, nie korpusy.
+Przed uwagą gracza „dość łatwo się gra” było 79 ze 120 i 36 z 72. Najwięcej zmienił początek: w zwykłej bitwie pierwszego
+frontu sztab traci ok. 100 zamiast 60. Pierwsza bitwa nowego gracza zostaje łatwa (24/24), jego pierwsza wyprawa to 3/12.
+Rozkaz dnia: `gracz` 13/14, `sredni` 7/14.
 
 **Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
 w namierzonych 9/16, wsparcie 12/16, kasa 11/16, polegli 9/16, jedna karta w kółko 9/12, okopywanie 8/12 z korpusem
-pancernym i tylko 5/24 z korpusem piechoty. Bez planu: 9/16. Kierunek ma więc sens tam, gdzie pasuje do niego początek talii.
+pancernym i tylko 5/24 z korpusem piechoty. Bez planu: 9/16. Pomiar sprzed zmniejszenia oddziałów. Kierunek ma więc sens tam, gdzie pasuje do niego początek talii.
 
 **Tempo.** Uwaga gracza z 23.12.2026: „szybko pojawia się duża armia i zaczyna się masshowanie”. Wcześniej średnio stało
-na polu 37 jednostek (razem z wrogiem), a po 30 s też 37. Teraz jest ich 18–20, a po 30 s 21–24, i wychodzi 6–8 kart
-na minutę zamiast 10–11. Zmiana jest w trzech miejscach naraz: wolniejszy dochód obu stron, dłuższa przerwa między
-rzutami (`RB.E.pulse`) i mniejsze oddziały mocniejszych żołnierzy (`KREPA`).
+na polu 37 jednostek (razem z wrogiem), potem 18–20, a po drugiej uwadze („może mniej jednostek”) jest ich 10–11, po 30 s 13.
+Wychodzi 5–7 kart na minutę zamiast 10–11. Zmiana jest w trzech miejscach naraz: wolniejszy dochód obu stron, dłuższa przerwa
+między rzutami (`RB.E.pulse`) i mniejsze oddziały mocniejszych żołnierzy (`KREPA`).
 
 **Krzywa trudności** (`RB.E.luk`): siła wroga liczy się z `K.d`, a nie wprost z głębokości, więc początek jest łagodny,
 a trzeci akt trudniejszy od drugiego. Wcześniej trzeci akt był łatwiejszy niż boss drugiego.
 
-**Siła kart** (`tools/sila-test.mjs`, 480 bitew na głębokości 9, pomiar sprzed dróg i nowych trofeów): od −54 (haubice, potem lekko wzmocnione) do +44
-(miotacze), przy błędzie ±22. Przed strojeniem rozrzut wynosił od −324 do +200.
+Pod koniec wróg dobija do limitu wojska, więc większy dochód już go nie wzmacnia; robi to `RB.E.vk`, czyli mocniejszy żołnierz.
+
+**Siła kart** (`tools/sila-test.mjs`, 440 bitew na głębokości 9): od −71 (haubica) do +90 (czołg) przy błędzie ±20. Po tym pomiarze
+czołg osłabiono, haubicę, śmigłowiec i „Zryw” wzmocniono, a „Desant” wraca wolniej; powtórki całej tabeli jeszcze nie było.
+
+**Atak ma być widać** (`ataki3d.js`). Uwaga gracza z 23.12.2026: „bardziej musi być czuć medyków czy miotaczy ognia, jak coś jest
+lepsze, powinno być bardziej widoczne”. Miotacz ma ciągłą strugę, która podpala cel, medyk zieloną wiązkę i krzyżyki nad rannym,
+karabiny strzelają seriami, a czołg, haubica i kolos mają ogień z hamulca, kurz i odrzut. O skali decyduje jedna funkcja,
+`stopien(u)`: poziom karty i awans z pola. Poziom II to stalowy pancerz, III złoty, i tak samo wygląda ramka karty (`.p2`, `.p3` w `run.css`).
 
 ## Gra dowolna: wojna mas, rozkazy, silos
 
@@ -632,9 +649,10 @@ Kamera menu wisi blisko nad miejscem, gdzie się strzela, i wolno się przesuwa;
 ciąży ku twierdzy, a lewą stronę ekranu zostawia na tytuł i przyciski. Nakładka 2D
 (paski, ramki, napisy) jest w menu wyłączona — zostaje sama scena.
 
-**Jakość sama schodzi, gdy sprzęt nie wyrabia**: jest pięć stopni, a trzy sekundy zbyt
-wolnych klatek zdejmują jeden (gęstość obrazu, wygładzanie i AO, cienie, na końcu połowa
-rozdzielczości). Gra pamięta stopień przez trzy dni. `?fx=0` w adresie strony zaczyna od
+**Jakość sama schodzi i sama wraca** (`reguluj` w `scene3d.js`). Jest pięć stopni (`LV`). Zbyt wolne klatki zdejmują jeden, ale jeśli
+po zejściu nie jest szybciej, gra wraca na poprzedni, bo winna była nie grafika. Gdy jest zapas, wchodzi wyżej. Uwaga gracza z 23.12.2026:
+„na mobilce brzydka grafika”: telefon spadał do gęstości 1,0 bez wygładzania i już tam zostawał. Teraz każdy stopień poza najniższym
+ma wygładzanie, gęstość co najmniej 1,25 i wyostrzenie. Gra pamięta stopień przez trzy dni. `?fx=0` w adresie strony zaczyna od
 najniższego (słaby sprzęt, bot testowy), `?fx=2` trzyma pełną jakość bez obniżania,
 a `?sky=-1`, `0` albo `1` trzyma porę dnia.
 

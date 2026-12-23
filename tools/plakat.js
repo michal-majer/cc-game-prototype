@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..'), O = 'http://front.local', TYP = { '.htm
   const b = await chromium.launch({ args:['--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), ctx = await b.newContext({ viewport:{ width:1200, height:630 }, locale:'pl-PL' });
   await ctx.route(O + '/**', r => { let p = decodeURIComponent(new URL(r.request().url()).pathname); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, path.normalize(p)); if (!f.startsWith(ROOT) || !fs.existsSync(f)) return r.fulfill({ status:404, body:'' }); r.fulfill({ contentType:TYP[path.extname(f)] || 'application/octet-stream', body:fs.readFileSync(f) }); });
   const pg = await ctx.newPage(); pg.on('pageerror', e => console.log(String(e)));
-  await pg.addInitScript(q => localStorage.setItem('front.q', q + '|' + Date.now()), process.env.JAKOSC || '2');      // stopień obrazu 0–4; bez karty graficznej wyżej niż 2 trwa minuty
+  await pg.addInitScript(q => localStorage.setItem('front.q', q + '|' + Date.now() + '|2'), process.env.JAKOSC || '2');      // stopień obrazu 0–4; bez karty graficznej wyżej niż 2 trwa minuty
   await pg.goto(O + '/?debug&hud=0'); await pg.waitForFunction(() => window.__front, null, { timeout:200000 });
   await pg.evaluate(s => {
     const F = window.__front, { W, fight } = F.run; let x = 7; Math.random = () => (x = (x*48271) % 2147483647)/2147483647;

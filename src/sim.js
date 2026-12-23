@@ -27,7 +27,7 @@ import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } fro
 import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
 import { tickOrders, tickAir, RALLY } from './orders.js';
-import { runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, triumph } from './battle.js';
+import { runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, razy, triumph } from './battle.js';
 import { autoFollowFront } from './render.js';
 
 // Odstęp do następnej fali. Wolniejszy początek: pierwsze fale rzadziej, żeby
@@ -82,11 +82,12 @@ export const pArm = t => isArmored(t)?S.pBonus.armA : isSoldier(t)?S.pBonus.armS
 export const eAtk = () => secE()*ETERR_ATK;
 
 export function dmgTo(t, amount, srcType, ap){
+  if (t.mur) t = t.mur;                                       // kawałek muru to dalej bastion (cast niżej)
   const src = srcType ? U[srcType] : null;
   let m=1;
   if (src && src.strong && src.strong.includes(t.type)) m=COUNTER;
   let d = amount*m;
-  const arm = ((U[t.type] && U[t.type].arm) || 0) + (t.side==='p' ? pArm(t.type) : 0);
+  const arm = (((U[t.type] && U[t.type].arm) || 0) + (t.side==='p' ? pArm(t.type) : 0))*(S.kr ? 1.7 : 1);      // w wyprawie jeden pocisk waży więcej, więc blacha też
   if (arm && !ap && !(src && src.ap)) d = Math.max(1, d-arm);
   if (S.kr) d = krTake(t, d, srcType);
   if (isWar()){ const k=crack(); if (t===S.bastion || t.type==='hq') d *= k; else if (k<1 && t.c!=null && B[t.type]) d *= k; }      // do fali CRACK.from twierdzą jest cała baza
@@ -225,6 +226,7 @@ export function halfOf(o){
   return fp ? { w: fp[0]*CELL/2, h: fp[1]*CELL/2 } : null;
 }
 export function distTo(u, o){
+  if (mur(o)) return Math.hypot(Math.max(0, Math.abs(o.x - u.x) - MUR_X), Math.max(0, Math.abs(u.y - o.y) - MUR_H));
   const hf = halfOf(o);
   if (!hf) return Math.hypot(o.x-u.x, o.y-u.y);
   const dx = Math.max(Math.abs(o.x-u.x) - hf.w, 0);
@@ -257,7 +259,13 @@ function pushOutOfBuildings(u){
 }
 
 // działo bastionu w wyprawie: krótszy zasięg i słabszy strzał niż w wojnie mas, bo atakujących jest kilkunastu
-const RB_BAS = { dmg:24, range:225, splR:30, splN:3 };
+export const RB_BAS = { dmg:24, range:150, splR:30, splN:2 };      // zasięg liczony od muru: haubica i snajper biją zza niego
+/* MUR, NIE PUNKT. Bastion był celem o rozmiarze zera na środku drogi, choć mur ma prawie 300 px, więc
+   piechota spod bocznych baszt przepychała się pod bramę i strzelał co trzeci (pomiar 23.12.2026).
+   W wyprawie każdy bije w ten kawałek muru, który ma przed sobą. Partia zostaje przy starym liczeniu. */
+const MUR_H = 124, MUR_X = 12;
+const mur = o => !!S.kr && o === S.bastion;
+const celY = (o, y) => mur(o) ? clamp(y, o.y - MUR_H, o.y + MUR_H) : o.y;
 // luźny szyk i obchodzenie kolegów: wojna mas i wyprawa
 const mass = () => isWar() || !!S.kr || !!S.demo;
 export function spawn(type,side,x,y,lane,form,vk=1){                // vk — wyszkolenie z poziomu budynku (WAR.VET)
@@ -510,12 +518,12 @@ export function update(dt){
     if (S.bastion.cd<=0){
       const wb = S.kr ? RB_BAS : isWar() ? WAR.BAS : { dmg:BAS_DMG, range:BAS_RANGE, splR:BAS_SPL_R, splN:BAS_SPL_N };
       let tgt=null, bd=wb.range;
-      for (const u of pU){ const dist=Math.hypot(u.x-S.bastion.x,u.y-S.bastion.y); if (dist<bd){ bd=dist; tgt=u; } }
+      for (const u of pU){ const dist=distTo(u,S.bastion); if (dist<bd){ bd=dist; tgt=u; } }
       if (tgt){
         const near = pU.filter(u=>Math.hypot(u.x-tgt.x,u.y-tgt.y)<=wb.splR)
                        .sort((a,b)=>Math.hypot(a.x-tgt.x,a.y-tgt.y)-Math.hypot(b.x-tgt.x,b.y-tgt.y))
                        .slice(0,wb.splN);
-        for (const u of near) dmgTo(u,wb.dmg*(isWar() ? fortGun() : 1),null);
+        for (const u of near) dmgTo(u,wb.dmg*(S.kr ? razy(u) : isWar() ? fortGun() : 1),null);
         S.tracers.push({x1:S.bastion.x,y1:S.bastion.y,x2:tgt.x,y2:tgt.y,t:0.11,c:CO.red,w:2.4});
         explode(tgt.x,tgt.y,14,CO.warn); strzal('arty', S.bastion.x); boom(0.22, tgt.x); S.shake=Math.max(S.shake,2);
         S.bastion.ax=tgt.x; S.bastion.ay=tgt.y; S.bastion.cd=BAS_RATE*TTK_MUL;
@@ -578,7 +586,8 @@ export function update(dt){
       // Atak polowej armii = baza + karty (pAtk). Sztab mnoży TYLKO działa bazy
       // (budynki niżej), nie ruszając jednostek w polu — koniec globalnego buffa.
       const out = S.kr ? d.dmg*krOut(u) : u.side==='p' ? d.dmg*(u.vk||1)*pmod('dmg')*(1 + (u.rank||0)*pmod('vet')) + pAtk(u.type) : d.dmg + eTerrAtk;
-      u.ax=t.x; u.ay=t.y; u.aimT=0.9;                      // dla obrazu: w co celuje wieża (scene3d.js)
+      const ty=celY(t,u.y);
+      u.ax=t.x; u.ay=ty; u.aimT=0.9;                      // dla obrazu: w co celuje wieża (scene3d.js)
       if (u.abT>0){                                        // ładuje umiejętność — stoi i celuje
         u.abT-=dt; u.fireT=Math.max(u.fireT,0.12);
         if (u.abT<=0) cast(u,t,d,out);
@@ -587,16 +596,16 @@ export function update(dt){
       else u.cd -= dt*(S.rally>0 && u.side==='p' ? RALLY.rate : 1)*(S.kr ? krRate(u) : 1);
       if (u.cd<=0 && u.abT<=0){
         if (d.flame){                                       // miotacz: strumień pali wszystkich wokół celu
-          let n=0; for (const o of u.side==='p'?eU:eAim) if (o.hp>0 && !o.air && n<d.flame.max && distTo(o,t)<d.flame.r+8){ dmgTo(o,out,u.type); n++; }
+          let n=0; for (const o of u.side==='p'?eU:eAim) if (o.hp>0 && !o.air && n<d.flame.max && (o===t || distTo(o,mur(t) ? { x:t.x, y:ty } : t)<d.flame.r+8)){ dmgTo(o,out,u.type); o.zar=0.7; n++; }
           if (!n) dmgTo(t,out,u.type);
-          S.tracers.push({by:u,x1:u.x,y1:u.y,x2:t.x,y2:t.y,t:0.1,c:'flame',flame:true});
+          S.tracers.push({by:u,x1:u.x,y1:u.y,x2:t.x,y2:ty,t:0.1,c:'flame',flame:true});
         } else if (d.proj){
           // pocisk leci — obrażenia dopiero na trafieniu (patrz updProj)
-          S.projs.push({ by:u, x:u.x, y:u.y, tx:t.x, ty:t.y, tgt:t,
+          S.projs.push({ by:u, x:u.x, y:u.y, tx:t.x, ty, tgt:t,
                          spd:d.proj, side:u.side, src:u.type, dmg:out });
         } else {
           const m=dmgTo(t,out,u.type);
-          S.tracers.push({by:u,x1:u.x,y1:u.y,x2:t.x,y2:t.y,t:m>1?0.13:0.07,
+          S.tracers.push({by:u,x1:u.x,y1:u.y,x2:t.x,y2:ty,t:m>1?0.13:0.07,
                         c:m>1?'#ffe680':(u.side==='p'?CO.blue:CO.red), w:m>1?2.8:1});
           if (m>1) for (let k=0;k<4;k++){
             const a=Math.random()*6.283, sp=45+Math.random()*70;
@@ -609,7 +618,7 @@ export function update(dt){
       u.abT=0;                                             // cel uciekł z zasięgu — ładowanie przepada, odnowienie nie
       let vx,vy, sMul=1;
       if (t){
-        const dx=t.x-u.x, dy=t.y-u.y, L=Math.hypot(dx,dy)||1;
+        const dx=t.x-u.x, dy=celY(t,u.y)-u.y, L=Math.hypot(dx,dy)||1;
         const away = (d.minR && bd < d.minR) ? -1 : 1;
         vx=dx/L*away; vy=dy/L*away;
         /* NIE ZBIEGAJ SIĘ W PUNKT. Wektor „prosto na cel" ściągał cały oddział
@@ -629,7 +638,7 @@ export function update(dt){
       // OBRONA leży 16 px za krawędzią siatki, a głębokość szyku sięga 24 px,
       // więc bez tego progu żołnierz z tyłu trzymałby linię wewnątrz bazy.
       const LIM0 = Math.max(BASE_R + 8,
-        lineX() - (u.side==='p' ? (u.formD||0) : 0)) + (hunting ? HUNT_LEASH : 0);
+        (S.kr && u.side==='p' ? krLinia(u) : lineX()) - (u.side==='p' ? (u.formD||0) : 0)) + (hunting ? HUNT_LEASH : 0);
       // Nie stój jak słup pod ostrzałem wroga o dłuższym zasięgu: jeśli cel jest
       // tuż za linią (w ENGAGE_BAND), podejdź na własną odległość strzału i oddaj
       // ogień. Poza pasmem trzymaj linię (bez pościgu za kiterem). Wcześniej clamp
@@ -647,7 +656,7 @@ export function update(dt){
            Liczymy więc, ile wolno zostawić PO X, żeby okrąg zasięgu naprawdę objął
            cel. Zapas (0.82) jest tu istotny: bez niego jednostka ląduje dokładnie
            na krawędzi i tańczy „w zasięgu / poza zasięgiem" zamiast strzelać.    */
-        const bok = Math.abs(t.y - u.y), r = d.range * 0.82;
+        const bok = Math.abs(celY(t,u.y) - u.y), r = d.range * 0.82 + (mur(t) ? MUR_X : 0);
         const poX = bok >= r ? 0 : Math.sqrt(r*r - bok*bok);
         LIM = Math.max(LIM0, t.x - poX);
       }
@@ -892,7 +901,7 @@ export function shellMark(){
    wciąż stoi w zasięgu. Wszystko idzie przez dmgTo, więc kontry i pancerz
    liczą się tak samo jak przy zwykłym strzale.                                */
 function cast(u,t,d,out){
-  const id=d.ab.id, a=AB[id], col=u.side==='p'?CO.blue:CO.red;
+  const id=d.ab.id, a=AB[id], col=u.side==='p'?CO.blue:CO.red; if (mur(t)) t={ x:t.x, y:celY(t,u.y), hp:1, mur:t };      // umiejętność bije w kawałek muru przed strzelcem
   u.ab=d.ab.cd; u.cd=d.rate*TTK_MUL; u.fireT=0.5; u.muzT=0.22; u.castT=0.3;
   const P = (o) => S.projs.push({ by:u, x:u.x, y:u.y, x0:u.x, y0:u.y, tgt:t, side:u.side, src:u.type, ...o });
   if (id==='granat'){
@@ -923,13 +932,13 @@ function cast(u,t,d,out){
 function healStep(u,d,dt){
   let best=null, bd=d.heal.r;
   for (const o of S.units) if (o.side===u.side && o!==u && o.hp>0 && o.hp<o.maxHp-1 && isSoldier(o.type)){ const q=Math.hypot(o.x-u.x,o.y-u.y); if (q<bd){ bd=q; best=o; } }
-  if (best){ best.hp=Math.min(best.maxHp, best.hp+d.heal.v*(u.vk||1)*(S.kr ? krHeal(u) : 1)*dt); best.healT=0.25; u.ax=best.x; u.ay=best.y; u.aimT=0.3; }
+  if (best){ best.hp=Math.min(best.maxHp, best.hp+d.heal.v*(u.vk||1)*(S.kr ? krHeal(u) : 1)*dt); best.healT=0.25; u.ax=best.x; u.ay=best.y; u.aimT=0.3; u.hz=best; u.hzT=0.25; strzal('med', u.x); }      // hz: do kogo biegnie wstęga (ataki3d.js)
 }
 
 function updProj(dt){
   for (let i=S.projs.length-1;i>=0;i--){
     const p=S.projs[i], d=U[p.src];
-    if (!(p.spl||d.spl) && p.tgt && p.tgt.hp>0){ p.tx=p.tgt.x; p.ty=p.tgt.y; }  // rakieta namierza
+    if (!(p.spl||d.spl) && p.tgt && p.tgt.hp>0){ p.tx=p.tgt.x; p.ty=celY(p.tgt,p.ty); }  // rakieta namierza
     const dx=p.tx-p.x, dy=p.ty-p.y, L=Math.hypot(dx,dy)||1, step=p.spd*dt;
     if (L<=step){ p.x=p.tx; p.y=p.ty; impact(p); S.projs.splice(i,1); }
     else { p.x+=dx/L*step; p.y+=dy/L*step; }
@@ -946,11 +955,11 @@ function impact(p){
     if (p.side==='p'){ if (!S.bastion.dead) pool.push(S.bastion); }
     else pool = pool.concat(S.buildings);
     const foes = pool
-      .filter(o=>o.hp>0 && Math.hypot(o.x-p.x,o.y-p.y)<=splR)
+      .filter(o=>o.hp>0 && (mur(o) ? distTo(p,o) : Math.hypot(o.x-p.x,o.y-p.y))<=splR)
       .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))
       .slice(0,spl);
     for (const o of foes) dmgTo(o,p.dmg,p.src);
-    explode(p.x,p.y,p.spl?10:16,CO.warn); boom(p.spl?0.08:0.13, p.x);
+    explode(p.x,p.y,(p.spl?10:20)+5*(p.g||0),CO.warn); boom(p.spl?0.08:0.13, p.x);
   } else {
     const t=p.tgt;
     if (t && t.hp>0){
@@ -960,7 +969,7 @@ function impact(p){
         S.fx.push({x:t.x,y:t.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.2,c:'#ffe680',r:2.4});
       }
     }
-    explode(p.x,p.y,6,p.side==='p'?CO.blue:CO.red);
+    explode(p.x,p.y,p.src==='rkt' ? 13+4*(p.g||0) : 6,p.side==='p'?CO.blue:CO.red);
   }
 }
 
