@@ -167,7 +167,7 @@ export function cluster(side, r, xMin = -1e9){
   return best;
 }
 export function enemyStrike(wait){
-  const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < (S.kr ? 3 : 5)) return false;
+  const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < (S.kr ? 2 : 5)) return false;
   bombRun('e', c.x, c.y, wait || ORD.E_WARN, S.kr ? 1.4 : 1);        // w wyprawie jest mniej ludzi, za to twardszych
   say('Ich nalot! Cofnij linię.', 'bad'); siren();
   return true;
@@ -251,7 +251,7 @@ export function tickAir(dt){
   for (let i = S.drops.length - 1; i >= 0; i--){
     const d = S.drops[i]; d.t += dt;
     if (d.t < DROP_FALL) continue;
-    spawn(d.type, 'p', d.x, d.y, d.road, null, d.vk || 1); explode(d.x, d.y, 6, CO.blue, 'puff'); S.drops.splice(i, 1);
+    const u = spawn(d.type, d.side || 'p', d.x, d.y, d.road, null, d.vk || 1); if (u && d.q){ u.tyl = u.zal = d.q; u.zx = d.q.x + 4; } explode(d.x, d.y, 6, d.side ? CO.red : CO.blue, 'puff'); S.drops.splice(i, 1);
   }
   for (let i = S.planes.length - 1; i >= 0; i--){ const p = S.planes[i]; p.t += dt; p.x += p.v*dt; if (p.t > 4) S.planes.splice(i, 1); }
 }

@@ -114,7 +114,7 @@ export function applyMission(m, carry){
   // z długości pola.
   setShape(m.shape || '1');
   setRoads(m.roads, m.roadGap, m.roadW);
-  setField(m.len || 760, m.halfH || halfForShape());
+  setField(m.len || 760, m.halfH || halfForShape(), m);
   S.gridMax = m.gridMax || [gc, gr];            // dokąd może urosnąć siatka
   S.misWaveT = m.waveT || null;
   S.misGrow = m.enemy && m.enemy.grow != null ? m.enemy.grow : 1;

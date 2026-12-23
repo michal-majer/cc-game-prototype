@@ -93,7 +93,7 @@ const SPD_EXP = 0.6;
 // z definicji — to one bramkuja wejscie.
 export const halfForShape = () => 150;
 
-export function setField(len, halfH){
+export function setField(len, halfH, kr){      // kr: bitwa wyprawy trzyma strefę punktu i tempo marszu mimo dłuższej drogi (`strefa`, `tempo`)
   FIELD_LEN = clamp(len|0, 400, 20000);
   LANE_HALF = clamp(halfH|0 || HALF_REF, 80, 900);
   BAS_X     = BASE_R + FIELD_LEN - 46;
@@ -104,10 +104,10 @@ export function setField(len, halfH){
   // Promień mini-sztabu rośnie PODLINIOWO i ma sufit: przy skali liniowej na polu
   // 3 200 px wychodziło 420 px, czyli strefa na trzecią część mapy — sąsiednie
   // sektory zachodziłyby na siebie i „stanie w sektorze" przestałoby być miejscem.
-  CAP_R      = Math.round(clamp(118 * Math.pow(kLen, 0.6), 90, 240));
+  CAP_R      = Math.round(clamp(118 * Math.pow(kLen, 0.6), 90, (kr && kr.strefa) || 240));
   HUNT_LEASH = Math.round(150 * Math.pow(kLen, 0.6));
   LANE_SHIFT = Math.round(110 * Math.max(1, ROAD_GAP/300));
-  SPD_MUL    = +Math.pow(kLen, SPD_EXP).toFixed(3);
+  SPD_MUL    = +Math.pow(kr && kr.tempo ? Math.min(kLen, kr.tempo/LEN_REF) : kLen, SPD_EXP).toFixed(3);
   // progi kształtu liczą się z ułamków — jedno miejsce, jeden raz
   for (const zs of Object.values(SHAPES)) for (const z of zs) z.x = atF(z.f);
   // Stanice: najpierw ułamkowe, potem liczone OD BASTIONU, na końcu środek.
@@ -267,12 +267,23 @@ export function narrowStart(){
    sciskac coraz mocniej w miare podchodzenia, a nie ciac pole pionowa sciana.
    Gracz czyta z pola, ile jeszcze ma miejsca, i to JEST mechanika misji 6.    */
 const TAPER_F = 0.07;
+/* TEREN WYPRAWY (run.TEREN). Jedna droga może się wić i zwężać:
+     os — kolejne punkty osi [ułamek długości, odchylenie w px]; między nimi łagodny łuk,
+          a przy bazie i pod murem droga wraca na środek, bo tam stoją sztab i brama,
+     zw — [od, do, ile]: na tym odcinku droga ma tylko `ile` zwykłej szerokości.        */
+const luk = t => (1 - Math.cos(clamp(t, 0, 1)*Math.PI))/2;
+function osY(os, x){
+  const f = (x - BASE_R)/FIELD_LEN; let a = os[0]; if (f <= a[0]) return a[1];
+  for (let i = 1; i < os.length; i++){ const b = os[i]; if (f < b[0]) return a[1] + (b[1] - a[1])*luk((f - a[0])/(b[0] - a[0])); a = b; }
+  return a[1];
+}
+export function zwezenie(x){ const z = ROADS[0] && ROADS[0].zw; if (!z) return 1; const f = (x - BASE_R)/FIELD_LEN, w = 0.07; return 1 - (1 - z[2])*Math.min(luk((f - z[0] + w)/w), luk((z[1] + w - f)/w)); }
 export function corridorHalf(x){
   const zs = SHAPES[SHAPE];
   let i = zs.length - 1;
   for (let k = 0; k < zs.length; k++) if (x < zs[k].x){ i = k; break; }
   const h  = zs[i].h == null ? 1 : zs[i].h;
-  if (i === 0) return LANE_HALF * h;
+  if (i === 0) return LANE_HALF * h * zwezenie(x);
   const hPrev = zs[i-1].h == null ? 1 : zs[i-1].h;
   if (hPrev === h) return LANE_HALF * h;
   const start = zs[i-1].x, band = FIELD_LEN * TAPER_F;
@@ -288,7 +299,7 @@ export function corridorHalf(x){
    sa WYGLADZONE (sinus), zeby droga byla traktem, a nie zlamana kreska —
    jednostka ma nia jechac, a nie skakac na progach.                           */
 export function roadY(i, x){
-  const r = ROADS[i] || ROADS[0];
+  const r = ROADS[i] || ROADS[0]; if (r && r.os) return LANE_Y + osY(r.os, x);
   if (!r || !r.y && !r.bow) return LANE_Y;
   const x0 = splitX(), x1 = mergeX();
   if (!isFinite(x0) || x <= x0 || x >= x1) return LANE_Y;
@@ -314,7 +325,7 @@ export function fieldHalf(){
   let m = LANE_HALF;
   for (let i=0;i<ROADS.length;i++){
     const r = ROADS[i];
-    const reach = Math.abs(r.y||0)*ROAD_GAP + Math.abs(r.bow||0)*ROAD_GAP + ROAD_W/2;
+    const reach = r.os ? LANE_HALF + Math.max(...r.os.map(p => Math.abs(p[1]))) : Math.abs(r.y||0)*ROAD_GAP + Math.abs(r.bow||0)*ROAD_GAP + ROAD_W/2;
     if (reach > m) m = reach;
   }
   return m + 20;
