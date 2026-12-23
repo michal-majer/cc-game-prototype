@@ -5,8 +5,7 @@ Stan na 23.12.2026. Część „zrobione” jest w kodzie, reszta to propozycja 
 ## Co sprzedajemy
 
 Bitwę lądową, która wygląda jak z Red Alerta, a gra się w nią jak w Warpipsa: 1–2 minuty na bitwę,
-15–20 minut na wyprawę, jedna ręka na telefonie. Obraz jest dziś mocniejszy niż u konkurencji w tej
-niszy. Słabe było wejście do gry, powód, żeby wrócić jutro, i brak drugiego języka.
+15–20 minut na wyprawę, jedna ręka na telefonie. Najmocniejszy jest dziś obraz. Słabe było wejście do gry, powód, żeby wrócić jutro, i brak drugiego języka.
 
 ## Rynek
 

@@ -388,7 +388,9 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 **Balans (23.12.2026, `tools/wyprawa-test.mjs`, małe próby).** Bot `sredni` (dobiera kontry do tego, co
 już widać, myśli co 1,8 s) wygrywa 5 z 16 wypraw piechotą, a `gracz` (czyta zapowiedź, cofa się,
 myśli co 0,6 s) 13 z 16. Wywiad sam z siebie ułatwił grę, więc wróg rośnie szybciej (`RB.E.depth`
-0,74 → 0,90, `vk` 0,056 → 0,062). Rozkaz dnia wygrywa `sredni` w 4 próbach z 16, `gracz` w 5 z 10. Wygrana wyprawa to 15–20 minut
+0,74 → 0,90, `vk` 0,056 → 0,062). `klikacz`, który nie patrzy na
+nic, przegrywa 4 z 4. Korpus pancerny: `gracz` 3 z 4, `sredni` 0 z 3; desant: `sredni` 1 z 3. Rozkaz dnia
+wygrywa `sredni` w 4 próbach z 11, `gracz` w 4 z 5. Wygrana wyprawa to 15–20 minut
 samej walki, bitwa 50–130 s. Liczby siedzą w `battle.RB`.
 
 ## Gra dowolna: wojna mas, rozkazy, silos
