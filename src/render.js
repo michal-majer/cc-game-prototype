@@ -561,7 +561,10 @@ function drawWorld(){
   if (ec>0.02){
     const ex=BAS_X-ec*(BAS_X-BASE_R);
     g.rect(ex-1,ly,2,lh).fill({color:CO.red, alpha:0.30});
-    wt('Ich teren '+Math.round(ec*100)+'%', ex, ly, 8, '#ff9d8a', {h:14});
+    // nad nazwą punktu, gdy granica wypada akurat przy nim: dwa napisy w jednym miejscu są nieczytelne
+    const E=project(ex, ly, 14); let dy=0;
+    for (const q of SECT){ const N=project(q.x, objZ(q), MH), ny=N.y-20*z; if (cam.zoom>=0.6 && Math.abs(N.x-E.x)<95*z && Math.abs(ny-E.y)<15*z) dy=(ny-E.y)/z-14; }
+    wt('Ich teren '+Math.round(ec*100)+'%', ex, ly, 8, '#ff9d8a', {h:14, dy});
   }
 
   const massed = S.eStance==='hold' ? S.units.filter(u=>u.side==='e').length : 0;
