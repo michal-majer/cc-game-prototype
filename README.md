@@ -169,6 +169,19 @@ ROZKAZ=1 RUNS=6 BOT=sredni node tools/wyprawa-test.mjs        # sześć kolejnyc
 POPRAWKI="E.rate=6;SALWA.dmg=20" node tools/wyprawa-test.mjs  # próba innych liczb bez zmiany kodu
 ```
 
+`tools/sila-test.mjs` mierzy pojedyncze klocki: losuje talię, trofea i wsparcie, rozgrywa jedną bitwę
+i porównuje stratę sztabu z daną kartą i bez niej (plus znaczy, że karta pomaga). Awanse i zgranie czytaj
+ostrożnie, bo zależą od przebiegu bitwy i od siły kart w parze.
+
+```bash
+for z in 1 2 3 4; do JSON=1 N=120 GLEB=9 BOT=kolej ZIARNO=$((z*100)) node tools/sila-test.mjs > s$z.json & done; wait
+PLIKI="s1.json s2.json s3.json s4.json" node tools/sila-test.mjs      # jedna tabela z 480 bitew
+```
+
+`BOT=kolej` wysyła karty równo po kolei, więc mierzy karty, a nie gust bota. `SKNERA=0/50/100/150` każe
+botowi `gracz` trzymać taką rezerwę, a `ROZKAZY=0` zabiera mu „Trzymaj” przed szturmem i „Cofnij”, gdy jest słabszy.
+Wiersz `tłok` pilnuje, ile jednostek stoi na polu: powyżej 25 po pół minuty bitwa robi się kupą.
+
 Boty pokazują różnice między wersjami, nie trudność dla człowieka. Małe próby mocno się wahają:
 o balansie mów dopiero od kilkunastu wypraw, licząc je równolegle z różnym `ZIARNO`.
 
@@ -368,16 +381,23 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 | `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
 
 **Bitwa** trwa zwykle 1–2,5 minuty. Zasady, które robią tempo:
-- **mało kliknięć, każde waży**: karta wysyła duży oddział (8 piechurów, 2 czołgi) i sporo kosztuje, więc
-  wychodzi co 5–6 s. Tempo trzyma cena, nie odnowienie. Laboratorium wypisuje je w wierszu `tempo`;
-  powyżej ok. 15 kart na minutę bitwa robi się klikaniem na wyścigi;
+- **mało kliknięć, każde waży**: oddział jest nieduży (5 piechurów, 2 czołgi), za to żołnierz jest w wyprawie
+  wart półtora zwykłego (`battle.KREPA`, po obu stronach), a karta wychodzi co ok. 8 s. Tempo trzyma cena,
+  nie odnowienie. Laboratorium wypisuje je w wierszu `tempo`; powyżej 10 kart na minutę zaczyna się klikanie na wyścigi;
+- **rezerwa pracuje** (`RB.REZ`): każde 50 kredytów w kasie, do trzech razy, przyspiesza dochód. Czekanie na
+  lepszą kartę jest ruchem, a nie przerwą;
+- **rozkazy ważą**: „Trzymaj” zatrzymuje wojsko tam, gdzie jest, i po chwili je okopuje (−26% obrażeń),
+  „Cofnij” schodzi z ognia do najbliższego punktu z tyłu, najwyżej o 260 px, i leczy za linią;
+- **kontratak**: co trzeci rzut wroga to szturm. Gdy padnie 70% jego składu, przez 10 s „Naprzód” bije o 35% mocniej;
+- **ciosy bossa** (`battle.CIOS`): zapowiedź na ziemi i jedna dobra odpowiedź, szarża każe się cofnąć, a rakiety
+  przeczekać na „Trzymaj”. Dobra odpowiedź odsłania bossa: przez 7 s bierze o 70% więcej obrażeń;
 - posiłki wychodzą spod **przedostatniego** zdobytego punktu, więc od kliknięcia do walki są sekundy,
   a atakujący i tak ma dalej niż obrońca;
 - punkty dają różne rzeczy (posterunek płaci, skład skraca odnowienie, łączność wsparcie, bateria
   strzela, przeprawa podnosi limit);
 - co kilkanaście sekund **rakiety lecą w sztab**, a sztab ma jedną wytrzymałość na całą wyprawę:
   przeciąganie bitwy kosztuje;
-- mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 165 s wróg się wykrwawia,
+- mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 210 s wróg się wykrwawia,
   więc żadna bitwa nie stoi w miejscu;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
 - **awans to decyzja, nie odruch**: najwyżej trzy w bitwie (`RB.AW`), każdy mocny, z trzech różnych grup,
@@ -403,6 +423,11 @@ albo flagi zmieniające zasady; wszystko mówi jednym słownikiem (`battle.addMo
 `rate:veh`…), więc nowe trofeum to jeden wiersz w `run.TROF`. Przerwana bitwa czeka na mapie
 i zaczyna się od nowa; nie da się jej ominąć.
 
+**Cele dodatkowe** (`battle.CELE`): każda bitwa poza pierwszą ma jeden, widoczny na mapie i na pasku bitwy
+(czas, straty sztabu, liczba oddziałów, komplet punktów, odparte szturmy, weterani). Zaliczony daje 16 żołdu.
+**Zgranie** (`run.ZGRANIE`): dziesięć par kart, które razem w składzie dostają premię. Każda karta ma dokładnie
+dwóch partnerów, a ekran nagrody i magazyn pokazują, z czym nowa karta się zgra.
+
 **Sterowanie:** `1–6` karty, `Q/W` wsparcie, `A/S/D` cofnij, trzymaj, naprzód, `Spacja` trzymaj albo
 naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszystko jest pod kciukiem.
 
@@ -412,12 +437,28 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 **Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
-**Balans (23.12.2026, `tools/wyprawa-test.mjs`, małe próby).** Bot `gracz` czyta zapowiedź, cofa się i myśli
-co 0,6 s, `sredni` widzi tylko pole i myśli co 1,8 s, `klikacz` nie patrzy na nic. Piechota: `gracz` 3 z 4,
-`sredni` 4 z 10, `klikacz` 0 z 4. Pancerny: `gracz` 4 z 4, `sredni` 4 z 8. Desant: `sredni` 1 z 4. Rozkaz
-dnia: `gracz` 3 z 6, `sredni` 2 z 8. Tempo ok. 11 kart na minutę, 2–3 awanse w bitwie, 15–20 minut walki na wygraną
-wyprawę. Liczby siedzą w `battle.RB`. Po drodze wyszło, że mniej awansów to dużo słabszy gracz, więc
-wróg rośnie wolniej (`RB.E.depth` 0,72, `vk` 0,048).
+**Balans (23.12.2026, boty z `tools/wyprawa-test.mjs`, nowe ziarna, po 24 wyprawy na wiersz):**
+
+| bot | piechota | pancerny | desant | co robi |
+|---|---|---|---|---|
+| `gracz` | 63% | 67% | 71% | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów |
+| `sredni` | 50% | 58% | 58% | patrzy tylko na to, co stoi na polu |
+| `klikacz` | 0% | – | – | karty po kolei, zawsze „Naprzód” |
+
+Przy 24 wyprawach błąd jednego wiersza to ok. ±10 punktów, więc różnice między korpusami są szumem,
+a różnica między `gracz` i `sredni` (67% i 56% z 72 wypraw) jest mała i niepewna. Rozkaz dnia: `gracz` 21/32, `sredni` 17/32,
+z dużymi różnicami między datami.
+
+**Tempo.** Uwaga gracza z 23.12.2026: „szybko pojawia się duża armia i zaczyna się masshowanie”. Wcześniej średnio stało
+na polu 37 jednostek (razem z wrogiem), a po 30 s też 37. Teraz jest ich 18–20, a po 30 s 21–24, i wychodzi 6–8 kart
+na minutę zamiast 10–11. Zmiana jest w trzech miejscach naraz: wolniejszy dochód obu stron, dłuższa przerwa między
+rzutami (`RB.E.pulse`) i mniejsze oddziały mocniejszych żołnierzy (`KREPA`).
+
+**Krzywa trudności** (`RB.E.luk`): siła wroga liczy się z `K.d`, a nie wprost z głębokości, więc początek jest łagodny,
+a trzeci akt trudniejszy od drugiego. Wcześniej trzeci akt był łatwiejszy niż boss drugiego.
+
+**Siła kart** (`tools/sila-test.mjs`, 480 bitew na głębokości 9): od −54 (haubice, potem lekko wzmocnione) do +44
+(miotacze), przy błędzie ±22. Przed strojeniem rozrzut wynosił od −324 do +200.
 
 ## Gra dowolna: wojna mas, rozkazy, silos
 

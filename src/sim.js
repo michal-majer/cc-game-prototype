@@ -27,7 +27,7 @@ import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } fro
 import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
 import { tickOrders, tickAir, RALLY } from './orders.js';
-import { runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, triumph } from './battle.js';
+import { runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, triumph } from './battle.js';
 import { autoFollowFront } from './render.js';
 
 // Odstęp do następnej fali. Wolniejszy początek: pierwsze fale rzadziej, żeby
@@ -570,9 +570,11 @@ export function update(dt){
     } else { t=near; bd=nb; }
     if (u.ab>0) u.ab-=dt;
     if (u.rapidT>0) u.rapidT-=dt;
+    const odwrot = !!S.kr && krOdwrot(u);                 // wyprawa, rozkaz „Cofnij”: schodzi z ognia, nie ogląda się na cel
     if (u.stunT>0){ u.stunT-=dt; u.abT=0; }               // ogłuszony: nie strzela i nie idzie
-    else if (d.heal && t && bd<=d.range){ u.moveT=0; }      // medyk staje za strzelającymi
-    else if (t && bd<=d.range && bd>=(d.minR||0)){
+    else if (u.wind>0){ u.wind-=dt; u.abT=0; }            // boss bierze rozpęd przed ciosem (battle.js)
+    else if (!odwrot && d.heal && t && bd<=d.range){ u.moveT=0; }      // medyk staje za strzelającymi
+    else if (!odwrot && t && bd<=d.range && bd>=(d.minR||0)){
       // Atak polowej armii = baza + karty (pAtk). Sztab mnoży TYLKO działa bazy
       // (budynki niżej), nie ruszając jednostek w polu — koniec globalnego buffa.
       const out = S.kr ? d.dmg*krOut(u) : u.side==='p' ? d.dmg*(u.vk||1)*pmod('dmg')*(1 + (u.rank||0)*pmod('vet')) + pAtk(u.type) : d.dmg + eTerrAtk;
@@ -634,7 +636,7 @@ export function update(dt){
       // zamrażał jednostkę DOKŁADNIE na linii — czołg parkował krok dalej niż jej
       // zasięg i farmił ją bezkarnie („piechota stoi, a czołg w nią strzela").
       let LIM = LIM0;
-      if (u.side==='p' && t && t.x > u.x && t.x <= LIM0 + (mass() ? u.formD||0 : 0) + ENGAGE_BAND){      // tylny rząd wchodzi do walki, w którą wszedł pierwszy
+      if (u.side==='p' && t && t.x > u.x && t.x <= LIM0 + (mass() ? u.formD||0 : 0) + ENGAGE_BAND*(S.kr && S.kr.stance === 1 ? 0.35 : 1)){      // tylny rząd wchodzi do walki, w którą wszedł pierwszy
         /* ZASIĘG JEST OKRĘGIEM, NIE ODCINKIEM. Limit podejścia liczony po samym X
            (`t.x - range`) stawiał żołnierza dokładnie `range` PRZED celem — a gdy
            cel stał choć trochę z boku (szyk, oś drogi, tłok), w linii prostej
@@ -656,7 +658,7 @@ export function update(dt){
            rozpychanie wypychało za linię, oni wracali, i kolejka cofała się
            w głąb bazy, między budynki („jednostki się blokują"). Głębokość
            rośnie z liczbą wojska, więc tłum rozlewa się DO PRZODU.          */
-        if (u.x > LIM + hold){ vx = -1; vy = 0; }
+        if (odwrot || u.x > LIM + hold){ vx = -1; vy = 0; }
         else if (u.x > LIM && vx > 0) vx = 0;
         else if (vx>0 && u.x + vx*d.spd*sMul*dt > LIM) vx = 0;
         // Zejście BOKIEM na pełnej prędkości. Wektor „do celu" przy podejściu
@@ -670,14 +672,14 @@ export function update(dt){
         else if (vx<0 && u.x + vx*d.spd*sMul*dt < eHold) vx = 0;
       }
       const fwd = u.side==='p' ? 1 : -1;
-      if (isHeavy(d) && vx*fwd < 0) sMul = BACK_MUL;
+      if (isHeavy(d) && vx*fwd < 0) sMul = odwrot ? 0.85 : BACK_MUL;
       // przede mną stoi ktoś, kto już strzela: obejdź go bokiem, zamiast pchać w plecy
       if (u.blkT>0 && t && vx*fwd>0){
         const h=roadHalf(u.x)*LOOSE.HALF, off=u.y-roadY(u.lane|0,u.x);
         if (off*u.blkV > h) u.blkV=-u.blkV;
         vx*=0.3; vy=u.blkV;
       }
-      if (u.fireT>0){ vx=0; vy=0; }        // przy strzale żołnierz staje (nie strzela w marszu)
+      if (u.fireT>0 && !odwrot){ vx=0; vy=0; }        // przy strzale żołnierz staje (nie strzela w marszu)
       // SPD_MUL — jedyne miejsce, w którym mapa wpływa na prędkość. Skaluje
       // wszystkich jednakowo, więc relacje i kontry zostają (patrz config).
       const sp = d.spd * SPD_MUL * (S.rally>0 && u.side==='p' ? RALLY.spd : 1) * (S.kr ? krSpd(u) : 1);      // ZRYW (orders.js)
@@ -921,7 +923,7 @@ function cast(u,t,d,out){
 function healStep(u,d,dt){
   let best=null, bd=d.heal.r;
   for (const o of S.units) if (o.side===u.side && o!==u && o.hp>0 && o.hp<o.maxHp-1 && isSoldier(o.type)){ const q=Math.hypot(o.x-u.x,o.y-u.y); if (q<bd){ bd=q; best=o; } }
-  if (best){ best.hp=Math.min(best.maxHp, best.hp+d.heal.v*(u.vk||1)*dt); best.healT=0.25; u.ax=best.x; u.ay=best.y; u.aimT=0.3; }
+  if (best){ best.hp=Math.min(best.maxHp, best.hp+d.heal.v*(u.vk||1)*(S.kr ? krHeal(u) : 1)*dt); best.healT=0.25; u.ax=best.x; u.ay=best.y; u.aimT=0.3; }
 }
 
 function updProj(dt){

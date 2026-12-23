@@ -39,7 +39,7 @@ import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost 
 import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps } from './ground.js';
-import { rally, PUNKT, crackK } from './battle.js';
+import { rally, PUNKT, crackK, CIOS } from './battle.js';
 import { HELI_H, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel } from './mesh3d.js';
 import { UNIT_DIM } from './units3d.js';
@@ -761,10 +761,20 @@ function drawTwistsUi(){
    spadnie. Nasze bursztynowe, ich czerwone; obrys zbiega się do chwili uderzenia. */
 const NAL_W = 260, NAL_H = 126;                     // tyle naprawdę trafia: 8 bomb co 25 px, każda r 42 (orders.js)
 function strikeShape(g, kind, x, y, k=1){ if (kind==='nalot') g.roundRect(x-NAL_W*k/2, y-NAL_H*k/2, NAL_W*k, NAL_H*k, 30*k); else g.circle(x, y, orderById(kind).r*k); return g; }
+/* CIOS BOSSA (battle.CIOS): pole wypełnia się od środka i gdy dojdzie do brzegu, spada.
+   Nad nim jedna rada, ta sama co na przycisku rozkazu.                          */
+function cios(g, q, f, pulse){
+  const C=CIOS[q.cios], k=1-f;
+  g.circle(q.x,q.y,q.r).fill({color:CO.red, alpha:0.16}).stroke({width:3, color:'#ff6a55', alpha:0.6+pulse*0.4});
+  g.circle(q.x,q.y,q.r*k).fill({color:CO.red, alpha:0.24});
+  wt(I.uwaga+' '+Math.max(0,q.t).toFixed(1), q.x, q.y, 15, '#ffd0c4', {});
+  wt(C.t, q.x, q.y, 11, '#ffffff', {dy:20});
+}
 function drawStrikes(g){
   const pulse=0.55+0.35*Math.sin(now()/80);
   for (const q of (S.strikes||[])){
     const col=q.side==='p'?CO.warn:CO.red, f=Math.max(0, q.t/(q.T||1));
+    if (q.cios){ cios(g, q, f, pulse); continue; }
     if (q.kind==='krag'){ for (const s of [1, 1+0.5*f]) g.circle(q.x,q.y,q.r*s).stroke({width:2.2, color:col, alpha:pulse}); continue; }
     strikeShape(g,q.kind,q.x,q.y).fill({color:col, alpha:q.side==='p'?0.12:0.2}).stroke({width:2.5, color:col, alpha:pulse});
     if (f>0) strikeShape(g,q.kind,q.x,q.y,1+0.7*f).stroke({width:1.5, color:col, alpha:0.7*(1-f)});
