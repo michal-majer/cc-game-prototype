@@ -739,7 +739,7 @@ function pasekKr(g, u, z, dt){
   const kol = p ? (f>0.5?'#4fb2ff':f>0.25?'#ffc53d':'#ff8a3a') : '#ff4a3c', c = q.b>0.55?'#ffffff':p&&u.healT>0?'#6dffa8':kol, s=0.9/w;      // s: szczelina między kreskami
   for (let i=0;i<n;i++){ const a=i/n+(i?s:0), b=(i+1)/n-(i<n-1?s:0); if (q.d>a&&q.d>f) bryla(Math.max(a,f),Math.max(Math.max(a,f),Math.min(b,q.d)),0,'#fff2cf',0.95); if (f>a) bryla(a,Math.min(b,f),0,c); }
   if (u.dug>=1.2){ const X=x-sk-6.4*m, Y=P.y, k=3.6*m; for (const [e,cc] of [[1.1,'#070b0e'],[0,p?'#8dffb6':'#ffc2a8']]) g.poly([X-k-e,Y-k-e, X+k+e,Y-k-e, X+k+e,Y+k*0.25, X,Y+k*1.35+e, X-k-e,Y+k*0.25]).fill(cc); }
-  if (!p && S.kr){ const k=kombo(u); if (k>1) wt('×'+String(k).replace('.', ','), u.x, u.y, k>2?15:12, k>2?'#fff0b0':'#ffd04a', {h:uiH(u)+5, dy:-13}); }      // dwa stany naraz: tyle razy więcej bierze teraz ten cel
+  if (!p && S.kr){ const k=kombo(u); if (k>1) wt('×'+String(k).replace('.', ','), u.x, u.y, k>3?15:12, k>3?'#fff0b0':'#ffd04a', {h:uiH(u)+5, dy:-13}); }      // dwa stany naraz: tyle razy więcej bierze teraz ten cel
   if (p) for (let i=0;i<(u.rank||0);i++){ const Y=y-(3.4+i*3.2)*m, k=3.6*m; g.poly([P.x-k,Y, P.x,Y-k*0.62, P.x+k,Y, P.x+k,Y+1.7*m, P.x,Y-k*0.62+1.7*m, P.x-k,Y+1.7*m]).fill(PZLOTO); }
 }
 function drawUnitsUi(){

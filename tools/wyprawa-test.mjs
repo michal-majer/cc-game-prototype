@@ -159,6 +159,7 @@ const PLANY = {
   okop:     { k:['tank', 'kolos', 'med', 'snip', 'oslona'], s:{ tank:1, kolos:1, med:1, snip:1 }, t:['okop', 'plyty', 'musztra', 'rozpacz', 'miny', 'naprawa', 'schron'] },
   kasa:     { k:['lazik', 'snip', 'tank', 'zrzut'], s:{ lazik:1, snip:2 }, t:['kapital', 'skarbiec', 'bank', 'lupy', 'chorag', 'busola', 'krew'] },
   wsparcie: { k:['nalot', 'ostrzal', 'impuls', 'napalm', 'snip', 'rkt'], s:{ snip:2, rkt:2 }, t:['echo', 'radio', 'mapy', 'gotowe', 'przewod'] },
+  stany:    { k:['ogn', 'rkt', 'snip', 'inf', 'arty', 'heli', 'napalm'], s:{ inf:1, ogn:1, rkt:1, snip:1, arty:1, heli:1 }, t:['termit', 'odlamki', 'zarzewie', 'lancuch', 'amunicja'] },      // dwa różne stany na jednym celu (RB.KOMBO)
   jedna:    { k:['inf', 'heli', 'rkt'], s:{ inf:2, heli:2, rkt:1 }, t:['tasma', 'tryby', 'polityka', 'trzeci', 'bank'] },
 };
 const BYLE = E.WYBORY === 'los';                 // ta sama gra na polu, ale karty, trofea i skład wybierane rzutem monetą: ile waży sama talia

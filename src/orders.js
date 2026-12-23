@@ -29,7 +29,7 @@ import { S, say } from './state.js';
 import { ORD, U, B, CO, BASE_R, roadCount, roadY, clamp } from './config.js';
 import { isWar } from './campaign.js';
 import { dmgTo, spawn, distTo } from './sim.js';
-import { razy } from './battle.js';
+import { razy, razyE } from './battle.js';
 import { eRatio, eTier } from './enemy.js';
 import { tier } from './buildings.js';
 import { secP } from './sectors.js';
@@ -139,7 +139,7 @@ function dropBomb(k){
     explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7); return;
   }
   const dmg = (k.side === 'p' ? 72 : 46)*(k.k || 1);
-  for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg*(S.kr ? razy(u) : 1), null, true);
+  for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg*(S.kr ? k.side === 'p' ? razyE(u) : razy(u) : 1), null, true);
   hitBastion(k.side, bx, by, 42, 45);
   explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7);
 }

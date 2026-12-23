@@ -389,10 +389,15 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 | `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
 
 **Bitwa** trwa zwykle 1–2,5 minuty. Zasady, które robią tempo:
-- **mało jednostek, każda waży**: uwaga gracza z 23.12.2026: „może mniej jednostek, żeby pojedyncze jednostki miały większy
-  sens”. Karta wysyła 3 piechurów, 2 łaziki albo 1 czołg, a żołnierz jest wart dwa–trzy razy tyle co w grze dowolnej
-  (`battle.KREPA`, po obu stronach; stałe obrażenia od min, ognia i wsparcia skaluje `razy`). Tempo trzyma cena,
-  nie odnowienie. Laboratorium wypisuje je w wierszu `tempo`; powyżej 10 kart na minutę zaczyna się klikanie na wyścigi;
+- **jedna karta = jedna jednostka** (uwagi gracza z 23.12.2026: „może mniej jednostek”, „nie wiem, czy nie zawsze powinno
+  spawnować po 1, chyba że umiejętności to zwiększają”, „limit jednostek jest dziwny”). Więcej wystawiają tylko droga
+  „Pospolite ruszenie”, awans „Pełne drużyny” i trofea. Limit to zwykła liczba jednostek na polu (`RB.CAP`, 10), bez wag.
+  Żołnierz jest za to wart kilka razy tyle co w grze dowolnej (`battle.KREPA`, po obu stronach; obrażenia od min, ognia
+  i wsparcia skaluje `razy`). Laboratorium wypisuje tempo w wierszu `tempo`;
+- **trzy grupy celów, trzy kontry** (`battle.GRUPA`, `BIJE`): ludzie, pojazdy, lotnictwo. Każda karta jedne bije mocno, inne słabo,
+  i mówi to wprost („Bije”, „Słabo”). Pasek pod mapą frontu liczy wroga w tych samych trzech grupach, karta zapala zielony znak,
+  gdy bije to, co stoi na polu, a iskry pokazują trafienie mocne i odbite. Wróg też kontruje: czasem dobiera skład przeciw
+  temu, czego wysyłasz najwięcej (`RB.E.odp`), więc jedna karta w kółko się nie opłaca;
 - **rezerwa pracuje** (`RB.REZ`): każde 50 kredytów w kasie, do trzech razy, przyspiesza dochód. Czekanie na
   lepszą kartę jest ruchem, a nie przerwą;
 - **rozkazy ważą**: „Trzymaj” zatrzymuje wojsko tam, gdzie jest, i po chwili je okopuje (−26% obrażeń),
@@ -400,10 +405,15 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 - **kontratak**: co trzeci rzut wroga to szturm. Gdy padnie 70% jego składu, przez 10 s „Naprzód” bije o 35% mocniej;
 - **ciosy bossa** (`battle.CIOS`): zapowiedź na ziemi i jedna dobra odpowiedź, szarża każe się cofnąć, a rakiety
   przeczekać na „Trzymaj”. Dobra odpowiedź odsłania bossa: przez 7 s bierze o 70% więcej obrażeń;
-- posiłki wychodzą spod **przedostatniego** zdobytego punktu, więc od kliknięcia do walki są sekundy,
-  a atakujący i tak ma dalej niż obrońca;
-- punkty dają różne rzeczy (posterunek płaci, skład skraca odnowienie, łączność wsparcie, bateria
-  strzela, przeprawa podnosi limit);
+- **wszyscy wychodzą ze swojej bazy** (uwaga gracza: „zawsze z bazy jednostki powinny wychodzić”). Drogę do frontu pokonują
+  szybkim marszem (`RB.MARSZ`), dopóki w pobliżu nie ma wroga: od kliknięcia do pierwszego strzału mija ok. 10 s;
+- **budynki przy drodze** (`battle.PUNKT`, uwaga gracza: „nie bardzo wiadomo, co dają, muszą być bardziej strategiczne, a walka
+  o nie bardziej zażarta”). Każdy robi jedną rzecz dla tego, kto go trzyma, i napis przy nim mówi jaką: kasa polowa płaci,
+  skład przyspiesza karty, łączność wsparcie, bateria strzela, przeprawa daje miejsca. Dopóki trzyma go wróg, to samo działa
+  przeciw Tobie. Punktów broni okopana załoga (`RB.ZAL`). Po zdobyciu masz 11 s na decyzję (`RB.WYBOR`): działo za 45,
+  które trzyma punkt, albo ogień, 80 kredytów od ręki i budynek stracony dla obu stron. Wróg wraca: odsieczą w trakcie
+  zdobywania (`RB.ODSIECZ`), kontratakiem (`RB.KONTRA`) i desantem na zdobyte tyły, zapowiedzianym 4 s wcześniej (`RB.DYW`).
+  Bez działa i bez reakcji odbija co trzeci–czwarty punkt, przy dziale co dziesiąty;
 - **sztab ostrzeliwują działa przy punktach wroga** (`RB.DZIALA`, `battle.dziala`): przy każdym punkcie, który trzyma wróg,
   stoi czerwone działo z licznikiem „w sztab za N s”. Milknie, gdy tylko wejdziesz w strefę punktu, a wybucha, gdy go odbijesz.
   Wcześniej rakiety leciały w sztab znikąd i gracz pytał, „dlaczego bastion strzela do bazy”. Bastion strzela tylko do wojska
@@ -411,7 +421,7 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 - **„Naprzód” idzie od punktu do punktu** (`battle.krLinia`): oddział najpierw zajmuje punkt po drodze, dopiero potem rusza na mury;
 - **mury są odcinkiem, nie kropką** (`sim.mur`, `sim.celY`): każdy strzela w kawałek ściany przed sobą. Wcześniej wszyscy celowali
   w jej środek i pod bastionem się przepychali (strzelało 78% wojska pod murami, teraz 93%). Zasięg bastionu to 150 px od ściany, rysuje
-  go czerwona linia, a haubica i snajper biją dalej. Mapa ma 1480–1640 px, więc ostatni punkt leży poza tym zasięgiem;
+  go czerwona linia, a haubica i snajper biją dalej. Wojsko staje pod ścianą i nie wchodzi w środek;
 - mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 210 s wróg się wykrwawia,
   więc żadna bitwa nie stoi w miejscu;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
@@ -440,6 +450,16 @@ i zaczyna się od nowa; nie da się jej ominąć.
 
 **Cele dodatkowe** (`battle.CELE`): każda bitwa poza pierwszą ma jeden, widoczny na mapie i na pasku bitwy
 (czas, straty sztabu, liczba oddziałów, komplet punktów, odparte szturmy, weterani). Zaliczony daje 16 żołdu.
+
+**Siedem terenów** (`run.TEREN`). Uwaga gracza z 23.12.2026: „3 mapki takie same, wygląda jak powtórka tego samego” i „chyba
+dłuższa plansza”. Teren zmienia kształt drogi, długość, liczbę i rodzaj budynków oraz to, co stoi przy drodze (`ground.js`).
+Sąsiednie węzły na mapie dostają różne tereny, a opis węzła mówi, jaki i co na nim jest do zajęcia.
+
+**Zasięgi i rytm strzału** (`RB.BRON`). Uwaga gracza: „czołgi czy rakietowcy praktycznie 0 zasięgu, musi być fajna animacja
+ataku, odpowiedni czas dla każdej jednostki”. Każda broń ma w wyprawie własny zasięg, takt i czas po strzale: rakietowiec
+klęka, strzela raz na 3 s i przeładowuje, czołg bije co 2,4 s, piechota seriami. Ruch rozpisuje `ataki3d.RYTM`.
+
+**Reset wyprawy**: „Zacznij wyprawę od nowa” stoi pod mapą i w pauzie. Karty i trofea przepadają, sława za wygrane bitwy zostaje.
 
 **Zalążek zamiast gotowej talii.** Uwaga gracza z 23.12.2026: „Może nie powinniśmy zaczynać z 4 jednostkami a 2-3?”.
 Korpus daje dwa oddziały, jedno wsparcie i jedno trofeum. Trzeci oddział wybierasz z trzech przed pierwszą bitwą,
