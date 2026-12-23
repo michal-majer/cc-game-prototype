@@ -75,12 +75,13 @@ const E = process.env, BOT = E.BOT || 'gracz', DT = 0.05, MYSLI = BOT === 'gracz
 for (const p of (E.POPRAWKI || '').split(';').filter(Boolean)){ const [w, v] = p.split('='), k = w.split('.'); let o = B.RB; while (k.length > 1) o = o[k.shift()]; if (o[k[0]] == null) throw new Error('nie ma pokrętła ' + w); o[k[0]] = JSON.parse(v); }
 
 /* ---------------------------------- BOTY ---------------------------------- */
-const sila = side => { let s = 0; for (const u of S.units) if (u.side === side && u.hp > 0) s += (B.VAL[u.type] || 0)*(0.35 + 0.65*u.hp/u.maxHp)*(u.boss ? 4 : 1); return s; };
-const ile = side => { const n = {}; for (const u of S.units) if (u.side === side && u.hp > 0) n[u.type] = (n[u.type] || 0) + (B.VAL[u.type] || 0); return n; };
+const daleko = u => u.zal && u.x > S.frontX + 260;      // załogi dalszych punktów stoją i nikomu nie zagrażają: człowiek też ich nie liczy
+const sila = side => { let s = 0; for (const u of S.units) if (u.side === side && u.hp > 0 && !daleko(u)) s += (B.VAL[u.type] || 0)*(0.35 + 0.65*u.hp/u.maxHp)*(u.boss ? 4 : 1); return s; };
+const ile = side => { const n = {}; for (const u of S.units) if (u.side === side && u.hp > 0 && !daleko(u)) n[u.type] = (n[u.type] || 0) + (B.VAL[u.type] || 0); return n; };
 /* ile warta jest karta przeciw temu, co wróg ma na polu (te same tabele, co w walce) */
 function wartosc(t, e, p){
   const U = C.U, all = Object.values(e).reduce((a, b) => a + b, 0) || 1; let v = 1;
-  for (const k in e){ const w = e[k]/all; if (U[t].strong && U[t].strong.includes(k)) v += 1.3*w; if (U[k].strong && U[k].strong.includes(t)) v -= 0.6*w; if (k === 'heli' && !C.hitsAir(t)) v -= 0.7*w; if (C.isArmored(k) && !U[t].ap && !C.isArmored(t)) v -= 0.35*w; }
+  for (const k in e){ const w = e[k]/all; v += 1.2*w*((B.BIJE[t][B.grupa(k)] || 0) - 1); v -= 0.5*w*((B.BIJE[k][B.grupa(t)] || 0) - 1); }
   if (t === 'med') v = (p.inf || 0) + (p.rkt || 0) + (p.ogn || 0) > 40 && !(p.med > 20) ? 1.4 : 0.2;
   if (t === 'inf' && !(p.inf > 20)) v += 0.35;                                      // ktoś musi stać z przodu
   if ((t === 'arty' || t === 'snip') && (p[t] || 0) > 70) v -= 0.6;
@@ -90,19 +91,26 @@ function wartosc(t, e, p){
 const wyb2 = { s:0, n:0 }, wyslij = i => { const w = S.kr.cards.filter(c => !B.cardBlock(c)).length, r = B.deploy(i); if (r === ''){ wyb2.s += w; wyb2.n++; } return r; };
 const r0 = () => { const c = B.celWynik(); return c ? +(c.st > 0) : 0; };
 let kol = 0;
+/* ZDOBYTY PUNKT: działo, ogień albo nic (PUNKTY=um|spal|nic — do porównania). Gracz pali to, co wróg wykorzysta, a czego sam nie potrzebuje. */
+const PKT = E.PUNKTY || (BOT === 'gracz' ? 'gracz' : BOT === 'sredni' ? 'los' : 'nic');
+function punkt(K){
+  const q = K.wyb && K.wyb.q; if (!q || PKT === 'nic') return; const r = sila('p')/Math.max(1, sila('e'));
+  const co = PKT === 'gracz' ? (r < 0.8 || (q.kind === 'wieza' && K.sup.length < 1) ? 'spal' : S.money >= B.RB.WYBOR.um + 30 || K.wyb.t < 3 ? 'um' : '') : PKT === 'los' ? (K.wyb.t < 7 ? (Math.random() < 0.5 ? 'um' : 'spal') : '') : PKT;
+  if (co === 'spal'){ B.spal(); K.nSpal = (K.nSpal || 0) + 1; } else if (co === 'um' && B.umocnij() === '') K.nUm = (K.nUm || 0) + 1;
+}
 function mysl(){
-  const K = S.kr, u = K.cards;
+  const K = S.kr, u = K.cards; punkt(K);
   if (!MYSLI){
     if (K.stance !== 2) B.setStanceK(2);
     const tylko = u.findIndex(c => c.type === BOT);
     if (tylko >= 0) wyslij(tylko); else for (let i = 0; i < u.length; i++) if (wyslij((kol + i) % u.length) === ''){ kol = (kol + i + 1) % u.length; break; }
-    K.sup.forEach((c, i) => { if (!B.cardBlock(c)) B.useSupport(i, c.aim ? Math.min(S.frontX + 60, C.BAS_X) : undefined, c.aim ? C.LANE_Y : undefined); });
+    K.sup.forEach((c, i) => { if (!B.cardBlock(c)) B.useSupport(i, c.aim ? Math.min(S.frontX + 60, C.BAS_X) : undefined, c.aim ? C.roadY(0, S.frontX + 60) : undefined); });
     return;
   }
   const e = ile('e'), p = ile('p'); if (K.plan && BOT === 'gracz') for (const t of K.plan.out) e[t] = (e[t] || 0) + (B.VAL[t] || 0)*0.8;      // gracz czyta zapowiedź rzutu, tak jak człowiek z paska
   const se = sila('e'), sp = sila('p'), L = u.map((c, i) => ({ i, c, v:wartosc(c.type, e, p) })).sort((a, b) => b.v - a.v);
   /* REZERWA: gracz nie schodzi poniżej progu odsetek bez powodu (SKNERA=0/50/100/150 — do porównania strategii). Schodzi, gdy go naciskają, gdy ma świetną kontrę albo okno na kontratak. */
-  const trzyma = PL === PLANY.kasa ? B.rezMax()*50 : BOT === 'gracz' ? +(E.SKNERA || 100) : BOT === 'kolej' ? 50 : 0, nacisk = se > sp*1.15 || S.frontX < C.BASE_R + 300 || K.odwet > 0 || B.supplyK('p') < 8;
+  const trzyma = PL === PLANY.kasa ? B.rezMax()*50 : BOT === 'gracz' ? +(E.SKNERA || 100) : BOT === 'kolej' ? 50 : 0, nacisk = se > sp*1.15 || S.frontX < C.BASE_R + 300 || K.odwet > 0 || B.supplyK('p') < 3;
   if (BOT === 'kolej'){ for (let k = 0; k < u.length; k++){ const c = u[kol % u.length]; if (c.cd > 4){ kol++; continue; } if (wyslij(kol % u.length) === '') kol++; break; } }      // każda karta tyle samo razy: mierzy karty, nie gust bota
   else for (const q of L){ const why = B.cardBlock(q.c); if (!why && S.money - B.costOf(q.c) < trzyma && !nacisk && q.v < 1.7) break; if (!why){ wyslij(q.i); break; } if (q.v > 1.45 && q.c.cd <= 1.5 && S.money < B.costOf(q.c)) break; }      // na dobrą kontrę warto odłożyć
   // rozkaz: masz przewagę albo idzie na mury — naprzód; słabszy — trzymaj; rozbity — cofnij
@@ -134,7 +142,7 @@ export function bitwa(n){
     if (S.state === 'draft') awans();
     if (K.picks > 0 && !K.endT){ B.openAwans(); awans(); }
     if ((m -= DT) <= 0){ m = BOT === 'gracz' ? 0.6 : BOT === 'sredni' ? 1.8 : 0.8; if (!K.endT) mysl(); if (K.stance !== st){ st = K.stance; rozk++; } szczyt = Math.max(szczyt, B.supplyK('p')); }
-    if (S.state === 'play'){ const w = K.cards.filter(c => !B.cardBlock(c)).length; ile++; wyb += w > 1; rez += B.rezK()/B.RB.REZ.max; ludzi += S.units.length; if (na30 == null && K.t >= 30) na30 = S.units.length; pel += B.supplyK('p') > B.capK() - 3; }
+    if (S.state === 'play'){ const w = K.cards.filter(c => !B.cardBlock(c)).length; ile++; wyb += w > 1; rez += B.rezK()/B.RB.REZ.max; ludzi += S.units.length; if (na30 == null && K.t >= 30) na30 = S.units.length; pel += B.supplyK('p') >= B.capK(); }
     F.update(DT); t += DT; if (t > 900) break;
   }
   const uz = {}; for (const c of K.cards) uz[c.type] = c.used;
@@ -151,8 +159,10 @@ const PLANY = {
   okop:     { k:['tank', 'kolos', 'med', 'snip', 'oslona'], s:{ tank:1, kolos:1, med:1, snip:1 }, t:['okop', 'plyty', 'musztra', 'rozpacz', 'miny', 'naprawa', 'schron'] },
   kasa:     { k:['lazik', 'snip', 'tank', 'zrzut'], s:{ lazik:1, snip:2 }, t:['kapital', 'skarbiec', 'bank', 'lupy', 'chorag', 'busola', 'krew'] },
   wsparcie: { k:['nalot', 'ostrzal', 'impuls', 'napalm', 'snip', 'rkt'], s:{ snip:2, rkt:2 }, t:['echo', 'radio', 'mapy', 'gotowe', 'przewod'] },
+  stany:    { k:['ogn', 'rkt', 'snip', 'inf', 'arty', 'heli', 'napalm'], s:{ inf:1, ogn:1, rkt:1, snip:1, arty:1, heli:1 }, t:['termit', 'odlamki', 'zarzewie', 'lancuch', 'amunicja'] },      // dwa różne stany na jednym celu (RB.KOMBO)
   jedna:    { k:['inf', 'heli', 'rkt'], s:{ inf:2, heli:2, rkt:1 }, t:['tasma', 'tryby', 'polityka', 'trzeci', 'bank'] },
 };
+const BYLE = E.WYBORY === 'los';                 // ta sama gra na polu, ale karty, trofea i skład wybierane rzutem monetą: ile waży sama talia
 const PL = PLANY[E.PLAN] || null, wPlanie = (L, id) => PL && L.includes(id) ? 1 : 0;
 function drogi(){ while (W.R.spec && W.R.spec.length){ const id = W.R.spec[0]; W.wezDroge(PL && PL.s[id] ? PL.s[id] : 1 + (Math.random()*2 | 0)); } }
 const trofeum = L => PL ? [...L].sort((a, b) => wPlanie(PL.t, b) - wPlanie(PL.t, a))[0] : RNG(L);
@@ -161,11 +171,12 @@ function szukaj(r){ if (!PL || !MYSLI) return; for (let g = 0; g < 3; g++){ cons
 function sklad(){                              // bot-gracz bierze do składu najwyższe poziomy, z piechotą i czymś na pancerz
   if (!MYSLI) return;
   const R = W.R, u = R.cards.filter(c => W.CARDS[c.id].kind === 'unit'), v = c => c.lvl*2 + W.CARDS[c.id].rar*0.5 + (c.id === 'inf' ? 3 : c.id === 'rkt' ? 2 : 0) + (c.id === 'arty' ? -1 : 0);
+  if (BYLE){ const los = L => [...L].sort(() => Math.random() - 0.5); if (R.u.length < R.slotU || Math.random() < 0.3) R.u = los(u).slice(0, R.slotU).map(c => c.id); return; }
   if (PL){ const v0 = v, vp = c => v0(c) + 4*wPlanie(PL.k, c.id); R.u = u.sort((a, b) => vp(b) - vp(a)).slice(0, R.slotU).map(c => c.id); R.s = R.cards.filter(c => W.CARDS[c.id].kind === 'sup').sort((a, b) => b.lvl - a.lvl + 3*(wPlanie(PL.k, b.id) - wPlanie(PL.k, a.id))).slice(0, R.slotS).map(c => c.id); return; }
   R.u = u.sort((a, b) => v(b) - v(a)).slice(0, R.slotU).map(c => c.id);
   R.s = R.cards.filter(c => W.CARDS[c.id].kind === 'sup').sort((a, b) => b.lvl - a.lvl).slice(0, R.slotS).map(c => c.id);
 }
-function karta(L){ if (!L.length) return null; if (!MYSLI) return RNG(L);
+function karta(L){ if (!L.length) return null; if (!MYSLI || BYLE) return RNG(L);
   const PANC = ['rkt', 'heli', 'tank', 'kolos'], goly = !W.R.u.some(id => PANC.includes(id));                // bez niczego na pancerz bierze najpierw to: mapa mówi, że jadą czołgi
   const v = id => { const c = W.cardOf(id), w = W.R.u.includes(id) || W.R.s.includes(id); return (goly && PANC.includes(id) ? id === 'rkt' ? 4 : 3 : 0) + 2.5*wPlanie(PL ? PL.k : [], id) + (c ? (w ? 3 : 1) : W.CARDS[id].kind === 'sup' && W.R.s.length < W.R.slotS ? 4 : W.R.u.length < W.R.slotU ? 3.5 : 1.4) + W.CARDS[id].rar*0.3; };
   return [...L].sort((a, b) => v(b) - v(a))[0]; }

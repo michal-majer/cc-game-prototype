@@ -18,7 +18,7 @@ import { S, SECT, say } from './state.js';
 import { boom, sygnal } from './audio.js';
 import { growGrid } from './campaign.js';
 
-export function resetSect(){ for (const q of SECT){ q.cap=0; q.own=0; q.paid=false; q.ore=q.oreMax||0; } }
+export function resetSect(){ for (const q of SECT){ q.cap=0; q.own=0; q.paid=false; q.ore=q.oreMax||0; q.um=q.des=q.spal=q.ods=q.zd=q.pop=q.nasi=0; } }
 
 export function updSect(dt){
   for (const q of SECT){

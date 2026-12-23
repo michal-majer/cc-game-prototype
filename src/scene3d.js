@@ -26,7 +26,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
 import { dzialoXY } from './battle.js';
-import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf, cellAt } from './config.js';
+import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf, roadY, roadCount, cellAt } from './config.js';
 import { fieldPos } from './harvesters.js';
 import { MB, setDetail, buildingModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, crateModel, chuteModel, missileModel, barricadeModel } from './mesh3d.js';
 import { UNIT_DIM, isFoot, askModel, readyModel } from './units3d.js';
@@ -36,7 +36,7 @@ import { radarLvl, fits, fitsMoved } from './buildings.js';
 import { wavePlan } from './enemy.js';
 import { CRATE_FALL, barrPos } from './twists.js';
 import { DROP_FALL } from './orders.js';
-import { initAtaki, smugaBroni, atak, cofniecie, wyroznij, wzrost, ranga, stopien } from './ataki3d.js';
+import { initAtaki, smugaBroni, atak, cofniecie, wyroznij, wzrost, ranga, stopien, rytm, RYTM } from './ataki3d.js';
 
 const Q = new URLSearchParams(location.search);
 const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2', SKYDEV = Q.get('sky');      // ?sky=-1..1 trzyma porę dnia (zrzuty)
@@ -47,7 +47,7 @@ const MOB = matchMedia('(pointer: coarse)').matches, OUT = 2;
 const LV = [ { px: FX ? 0.8 : 0.5, max: 1.0e6, ms: 0, sh: 0, post: 0 }, { px: 1.25, max: 1.4e6, ms: 4, sh: 1024, post: 1 }, { px: 1.5, max: 2.0e6, ms: 4, sh: 1024, post: 1 }, { px: 1.75, max: 3.0e6, ms: 4, sh: 2048, post: 1 }, { px: 2, max: 4.6e6, ms: 4, sh: MOB ? 2048 : 4096, post: 2 } ];
 const USC = 1.3;        // jednostki rysowane o 30% większe niż ich ślad w symulacji — inaczej giną w terenie
 export const HELI_H = 46;                                    // wysokość lotu śmigłowca (render.js wiesza na niej pasek)
-const VS = t => (isFoot(t) ? 1.62 : t === 'heli' ? 1.5 : USC)*(S.kr ? 1.16 : 1);   // piechur jeszcze większy: ma być widać postać, nie kropkę
+export const VS = t => (isFoot(t) ? 1.62 : t === 'heli' ? 1.5 : USC)*(S.kr ? 1.16 : 1);   // piechur jeszcze większy: ma być widać postać, nie kropkę
 const RICH = 34;        // kryształów w jednym złożu na froncie
 const NL = 6, MAXU = 320, MAXPOOL = 420, MAXP = 900, MAXS = 700, MAXT = 400, MAXD = 900, MAXR = 48, MAXC = 160;
 const R = (a, b) => a + Math.random()*(b - a);
@@ -606,10 +606,10 @@ function putTur(k, i, M, yaw, pitch, roll, heave, r0, r1, el, spin){
    (tylko kołowe: skręcają przednie koła), rec — odrzut lufy, kick — jak mocno
    strzał buja kadłubem, k i c — sprężyna i tłumienie zawieszenia.             */
 const VEH = {
-  tank:  { hw: 6.4, rec: 3.4, kick: 1.15, k: 90, c: 8 },
+  tank:  { hw: 6.4, rec: 5, kick: 1.55, k: 90, c: 8 },
   lazik: { hw: 5.3, wb: 13.4, rec: 0, kick: 0.16, k: 150, c: 9 },
-  arty:  { hw: 5.6, rec: 5.5, kick: 1.5, k: 80, c: 9, el: 0.22, sup: 1.05 },
-  kolos: { hw: 9.2, rec: 4.4, kick: 0.42, k: 60, c: 8, twin: 2.9 },
+  arty:  { hw: 5.6, rec: 7, kick: 1.9, k: 80, c: 9, el: 0.22, sup: 1.05 },
+  kolos: { hw: 9.2, rec: 6, kick: 0.6, k: 60, c: 8, twin: 2.9 },
   ciez:  { hw: 4.6, wb: 16.3, rec: 0, kick: 0, k: 110, c: 8 },
   heli:  { hw: 4, rec: 0.5, kick: 0, k: 60, c: 8, air: true },
 };
@@ -618,13 +618,22 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
    strzale; gdy pod punktem stoi nasze wojsko, opuszcza lufę i milczy.                                    */
 function syncDziala(dt){
   if (!S.kr) return; const t = S.kr.endT ? 0 : 1;
-  for (const q of SECT){ if (q.own !== -1) { q._dz = null; continue; }
+  for (const q of SECT){ if (q.own === 1 && q.um){ naszeDzialo(q, dt); continue; } if (q.own !== -1) { q._dz = null; continue; }
     const { x, y } = dzialoXY(q), g = q._dz ||= { r:0, el:0, up:0 }, vs = VS('arty')*1.12, cisza = q.nasi > 0 || !t; g.up = Math.min(1, g.up + dt*1.4); g.el += ((cisza ? -0.1 : 0.5) - g.el)*Math.min(1, dt*3); g.r = Math.max(0, g.r - dt/0.5);
     const a = Math.PI, h = 13 + g.el*26, mx = x - 26*vs*Math.cos(g.el);
     if (q.strz){ q.strz = 0; g.r = 1; spark(mx, h*vs, y, { life:0.07, s:62, c:0xffd890, k:3.6, f:1 }); lreq.push({ x:mx, h:h*vs, z:y, range:190, color:0xffb060, k:2.4, prio:1.6 }); shocks.push({ x:x - 10, z:y, r:46, t:0, dur:0.35, c:[1.8, 1.3, 0.8] }); for (let i = 0; i < 6; i++) puff(mx - i*4, h*vs + i*3, y + R(-3, 3), { s0:9, s1:36, life:R(0.9, 1.7), a:0.5, tone:0.42, vx:-46 + i*4, vy:26, drag:1.8, heat:i < 2 ? 1 : 0, hl:0.25 }); }
     dummy.position.set(x + g.r*3, 0, y); dummy.rotation.set(0, a, 0, 'XYZ'); dummy.scale.set(vs, vs*g.up, vs); dummy.updateMatrix();
     const i = put('artye', dummy.matrix, 0, 0, 0, 1.05, 0, 0, 0, 0.4, 1, 0, 0); putTur('artye', i, dummy.matrix, 0, 0, 0, 0, g.r*g.r*7, g.r*g.r*7, g.el, 0);
     if (!cisza) glow(x, y, 64, 0xff4a30, 0.32 + 0.14*Math.sin(time*3)); }
+}
+/* DZIAŁO, KTÓRE POSTAWIŁ GRACZ (battle.umocnij): stoi w tym samym miejscu, w naszych barwach, i patrzy tam, gdzie ostatnio strzeliło. */
+function naszeDzialo(q, dt){
+  const { x, y } = dzialoXY(q), g = q._dz && q._dz.my ? q._dz : (q._dz = { my:1, r:0, up:0, a:0 }), vs = VS('tank')*0.95; g.up = Math.min(1, g.up + dt*1.6); g.r = Math.max(0, g.r - dt/0.45);
+  if (q.ax != null){ let d = Math.atan2(y - q.ay, q.ax - x) - g.a; d = Math.atan2(Math.sin(d), Math.cos(d)); g.a += d*Math.min(1, dt*9); }
+  const mx = x + Math.cos(g.a)*30*vs, mz = y - Math.sin(g.a)*30*vs, h = 17*vs;
+  if (q.strzP){ q.strzP = 0; g.r = 1; spark(mx, h, mz, { life:0.07, s:46, c:0xffe0a0, k:3.4, f:1 }); lreq.push({ x:mx, h, z:mz, range:150, color:0xffc070, k:2, prio:1.4 }); for (let i = 0; i < 4; i++) puff(mx, h + i*2, mz, { s0:7, s1:26, life:R(0.6, 1.1), a:0.42, tone:0.5, vx:Math.cos(g.a)*40, vz:-Math.sin(g.a)*40, vy:18, drag:2, hl:0.25 }); }
+  dummy.position.set(x, 0, y); dummy.rotation.set(0, 0, 0, 'XYZ'); dummy.scale.set(vs, vs*g.up, vs); dummy.updateMatrix();
+  const i = put('tankp', dummy.matrix, 0, 0, 0, 1.05, 0, 0, 0, 0.4, 0, 0, 0); putTur('tankp', i, dummy.matrix, g.a, 0, 0, 0, g.r*g.r*6, g.r*g.r*6, 0, 0);
 }
 function syncUnits(dt){
   const rl = radarLvl(); let nveh = 0; beginUnits();
@@ -649,7 +658,7 @@ function syncUnits(dt){
     if (foot){
       // stopa ma stać w miejscu na ziemi, więc faza kroku idzie z przebytej drogi
       g.am += ((walk && v > 4 ? 0.56*Math.min(1, 0.45 + v/38) : 0) - g.am)*Math.min(1, dt*7); g.ph += Math.min(v, 90)*dt*0.295;
-      g.aim += ((aim != null || u.fireT > 0 ? 1 : 0) - g.aim)*Math.min(1, dt*6); if (shot) g.r0 = u.type === 'rkt' || u.type === 'snip' ? 1.35 : 1; g.r0 = Math.max(0, g.r0 - dt*(u.type === 'rkt' ? 3 : u.type === 'snip' ? 3.4 : 8));
+      g.aim += ((aim != null || u.fireT > 0 ? 1 : 0) - g.aim)*Math.min(1, dt*6); rytm(u, g, dt, shot, g.am < 0.12); if (shot) g.r0 = u.type === 'rkt' || u.type === 'snip' ? 1.5 : 1; g.r0 = Math.max(0, g.r0 - dt*(RYTM[u.type] || RYTM.inf).od);
     } else if (air){
       // lot: nos w dół przy rozpędzaniu, przechył w zakręcie, a w zawisie lekkie kołysanie
       const w = dt > 0 ? turn(0, u._ha - a0, 1)/dt : 0, k = Math.min(1, dt*2.6); if (shot) g.r0 = 1; g.r0 = Math.max(0, g.r0 - dt/0.2);
@@ -658,7 +667,8 @@ function syncUnits(dt){
       const w = dt > 0 ? turn(0, u._ha - a0, 1)/dt : 0, f = go != null ? v*Math.cos(turn(0, go - u._ha, 9))/vs : 0, q = u._ta - u._ha;
       g.l += (f - w*V.hw)*dt; g.r += (f + w*V.hw)*dt; if (V.wb) g.st += (clamp(Math.atan(V.wb*w/Math.max(6, f)), -0.55, 0.55) - g.st)*Math.min(1, dt*7);
       if (shot){ const k = V.kick*(cast ? 1.5 : 1)*(1 + 0.12*g.g); g.pv += k*Math.cos(q); g.qv += k*Math.sin(q)*1.2; g.yv -= k*3; if (V.twin && !cast){ g.brl ^= 1; if (g.brl) g.r1 = 1; else g.r0 = 1; } else g.r0 = g.r1 = 1; }
-      g.r0 = Math.max(0, g.r0 - dt/0.42); g.r1 = Math.max(0, g.r1 - dt/0.42);
+      rytm(u, g, dt, shot, !walk); const od = (RYTM[u.type] || RYTM.tank).od; g.r0 = Math.max(0, g.r0 - dt*od); g.r1 = Math.max(0, g.r1 - dt*od);
+      if (g.go > 0 && V.kick > 0.3) g.pv -= dt*0.9*g.go;      // przed strzałem kadłub przysiada, po strzale odskakuje
       // zawieszenie: ruszanie zadziera przód, hamowanie nurkuje, zakręt przechyla na zewnątrz, a nierówności kołyszą
       const rough = Math.min(1, f/18), acc = dt > 0 ? clamp((f - g.v)*5, -70, 70) : 0; g.v += (f - g.v)*sm;
       g.pv += (acc*0.0010*V.k*0.35 - V.k*(g.p + rough*0.010*Math.sin(time*7.3 + g.seed*40)) - V.c*g.pv)*h; g.p += g.pv*h;
@@ -677,7 +687,7 @@ function syncUnits(dt){
     if (S.kr) krFx(u, p, foot, d, dt);
     const bk = cofniecie(u, g); dummy.position.set(u.x - ca*bk, up, u.y + sa*bk); dummy.rotation.set(0, u._ha, 0, 'XYZ'); dummy.scale.set(vs, vs, vs); dummy.updateMatrix();
     const los = g.seed*0.98 + ranga(u);                                      // część całkowita: wykończenie pancerza (surface3d U_COL)
-    if (foot) put(key, dummy.matrix, g.ph, g.am, clamp(turn(0, u._ta - u._ha, 9), -1.15, 1.15), g.r0*g.r0, g.aim, 0, 0, los, tint, hurt*0.7, 0);
+    if (foot) put(key, dummy.matrix, g.ph, g.am, clamp(turn(0, u._ta - u._ha, 9), -1.15, 1.15), g.r0*g.r0, g.aim, g.kl || 0, g.prz || 0, los, tint, hurt*0.7, 0);
     else {
       const i = put(key, dummy.matrix, g.l, g.r, g.st, air ? (time*38 + idx) % 6.28319 : g.sup*(V.sup || 0), g.p, g.q, g.y, los, tint, hurt, 0);
       putTur(key, i, dummy.matrix, u._ta - u._ha, g.p, g.q, g.y, g.r0*g.r0*V.rec, (V.twin ? g.r1*g.r1 : g.r0*g.r0)*V.rec, g.el, g.roll);
@@ -696,16 +706,15 @@ function syncUnits(dt){
     atak(u, g, m3, a, dt, shot, foot, time); wyroznij(u, g, m3, dt, time);
     if (u.muzT > 0 && u.type !== 'ogn'){                                     // błysk z lufy: tym większy, im mocniejszy strzał
       const k = Math.min(1, u.muzT/0.16), z = d.sz, seria = u.type === 'inf' || u.type === 'lazik' || air;
-      if (!seria) spark(mx, mh, mz, { life: 0.05, s: (foot ? 14 : 18 + z*2.4)*(1 + 0.18*g.g), c: 0xffd890, k: 3.2*k, f: 1 });
+      if (!seria) spark(mx, mh, mz, { life: 0.05, s: (foot ? 14 : 16 + z*1.8)*(1 + 0.18*g.g), c: 0xffd890, k: 3.2*k, f: 1 });
       if (k > 0.85){ lreq.push({ x: mx, h: mh + 2, z: mz, range: (60 + z*8)*(1 + 0.15*g.g), color: 0xffc070, k: 1.2 + 0.2*g.g, prio: 1.4 }); if (!foot && Math.random() < 0.5) puff(mx + ca*4, mh, mz - sa*4, { s0: 5 + z*0.4, s1: 14 + z*1.4, life: 0.8, a: 0.32, tone: 0.42, vx: ca*26, vz: -sa*26, vy: 5, drag: 2.4, heat: 0.7, hl: 0.12 }); }
       if (foot) glow(mx, mz, 20, 0xffc070, 0.35*k); else if (!air) oval(mx + ca*14, mz - sa*14, 52 + z*3, 24, a, 0xffc070, 0.5*k);      // odblask strzału na ziemi
     }
-    /* UMIEJĘTNOŚĆ. Ładowanie widać z daleka: pierścień ZBIEGA SIĘ do jednostki,
-       a u wylotu lufy rośnie światło w barwie strony. Odpalenie to większy błysk;
-       ogłuszony ma nad sobą krążące iskry i stoi przygaszony.                   */
+    /* UMIEJĘTNOŚĆ. Ładowanie widać u wylotu lufy: rośnie tam światło w barwie strony.
+       Odpalenie to większy błysk; ogłuszony ma nad sobą krążące iskry i stoi przygaszony.
+       Pierścień na ziemi, który zbiegał się do jednostki, wypadł: gracz pytał, co znaczy. */
     if (u.abT > 0){
-      const k = 1 - Math.min(1, u.abT/d.ab.tell), g = 0.6 + 1.5*k;
-      ring(u.x, u.y, (30 + d.sz*2)*(1 - 0.72*k), p ? 0.35*g : 1.2*g, p ? 0.8*g : 0.35*g, p ? 1.3*g : 0.25*g);
+      const k = 1 - Math.min(1, u.abT/d.ab.tell);
       spark(mx, mh, mz, { life: 0.05, s: 4 + (12 + d.sz*1.5)*k, c: p ? 0x9fd4ff : 0xffb090, k: 3.2, f: 1 });
       if (k > 0.3) lreq.push({ x: u.x, h: D[2] + 4, z: u.y, range: 50 + d.sz*6, color: p ? 0x60a8ff : 0xff6040, k: 0.9*k, prio: 1.3 });
     }
@@ -764,7 +773,6 @@ function syncWrecks(dt, out){
    leczony żołnierz zielone iskry. Płonący pas napalmu pali się naprawdę.          */
 function krFx(u, p, foot, d, dt){
   if (u.boss) ring(u.x, u.y, 46 + 3*Math.sin(time*4), 1.5, 0.3, 0.16); else if (u.elite) ring(u.x, u.y, 13 + d.sz, 1.2, 0.35, 0.12);
-  if (p && u.dug >= 1.2) ring(u.x, u.y, 9 + d.sz, 0.08, 0.36, 0.15);                  // okopany: rozkaz „Trzymaj” już działa
   if (u.boss && S.kr.boss && S.kr.boss.open > 0) ring(u.x, u.y, 58 + 6*Math.sin(time*9), 1.7, 1.2, 0.25);      // odsłonięty: teraz bierze więcej
   if (p && S.kr.shield > 0) ring(u.x, u.y, 12 + d.sz + Math.sin(time*7 + u.x)*1.5, 0.3, 0.8, 1.6);
   if (p && S.rally > 0 && Math.random() < dt*3) spark(u.x + R(-6, 6), 3, u.y + R(-5, 5), { vy: R(20, 44), life: 0.45, s: 3, c: 0xffc850, k: 3 });
@@ -829,11 +837,11 @@ function syncAir(dt){
   for (const d of (S.drops || [])){
     if (np >= 40 || d.t < 0) continue;
     const f = Math.max(0, 1 - d.t/DROP_FALL), sway = Math.sin(time*2.6 + d.x)*0.16*f;
-    dummy.position.set(d.x + sway*30, f*ALT, d.y); dummy.rotation.set(0, 0, sway); dummy.scale.setScalar(1.4); dummy.updateMatrix(); paras.setMatrixAt(np++, dummy.matrix);
-    put('infp', dummy.matrix, time*2 + d.x, 0.16, 0, 0, 0.35, 0, 0, fr(d.x*0.31 + d.y*0.17), 1, 0, 0);
+    dummy.position.set(d.x + sway*30, f*ALT, d.y); dummy.rotation.set(0, 0, sway); dummy.scale.setScalar(1.4); dummy.updateMatrix(); paras.setColorAt(np, col.set(d.side ? 0xff7a66 : 0xffffff)); paras.setMatrixAt(np++, dummy.matrix);
+    put(d.side ? 'infe' : 'infp', dummy.matrix, time*2 + d.x, 0.16, 0, 0, 0.35, 0, 0, fr(d.x*0.31 + d.y*0.17), 1, 0, 0);
   }
   for (const k of air.m){ k.count = nm; k.instanceMatrix.needsUpdate = true; }
-  paras.count = np; paras.instanceMatrix.needsUpdate = true;
+  paras.count = np; paras.instanceMatrix.needsUpdate = true; if (paras.instanceColor) paras.instanceColor.needsUpdate = true;
   // osłona bastionu na progu fazy: zimny pierścień wokół murów
   if (S.bastion && S.bastion.shield > 0) ring(S.bastion.x, S.bastion.y, 150 + 10*Math.sin(time*6), 0.5, 1.3, 2.2);
   if (S.hqShield > 0 && S.hq) ring(S.hq.x, S.hq.y, 100 + 8*Math.sin(time*6), 0.5, 1.3, 2.2);
@@ -951,10 +959,21 @@ function syncField(dt){
   // linia frontu
   frontWall.visible = !S.bastion.dead && S.state !== 'menu';
   if (frontWall.visible){
-    const ch = corridorHalf(S.frontX);
-    frontWall.position.set(S.frontX, 0.4, LANE_Y); frontWall.scale.set(1, 11 + 1.5*Math.sin(time*5), ch*2);
-    for (let i = -2; i <= 2; i++) glow(S.frontX, LANE_Y + i*ch*0.4, 26, 0xff3a26, 0.16*night);
+    const ch = corridorHalf(S.frontX), y0 = roadCount() < 2 ? roadY(0, S.frontX) : LANE_Y;
+    frontWall.position.set(S.frontX, 0.4, y0); frontWall.scale.set(1, 11 + 1.5*Math.sin(time*5), ch*2);
+    for (let i = -2; i <= 2; i++) glow(S.frontX, y0 + i*ch*0.4, 26, 0xff3a26, 0.16*night);
   }
+}
+/* POCISK Z ARMATY: czołg, kolos i postawione działo. Lecąca kreska żaru z jasnym czubem i cienkim śladem, a nie rakieta
+   z dymem: po samym locie widać, kto strzelał. Kolos wypuszcza dwa, jeden za drugim, bo ma dwie lufy.                  */
+function pociskArmaty(p, x, h, z, G, dt){
+  const X = p._px ?? x, Z = p._pz ?? z, D = Math.hypot(x - X, z - Z); p._px = x; p._pz = z; if (D < 0.01 || D > 120) return;
+  const ux = (x - X)/D, uz = (z - Z)/D, k = (p.src === 'kolos' ? 1.25 : 1)*(p.burz ? 1.5 : 1)*G, c = p.side === 'p' ? 0x8fd0ff : 0xff8a5a;
+  for (const [o, b] of p.src === 'kolos' ? [[0, 3], [-46, -3]] : [[0, 0]]){ const a = x + ux*o - uz*b, q = z + uz*o + ux*b; if (o && p._m && Math.hypot(a - p._m[3], q - p._m[4]) < 30) continue;
+    belki.push([a - ux*52*k, h, q - uz*52*k, a - ux*8, h, q - uz*8, 3*k, c, 2.6]); belki.push([a - ux*22*k, h, q - uz*22*k, a, h, q, 3.6*k, 0xffd890, 5.5]);
+    spark(a, h, q, { life:0.05, s:9*k, c:0xffe6b0, k:4.6 }); }
+  p._dr = (p._dr || 0) + D; for (let i = 0; i < 6 && p._dr > 13; i++){ p._dr -= 13; const f = Math.random(); puff(X + (x - X)*f - ux*10, h + R(-1, 1), Z + (z - Z)*f - uz*10, { s0:2.5*k, s1:9*k, life:R(0.35, 0.6), a:0.3, tone:0.7, vy:3, vx:0 }); }
+  lreq.push({ x, h, z, range:95*k, color:0xffb870, k:1.1, prio:1.3 });
 }
 function syncShots(dt){
   /* SMUGI. Symulacja zgłasza strzał jako odcinek lufa→cel, który żyje ułamek sekundy.
@@ -1005,15 +1024,16 @@ function syncShots(dt){
   }
   tracers.count = n; tracers.instanceMatrix.needsUpdate = true; if (tracers.instanceColor) tracers.instanceColor.needsUpdate = true;
   for (const p of S.projs){
-    const shell = !!(p.spl || U[p.src].spl);
+    const kula = !p.arc && (p.src === 'tank' || p.src === 'kolos'), shell = !kula && !!(p.spl || U[p.src].spl);
     let h = shell ? 24 : 12;
-    if (p.arc && p.x0 != null){ const all = Math.hypot(p.tx - p.x0, p.ty - p.y0) || 1, f = Math.min(1, Math.hypot(p.x - p.x0, p.y - p.y0)/all); h = 9 + Math.sin(f*Math.PI)*(p.sztab ? 170 : 24) + (p.sztab ? 14*(1 - f) : 0); if (p.sztab){ spark(p.x, h, p.y, { life:0.06, s:22, c:0xffb060, k:4.4, f:1 }); if (Math.random() < dt*60) puff(p.x, h, p.y, { s0:5, s1:20, life:R(0.7, 1.2), a:0.45, tone:0.5, vy:4, heat:0.8, hl:0.1 }); glow(p.x, p.y, 40, 0xff8040, 0.35); } }   // granat leci lobem
+    if (p.arc && p.x0 != null){ const all = Math.hypot(p.tx - p.x0, p.ty - p.y0) || 1, f = Math.min(1, Math.hypot(p.x - p.x0, p.y - p.y0)/all); h = 9 + Math.sin(f*Math.PI)*(p.sztab ? 170 : 24) + (p.sztab ? 14*(1 - f) : 0); if (p.sztab){ spark(p.x, h, p.y, { life:0.06, s:11, c:0xffb060, k:3.6, f:1 }); if (Math.random() < dt*60) puff(p.x, h, p.y, { s0:5, s1:20, life:R(0.7, 1.2), a:0.45, tone:0.5, vy:4, heat:0.8, hl:0.1 }); glow(p.x, p.y, 34, 0xff8040, 0.28); } }   // granat leci lobem
     else if (shell){ if (p._d == null) p._d = Math.hypot(p.tx - p.x, p.ty - p.y) || 1; const f = 1 - Math.min(1, Math.hypot(p.tx - p.x, p.ty - p.y)/p._d); h = 22*(1 - f) + Math.sin(f*Math.PI)*p._d*0.16; }
     if (p.mark){ const pulse = 0.7 + 0.3*Math.sin(time*18); ring(p.tx, p.ty, 26, 2.6*pulse, 0.6*pulse, 0.25*pulse); }   // tu spadnie
     // pocisk wychodzi z lufy, nie ze środka jednostki: różnica rozpływa się na początku lotu
     if (p._m == null){ const m = p.by && p.by._mz; p._m = m ? [m[0] - p.x, m[1], m[2] - p.y, p.x, p.y] : 0; }
     let px = p.x, pz = p.y; if (p._m){ const m = p._m, q = Math.max(0, 1 - Math.hypot(p.x - m[3], p.y - m[4])/45); px += m[0]*q; pz += m[2]*q; h += (m[1] - h)*q; }
     if (p.g == null) p.g = p.by && p.by._v ? stopien(p.by) : 0; const G = 1 + 0.2*p.g;      // im mocniejszy oddział, tym większy pocisk, warkocz i wybuch
+    if (kula){ pociskArmaty(p, px, h, pz, G, dt); continue; }
     spark(px, h, pz, { life: 0.05, s: (p.arc ? 7 : shell ? 15 : 12)*G, c: shell && !p.arc ? 0xfff0b0 : 0xffb060, k: 4.4 });
     if (!p.arc && !shell){                                                   // rakieta: płomień z dyszy i gęsty biały warkocz co kilka kroków
       const X = p._px == null ? px : p._px, Z = p._pz == null ? pz : p._pz, H = p._ph == null ? h : p._ph, D = Math.hypot(px - X, pz - Z), ux = D > 0.01 ? (px - X)/D : 1, uz = D > 0.01 ? (pz - Z)/D : 0; p._px = px; p._pz = pz; p._ph = h;

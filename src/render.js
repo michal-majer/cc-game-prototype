@@ -21,7 +21,7 @@ import { setEar } from './audio.js';
 import { tr } from './i18n.js';
 import * as PIXI from '../vendor/pixi.min.mjs';
 import {
-  CO, U, B, BASE_X, BASE_Y, CELL, COLS, ROWS, BASE_R, LANE_Y, BAS_X,
+  CO, U, B, BASE_X, BASE_Y, CELL, COLS, ROWS, BASE_R, LANE_Y, LANE_HALF, zwezenie, BAS_X,
   STANCES, CAP_R, BAL, ORE, LINK, clamp, cellAt, GRID_MAX_COLS, GRID_MAX_ROWS,
   corridorHalf, shapeId, fieldX1,
   roadY, roadHalf, roadCount, roadName, splitX, mergeX, fieldHalf, sectKind, ROAD_GAP, ROAD_W,
@@ -31,19 +31,19 @@ import {
 import { orderById, dropRange } from './orders.js';
 import { isWar } from './campaign.js';
 import { S, SECT, lineX } from './state.js';
-import { shellMark, crack, RB_BAS } from './sim.js';
+import { shellMark, crack, RB_BAS, MUR_X } from './sim.js';
 import { siteRate } from './harvesters.js';
 import { I } from './icons.js';
 import { linkAt, linkTo, linkOf, linkVal, linkText, placeText, roadBands, rankAt, roadAt, LINK_ICO, LINK_COL } from './layout.js';
 import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost } from './buildings.js';
 import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
-import { buildHeights, controlMap, paintPlaza, groundProps } from './ground.js';
-import { rally, PUNKT, crackK, CIOS, dzialoXY } from './battle.js';
-import { HELI_H, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
+import { buildHeights, controlMap, paintPlaza, groundProps, setZiarno } from './ground.js';
+import { kombo, PUNKT, crackK, CIOS, dzialoXY } from './battle.js';
+import { HELI_H, VS, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel } from './mesh3d.js';
 import { UNIT_DIM } from './units3d.js';
-import { wzrost } from './ataki3d.js';
+import { wzrost, ranga } from './ataki3d.js';
 
 export const app = new PIXI.Application();
 // Prostokąt świata — LICZONY PER MISJA (measureWorld), nie stała. Mapa jest
@@ -135,7 +135,7 @@ function trackT(x, y){
   const xc = Math.max(BASE_R, Math.min(END, x));
   let best = Infinity;
   const one = (cy, half) => { const d = Math.abs(y-cy)/Math.max(1, half); if (d<best) best=d; };
-  if (!isFinite(x0) || roadCount()<2 || xc<x0 || xc>x1) one(AXIS(), corridorHalf(xc));
+  if (!isFinite(x0) || roadCount()<2 || xc<x0 || xc>x1) one(AXIS(xc), corridorHalf(xc));
   else for (let i=0;i<roadCount();i++) one(roadY(i,xc), roadHalf(xc));
   if (x > END) best += (x-END)/300;            // za bastionem teren zarasta
   return best;
@@ -146,12 +146,12 @@ function trackT(x, y){
    w połówkach szerokości traktu — przy brzegu pola dochodzi do 4 i wszystko
    powyżej korytarza wychodziło lasem, w równych poziomych pasach. outerT skaluje
    się do CAŁEGO pola, więc trawa i las mają gdzie się rozłożyć.               */
-function outerT(y){ return Math.abs(y - AXIS()) / Math.max(1, fieldHalf()); }
+function outerT(x, y){ return Math.abs(y - AXIS(x)) / Math.max(1, S.kr ? (LANE_HALF + 20)*zwezenie(x) : fieldHalf()); }      // na krętej drodze wzgórza idą za jej osią, a w przełęczy podchodzą bliżej
 
 /* Ta sama odległość w JEDNOSTKACH świata: po niej shader kładzie asfalt i koleiny. */
 function roadD(x, y){
   const END=fieldEnd(), x0=splitX(), x1=Math.min(mergeX(), END), xc=Math.max(BASE_R, Math.min(END, x));
-  if (!isFinite(x0) || roadCount()<2 || xc<x0 || xc>x1) return Math.abs(y - AXIS());
+  if (!isFinite(x0) || roadCount()<2 || xc<x0 || xc>x1){ const s=(AXIS(xc+6)-AXIS(xc-6))/12; return Math.abs(y - AXIS(xc))/Math.sqrt(1+s*s); }
   let best=Infinity;
   for (let i=0;i<roadCount();i++){ const s=(roadY(i,Math.min(x1,xc+6))-roadY(i,Math.max(x0,xc-6)))/12; best=Math.min(best, Math.abs(y-roadY(i,xc))/Math.sqrt(1+s*s)); }
   return best;
@@ -179,7 +179,7 @@ function paintRadar(c){
 }
 function buildGround(){
   const biome = (S.mission && S.mission.biom) || 'dolina';
-  const key = biome+'|'+(S.mission?S.mission.id:'-')+'|'+shapeId()+'|'+fieldEnd()
+  const key = biome+'|'+(S.mission?S.mission.id+(S.mission.ziarno||''):'-')+'|'+shapeId()+'|'+fieldEnd()
             + '|' + Math.round(WV.x)+','+Math.round(WV.y)+','+Math.round(WV.w)+','+Math.round(WV.h);
   if (key !== procKey){
     procKey = key;
@@ -191,8 +191,9 @@ function buildGround(){
     const env = { biome, x:WV.x, y:WV.y, w:WV.w, h:WV.h, margin:GROUND_M, fade:GROUND_FADE, trackT, outerT,
                   roadD, startX:BASE_R, endX:fieldEnd(), yard, relief:true, axisY:LANE_Y,
                   flats:[ { x:yard.x-30, y:yard.y-30, w:yard.w+60, h:yard.h+60 }, { x:BAS_X-70, y:LANE_Y-fh, w:330, h:fh*2 } ] };
+    env.char = (S.mission && S.mission.char) || ''; env.roadY = AXIS; env.roadHalf = corridorHalf; setZiarno(S.mission && S.mission.ziarno);
     buildHeights(env); const props = groundProps(env);
-    const ctrl = controlMap(env); setGround(env, ctrl, props); paintRadar(ctrl);
+    const ctrl = controlMap(env); setZiarno(0); setGround(env, ctrl, props); paintRadar(ctrl);
     if (location.search.includes('debug')) console.log('[teren] '+props.length+' obiektów, '+Math.round(now()-t0)+' ms');
   }
   const pkey = COLS+'x'+ROWS+'|'+Math.round(BASE_X)+','+Math.round(BASE_Y);
@@ -306,7 +307,7 @@ function followPoint(){
   if (cam.follow==='base') return { x: BASE_X + COLS*CELL/2, y: BASE_Y + ROWS*CELL/2 };
   // Gdy gracz skupił armię na JEDNEJ drodze, kamera jedzie TĄ drogą.
   const r = (S.laneOrder != null && S.laneOrder >= 0) ? S.laneOrder : -1;
-  return { x: S.frontX, y: r >= 0 ? roadY(r, S.frontX) : LANE_Y };
+  return { x: S.frontX, y: r >= 0 ? roadY(r, S.frontX) : AXIS(S.frontX) };
 }
 /* PRZEWIJANIE KRAWĘDZIĄ (jak w RTS-ach): kursor myszy przy lewej/prawej
    krawędzi okna przesuwa kamerę WZDŁUŻ POLA (oś x świata, nie ekranu —
@@ -497,7 +498,7 @@ function bandPoly(x0, x1, step, yFn, hFn){
   for (let i=bot.length-2;i>=0;i-=2) out.push(bot[i], bot[i+1]);
   return out;
 }
-const AXIS = () => LANE_Y;
+const AXIS = x => roadCount() < 2 && x != null ? roadY(0, x) : LANE_Y;      // przy jednej drodze to jej oś (w wyprawie bywa kręta)
 function drawWorld(){
   const g=gWorld; g.clear();
   const m=gMark; m.clear();
@@ -605,27 +606,29 @@ const LINKED = t => isWar() && B[t].fp[0]*B[t].fp[1]===1;           // ikony w k
 /* POLE WYPRAWY: punkty, linia frontu i linia rozkazu. Mniej napisów niż w partii,
    bo tu się patrzy na walkę, a nie na gospodarkę.                              */
 function drawKr(g, m){
-  const z=cam.zoom, t=now(), MH=70, L=rally('p');
+  const z=cam.zoom, t=now(), MH=70;
   for (const q of SECT){
     const cy=secY(q), hh=secH(q), col=q.own===1?CO.blue:q.own===-1?CO.red:'#dfe6e8', P0=PUNKT[q.kind];
     g.rect(q.x-CAP_R*0.72, cy-hh, CAP_R*1.44, hh*2).fill({color:col, alpha:q.own?0.07:0.035});
     brackets(g, q.x-CAP_R*0.72, cy-hh, CAP_R*1.44, hh*2, 16, {width:2, color:col, alpha:q.own?0.7:0.4});
     if (q.pop>0){ q.pop=Math.max(0,q.pop-0.02); g.circle(q.x, cy, 40+240*(1-q.pop)).stroke({width:3*q.pop, color:col, alpha:q.pop*0.7}); }
     const qy=objZ(q), P=project(q.x, qy, MH), f=Math.abs(q.cap)/100;
+    if (q.spal){ wt(I.wybuch+' spalone', q.x, qy, 9, '#c9b9a6', {h:MH-20}); continue; }
     plyta(m, P, 23, 23, 0, q.own===1?'#154a80':q.own===-1?'#6b1c12':'#131e25', q.own===1?'#8cc6ff':q.own===-1?'#ff9a83':'#cfdcdf');
     if (f>0.01 && f<0.995){ const a0=-Math.PI/2; m.moveTo(P.x, P.y-15.5*z).arc(P.x,P.y,15.5*z,a0,a0+f*Math.PI*2).stroke({width:2.6*z, color:q.cap>=0?CO.blue:CO.red}); }
     wt(I[P0.ico], q.x, qy, 12, '#ffffff', {h:MH});
     if (cam.zoom>=0.4) wt(P0.n, q.x, qy, 9, '#f2f6f2', {h:MH, dy:-20});
-    if (q===L) wt(I.wojsko+' stąd wychodzą', q.x, qy, 8, '#a9d8ff', {h:MH, dy:20});
+    if (cam.zoom>=0.4) wt(q.own===-1?P0.ws:P0.ks, q.x, qy, 8, q.own===1?'#a9d8ff':q.own===-1?'#ffb4a2':'#dfe6e8', {h:MH, dy:20});      // co ten budynek robi i dla kogo
+    if (q.des>0){ const n=S.kr.dy&&S.kr.dy.q===q?S.kr.dy.t:0, a=0.5+0.5*Math.sin(t/110); g.circle(q.x, roadY(0,q.x), 62+10*a).stroke({width:3, color:CO.red, alpha:0.45+0.45*a}); wt(I.desant+(n>0?' desant za '+Math.ceil(n)+' s':' odbij!'), q.x, qy, 10, a>0.5?'#ffffff':'#ff9a83', {h:MH, dy:-33}); }
     if (q.own===-1 && !S.kr.endT){ const d=dzialoXY(q), s=Math.ceil(S.kr.dz[q.x]||0), c=q.nasi>0;      // zegar działa: ile zostało do strzału w sztab
       wt(c?'działo milczy':'w sztab za '+s+' s', d.x, d.y, 9, c?'#a8e6b4':s<=4&&(t/200|0)%2?'#ffffff':'#ff9a83', {h:46}); }
   }
-  if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-12-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
-    for (let y=LANE_Y-h; y<LANE_Y+h; y+=22) g.moveTo(x,y).lineTo(x,Math.min(LANE_Y+h,y+11));
-    g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, LANE_Y+h, 8, '#ff9a83', {dy:8}); }
+  if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-MUR_X-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
+    const Y0=AXIS(x); for (let y=Y0-h; y<Y0+h; y+=22) g.moveTo(x,y).lineTo(x,Math.min(Y0+h,y+11));
+    g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, Y0+h, 8, '#ff9a83', {dy:8}); }
   if (S.kr.stance<2){ const x=lineX(), h=corridorHalf(x), c=S.kr.stance?CO.ok:CO.warn, d=(t/40)%12;
-    for (let y=LANE_Y-h-d; y<LANE_Y+h; y+=12) g.moveTo(x,Math.max(LANE_Y-h,y)).lineTo(x,Math.max(LANE_Y-h,Math.min(LANE_Y+h,y+6)));
-    g.stroke({width:3, color:c, alpha:0.75}); wt(S.kr.stance?'Trzymamy tu linię':'Cofamy się tutaj', x, LANE_Y+h, 9, c, {dy:8}); }
+    const Y0=AXIS(x); for (let y=Y0-h-d; y<Y0+h; y+=12) g.moveTo(x,Math.max(Y0-h,y)).lineTo(x,Math.max(Y0-h,Math.min(Y0+h,y+6)));
+    g.stroke({width:3, color:c, alpha:0.75}); wt(S.kr.stance?'Trzymamy tu linię':'Cofamy się tutaj', x, Y0+h, 9, c, {dy:8}); }
 }
 const aimShape = (g, x, y) => { const c=S.kr.sup[S.kr.aimI]; return c.id==='nalot' ? g.roundRect(x-NAL_W/2, y-NAL_H/2, NAL_W, NAL_H, 30) : c.id==='napalm' ? g.roundRect(x-110, y-56, 220, 112, 50) : g.circle(x, y, c.r); };
 function drawBaseGrid(g){
@@ -716,17 +719,41 @@ function drawBastionUi(){
 }
 /* Paski zdrowia i kontakty radarowe całej armii w JEDNEJ grafice. Prostokąty
    zbierane są kolorami i wypełniane czterema wywołaniami, nie tysiącem.       */
-const uiH = u => UNIT_DIM[u.type][0]*1.3*wzrost(u) + (u.air ? HELI_H : 0);      // wysokość paska: nad bryłą, u śmigłowca nad kadłubem w powietrzu
+const uiH = u => UNIT_DIM[u.type][0]*(S.kr ? VS(u.type) : 1.3)*wzrost(u) + (u.air ? HELI_H : 0);      // wysokość paska: nad bryłą, u śmigłowca nad kadłubem w powietrzu
+/* PASEK ŻYCIA W WYPRAWIE. Jednostek jest mało, więc każda ma swój pasek przez cały czas.
+   Niebieski to nasz, czerwony to wróg, tak samo jak sztab i bastion na górze ekranu.
+   Kreska to zawsze tyle samo zdrowia, więc DŁUGOŚĆ mówi, kto jest twardy, a ramka, kto jest
+   lepszy (stal: poziom II, złoto: III). Biały ogon to życie stracone przed chwilą.
+   Zielony błysk: medyk leczy. Tarcza z boku: okopany.                              */
+const KRESKA = 75, PSTAL = '#cfe6f2', PZLOTO = '#ffd257';
+let pasT = 0;
+function pasekKr(g, u, z, dt){
+  const p=u.side==='p', f=clamp(u.hp/u.maxHp,0,1), q=u._pz || (u._pz={ d:f, l:f, t:0, b:0 });
+  if (f<q.l-0.001){ q.t=0.28; q.b=1; } q.l=f; q.b=Math.max(0,q.b-dt*7);
+  if ((q.t-=dt)<=0) q.d-=dt*1.2; if (q.d<f) q.d=f;
+  const n=clamp(Math.round(u.maxHp/KRESKA),2,u.boss?16:11), P=project(u.x,u.y,uiH(u)+5), m=clamp(z,0.75,1.5)*(u.boss?1.5:1);
+  const w=(11+3.3*n)*m, h=(f<0.999||u.boss ? 4.2 : 3)*m*(1+0.22*q.b), x=P.x-w/2, y=P.y-h/2, sk=h*0.34, r=ranga(u);
+  const bryla=(a,b,o,c,al=1)=>g.poly([x+w*a+sk-o, y-o, x+w*b+sk+o, y-o, x+w*b-sk+o, y+h+o, x+w*a-sk-o, y+h+o]).fill({color:c, alpha:al});
+  const os=p&&S.kr.shield>0; if (os||r||u.elite) bryla(0,1,2.1, os?'#8fe0ff':r>1||!p?(p?PZLOTO:'#ffae5c'):PSTAL);
+  bryla(0,1,1.1,'#070b0e',0.92);
+  const kol = p ? (f>0.5?'#4fb2ff':f>0.25?'#ffc53d':'#ff8a3a') : '#ff4a3c', c = q.b>0.55?'#ffffff':p&&u.healT>0?'#6dffa8':kol, s=0.9/w;      // s: szczelina między kreskami
+  for (let i=0;i<n;i++){ const a=i/n+(i?s:0), b=(i+1)/n-(i<n-1?s:0); if (q.d>a&&q.d>f) bryla(Math.max(a,f),Math.max(Math.max(a,f),Math.min(b,q.d)),0,'#fff2cf',0.95); if (f>a) bryla(a,Math.min(b,f),0,c); }
+  if (u.dug>=1.2){ const X=x-sk-6.4*m, Y=P.y, k=3.6*m; for (const [e,cc] of [[1.1,'#070b0e'],[0,p?'#8dffb6':'#ffc2a8']]) g.poly([X-k-e,Y-k-e, X+k+e,Y-k-e, X+k+e,Y+k*0.25, X,Y+k*1.35+e, X-k-e,Y+k*0.25]).fill(cc); }
+  if (!p && S.kr){ const k=kombo(u); if (k>1) wt('×'+String(k).replace('.', ','), u.x, u.y, k>3?15:12, k>3?'#fff0b0':'#ffd04a', {h:uiH(u)+5, dy:-13}); }      // dwa stany naraz: tyle razy więcej bierze teraz ten cel
+  if (p) for (let i=0;i<(u.rank||0);i++){ const Y=y-(3.4+i*3.2)*m, k=3.6*m; g.poly([P.x-k,Y, P.x,Y-k*0.62, P.x+k,Y, P.x+k,Y+1.7*m, P.x,Y-k*0.62+1.7*m, P.x-k,Y+1.7*m]).fill(PZLOTO); }
+}
 function drawUnitsUi(){
   const rl=radarLvl(), g=gUnit, z=cam.zoom; g.clear();
   const blip = 0.55 + 0.35*Math.sin(now()/160);
   const bg=[], ok=[], warn=[], red=[], blips=[], vet=[];
-  for (const u of S.units){
+  const t=now(), dt=Math.min(0.1,(t-pasT)/1000); pasT=t;
+  for (const u of S.kr ? [...S.units].sort((a,b)=>a.y-b.y) : S.units){          // bliższy na wierzchu
     const s=U[u.type].sz, p=u.side==='p';
     if (!(p || u.nearT>0 || rl>=1)) continue;          // radar I: widać ich kształty na całym polu
     if (!(p || u.seenT>0)){                            // KONTAKT RADAROWY: coś tam jest, nie wiesz co
       const P=project(u.x,u.y,6); blips.push(P.x, P.y, s*0.95*z); continue;
     }
+    if (S.kr){ if (u.hp>0) pasekKr(g,u,z,dt); continue; }
     // belki weterana (doktryna GWARDIA): tyle żółtych kresek nad jednostką, ile ma stopni
     if (p && u.rank>0){ const V=project(u.x,u.y,uiH(u)+9); for (let i=0;i<u.rank;i++) vet.push(V.x-3.2*z, V.y-i*3.1*z, 6.4*z, 1.7*z); }
     const f=Math.max(0,u.hp/u.maxHp);

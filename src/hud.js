@@ -543,7 +543,7 @@ export function waveBanner(n, sub, title, zly){
   if (S.demo) return;                                  // w pokazie pod menu baner wchodziłby na tytuł
   const el=qs('wavebanner');
   if (!el) return;
-  el.innerHTML = `<span class="wb-n">${(title || 'Fala '+n).toUpperCase()}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
+  el.innerHTML = `<span class="wb-n">${title || 'Fala '+n}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
   el.classList.toggle('zly', !!zly); el.classList.remove('on'); void el.offsetWidth;    // restart animacji przy szybkich falach
   el.classList.add('on');
 }

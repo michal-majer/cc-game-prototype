@@ -25,7 +25,7 @@ const zapisz = () => { try { localStorage.setItem(LS, JSON.stringify({ m:muted, 
 // pokaz pod menu gra bez dźwięku — osobno od wyciszenia, które ustawia gracz
 export function setQuiet(v){ quiet = !!v; }
 export const isMuted = () => muted;
-export function setMuted(v){ muted = !!v; zapisz(); if (muted) stopMuzyki(); else startMuzyki(); }
+export function setMuted(v){ muted = !!v; zapisz(); if (muted) stopMuzyki(); else resumeAudio(); }
 export function toggleMuted(){ setMuted(!muted); return muted; }
 export const isMusic = () => grajM;
 export function setMusic(v){ grajM = !!v; zapisz(); if (grajM) startMuzyki(); else stopMuzyki(); }
@@ -46,11 +46,37 @@ export function actxOf(){
   if (!actx){ const C = window.AudioContext || window.webkitAudioContext; if (C){ actx = new C(); szyna = szyny(actx); } }
   return actx;
 }
-export function resumeAudio(){
-  try { const a = actxOf(); if (!a) return; if (a.state === 'suspended') a.resume(); startMuzyki(); } catch (e) {}
+/* ODBLOKOWANIE. Uwaga gracza z 23.12.2026: „nie ma dźwięków”. Na iPhonie są na to trzy powody i każdy ma tu odpowiedź:
+     · boczny przełącznik dzwonka ucisza dźwięk liczony w kodzie → prosimy o rodzaj „playback”, jak film albo muzyka,
+       a w starszym systemie robi to samo pusty, zapętlony <audio>,
+     · po telefonie, Siri albo zgaszeniu ekranu kontekst jest „interrupted”, a nie „suspended” → wznawiamy każdy, który nie gra,
+     · czasem wznowić się go nie da → przy następnym dotknięciu powstaje nowy.
+   Odblokować wolno tylko w geście, a dotyk liczy się dopiero przy PODNIESIENIU palca, stąd nasłuch niżej.              */
+let cisza = null, nieGra = 0, znak = [0, -1];
+/* Czy dźwięk naprawdę płynie: po przerwaniu Safari potrafi pisać „running”, choć zegar kontekstu stoi. */
+const gra = () => { if (!actx || actx.state !== 'running') return false; const t = performance.now(); if (t - znak[0] < 1200) return true; const stoi = znak[1] === actx.currentTime; znak = [t, actx.currentTime]; return !stoi; };
+function rodzajDzwieku(){
+  try { if (navigator.audioSession){ navigator.audioSession.type = 'playback'; return; } } catch (e) {}
+  if (cisza || typeof Audio === 'undefined' || !/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return;
+  const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), T = (o, s) => { for (let i = 0; i < 4; i++) b[o + i] = s.charCodeAt(i); };      // 0,1 s ciszy, WAV 8 kHz
+  T(0, 'RIFF'); v.setUint32(4, 36 + n, true); T(8, 'WAVE'); T(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); T(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+  cisza = new Audio(URL.createObjectURL(new Blob([b], { type:'audio/wav' }))); cisza.loop = true; cisza.setAttribute('playsinline', '');
 }
+export function resumeAudio(){
+  try {
+    if (!muted) rodzajDzwieku();
+    const t = performance.now(), stan = gra();
+    if (stan) nieGra = 0; else if (actx && !nieGra && actx.state !== 'running') nieGra = t;
+    else if (actx && (actx.state === 'running' || t - nieGra > 1500)){ stopMuzyki(); const st = actx; actx = null; nieGra = 0; st.close().catch(() => {}); }      // drugie dotknięcie i nadal cisza: nowy kontekst
+    const a = actxOf(); if (!a) return;
+    if (a.state !== 'running'){ const w = a.resume(); if (w && w.then) w.then(() => { nieGra = 0; }, () => {}); }
+    if (cisza && cisza.paused && !muted){ const w = cisza.play(); if (w && w.catch) w.catch(() => {}); }
+    startMuzyki();
+  } catch (e) {}
+}
+if (typeof document !== 'undefined' && document.addEventListener) for (const z of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(z, () => { if (!muted && !gra()) resumeAudio(); }, { capture:true, passive:true });
 // schowana karta przeglądarki milczy, a telefon nie grzeje się w kieszeni
-if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!actx) return; document.hidden ? actx.suspend() : actx.resume(); });
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!actx) return; document.hidden ? (actx.suspend(), cisza && cisza.pause()) : actx.resume(); });
 
 /* ------------------------------- WŁASNE PLIKI ------------------------------ */
 const sfx = {};
@@ -97,13 +123,13 @@ function probka(a, name){
     for (let v = 0; v < ile; v++){ const b = a.createBuffer(1, N, sr), d = b.getChannelData(0), g = f(szum()); for (let i = 0; i < N; i++) d[i] = g(i/sr)*Math.min(1, (N - i)/220); B[name].push(b); } }
   return B[name][(Math.random()*B[name].length) | 0];
 }
-let glosy = 0;
+let glosy = [];      // kiedy skończy każdy głos: licznik na zdarzeniach zacinał się po przerwanym dźwięku i ucinał strzały na dobre
 function pusc(name, vol, pan = 0, rate = 1){
-  const a = actx; if (!a || a.state !== 'running' || glosy > 30) return;
+  const a = actx; if (!a || a.state !== 'running') return; const te = performance.now(); if (glosy.length > 30){ glosy = glosy.filter(k => k > te); if (glosy.length > 30) return; }
   const s = a.createBufferSource(), wl = sfx[name] && sfx[name].buffer; s.buffer = wl || probka(a, name); s.playbackRate.value = rate;
   const g = a.createGain(); g.gain.value = vol; s.connect(g);
   if (pan && a.createStereoPanner){ const p = a.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(szyna.sfx); } else g.connect(szyna.sfx);
-  glosy++; s.onended = () => { glosy--; }; s.start();
+  glosy.push(te + 1000*s.buffer.duration/rate); s.start();
 }
 
 /* ---------------------------------- BROŃ -----------------------------------
