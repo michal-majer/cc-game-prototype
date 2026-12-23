@@ -114,13 +114,16 @@ const zdobyte = (f0, f1) => tor().filter(t => t.p > f0 && t.p <= f1);
 /* Co daje obejrzana reklama (reklama.js). Zasady i limity są tutaj, żeby dało się je sprawdzić bez ekranu. */
 export const korpusNaProbe = k => !korpusOpen(k) && (loadMeta().proba || {})[k.id] !== dzis();
 export function wezNaProbe(id){ const m = loadMeta(); m.proba = { ...m.proba, [id]:dzis() }; saveMeta(m); }
+/* Po wyprawie próbnej jedno pytanie o pakiet: tylko gdy dobrze poszło (wygrana albo co najmniej drugi front)
+   i tylko dopóki ten korpus jest zamknięty. Zwraca korpus, o który pytamy, albo null. */
+export function ofertaPoProbie(o){ const k = o.proba && (o.win || o.act >= 1) && KORPUS.find(x => x.id === o.proba); return k && !korpusOpen(k) ? k : null; }
 export const mozeSzansa = () => !!R && !R.daily && !R.szansa;
 export function padl(kr){ R.padl = { kills:kr.kills, t:kr.t, hq0:kr.hq0, last:kr.last ? 1 : 0 }; save(); }                 // przegrana jest zapisana, więc odświeżenie strony nie jest darmową drugą szansą
 export function szansa(){ R.szansa = 1; R.padl = null; R.hp = Math.max(R.hp, Math.round(R.max*0.5)); save(); }
 export const mozeKarty = () => !!R && !R.daily && !!R.reward && !(R.reward.trof && R.reward.trof.length) && R.inne !== R.act;
 export function inneKarty(){ const r = R.reward, bylo = r.cards; R.inne = R.act; zZiarna(tu('inne'), () => { const L = offerCards(6).filter(id => !bylo.includes(id)); r.cards = [...L, ...bylo].slice(0, 3); }); save(); }
 export function podwojSlawe(o){ if (o.x2 || !o.fame) return; const m = loadMeta(), f0 = m.fame; m.fame += o.fame; saveMeta(m);
-  o.x2 = 1; o.fame *= 2; o.f1 = m.fame; o.got = [...o.got, ...zdobyte(f0, m.fame)]; o.next = nastepne(m.fame); }
+  o.x2 = 1; o.fame *= 2; o.f1 = m.fame; o.got = [...o.got, ...zdobyte(f0, m.fame)]; }
 export const torName = t => t.t === 'karta' ? 'karta ' + CARDS[t.id].name : t.t === 'trofeum' ? 'trofeum ' + TROF[t.id].n : KORPUS.find(k => k.id === t.id).n;
 
 /* ---------------------------------- AKTY ---------------------------------- */
@@ -166,7 +169,7 @@ export let R = null;
 export function newWyprawa(kid){
   const k = KORPUS.find(x => x.id === kid) || KORPUS[0], card = id => ({ id, lvl:(k.lvl && k.lvl[id]) || 1 }), seed = Math.random().toString(36).slice(2, 10);
   R = { v:V, seed, slad:[], korpus:k.id, act:0, at:null, hp:1000, max:1000, gold:30, cards:[...k.u, ...k.s].map(card), u:[...k.u], s:[...k.s], slotU:4, slotS:1,
-        trof:k.r ? [k.r] : [], map:zZiarna(seed + ':mapa0', () => mapAct(0)), path:[], stat:{ won:0, kills:0, t:0, boss:0 }, fight:null, reward:null, shop:null, tip:0 };
+        trof:k.r ? [k.r] : [], map:zZiarna(seed + ':mapa0', () => mapAct(0)), path:[], stat:{ won:0, kills:0, t:0, boss:0 }, fight:null, reward:null, shop:null, tip:0, proba:korpusOpen(k) ? 0 : 1 };
   save(); return R;
 }
 export function save(){ if (R) try { localStorage.setItem(R.daily ? KEYD : KEY, JSON.stringify(R)); } catch (e) {} }
@@ -261,7 +264,7 @@ export function finish(win){
   if (dz){ if (licz){ m.dni = { ...m.dni, [dz]:{ p:pkt, w:win ? 1 : 0, s:R.slad.join(''), h:Math.round(100*R.hp/R.max) } }; const L = Object.keys(m.dni).sort(); while (L.length > 60) delete m.dni[L.shift()]; } }
   else { m.runs++; if (win) m.wins++; m.best = Math.max(m.best, win ? 18 : depth); }
   m.fame += fame; saveMeta(m);
-  const out = { daily:dz, tren:!!R.tren, pkt, slad:R.slad, hp:Math.round(100*R.hp/R.max), boss:bossNr(), biom:R.daily ? R.biom : R.act, win, fame, f0, f1:m.fame, depth, stat:R.stat, act:R.act, trof:R.trof, cards:R.cards, got:zdobyte(f0, m.fame), next:nastepne(m.fame) };
+  const out = { daily:dz, tren:!!R.tren, pkt, slad:R.slad, hp:Math.round(100*R.hp/R.max), boss:bossNr(), biom:R.daily ? R.biom : R.act, win, fame, f0, f1:m.fame, depth, stat:R.stat, act:R.act, trof:R.trof, cards:R.cards, proba:R.proba ? R.korpus : '', got:zdobyte(f0, m.fame) };
   drop(); return out;
 }
 

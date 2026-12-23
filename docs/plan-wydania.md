@@ -39,7 +39,8 @@ Jeden zakup, raz na zawsze (`src/zakup.js`): wszystkie korpusy od razu i te same
 reklam, z tymi samymi limitami. Karty i trofea dalej zdobywa się graniem, a wynik Rozkazu dnia od pakietu
 nie zależy, więc nikt nie kupuje przewagi w porównaniu ze znajomymi.
 
-- Oferta stoi tylko na ekranie wyboru korpusu, nigdy w bitwie ani po porażce.
+- Oferta stoi na ekranie wyboru korpusu. Druga, jedna linijka, pojawia się na końcu wyprawy próbnej, gdy
+  gracz wygrał albo doszedł do drugiego frontu. Nigdy w bitwie ani po szybkiej porażce.
 - Cenę podaje sklep, w walucie gracza. Zwrot pieniędzy cofa pakiet. „Przywróć zakup” jest obok ceny.
 - Z 4,99 € po VAT 23% i 15% prowizji sklepu (założenie) zostaje ok. 3,45 €. Gdyby kupiło 1–2% graczy
   (też założenie), to ok. 35–70 € na 1000 instalacji, czyli mniej więcej tyle co reklamy w Europie.
