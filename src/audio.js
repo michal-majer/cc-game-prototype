@@ -77,7 +77,10 @@ const PRZEPIS = {
   tank:  [0.62, 2, n => t => zjazd(t, 170, 42, 26)*exp(-8*t)*0.95 + n(0.35)*exp(-22*t)*0.9 + n(0.07)*exp(-6*t)*1.1],
   arty:  [0.85, 2, n => t => zjazd(t, 130, 34, 18)*exp(-5.5*t)*1.0 + n(0.25)*exp(-26*t)*0.7 + n(0.05)*exp(-4.5*t)*1.5],
   kolos: [0.75, 2, n => t => { const u = t > 0.09 ? t - 0.09 : 0; return zjazd(t, 150, 40, 24)*exp(-9*t)*0.8 + (t > 0.09 ? zjazd(u, 140, 36, 24)*exp(-8*u)*0.9 : 0) + n(0.3)*(exp(-24*t) + (t > 0.09 ? exp(-24*u) : 0))*0.7; }],
-  ogn:   [0.42, 2, n => t => n(0.12)*Math.min(1, t*18)*exp(-5*t)*1.9 + n(0.5)*Math.min(1, t*30)*exp(-9*t)*0.35],
+  // ryk strugi: długi, ciemny szum, który faluje; kolejne strzały zachodzą na siebie, więc słychać jeden ciągły ogień
+  ogn:   [0.85, 3, n => t => (n(0.10)*2.3 + n(0.03)*2.6 + n(0.45)*0.28)*Math.min(1, t*14)*exp(-3.1*t)*(0.82 + 0.18*Math.sin(TAU*17*t))],
+  // leczenie: dwa miękkie dzwonki w kwincie, jak pisk aparatu przy łóżku
+  med:   [0.55, 2, n => t => (Math.sin(TAU*784*t)*exp(-9*t) + (t > 0.11 ? Math.sin(TAU*1175*t)*exp(-8*(t - 0.11))*0.8 : 0) + Math.sin(TAU*392*t)*exp(-7*t)*0.35)*Math.min(1, t*50)*0.42 + n(0.2)*exp(-10*t)*0.12],
   boom:  [0.75, 3, n => t => zjazd(t, 120, 38, 20)*exp(-7*t)*0.8 + n(0.28)*exp(-15*t)*0.9 + n(0.06)*exp(-5*t)*1.6],
   huk:   [1.60, 2, n => t => zjazd(t, 95, 27, 9)*exp(-3.2*t)*0.8 + n(0.4)*exp(-18*t)*0.8 + n(0.045)*exp(-2.6*t)*1.9],
   radio: [0.14, 2, n => t => n(0.8)*0.16*(t < 0.1 ? 1 : 0) + Math.sin(TAU*1180*t)*0.2*(t > 0.02 && t < 0.055 ? 1 : 0) + Math.sin(TAU*880*t)*0.2*(t > 0.065 && t < 0.1 ? 1 : 0)],
@@ -106,7 +109,7 @@ function pusc(name, vol, pan = 0, rate = 1){
 /* ---------------------------------- BROŃ -----------------------------------
    GŁOS: głośność i najkrótszy odstęp tego samego typu (ms). Odstęp robi z
    czterdziestu piechurów kanonadę, a nie szum.                              */
-const GLOS = { inf:[0.23, 62], lazik:[0.21, 58], heli:[0.22, 62], snip:[0.34, 120], rkt:[0.26, 100], tank:[0.42, 105], arty:[0.46, 150], kolos:[0.5, 150], ogn:[0.22, 150] };
+const GLOS = { inf:[0.23, 62], lazik:[0.21, 58], heli:[0.22, 62], snip:[0.34, 120], rkt:[0.26, 100], tank:[0.42, 105], arty:[0.46, 150], kolos:[0.5, 150], ogn:[0.34, 210], med:[0.13, 640] };
 const ost = {}; let ucho = { x:0, w:700 };
 export function setEar(x, w){ ucho.x = x; ucho.w = Math.max(200, w); }                // środek kadru i pół jego szerokości na polu
 const gdzie = x => { if (x == null) return [1, 0]; const d = (x - ucho.x)/ucho.w; return [1/(1 + 2.2*Math.max(0, Math.abs(d) - 0.8)), Math.max(-0.75, Math.min(0.75, d*0.7))]; };

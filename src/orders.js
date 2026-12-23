@@ -28,7 +28,8 @@
 import { S, say } from './state.js';
 import { ORD, U, B, CO, BASE_R, roadCount, roadY, clamp } from './config.js';
 import { isWar } from './campaign.js';
-import { dmgTo, spawn } from './sim.js';
+import { dmgTo, spawn, distTo } from './sim.js';
+import { razy } from './battle.js';
 import { eRatio, eTier } from './enemy.js';
 import { tier } from './buildings.js';
 import { secP } from './sectors.js';
@@ -128,7 +129,7 @@ function warhead(side, x, y, wait){
 }
 const foesOf = side => side === 'p' ? S.units.filter(u => u.side === 'e') : S.units.filter(u => u.side === 'p');
 function hitBastion(side, x, y, r, dmg){
-  if (side === 'p' && !S.bastion.dead && S.bastion.target && Math.hypot(S.bastion.x - x, S.bastion.y - y) < r + 60) dmgTo(S.bastion, dmg, null, true);
+  if (side === 'p' && !S.bastion.dead && S.bastion.target && (S.kr ? distTo({ x, y }, S.bastion) < r : Math.hypot(S.bastion.x - x, S.bastion.y - y) < r + 60)) dmgTo(S.bastion, dmg, null, true);
 }
 function dropBomb(k){
   const dir = k.side === 'p' ? 1 : -1, bx = k.x + dir*(k.n - (BOMBS - 1)/2)*BOMB_DX, by = k.y + (k.n % 2 ? 17 : -17) + Math.random()*10 - 5;
@@ -138,7 +139,7 @@ function dropBomb(k){
     explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7); return;
   }
   const dmg = (k.side === 'p' ? 72 : 46)*(k.k || 1);
-  for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg, null, true);
+  for (const u of foesOf(k.side)) if (Math.hypot(u.x - bx, u.y - by) <= 42) dmgTo(u, dmg*(S.kr ? razy(u) : 1), null, true);
   hitBastion(k.side, bx, by, 42, 45);
   explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7);
 }
@@ -166,7 +167,7 @@ export function cluster(side, r, xMin = -1e9){
   return best;
 }
 export function enemyStrike(wait){
-  const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < (S.kr ? 4 : 5)) return false;
+  const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < (S.kr ? 3 : 5)) return false;
   bombRun('e', c.x, c.y, wait || ORD.E_WARN, S.kr ? 1.4 : 1);        // w wyprawie jest mniej ludzi, za to twardszych
   say('Ich nalot! Cofnij linię.', 'bad'); siren();
   return true;

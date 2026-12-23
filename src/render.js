@@ -31,7 +31,7 @@ import {
 import { orderById, dropRange } from './orders.js';
 import { isWar } from './campaign.js';
 import { S, SECT, lineX } from './state.js';
-import { shellMark, crack } from './sim.js';
+import { shellMark, crack, RB_BAS } from './sim.js';
 import { siteRate } from './harvesters.js';
 import { I } from './icons.js';
 import { linkAt, linkTo, linkOf, linkVal, linkText, placeText, roadBands, rankAt, roadAt, LINK_ICO, LINK_COL } from './layout.js';
@@ -39,10 +39,11 @@ import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost 
 import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps } from './ground.js';
-import { rally, PUNKT, crackK, CIOS } from './battle.js';
+import { rally, PUNKT, crackK, CIOS, dzialoXY } from './battle.js';
 import { HELI_H, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel } from './mesh3d.js';
 import { UNIT_DIM } from './units3d.js';
+import { wzrost } from './ataki3d.js';
 
 export const app = new PIXI.Application();
 // Prostokąt świata — LICZONY PER MISJA (measureWorld), nie stała. Mapa jest
@@ -256,7 +257,7 @@ function measureWorld(){
 // Ile świata ma być widać w POZIOMIE na starcie. Na szerokim ekranie zoom
 // ogranicza wysokość korytarza, ale na telefonie samo „wypełnij pasmo w pionie"
 // dawało 10% mapy na ekranie. Wtedy wygrywa szerokość.
-const TAC_W = () => S.kr ? (app.screen.width < 700 ? 520 : 830) : app.screen.width < 700 ? 950 : 1150;      // na wąskim ekranie bliżej: inaczej widać skraj świata
+const TAC_W = () => S.kr ? (app.screen.width < 700 ? 410 : 720) : app.screen.width < 700 ? 950 : 1150;      // na wąskim ekranie bliżej: inaczej widać skraj świata
 // środek pasma gry (ekran) i punkt świata, który pod nim leży
 function bandMid(){ const {fw, top, bandH}=bandRect(); return { x: fw/2, y: top + bandH/2, sw: fw, bandH }; }
 function centerOn(wx, wy){
@@ -616,7 +617,12 @@ function drawKr(g, m){
     wt(I[P0.ico], q.x, qy, 12, '#ffffff', {h:MH});
     if (cam.zoom>=0.4) wt(P0.n, q.x, qy, 9, '#f2f6f2', {h:MH, dy:-20});
     if (q===L) wt(I.wojsko+' stąd wychodzą', q.x, qy, 8, '#a9d8ff', {h:MH, dy:20});
+    if (q.own===-1 && !S.kr.endT){ const d=dzialoXY(q), s=Math.ceil(S.kr.dz[q.x]||0), c=q.nasi>0;      // zegar działa: ile zostało do strzału w sztab
+      wt(c?'działo milczy':'w sztab za '+s+' s', d.x, d.y, 9, c?'#a8e6b4':s<=4&&(t/200|0)%2?'#ffffff':'#ff9a83', {h:46}); }
   }
+  if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-12-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
+    for (let y=LANE_Y-h; y<LANE_Y+h; y+=22) g.moveTo(x,y).lineTo(x,Math.min(LANE_Y+h,y+11));
+    g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, LANE_Y+h, 8, '#ff9a83', {dy:8}); }
   if (S.kr.stance<2){ const x=lineX(), h=corridorHalf(x), c=S.kr.stance?CO.ok:CO.warn, d=(t/40)%12;
     for (let y=LANE_Y-h-d; y<LANE_Y+h; y+=12) g.moveTo(x,Math.max(LANE_Y-h,y)).lineTo(x,Math.max(LANE_Y-h,Math.min(LANE_Y+h,y+6)));
     g.stroke({width:3, color:c, alpha:0.75}); wt(S.kr.stance?'Trzymamy tu linię':'Cofamy się tutaj', x, LANE_Y+h, 9, c, {dy:8}); }
@@ -710,7 +716,7 @@ function drawBastionUi(){
 }
 /* Paski zdrowia i kontakty radarowe całej armii w JEDNEJ grafice. Prostokąty
    zbierane są kolorami i wypełniane czterema wywołaniami, nie tysiącem.       */
-const uiH = u => UNIT_DIM[u.type][0]*1.3*(u.sc||1) + (u.air ? HELI_H : 0);      // wysokość paska: nad bryłą, u śmigłowca nad kadłubem w powietrzu
+const uiH = u => UNIT_DIM[u.type][0]*1.3*wzrost(u) + (u.air ? HELI_H : 0);      // wysokość paska: nad bryłą, u śmigłowca nad kadłubem w powietrzu
 function drawUnitsUi(){
   const rl=radarLvl(), g=gUnit, z=cam.zoom; g.clear();
   const blip = 0.55 + 0.35*Math.sin(now()/160);

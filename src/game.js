@@ -30,8 +30,9 @@ import { openDraft, OPEN, DECK } from './cards.js';
 import { rollRun, finishRun, newStat, getMeta, resetMeta } from './meta.js';
 import { update, waveInterval, setStance, spawn } from './sim.js';
 import { initSkin } from './skin.js';
+import { setQuality, info3d } from './scene3d.js';
 import { initJezyk } from './i18n.js';
-import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, setFollow, outroStep } from './render.js';
+import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, setFollow, panTo, outroStep } from './render.js';
 import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap, layoutSide } from './hud.js';
 import { initInput, worldTap } from './input.js';
 import { MISSIONS, WORLDS, SKIRMISH, SKIRMISHES, worldOf } from './missions.js';
@@ -309,7 +310,7 @@ async function main(){
       get money(){return S.money;}, set money(v){S.money=v;},
       buildings:()=>S.buildings.length, units:()=>S.units.length,
       meta:getMeta, resetMeta, report:()=>S.report,
-      state:()=>S.state, run:debugRun, startRunBattle, update, setFollow };
+      state:()=>S.state, run:debugRun, startRunBattle, update, setFollow, jakosc:setQuality, info3d, spawn, deploy, panTo };
     window.__dep = i => deploy(i); window.__sup = useSupport; window.__stance = setStanceK;
     window.__demoStep = demoStep;
   }

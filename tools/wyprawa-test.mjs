@@ -26,7 +26,7 @@
               ogien | cel | polegli | okop | kasa | wsparcie | jedna | roj. To NIE są nazwy z gry, gra takich
               nie ma; tak laboratorium sprawdza, czy z mechanik da się złożyć kilka różnych, działających talii.
      SLAWA    ile sławy ma konto (0 = nowy gracz, 700 = wszystko odblokowane)
-     POPRAWKI pokrętła battle.RB w locie: POPRAWKI="E.rate=6;SALWA.dmg=20"
+     POPRAWKI pokrętła battle.RB w locie: POPRAWKI="E.rate=6;DZIALA.dmg=20"
      ZIARNO   początek ciągu losowego (1); ten sam numer daje te same wyprawy
      JEDNA    1 — tylko pierwsza bitwa każdej wyprawy
      NOWY     1 — pierwsza gra w życiu: dwa oddziały i żadnego doboru przed bitwą
