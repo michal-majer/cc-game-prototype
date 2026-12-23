@@ -633,7 +633,7 @@ function naszeDzialo(q, dt){
   const mx = x + Math.cos(g.a)*30*vs, mz = y - Math.sin(g.a)*30*vs, h = 17*vs;
   if (q.strzP){ q.strzP = 0; g.r = 1; spark(mx, h, mz, { life:0.07, s:46, c:0xffe0a0, k:3.4, f:1 }); lreq.push({ x:mx, h, z:mz, range:150, color:0xffc070, k:2, prio:1.4 }); for (let i = 0; i < 4; i++) puff(mx, h + i*2, mz, { s0:7, s1:26, life:R(0.6, 1.1), a:0.42, tone:0.5, vx:Math.cos(g.a)*40, vz:-Math.sin(g.a)*40, vy:18, drag:2, hl:0.25 }); }
   dummy.position.set(x, 0, y); dummy.rotation.set(0, 0, 0, 'XYZ'); dummy.scale.set(vs, vs*g.up, vs); dummy.updateMatrix();
-  const i = put('tank', dummy.matrix, 0, 0, 0, 1.05, 0, 0, 0, 0.4, 0, 0, 0); putTur('tank', i, dummy.matrix, g.a, 0, 0, 0, g.r*g.r*6, g.r*g.r*6, 0, 0);
+  const i = put('tankp', dummy.matrix, 0, 0, 0, 1.05, 0, 0, 0, 0.4, 0, 0, 0); putTur('tankp', i, dummy.matrix, g.a, 0, 0, 0, g.r*g.r*6, g.r*g.r*6, 0, 0);
 }
 function syncUnits(dt){
   const rl = radarLvl(); let nveh = 0; beginUnits();

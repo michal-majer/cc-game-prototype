@@ -13,7 +13,7 @@
    ========================================================================= */
 
 import { maPakiet } from './zakup.js';
-import { VAL, STYLE, AFFIX, BOSS, CELE, celTxt, celWynik, najlepszy } from './battle.js';
+import { RB, VAL, STYLE, AFFIX, BOSS, CELE, celTxt, celWynik, najlepszy } from './battle.js';
 import { feats } from './missions.js';
 
 const KEY = 'front.wyprawa', KEYD = 'front.rozkaz', META = 'front.wyprawa.meta', V = 1;
@@ -64,32 +64,33 @@ export const CARDS = {
    nie podpowiada (uwaga gracza z 23.12.2026: „Buildy nie mogą być oczywiste”).
    Same skutki są w battle.js: trafiony(), krTake, krRate, krDeath.              */
 export const SPEC = {
-  inf:   [ { n:'Butelki zapalające', ico:'napalm',   d:'Co czwarty strzał piechoty podpala cel.' },
-           { n:'Pospolite ruszenie', ico:'wojsko',   d:'Karta wystawia dwóch piechurów, ale każdy jest o 35% słabszy.', n2:1, m:{ 'hp:inf':0.65, 'dmg:inf':0.65 } } ],
-  rkt:   [ { n:'Znacznik',           ico:'lowca',    d:'Trafiony rakietą jest namierzony.' },
-           { n:'Ładunek wstrząsowy', ico:'moc',      d:'Rakieta na chwilę ogłusza pojazd.' } ],
-  lazik: [ { n:'Rabusie',            ico:'lup',      d:'Zabici przez łaziki płacą trzy razy tyle.' },
-           { n:'Dobijanie',          ico:'pocisk',   d:'Łaziki biją dwa razy mocniej w płonących i ogłuszonych.' } ],
-  ogn:   [ { n:'Lepka mieszanka',    ico:'napalm',   d:'Kogo dosięgnie miotacz, ten płonie dalej.' },
-           { n:'Pełny zbiornik',     ico:'wybuch',   d:'Poległy miotacz wybucha i podpala wrogów obok.' } ],
-  snip:  [ { n:'Smuga na celu',      ico:'lowca',    d:'Kto przeżyje strzał snajpera, jest namierzony.' },
-           { n:'Meldunek',           ico:'radio',    d:'Każdy zabity przez snajpera skraca czekanie na wsparcie o 3 s.' } ],
-  med:   [ { n:'Zastrzyk',           ico:'turbo',    d:'Leczony strzela o 30% szybciej.' },
-           { n:'Nosze',              ico:'krzyz',    d:'Dopóki medyk żyje, co czwarty poległy żołnierz wraca na pole.' } ],
-  tank:  [ { n:'Kadłub w ziemi',     ico:'mur',      d:'Okopany czołg strzela o 80% szybciej.' },
-           { n:'Desant na pancerzu', ico:'wojsko',   d:'Z rozbitego czołgu wyskakuje piechur.' } ],
-  arty:  [ { n:'Pociski zapalające', ico:'napalm',   d:'Trafieni pociskiem haubicy płoną.' },
-           { n:'Według współrzędnych', ico:'mapa',   d:'Haubice biją dwa razy mocniej w namierzonych.' } ],
-  heli:  [ { n:'Reflektor',          ico:'lowca',    d:'Trafiony ze śmigłowca jest namierzony.' },
-           { n:'Wolna droga',        ico:'naprzod',  d:'Każdy zabity przez śmigłowiec skraca czekanie na oddziały o 3 s.' } ],
-  kolos: [ { n:'Ruchoma osłona',     ico:'oslona',   d:'Wojsko obok kolosa dostaje o 30% mniej obrażeń.' },
-           { n:'Części zamienne',    ico:'klucz',    d:'Każda śmierć w pobliżu, także wroga, naprawia kolosa o 8%.' } ],
+  inf:   [ { n:'Butelki zapalające', ico:'napalm',   d:'Co trzeci strzał piechoty podpala cel.', d3:'podpala każdy strzał' },
+           { n:'Pospolite ruszenie', ico:'wojsko',   d:'Karta wystawia dwóch piechurów, ale każdy jest o 35% słabszy.', d3:'słabszy już tylko o 15%', n2:1, m3:{ 'hp:inf':1.31, 'dmg:inf':1.31 }, m:{ 'hp:inf':0.65, 'dmg:inf':0.65 } } ],
+  rkt:   [ { n:'Znacznik',           ico:'lowca',    d:'Trafiony rakietą jest namierzony.', d3:'namierza też dwóch obok' },
+           { n:'Ładunek wstrząsowy', ico:'moc',      d:'Rakieta ogłusza pojazd na 1,2 s.', d3:'ogłusza na 2,4 s' } ],
+  lazik: [ { n:'Rabusie',            ico:'lup',      d:'Zabici przez łaziki płacą cztery razy tyle.', d3:'siedem razy tyle' },
+           { n:'Dobijanie',          ico:'pocisk',   d:'Łaziki biją 2,4 raza mocniej w płonących i ogłuszonych.', d3:'4 razy mocniej' } ],
+  ogn:   [ { n:'Lepka mieszanka',    ico:'napalm',   d:'Kogo dosięgnie miotacz, ten płonie dalej.', d3:'pali dwa razy mocniej' },
+           { n:'Pełny zbiornik',     ico:'wybuch',   d:'Poległy miotacz wybucha i podpala wrogów obok.', d3:'wybuch dwa razy silniejszy' } ],
+  snip:  [ { n:'Smuga na celu',      ico:'lowca',    d:'Kto przeżyje strzał snajpera, jest namierzony.', d3:'namierza też dwóch obok' },
+           { n:'Meldunek',           ico:'radio',    d:'Każdy zabity przez snajpera skraca czekanie na wsparcie o 4 s.', d3:'o 8 s' } ],
+  med:   [ { n:'Zastrzyk',           ico:'turbo',    d:'Leczony strzela o 40% szybciej.', d3:'o 90% szybciej' },
+           { n:'Nosze',              ico:'krzyz',    d:'Dopóki medyk żyje, co trzeci poległy żołnierz wraca na pole.', d3:'wraca co drugi' } ],
+  tank:  [ { n:'Kadłub w ziemi',     ico:'mur',      d:'Okopany czołg strzela dwa razy szybciej.', d3:'trzy razy szybciej' },
+           { n:'Desant na pancerzu', ico:'wojsko',   d:'Z rozbitego czołgu wyskakuje piechur.', d3:'wyskakuje dwóch' } ],
+  arty:  [ { n:'Pociski zapalające', ico:'napalm',   d:'Trafieni pociskiem haubicy płoną.', d3:'pali dwa razy mocniej' },
+           { n:'Według współrzędnych', ico:'mapa',   d:'Haubice biją 2,4 raza mocniej w namierzonych.', d3:'4 razy mocniej' } ],
+  heli:  [ { n:'Reflektor',          ico:'lowca',    d:'Trafiony ze śmigłowca jest namierzony.', d3:'namierza też dwóch obok' },
+           { n:'Wolna droga',        ico:'naprzod',  d:'Każdy zabity przez śmigłowiec skraca czekanie na oddziały o 4 s.', d3:'o 8 s' } ],
+  kolos: [ { n:'Ruchoma osłona',     ico:'oslona',   d:'Wojsko obok kolosa dostaje o 35% mniej obrażeń.', d3:'o 55% mniej' },
+           { n:'Części zamienne',    ico:'klucz',    d:'Każda śmierć w pobliżu, także wroga, naprawia kolosa o 10%.', d3:'o 20%' } ],
 };
 /* SŁOWNIK: co znaczy słowo użyte w opisie. Tylko definicja, bez rady, co z czym łączyć. */
 export const SLOWA = [
   { re:/podpal|pło(nie|ną)|płomieni/i, n:'Płonie', d:'traci zdrowie przez 4 s.' },
-  { re:/namierz/i,                    n:'Namierzony', d:'przez 5 s dostaje o 35% więcej obrażeń od wszystkiego.' },
+  { re:/namierz/i,                    n:'Namierzony', d:'przez 6 s dostaje o 60% więcej obrażeń od wszystkiego.' },
   { re:/ogłusz/i,                     n:'Ogłuszony', d:'stoi i nie strzela.' },
+  { re:/podpal|pło(nie|ną)|płomieni|namierz|ogłusz/i, n:'Dwa stany naraz', d:'obrażenia ×1,7, a przy trzech ×2,6.' },
   { re:/okop/i,                       n:'Okopany', d:'od sekundy stoi na rozkazie „Trzymaj”.' },
   { re:/weteran|belk/i,               n:'Weteran', d:'zdobywa belki za zabitych: więcej zdrowia i obrażeń za każdą.' },
   { re:/rezerw/i,                     n:'Rezerwa', d:'niewydane kredyty, próg co 50. Każdy pełny próg przyspiesza dochód.' },
@@ -98,7 +99,7 @@ export const SLOWA = [
 export const slowa = L => SLOWA.filter(w => L.some(t => w.re.test(t)));
 export const droga = c => c.sp && SPEC[c.id] ? SPEC[c.id][c.sp - 1] : null;                  // wybrana specjalizacja karty
 export const cardN = c => CARDS[c.id].kind === 'unit' ? 1 + ((droga(c) || {}).n2 || 0) : 0;
-export const cardVk = c => 1 + 0.35*(c.lvl - 1);
+export const cardVk = c => 1 + RB.LVK*(c.lvl - 1);
 const battleCard = c => { const D = CARDS[c.id]; return { id:c.id, type:c.id, kind:D.kind, n:D.kind === 'unit' ? cardN(c) : D.name, sp:c.sp || 0, name:D.name, ico:D.ico, aim:D.aim, r:D.r, lvl:c.lvl, vk:cardVk(c), cost:D.cost || 0, cdMax:D.cd*(D.kind === 'sup' ? 1 - 0.1*(c.lvl - 1) : 1) }; };
 
 /* -------------------------------- TROFEA ----------------------------------
@@ -125,33 +126,33 @@ export const TROF = {
   // te zmieniają zasady, więc są rzadsze i to na nich stoi pomysł na talię
   lancuch:  { n:'Łańcuch wybuchów',  ico:'wybuch', d:'Zniszczony pojazd wroga wybucha i rani wszystkich obok.', f:1, rar:2 },
   ostatni:  { n:'Ostatni granat',    ico:'granat', d:'Twój poległy zabiera ze sobą sąsiadów.',                  f:1, rar:2 },
-  powrot:   { n:'Szpital polowy',    ico:'krzyz', d:'Co piąty poległy wraca na pole.',                         f:1, rar:2 },
+  powrot:   { n:'Szpital polowy',    ico:'krzyz', d:'Co trzeci poległy wraca na pole.',                         f:1, rar:2 },
   trzeci:   { n:'Podwójny rozkaz',   ico:'podwojny', d:'Co czwarte użycie karty wystawia dwa razy więcej jednostek.',      f:1, rar:2 },
-  szarza:   { n:'Trąbka szarży',     ico:'trabka', d:'Na rozkaz „Naprzód” +15% obrażeń i +20% tempa.',           f:1, rar:2 },
-  okop:     { n:'Worki z piaskiem',  ico:'worki', d:'Okopane wojsko strzela o 20% szybciej, a na rozkaz „Trzymaj” dostaje o 25% mniej obrażeń.',   f:1, rar:2 },
+  szarza:   { n:'Trąbka szarży',     ico:'trabka', d:'Na rozkaz „Naprzód” +30% obrażeń i +20% tempa.',           f:1, rar:2 },
+  okop:     { n:'Worki z piaskiem',  ico:'worki', d:'Okopane wojsko strzela o 50% szybciej, a na rozkaz „Trzymaj” dostaje o 40% mniej obrażeń.',   f:1, rar:2 },
   gotowe:   { n:'Wczesne rozpoznanie',ico:'rozpoznanie', d:'Wsparcie jest gotowe od pierwszej sekundy i wraca o 20% szybciej.', m:{ cdS:1.2 }, f:1, rar:2 },
-  lowca:    { n:'Łowca maszyn',      ico:'lowca', d:'Całe wojsko +35% obrażeń przeciw pojazdom.',              f:1, rar:2 },
-  rozpacz:  { n:'Ni kroku wstecz',   ico:'mur', d:'Kontratak po odpartym szturmie trwa dwa razy dłużej i daje 60 kredytów.', f:1, rar:2 },
-  zdobycz:  { n:'Zdobyczne składy',  ico:'zdobycz', d:'Każdy zdobyty punkt daje od razu 35 kredytów.',           f:1, rar:2 },
+  lowca:    { n:'Łowca maszyn',      ico:'lowca', d:'Całe wojsko +60% obrażeń przeciw pojazdom.',              f:1, rar:2 },
+  rozpacz:  { n:'Ni kroku wstecz',   ico:'mur', d:'Kontratak po odpartym szturmie trwa dwa razy dłużej i daje 90 kredytów.', f:1, rar:2 },
+  zdobycz:  { n:'Zdobyczne składy',  ico:'zdobycz', d:'Każdy zdobyty punkt daje od razu 60 kredytów.',           f:1, rar:2 },
   naprawa:  { n:'Ekipa remontowa',   ico:'klucz', d:'Sztab powoli naprawia się w trakcie bitwy.',              f:1, rar:2 },
   // te żyją ze stanów na polu, z kolejności kart, z poległych, z kasy albo z ran sztabu (skutki w battle.js)
   zarzewie: { n:'Zarzewie',          ico:'napalm', d:'Kto ginie w płomieniach, podpala sąsiadów.',             f:1, rar:2, gdy:'ogien' },
-  termit:   { n:'Termit',            ico:'wybuch', d:'Płonący dostają o 45% więcej obrażeń od wszystkiego.',   f:1, rar:2, gdy:'ogien' },
+  termit:   { n:'Termit',            ico:'wybuch', d:'Płonący dostają o 70% więcej obrażeń od wszystkiego.',   f:1, rar:2, gdy:'ogien' },
   odlamki:  { n:'Przekazany cel',    ico:'lowca', d:'Zabity namierzony przekazuje namierzenie dwóm najbliższym.', f:1, rar:2, gdy:'cel' },
   przewod:  { n:'Krótkie spięcie',   ico:'lacznosc', d:'Każdy zabity ogłuszony skraca czekanie na wsparcie o 6 s.', f:1, rar:2, gdy:'ogl' },
-  krew:     { n:'Żołd wdów',         ico:'slawa', d:'Za każdego Twojego poległego dostajesz 12 kredytów.',     f:1, rar:2 },
-  kapital:  { n:'Kasa pancerna',     ico:'bank', d:'Każdy pełny próg rezerwy to +10% obrażeń całego wojska.',  f:1, rar:2 },
-  musztra:  { n:'Musztra',           ico:'trabka', d:'Po 8 s na jednym rozkazie zmiana rozkazu daje wojsku 6 s ognia szybszego o 40%.', f:1, rar:2 },
+  krew:     { n:'Żołd wdów',         ico:'slawa', d:'Za każdego Twojego poległego dostajesz 20 kredytów.',     f:1, rar:2 },
+  kapital:  { n:'Kasa pancerna',     ico:'bank', d:'Każdy pełny próg rezerwy to +20% obrażeń całego wojska.',  f:1, rar:2 },
+  musztra:  { n:'Musztra',           ico:'trabka', d:'Po 8 s na jednym rozkazie zmiana rozkazu daje wojsku 6 s ognia szybszego o 70%.', f:1, rar:2 },
   zwiad:    { n:'Zwiad',             ico:'radar', d:'Atak wroga widzisz o 5 s wcześniej, a jego szturmy są o 20% mniejsze.', f:1 },
-  miny:     { n:'Pole minowe',       ico:'granat', d:'Szturm wchodzi na miny: jest ogłuszony na 2,5 s i ranny o 20%.', f:1, rar:2 },
-  garstka:  { n:'Garstka',           ico:'gwiazda', d:'Gdy masz na polu najwyżej 4 jednostki, biją o 45% mocniej.', f:1, rar:2 },
+  miny:     { n:'Pole minowe',       ico:'granat', d:'Szturm wchodzi na miny: jest ogłuszony na 2,5 s i ranny o 35%.', f:1, rar:2 },
+  garstka:  { n:'Garstka',           ico:'gwiazda', d:'Gdy masz na polu najwyżej 4 jednostki, biją o 80% mocniej.', f:1, rar:2 },
   tasma:    { n:'Taśma produkcyjna', ico:'tryby', d:'Ta sama karta drugi raz z rzędu jest o 15% tańsza, trzeci o 30%, aż do 60%.', f:1, rar:2 },
   mieszanka:{ n:'Trzy bronie',       ico:'podwojny', d:'Trzy różne karty z rzędu: trzecia za pół ceny i od razu znów gotowa.', f:1, rar:2 },
-  echo:     { n:'Echo',              ico:'radio', d:'Każde wsparcie działa drugi raz po 3 s, z połową siły.',  f:1, rar:2 },
+  echo:     { n:'Echo',              ico:'radio', d:'Każde wsparcie działa drugi raz po 3 s, z 80% siły.',  f:1, rar:2 },
   gwardia:  { n:'Stara gwardia',     ico:'wyzej', d:'Poległy weteran oddaje belki najbliższemu.',              f:1, rar:2 },
   skarbiec: { n:'Skarbiec',          ico:'sklad', d:'Rezerwa ma pięć progów zamiast trzech.',                  f:1, rar:2 },
   drugafala:{ n:'Miejscowi',         ico:'punkt', d:'Każdy zdobyty punkt wystawia od razu piechura.',  f:1, rar:2 },
-  noz:      { n:'Nóż na gardle',     ico:'uwaga', d:'Im słabszy sztab, tym mocniej bije wojsko: do +70% obrażeń.', f:1, rar:2 },
+  noz:      { n:'Nóż na gardle',     ico:'uwaga', d:'Im słabszy sztab, tym mocniej bije wojsko: do +110% obrażeń.', f:1, rar:2 },
   weksel:   { n:'Weksel',            ico:'metka', d:'Gdy brakuje kredytów, resztę ceny oddziału płaci sztab swoją wytrzymałością.', f:1, rar:2 },
 };
 const moze = (id, i) => { const c = cardOf(id); return !!c && (!c.sp || c.sp === i); };
@@ -167,7 +168,7 @@ const GDY = {
    zaczynać z 4 jednostkami a 2-3?”). Trzeci dobierasz przed pierwszą bitwą, resztę składu
    budujesz z nagród. Korpus daje więc tylko zalążek talii i jedno trofeum, a nie gotowca. */
 export const KORPUS = [
-  { id:'piechota', n:'Korpus piechoty',  d:'Ludzie i ogień w stalowych hełmach. Dobry na początek.', u:['inf','ogn'],   s:['ostrzal'], r:'helmy',   need:0 },
+  { id:'piechota', n:'Korpus piechoty',  d:'Piechurzy od razu na poziomie II i w stalowych hełmach. Dobry na początek.', u:['inf','ogn'],   s:['ostrzal'], r:'helmy',   need:0, lvl:{ inf:2 } },
   { id:'pancerny', n:'Korpus pancerny',  d:'Czołgi od razu na poziomie II i w lepszej blasze.',      u:['tank','lazik'], s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
   { id:'desant',   n:'Korpus desantowy', d:'Snajperzy od razu na poziomie II i niebo po Twojej stronie.', u:['lazik','snip'], s:['desant'], r:'silniki', need:300, lvl:{ snip:2 } },
   { id:'ogniowy',  n:'Korpus ogniowy',   d:'Bije z daleka i dużo wzywa z góry. Z bliska jest bezbronny.', u:['rkt','arty'], s:['nalot'], r:'mapy',    need:520 },
@@ -382,7 +383,7 @@ export function mission(n){
 export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel });
 export const deck = () => ({ u:R.u.map(id => battleCard(cardOf(id))), s:R.s.map(id => battleCard(cardOf(id))) });
 export function trofMods(){ const m = {}, f = {}; for (const id of R.trof){ const T = TROF[id]; if (!T) continue; if (T.m) for (const k in T.m) m[k] = (m[k] || 1)*T.m[k]; if (T.f) f[id] = 1; }
-  for (const c of R.cards){ const D = droga(c); if (!D) continue; f['s_' + c.id] = c.sp; if (D.m) for (const k in D.m) m[k] = (m[k] || 1)*D.m[k]; }      // specjalizacje mówią tym samym językiem
+  for (const c of R.cards){ const D = droga(c); if (!D) continue; f['s_' + c.id] = c.sp; if (c.lvl >= 3) f['m_' + c.id] = 1; if (D.m) for (const k in D.m) m[k] = (m[k] || 1)*D.m[k]; if (D.m3 && c.lvl >= 3) for (const k in D.m3) m[k] = (m[k] || 1)*D.m3[k]; }      // specjalizacje mówią tym samym językiem
   return { m, f }; }
 
 export const ZOLD_CEL = 16;                                                                // żołd za cel dodatkowy: pół karty w magazynie

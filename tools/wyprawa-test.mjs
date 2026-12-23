@@ -161,6 +161,7 @@ const PLANY = {
   wsparcie: { k:['nalot', 'ostrzal', 'impuls', 'napalm', 'snip', 'rkt'], s:{ snip:2, rkt:2 }, t:['echo', 'radio', 'mapy', 'gotowe', 'przewod'] },
   jedna:    { k:['inf', 'heli', 'rkt'], s:{ inf:2, heli:2, rkt:1 }, t:['tasma', 'tryby', 'polityka', 'trzeci', 'bank'] },
 };
+const BYLE = E.WYBORY === 'los';                 // ta sama gra na polu, ale karty, trofea i skład wybierane rzutem monetą: ile waży sama talia
 const PL = PLANY[E.PLAN] || null, wPlanie = (L, id) => PL && L.includes(id) ? 1 : 0;
 function drogi(){ while (W.R.spec && W.R.spec.length){ const id = W.R.spec[0]; W.wezDroge(PL && PL.s[id] ? PL.s[id] : 1 + (Math.random()*2 | 0)); } }
 const trofeum = L => PL ? [...L].sort((a, b) => wPlanie(PL.t, b) - wPlanie(PL.t, a))[0] : RNG(L);
@@ -169,11 +170,12 @@ function szukaj(r){ if (!PL || !MYSLI) return; for (let g = 0; g < 3; g++){ cons
 function sklad(){                              // bot-gracz bierze do składu najwyższe poziomy, z piechotą i czymś na pancerz
   if (!MYSLI) return;
   const R = W.R, u = R.cards.filter(c => W.CARDS[c.id].kind === 'unit'), v = c => c.lvl*2 + W.CARDS[c.id].rar*0.5 + (c.id === 'inf' ? 3 : c.id === 'rkt' ? 2 : 0) + (c.id === 'arty' ? -1 : 0);
+  if (BYLE){ const los = L => [...L].sort(() => Math.random() - 0.5); if (R.u.length < R.slotU || Math.random() < 0.3) R.u = los(u).slice(0, R.slotU).map(c => c.id); return; }
   if (PL){ const v0 = v, vp = c => v0(c) + 4*wPlanie(PL.k, c.id); R.u = u.sort((a, b) => vp(b) - vp(a)).slice(0, R.slotU).map(c => c.id); R.s = R.cards.filter(c => W.CARDS[c.id].kind === 'sup').sort((a, b) => b.lvl - a.lvl + 3*(wPlanie(PL.k, b.id) - wPlanie(PL.k, a.id))).slice(0, R.slotS).map(c => c.id); return; }
   R.u = u.sort((a, b) => v(b) - v(a)).slice(0, R.slotU).map(c => c.id);
   R.s = R.cards.filter(c => W.CARDS[c.id].kind === 'sup').sort((a, b) => b.lvl - a.lvl).slice(0, R.slotS).map(c => c.id);
 }
-function karta(L){ if (!L.length) return null; if (!MYSLI) return RNG(L);
+function karta(L){ if (!L.length) return null; if (!MYSLI || BYLE) return RNG(L);
   const PANC = ['rkt', 'heli', 'tank', 'kolos'], goly = !W.R.u.some(id => PANC.includes(id));                // bez niczego na pancerz bierze najpierw to: mapa mówi, że jadą czołgi
   const v = id => { const c = W.cardOf(id), w = W.R.u.includes(id) || W.R.s.includes(id); return (goly && PANC.includes(id) ? id === 'rkt' ? 4 : 3 : 0) + 2.5*wPlanie(PL ? PL.k : [], id) + (c ? (w ? 3 : 1) : W.CARDS[id].kind === 'sup' && W.R.s.length < W.R.slotS ? 4 : W.R.u.length < W.R.slotU ? 3.5 : 1.4) + W.CARDS[id].rar*0.3; };
   return [...L].sort((a, b) => v(b) - v(a))[0]; }

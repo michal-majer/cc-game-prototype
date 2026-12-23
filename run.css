@@ -270,3 +270,5 @@ body.run #wavebanner{ left:50%; } #wavebanner.zly{ padding:8px 0 10px; } #waveba
   .end h2{ font-size:34px; } .end .lead{ font-size:15px; } .end .kact{ position:sticky; bottom:0; z-index:2; flex-wrap:nowrap; } .end .kact .kgo{ min-height:44px; padding:0 14px; font-size:16px; } .kwyn b{ font-size:26px; } .kwyn > div{ padding:4px 14px 6px; }
   .kar{ grid-template-columns:1fr 1fr; } .kst, .kar .kme{ grid-column:1 / -1; } .kst{ padding:6px 16px 8px !important; } .kdro{ display:none; } .kc.dr .kc-a{ height:70px !important; }
 }
+.kres{ justify-self:start; display:flex; align-items:center; gap:7px; min-height:40px; padding:0 4px; background:none; border:0; color:#b9cbd3; font:600 14.5px/1 var(--ui); font-stretch:76%; } .kres:hover{ color:#fff; } .kres .ic{ font-size:15px; }
+.kc-3{ display:block; margin-top:4px; color:#ffd98a; } .kc-3 em{ font-style:normal; }
