@@ -66,7 +66,7 @@ const bico = t => `<i class="ui bi-${t}" title="${B[t].name}"></i>`;
 
 const qs = id => document.getElementById(id);
 // rodzaj karty: barwa i ikona
-const KART = { Wojsko:['#7cc0ff','wojsko'], Pancerz:['#a9c9e6','plyty'], Pojazdy:['#6fe0cf','tryby'], Zaplecze:['#ffb648','sklad'], Ruda:['#ffb648','ruda'], Baza:['#62dd93','kratki'], Wróg:['#ff8a70','lowca'], Rozkazy:['#ffc83d','zryw'] };
+const KART = { Wojsko:['#7cc0ff','wojsko'], Pancerz:['#a9c9e6','plyty'], Pojazdy:['#6fe0cf','tryby'], Zaplecze:['#ffb648','sklad'], Ruda:['#ffb648','ruda'], Baza:['#62dd93','kratki'], Wróg:['#ff8a70','lowca'], Rozkazy:['#ffc83d','zryw'], 'Żołnierze':['#7cc0ff','wojsko'] };
 let logShown='', compShown='';
 
 /* --------------------------- PANEL DOWODZENIA ----------------------------
@@ -268,10 +268,11 @@ export function renderCards(){
   (S.draft||[]).forEach((c,i)=>{
     const [col, ico]=KART[c.k]||['#cfe0e6','gwiazda'];
     const el=document.createElement('button'); el.className='card'; el.style.setProperty('--k', col);
-    el.innerHTML=`<span class="i">${ic(c.ico||ico)}</span><span class="k">${c.k}</span><span class="n">${c.n}</span><span class="d">${c.d}</span><span class="num">${i+1}</span>`;
+    el.innerHTML=`<span class="i">${ic(c.ico||ico)}</span><span class="k">${c.k}</span><span class="n">${c.n}</span><span class="d">${c.d}</span>${c.kto ? `<span class="kto">${c.kto.map(t => uico(t, 'p')).join('')}</span>` : ''}<span class="num">${i+1}</span>`;
     el.addEventListener('click', ()=>takeCard(c));
     row.appendChild(el);
   });
+  S.draftAt = performance.now();                           // od tej chwili takeCard chwilę nie przyjmuje dotyku
   syncOverlays();
 }
 // elementy HUD-a, które w menu mają zniknąć razem z polem walki

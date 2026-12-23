@@ -102,6 +102,7 @@ export function openDraft(src, tytul, pod){
   renderCards();
 }
 export function takeCard(c){
+  if (performance.now() - (S.draftAt || 0) < 450) return;      // karta wyskoczyła pod palcem w trakcie walki: ten dotyk był dla pola, nie dla niej
   if (S.stat) S.stat.cards.push(c.n);   // metryka runu (raport końcowy)
   const before=S.money;
   c.f();

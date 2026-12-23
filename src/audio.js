@@ -199,6 +199,7 @@ function startMuzyki(){
       krokMuzyki(szyna, nr++, nastK, poziom); nastK += KROK; }
   }, 70);
 }
+export function przyciszMuzyke(v){ if (v) stopMuzyki(); else startMuzyki(); }      // na czas reklamy, bez ruszania ustawień gracza
 function stopMuzyki(){ if (!zegar) return; clearInterval(zegar); zegar = 0; szyna.muz.gain.setTargetAtTime(0, actx.currentTime, 0.12); }
 
 /* Nagranie poza grą (tools/dzwiek.js): ta sama muzyka i te same głosy w OfflineAudioContext. */
