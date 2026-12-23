@@ -15,7 +15,7 @@
 import { CAP_R, CAP_RATE, ETERR_ATK, ORE, sectKind, roadName } from './config.js';
 import { truckField } from './harvesters.js';
 import { S, SECT, say } from './state.js';
-import { boom, siren } from './audio.js';
+import { boom, sygnal } from './audio.js';
 import { growGrid } from './campaign.js';
 
 export function resetSect(){ for (const q of SECT){ q.cap=0; q.own=0; q.paid=false; q.ore=q.oreMax||0; } }
@@ -37,7 +37,7 @@ export function updSect(dt){
       const K = sectKind(q.kind);
       const where = q.road>=0 ? ', droga '+roadName(q.road) : '', nz = K.name===q.n ? q.n : K.name+' '+q.n;
       if (o===1){
-        say('Zajęte: '+nz+where+' ('+sectDesc(q)+(q.oreMax ? truckField(q) ? ', harvestery ruszają' : ', szyb daje '+Math.round(q.rate*ORE.SHAFT)+' kr./s' : '')+')','good'); boom(0.35);
+        say('Zajęte: '+nz+where+' ('+sectDesc(q)+(q.oreMax ? truckField(q) ? ', harvestery ruszają' : ', szyb daje '+Math.round(q.rate*ORE.SHAFT)+' kr./s' : '')+')','good'); boom(0.2, q.x); sygnal('zdobyte');
         /* KAZDY zajety cel daje NOWE KRATKI, raz (FRONT.md §4.3: „zdobyty sektor
            daje nowe kratki, nie tylko kredyty"). To jest ta sama zasada dla
            wszystkich rodzajow — rodzaj decyduje o zysku CIAGLYM (kredyty, moc,
@@ -53,7 +53,7 @@ export function updSect(dt){
       if (o===-1){
         const eBuff = (secE() - (q.own===-1?1:0) + 1) * ETERR_ATK;
         say('Straciliśmy: '+nz+where+'. Ich armia bije o '+eBuff+' mocniej.','bad');
-        siren(); S.shake=Math.max(S.shake,8);
+        sygnal('stracone'); S.shake=Math.max(S.shake,8);
       }
       if (o===0 && q.own===1) say('Oddajemy: '+nz+where,'warn');
       q.own=o;

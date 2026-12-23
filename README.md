@@ -108,7 +108,9 @@ src/
   campaign.js     ramka misji: cel z danych, punkt kontrolny, migawka, ocena, postęp
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
-  audio.js        proceduralne boom/siren + rejestr własnych próbek
+  audio.js        DŹWIĘK Z KODU: broń, sygnały, muzyka idąca za walką; rejestr własnych próbek
+  i18n.js         JĘZYK: warstwa na wyjściu (DOM i napisy na polu), polski zostaje w kodzie
+  lang/en.js      słownik angielski
 assets/fonts/     Saira i szablon (OFL) oraz pismo z ikonami
 assets/           stare arkusze PNG (nieużywane) i miejsce na dźwięki — patrz assets/README.md
 ```
@@ -134,6 +136,20 @@ kopiuje pełny JSON), pełny obiekt w konsoli (F12) i historia ostatnich 30 run�
 w `localStorage`. Raport ma **rozbicie dochodu** wg źródła (ruda, sektory, baza, łupy
 z bastionu, złom, karty) plus sumę wydatków — to jest podstawa do balansu ekonomii. Z konsoli: `__front.meta()` (podgląd), `__front.resetMeta()`
 (zerowanie eskalacji) — dostępne pod `?debug` w URL.
+
+## Laboratorium wyprawy
+
+`tools/wyprawa-test.mjs` rozgrywa całe wyprawy w samym Node, bez przeglądarki i instalowania
+czegokolwiek: ładuje prawdziwe `src/`, a obraz i interfejs podmienia na atrapy. Wyprawa to 5–10 s.
+
+```bash
+RUNS=8 BOT=sredni node tools/wyprawa-test.mjs                 # typowy gracz
+ROZKAZ=1 RUNS=6 BOT=sredni node tools/wyprawa-test.mjs        # sześć kolejnych rozkazów dnia
+POPRAWKI="E.rate=6;SALWA.dmg=20" node tools/wyprawa-test.mjs  # próba innych liczb bez zmiany kodu
+```
+
+Boty pokazują różnice między wersjami, nie trudność dla człowieka. Małe próby mocno się wahają:
+o balansie mów dopiero od kilkunastu wypraw, licząc je równolegle z różnym `ZIARNO`.
 
 ## Bot testowy (balans)
 
@@ -339,7 +355,20 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   przeciąganie bitwy kosztuje;
 - mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 165 s wróg się wykrwawia,
   więc żadna bitwa nie stoi w miejscu;
-- gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA).
+- gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
+- **wywiad**: skład rzutu zapada do 7 s przed wejściem (`battle.planuj`, `RB.E.wywiad`) i stoi na pasku
+  pod mapą frontu, a karty dostają znak, czy to biją, czy od tego giną (`battle.ocena`). Kontra jest
+  dzięki temu planem, a nie odpowiedzią po fakcie.
+
+**Pierwsza gra** pomija wybór korpusu i mapę: z menu prosto do bitwy, która czeka, aż gracz wyśle
+pierwszy oddział. Dymki `NAUKA` (`runui.js`) stoją przy tym, o czym mówią, pojawiają się, gdy to ma
+sens, i znikają, gdy gracz to zrobił. Kolejne bitwy nie mają żadnych podpowiedzi.
+
+**Rozkaz dnia** (`run.rozkaz`, menu albo `?rozkaz` w adresie): jeden front, na dany dzień ten sam dla
+wszystkich (korpus, dwa trofea, mapa, nagrody i boss z ziarna daty), wszystkie karty odblokowane,
+5–10 minut. Liczy się pierwsza próba, następne są treningiem. Wynik to punkty i rząd kolorowych
+kwadratów do wklejenia znajomym; osobny zapis `front.rozkaz` nie rusza zwykłej wyprawy.
+Ten sam przebieg dostaje ten sam los (`run.los`), ale bitwa jest już zwykłą losową bitwą.
 
 **Wyprawa** to trzy fronty (zielona dolina, piaski, biała północ), każdy z mapą rozgałęzionych
 węzłów i bossem. Karta ma trzy poziomy, ta sama karta drugi raz podnosi poziom. Trofea to mnożniki
@@ -356,10 +385,13 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 **Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
-**Balans (22.12.2026, boty w stronie, małe próby):** bot, który dobiera kontry i cofa się, gdy jest
-słabszy, wygrywa 13 z 34 wypraw (piechota 6/13, pancerny 2/9, desant 5/12); klikający losowo 0 z 5.
-Wygrana wyprawa to 12–22 minuty samej walki. Bitwa trwa średnio 50–130 s, elitarne dłużej;
-po 210 s rakiety w sztab lecą coraz częściej, żeby pat się kończył. Liczby siedzą w `battle.RB`.
+**Balans (23.12.2026, `tools/wyprawa-test.mjs`, małe próby).** Bot `sredni` (dobiera kontry do tego, co
+już widać, myśli co 1,8 s) wygrywa 5 z 16 wypraw piechotą, a `gracz` (czyta zapowiedź, cofa się,
+myśli co 0,6 s) 13 z 16. Wywiad sam z siebie ułatwił grę, więc wróg rośnie szybciej (`RB.E.depth`
+0,74 → 0,90, `vk` 0,056 → 0,062). `klikacz`, który nie patrzy na
+nic, przegrywa 4 z 4. Korpus pancerny: `gracz` 3 z 4, `sredni` 0 z 3; desant: `sredni` 1 z 3. Rozkaz dnia
+wygrywa `sredni` w 4 próbach z 11, `gracz` w 4 z 5. Wygrana wyprawa to 15–20 minut
+samej walki, bitwa 50–130 s. Liczby siedzą w `battle.RB`.
 
 ## Gra dowolna: wojna mas, rozkazy, silos
 
@@ -514,10 +546,36 @@ a `?sky=-1`, `0` albo `1` trzyma porę dnia.
 pasku budowy robi się sama z modelu. **Nowa jednostka** = wpis w `U` i funkcja w `UNIT3`
 (przodem do +x; stronę wroga scena obraca).
 
-## Dźwięk
+## Dźwięk i muzyka
 
-W `src/audio.js` użyj `registerSfx('boom', 'assets/sfx/boom.wav')`. Bez rejestracji gra
-brzmi proceduralnie.
+Wszystko robi `src/audio.js` z oscylatorów i szumu, bez plików. Każda broń ma swój głos (`strzal`),
+słychać, z której strony i jak daleko od kamery pada strzał (`setEar`), a tłum strzałów jest
+przerzedzany, żeby bitwa nie zamieniła się w szum. Sygnały (`sygnal`) mówią to, co wcześniej trzeba
+było zauważyć: zdobyty i stracony punkt, awans, gotowe wsparcie, szturm. **Muzyka** ma cztery warstwy
+i idzie za walką (`game.nastroj`): menu, marsz, starcie, finał. Dźwięk i muzykę wyłącza się osobno,
+w menu i w pauzie (`front.dzwiek`).
+
+Własna próbka: `registerSfx('boom', 'assets/sfx/boom.wav')`. `node tools/dzwiek.js <katalog>` zapisuje
+muzykę i wszystkie głosy do WAV i mierzy ich głośność.
+
+## Język
+
+Gra jest pisana po polsku. Przeglądarka ustawiona na inny język dostaje angielski, przełącznik jest
+w rogu menu, `?lang=en` wymusza. `src/i18n.js` podmienia napisy dopiero na wyjściu, więc w kodzie
+dalej piszesz po polsku i nic nie owijasz w funkcje. Nowy napis dopisz do `src/lang/en.js` (zasady
+kluczy w nagłówku), a potem:
+
+```bash
+node tools/jezyk.mjs        # wypisze napisy bez tłumaczenia
+```
+
+Kolejny język to jeden plik w `src/lang/` i jego kod w `i18n.wybierz`. Kampania nie jest
+przetłumaczona, bo nic do niej nie prowadzi.
+
+## Link i ekran telefonu
+
+`index.html` ma kartę linku (plakat `assets/plakat.jpg`), a `manifest.webmanifest` pozwala dodać grę do
+ekranu telefonu. Plakat i ikony robi `node tools/plakat.js` z prawdziwej bitwy.
 
 ## Decyzje, które widać: kontry, umiejętności, zrzuty, haczyki, doktryny
 

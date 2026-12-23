@@ -5,7 +5,7 @@
    telefonie i klikalny bez trafiania w piksele canvasu.
 
    Cztery ekrany, jeden overlay:
-     main   — tytuł i dwie mapy gry dowolnej: JEDNA DROGA / ROZWIDLENIA
+     main   — tytuł, WYPRAWA, ROZKAZ DNIA i dwie mapy gry dowolnej; w rogu język i dźwięk
      world  — sześć misji świata; zaliczone z OCENĄ SZTABU, następna otwarta
      brief  — odprawa: portret generała i JEDNO ZDANIE zamiast samouczka
      end    — ocena misji i trzy wyjścia: DALEJ / POWTÓRZ / MENU
@@ -19,8 +19,10 @@ import { S } from './state.js';
 import { WORLDS, MISSIONS, SKIRMISH } from './missions.js';
 import { loadProgress, resetProgress, missionOpen, fmtTime, goalText } from './campaign.js';
 import { syncOverlays } from './hud.js';
-import { hasRun } from './runui.js';
-import { resumeAudio, boom } from './audio.js';
+import { hasRun, nowyGracz } from './runui.js';
+import { rozkaz, wynikDnia, seria, trwaRozkaz } from './run.js';
+import { resumeAudio, klik, isMuted, setMuted, isMusic, setMusic } from './audio.js';
+import { LANG, setLang } from './i18n.js';
 import { ic } from './icons.js';
 
 const qs = id => document.getElementById(id);
@@ -41,7 +43,10 @@ function act(what, arg){
   switch (what){
     case 'campaign': screen='world'; render(); break;
     case 'menu':     showMenu(); break;
-    case 'wyprawa':  API.wyprawa(); break;
+    case 'wyprawa':  API.wyprawa(arg); break;
+    case 'jezyk':    setLang(LANG === 'pl' ? 'en' : 'pl'); break;
+    case 'dzwiek':   setMuted(!isMuted()); qs('m-set').innerHTML = ustawienia(); break;
+    case 'muzyka':   setMusic(!isMusic()); qs('m-set').innerHTML = ustawienia(); break;
     case 'freeplay': API.newRun(arg); break;
     case 'mission':  API.startMission(arg); break;
     case 'go':       hideMenu(); S.ready=false; syncOverlays(); break;   // odprawa → pole (czeka na GOTÓW)
@@ -51,7 +56,7 @@ function act(what, arg){
       if (confirm('Skasować postęp kampanii?')){ resetProgress(); render(); }
       break;
   }
-  boom(0.12);
+  klik();
 }
 
 /* --------------------------------- EKRANY -------------------------------- */
@@ -78,16 +83,24 @@ function render(){
 }
 
 const opisWyprawy = () => { const r = hasRun(); return r ? `Wróć na front ${r.act + 1} z 3. Sztab ${Math.round(100*r.hp/r.max)}%` : 'Trzy fronty, jeden sztab, rosnąca talia'; };
+// przełączniki w rogu: język podpisany tym, na co się przełączy
+const ustawienia = () => `<button data-act="jezyk" title="${LANG === 'pl' ? 'English version' : 'Wersja polska'}" aria-label="${LANG === 'pl' ? 'English version' : 'Wersja polska'}">${LANG === 'pl' ? 'EN' : 'PL'}</button>
+  <button data-act="muzyka" class="${isMusic() ? '' : 'off'}" title="${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}" aria-label="${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}">${ic('nuta')}</button>
+  <button data-act="dzwiek" class="${isMuted() ? 'off' : ''}" title="${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}" aria-label="${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}">${ic(isMuted() ? 'cisza' : 'glosnik')}</button>`;
 /* ------------------------------- main ------------------------------------ */
 function mainScreen(){
   // Tylko GRA DOWOLNA (2026-11-30): kampania wyszła słabo, zostaje jeden tryb.
   // WYPRAWA (roguelike, 2026-12-22) stoi pierwsza: to główny tryb; partie z budową bazy pod nią.
   // Ekrany world/brief/end zostają w pliku, ale nic do nich nie prowadzi.
+  const nowy = nowyGracz(), z = rozkaz(), w = wynikDnia(), n = seria(), trwa = trwaRozkaz();
+  const dnia = trwa ? 'Rozpoczęty, wróć na front' : w ? `Dzisiejszy wynik: ${w.p}` + (n > 1 ? `. Dni z rzędu: ${n}` : '') : `Jeden front, dziś: ${z.k.n}` + (n ? `. Dni z rzędu: ${n}` : '');
   return `
+    <div class="m-set" id="m-set">${ustawienia()}</div>
     <div class="m-title">FRONT</div>
     <p class="m-tag">Wysyłasz oddziały, one walczą same. Przesuń linię aż pod ich bastion.</p>
     <div class="m-btns">
-      <button class="m-big m-run" data-act="wyprawa">${ic('mapa')}<span><b>${hasRun() ? 'Kontynuuj wyprawę' : 'Wyprawa'}</b><span>${opisWyprawy()}</span></span>${ic('dalej', 'strz')}</button>
+      <button class="m-big m-run" data-act="wyprawa">${ic('mapa')}<span><b>${nowy ? 'Do boju' : hasRun() ? 'Kontynuuj wyprawę' : 'Wyprawa'}</b><span>${nowy ? 'Pierwsza bitwa od razu, trwa około minuty' : opisWyprawy()}</span></span>${ic('dalej', 'strz')}</button>
+      <button class="m-big" data-act="wyprawa" data-arg="rozkaz">${ic('radio')}<span><b>Rozkaz dnia</b><span>${dnia}</span></span></button>
       <button class="m-big" data-act="freeplay" data-arg="skirmish1">${ic('baza')}<span><b>Jedna droga</b><span>Budujesz bazę, front jest krótki</span></span><kbd>Spacja</kbd></button>
       <button class="m-big" data-act="freeplay" data-arg="skirmish">${ic('kratki')}<span><b>Rozwidlenia</b><span>Budujesz bazę, trzy drogi do obrony</span></span></button>
     </div>`;

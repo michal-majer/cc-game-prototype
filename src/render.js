@@ -17,6 +17,8 @@
    razem z nocą ani ginąć w dymie.
    ========================================================================= */
 
+import { setEar } from './audio.js';
+import { tr } from './i18n.js';
 import * as PIXI from '../vendor/pixi.min.mjs';
 import {
   CO, U, B, BASE_X, BASE_Y, CELL, COLS, ROWS, BASE_R, LANE_Y, BAS_X,
@@ -445,7 +447,7 @@ const uz = () => Math.max(cam.zoom, 1);
 /* Napis na polu: wąska Saira (albo szablon) z ciemnym obrysem, więc czyta się na
    trawie, śniegu i betonie bez podkładki. Ikony z `I` idą w tym samym napisie.   */
 function wt(str,x,y,size,color,o={}){
-  let t=wtPool[wtN]; size=Math.round(size*13)/10;                      // liczby w kodzie są sprzed zmiany kroju: wąska Saira jest o tyle drobniejsza
+  let t=wtPool[wtN]; str=tr(str); size=Math.round(size*13)/10;                      // liczby w kodzie są sprzed zmiany kroju: wąska Saira jest o tyle drobniejsza
   if (!t){ t=new PIXI.Text({text:'',style:{fontFamily:KROJ,fontSize:size,fontWeight:'700',fill:color,stroke:{color:'#0a1115',width:size*0.26,join:'round'}}, resolution:3});
            worldText.addChild(t); wtPool.push(t); }
   const st=t.style, fam=o.szab?SZAB:KROJ;
@@ -686,7 +688,7 @@ function drawBastionUi(){
      stamtąd nie wyjdzie, więc nie zapowiadamy przeciwnika, którego nie ma.   */
   if (plan && plan.length===0 && !b.target) return;
   const P=project(b.x+(b.target?70:14), b.y, b.target?104:48);
-  const put=(t,str,col,dy)=>{ t.visible=true; if (t.text!==str) t.text=str; if (t._c!==col){ t._c=col; t.style.fill=col; }
+  const put=(t,str,col,dy)=>{ t.visible=true; str=tr(str); if (t.text!==str) t.text=str; if (t._c!==col){ t._c=col; t.style.fill=col; }
                               t.x=P.x; t.y=P.y+dy*z; t.scale.set(z); };
   if (b.dead){ put(basEff,'Zdobyty',CO.ok,0); return; }
   if (S.kr && !b.target) return;
@@ -936,6 +938,7 @@ export function renderFrame(){
     wtEnd();
   }
   const {sw, sh, top, bandH}=bandRect(), c=screenToWorld(sw/2, sh/2);
+  setEar(c.x, Math.abs(screenToWorld(sw, sh/2).x - c.x));      // słychać to, co widać
   frame3d({ sw, sh, zoom:cam.zoom, yaw:YAW, pitch:PITCH, gx:c.x, gy:c.y, menu,
             focusY: menu ? 0.5 : (top+bandH/2)/sh, focusH: menu ? 0.34 : (bandH/2)/sh*0.92 }, adt);
 }
