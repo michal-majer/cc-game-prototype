@@ -71,7 +71,7 @@ export const TROF = {
   plyty:    { n:'Płyty reaktywne',   ico:'plyty', d:'Czołgi i kolosy dostają o 22% mniej obrażeń.',            m:{ 'take:arm':0.78 } },
   silniki:  { n:'Silniki turbo',     ico:'turbo', d:'Całe wojsko maszeruje o 20% szybciej.',                  m:{ spd:1.2 } },
   polityka: { n:'Tania produkcja',   ico:'metka', d:'Oddziały tańsze o 15%.',                                 m:{ cost:0.85 } },
-  kronika:  { n:'Kronika wojenna',   ico:'kronika', d:'Doświadczenie w bitwie +35%.',                           m:{ xp:1.35 } },
+  kronika:  { n:'Kronika wojenna',   ico:'kronika', d:'Doświadczenie w bitwie +35% i jeden awans więcej.',      m:{ xp:1.35 }, f:1 },
   lupy:     { n:'Łowcy łupów',       ico:'lup', d:'Zabici zostawiają trzy razy więcej kredytów.',           m:{ loot:3 } },
   mlot:     { n:'Młot oblężniczy',   ico:'mlot', d:'Bastion dostaje o 50% więcej obrażeń.',                  m:{ siege:1.5 } },
   mapy:     { n:'Mapy sztabowe',     ico:'mapa', d:'Wsparcie o 30% silniejsze.',                             m:{ sup:1.3 } },
@@ -92,8 +92,8 @@ export const TROF = {
 /* ------------------------------- KORPUSY ---------------------------------- */
 export const KORPUS = [
   { id:'piechota', n:'Korpus piechoty',  d:'Dużo ludzi. Dobry na początek.',              u:['inf','rkt','lazik','tank'], s:['ostrzal'], r:null,      need:0 },
-  { id:'pancerny', n:'Korpus pancerny',  d:'Mniej kart, za to czołgi na poziomie II.',     u:['inf','tank','rkt','med'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
-  { id:'desant',   n:'Korpus desantowy', d:'Szybkie uderzenia i niebo po Twojej stronie.',u:['ogn','lazik','snip','rkt'], s:['desant'],  r:'silniki', need:300, lvl:{ ogn:2 } },
+  { id:'pancerny', n:'Korpus pancerny',  d:'Czołgi od razu na poziomie II i w lepszej blasze.', u:['inf','tank','rkt','ogn'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
+  { id:'desant',   n:'Korpus desantowy', d:'Szybkie uderzenia i niebo po Twojej stronie.',u:['ogn','lazik','snip','rkt'], s:['desant'],  r:'silniki', need:300 },
 ];
 /* SŁAWA: każda wyprawa, także przegrana, przybliża następne odblokowanie. */
 export const TOR = [
@@ -107,6 +107,16 @@ export function loadMeta(){ try { return { fame:0, runs:0, wins:0, best:0, ...JS
 const saveMeta = m => { try { localStorage.setItem(META, JSON.stringify(m)); } catch (e) {} };
 const open = id => !LOCKED.has(id) || (R && R.daily) || loadMeta().fame >= TOR.find(t => t.id === id).p;
 export const korpusOpen = k => loadMeta().fame >= k.need;
+/* Co daje obejrzana reklama (reklama.js). Zasady i limity są tutaj, żeby dało się je sprawdzić bez ekranu. */
+export const korpusNaProbe = k => !korpusOpen(k) && (loadMeta().proba || {})[k.id] !== dzis();
+export function wezNaProbe(id){ const m = loadMeta(); m.proba = { ...m.proba, [id]:dzis() }; saveMeta(m); }
+export const mozeSzansa = () => !!R && !R.daily && !R.szansa;
+export function padl(kr){ R.padl = { kills:kr.kills, t:kr.t, hq0:kr.hq0, last:kr.last ? 1 : 0 }; save(); }                 // przegrana jest zapisana, więc odświeżenie strony nie jest darmową drugą szansą
+export function szansa(){ R.szansa = 1; R.padl = null; R.hp = Math.max(R.hp, Math.round(R.max*0.5)); save(); }
+export const mozeKarty = () => !!R && !R.daily && !!R.reward && !(R.reward.trof && R.reward.trof.length) && R.inne !== R.act;
+export function inneKarty(){ const r = R.reward, bylo = r.cards; R.inne = R.act; zZiarna(tu('inne'), () => { const L = offerCards(6).filter(id => !bylo.includes(id)); r.cards = [...L, ...bylo].slice(0, 3); }); save(); }
+export function podwojSlawe(o){ if (o.x2 || !o.fame) return; const m = loadMeta(), f0 = m.fame; m.fame += o.fame; saveMeta(m);
+  o.x2 = 1; o.fame *= 2; o.f1 = m.fame; o.got = [...o.got, ...TOR.filter(t => t.p > f0 && t.p <= m.fame)]; o.next = TOR.find(t => t.p > m.fame); }
 export const torName = t => t.t === 'karta' ? 'karta ' + CARDS[t.id].name : t.t === 'trofeum' ? 'trofeum ' + TROF[t.id].n : KORPUS.find(k => k.id === t.id).n;
 
 /* ---------------------------------- AKTY ---------------------------------- */

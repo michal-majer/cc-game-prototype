@@ -7,8 +7,9 @@ roguelike, w którym zamiast budować bazę wrzucasz na front oddziały z talii 
 
 Pole walki to **scena 3D zrobiona w kodzie** (three.js): modele, tekstury, teren,
 dym i wybuchy — bez ani jednego pliku z grafiką. HUD jest w DOM, a paski i etykiety nad
-polem rysuje PixiJS. Gra celuje w **PC** (Steam przez Electrona albo
-Tauri); wersja w przeglądarce zostaje jako darmowe demo.
+polem rysuje PixiJS. Gra celuje w **telefony
+i reklamy za nagrodę** (decyzja 23.12.2026, `docs/plan-wydania.md`); przeglądarka zostaje, a Steam jest
+możliwym drugim krokiem.
 
 **Mapa jest dużo większa od ekranu i przewijana** (misja 6 to 3 600 px korytarza).
 Kamera jest oknem, nie skalowaniem do ekranu: domyślnie jedzie za frontem, misja
@@ -109,6 +110,7 @@ src/
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        DŹWIĘK Z KODU: broń, sygnały, muzyka idąca za walką; rejestr własnych próbek
+  reklama.js      REKLAMY ZA NAGRODĘ: wtyczka na dostawcę, bez niego nie ma żadnych przycisków
   i18n.js         JĘZYK: warstwa na wyjściu (DOM i napisy na polu), polski zostaje w kodzie
   lang/en.js      słownik angielski
 assets/fonts/     Saira i szablon (OFL) oraz pismo z ikonami
@@ -136,6 +138,18 @@ kopiuje pełny JSON), pełny obiekt w konsoli (F12) i historia ostatnich 30 run�
 w `localStorage`. Raport ma **rozbicie dochodu** wg źródła (ruda, sektory, baza, łupy
 z bastionu, złom, karty) plus sumę wydatków — to jest podstawa do balansu ekonomii. Z konsoli: `__front.meta()` (podgląd), `__front.resetMeta()`
 (zerowanie eskalacji) — dostępne pod `?debug` w URL.
+
+## Reklamy za nagrodę
+
+`src/reklama.js` nie zna żadnej sieci. Dostawcę wstawia opakowanie gry przed wczytaniem `game.js`:
+
+```js
+window.frontReklamy = { gotowa: () => true, pokaz: async miejsce => true };   // true = obejrzana do końca
+```
+
+Miejsca: `szansa`, `karty`, `slawa`, `korpus`. Limity i nagrody są w `run.js`, żeby dało się je sprawdzić
+bez ekranu. Bez dostawcy gra nie pokazuje ani jednego przycisku z reklamą. `?reklama=test` wstawia
+planszę zastępczą na trzy sekundy i pozwala przejść cały obieg.
 
 ## Laboratorium wyprawy
 
@@ -359,6 +373,9 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 - mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 165 s wróg się wykrwawia,
   więc żadna bitwa nie stoi w miejscu;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
+- **awans to decyzja, nie odruch**: najwyżej trzy w bitwie (`RB.AW`), każdy mocny, z trzech różnych grup,
+  z ikonami oddziałów, których dotyczy. Dwa z nich działają tylko przy rozkazie „Naprzód” albo „Trzymaj”.
+  Przez pierwsze 0,45 s karta nie przyjmuje dotyku, bo wyskakuje pod palcem;
 - **wywiad**: skład rzutu zapada do 7 s przed wejściem (`battle.planuj`, `RB.E.wywiad`) i stoi na pasku
   pod mapą frontu, a karty dostają znak, czy to biją, czy od tego giną (`battle.ocena`). Kontra jest
   dzięki temu planem, a nie odpowiedzią po fakcie.
@@ -388,16 +405,12 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 **Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
-**Balans (23.12.2026, `tools/wyprawa-test.mjs`, małe próby).** Bot `sredni` (dobiera kontry do tego, co
-już widać, myśli co 1,8 s) wygrywa 5 z 16 wypraw piechotą, a `gracz` (czyta zapowiedź, cofa się,
-myśli co 0,6 s) 13 z 16. Wywiad sam z siebie ułatwił grę, więc wróg rośnie szybciej (`RB.E.depth`
-0,74 → 0,90, `vk` 0,056 → 0,062). `klikacz`, który nie patrzy na
-nic, przegrywa 4 z 4. Korpus pancerny: `gracz` 3 z 4, `sredni` 0 z 3; desant: `sredni` 1 z 3. Rozkaz dnia
-wygrywa `sredni` w 4 próbach z 11, `gracz` w 4 z 5.
-Po podwojeniu oddziałów, cen i odnowień (tego samego dnia) tempo spadło z 21 do 11 kart na minutę,
-a wyniki zostały blisko: piechota `gracz` 8 z 10, `sredni` 3 z 10; pancerny `sredni` 0 z 4, desant 3 z 4,
-Rozkaz dnia `sredni` 2 z 6. Wygrana wyprawa to 15–20 minut
-samej walki, bitwa 50–130 s. Liczby siedzą w `battle.RB`.
+**Balans (23.12.2026, `tools/wyprawa-test.mjs`, małe próby).** Bot `gracz` czyta zapowiedź, cofa się i myśli
+co 0,6 s, `sredni` widzi tylko pole i myśli co 1,8 s, `klikacz` nie patrzy na nic. Piechota: `gracz` 3 z 4,
+`sredni` 4 z 10, `klikacz` 0 z 4. Pancerny: `gracz` 4 z 4, `sredni` 4 z 8. Desant: `sredni` 1 z 4. Rozkaz
+dnia: `gracz` 3 z 6, `sredni` 2 z 8. Tempo ok. 11 kart na minutę, 2–3 awanse w bitwie, 15–20 minut walki na wygraną
+wyprawę. Liczby siedzą w `battle.RB`. Po drodze wyszło, że mniej awansów to dużo słabszy gracz, więc
+wróg rośnie wolniej (`RB.E.depth` 0,72, `vk` 0,048).
 
 ## Gra dowolna: wojna mas, rozkazy, silos
 

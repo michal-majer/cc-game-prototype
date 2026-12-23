@@ -1,71 +1,69 @@
 # FRONT: plan, żeby gra na siebie zarobiła
 
-Stan na 23.12.2026. Część „zrobione” jest w kodzie, reszta to propozycja do decyzji.
+Stan na 23.12.2026. Kierunek po rozmowie z właścicielem: **telefon i reklamy**. Wcześniejsza wersja tego
+planu stawiała na płatną grę na Steamie; Steam zostaje jako możliwy drugi krok.
 
 ## Co sprzedajemy
 
 Bitwę lądową, która wygląda jak z Red Alerta, a gra się w nią jak w Warpipsa: 1–2 minuty na bitwę,
-15–20 minut na wyprawę, jedna ręka na telefonie. Najmocniejszy jest dziś obraz. Słabe było wejście do gry, powód, żeby wrócić jutro, i brak drugiego języka.
+15–20 minut na wyprawę, jedna ręka na telefonie. Mało kliknięć, każde waży.
 
-## Rynek
+## Same reklamy nie wystarczą
 
-Liczby to szacunki serwisów śledzących Steam, nie dane wydawców.
+| co | liczba | źródło |
+|---|---|---|
+| Reklama za nagrodę, 1000 obejrzeń, Europa | ok. 5,1 $ Android, 8,9 $ iOS (Q4 2024, odczyt z wykresu) | [Appodeal przez Playio](https://blog.playio.co/mobile-game-ecpm-benchmarks-2026) |
+| To samo w USA | ok. 16,5 $ Android, 19,6 $ iOS | [Playio](https://blog.playio.co/rewarded-ad-benchmarks-2026) |
+| Gracze, którzy wracają: następnego dnia, po 7 i po 30 dniach | 22%, 3,4–3,9%, ok. 0,7% (mediana) | [GameAnalytics przez GGA](https://gamegrowthadvisor.com/blog/2026-03-17-mobile-game-kpis-benchmarks-2026/) |
+| Koszt jednej kupionej instalacji, strategie | 1,03 $ (średnia ze świata, dane z 2025) | [Adjust przez GGA](https://gamegrowthadvisor.com/blog/2026-03-17-mobile-game-kpis-benchmarks-2026/) |
+| Skąd mają pieniądze gry akcji i strategie hybrid-casual | 82% zakupy, 18% reklamy | [Sensor Tower przez GGA](https://gamegrowthadvisor.com/blog/2026-04-16-hybrid-casual-game-design-strategy-2026/) |
 
-| gra | sprzedaż (szacunek) | cena | źródło |
-|---|---|---|---|
-| Warpips | 106–330 tys. sztuk, 1,1–5,6 mln $ brutto, 87% pozytywnych | 16,99 $ | [raijin.gg](https://raijin.gg/app/1291010/Warpips), [games-stats](https://games-stats.com/steam/game/warpips/), [steamdata.ai](https://steamdata.ai/game/1291010) |
-| Mechabellum | ok. 435 tys. sztuk, ok. 3,9 mln $ brutto | | [raijin.gg](https://raijin.gg/app/669330/Mechabellum) |
-| Guildrun (demo, 2026) | 100 tys. list życzeń w 4 dni | | [gamedeveloper](https://www.gamedeveloper.com/press-release/-guildrun-hits-100-000-steam-wishlists-four-days-after-announcement) |
+Rachunek przy medianie powrotów i trzech reklamach na dzień gry (to moje założenie): gracz gra średnio
+dwa dni i zostawia **3–5 centów w Europie, 10–12 centów w USA**. Kupiona instalacja kosztuje około dolara.
+Wnioski:
 
-Wnioski: nisza istnieje i płaci, a połączenie auto-bitwy z roguelikiem jest teraz modne.
-Języki graczy Steama w październiku 2026: angielski 39%, chiński uproszczony 22%, rosyjski 10%
-([ixbt.games](https://ixbt.games/en/news/2026/11/02/valve-nazvala-samye-populiarnye-videokarty-steam-v-oktiabre-2026-goda-i-podtverdila-vaznost-russkoi-lokalizacii.html));
-polski to ok. 2% ([quantumrun](https://www.quantumrun.com/consulting/steam-language-statistics/)).
-Gra tylko po polsku odcinała prawie cały rynek.
+1. **Nie kupujemy instalacji**, dopóki gracz nie jest wart więcej, niż kosztuje. Ruch musi być darmowy.
+2. **Reklamy są dodatkiem, zarabia zakup.** Jeden uczciwy pakiet: bez reklam (nagrody zostają za darmo)
+   i wszystkie korpusy od razu, około 4,99 $. Przy 2% kupujących (założenie) to 8 centów na instalację,
+   czyli więcej niż same reklamy w Europie.
+3. **Powroty są ważniejsze niż liczba reklam.** Rozkaz dnia i sława mają większy wpływ na przychód
+   niż piąte miejsce na reklamę.
 
-## Zrobione w tej zmianie
+## Zasady reklam
 
-| problem | zmiana |
-|---|---|
-| Cztery kliknięcia i dwa zablokowane korpusy przed pierwszą zabawą | Pierwsze kliknięcie to bitwa, z dymkami zamiast instrukcji |
-| Kontra była odpowiedzią po fakcie | Wywiad: pasek z tym, co wróg zaraz wyśle, i znak na karcie, która to bije |
-| Nie było po co wracać jutro ani czym się pochwalić | Rozkaz dnia: ten sam front dla wszystkich, wynik do wysłania znajomym |
-| Cisza: brak wystrzałów i muzyki | Głos każdej broni i muzyka, która idzie za walką |
-| Tylko polski | Pełny angielski, wybierany sam z języka przeglądarki |
-| Link w komunikatorze wyglądał jak pusty adres | Karta linku z plakatem, ikona na ekran telefonu |
+Wszystkie są w kodzie (`src/reklama.js`, limity w `src/run.js`).
 
-## Co dalej, w tej kolejności
+| miejsce | nagroda | limit |
+|---|---|---|
+| Sztab padł | powtórka bitwy, sztab ma co najmniej połowę wytrzymałości | raz na wyprawę |
+| Nagroda po bitwie | trzy inne karty | raz na front |
+| Koniec wyprawy | podwójna sława, czyli szybsze odblokowania | raz na wyprawę |
+| Zablokowany korpus | jedna wyprawa tym korpusem | każdy raz dziennie |
 
-1. **Strona na Steamie, zanim powstanie więcej gry.** Listy życzeń zbiera się miesiącami. Wersja
-   w przeglądarce dostaje przycisk „Dodaj do listy życzeń” w menu i po każdej wyprawie.
-2. **Podział demo i pełnej wersji.** Propozycja: za darmo pierwszy front i Rozkaz dnia, w pełnej
-   trzy fronty, wszystkie korpusy i potyczki z bazą. Cena 14,99 $, 10–15% taniej na start.
-3. **Treść po siódmej wyprawie.** Odblokowania kończą się przy 700 sławy. Potrzeba czwartego
-   i piątego korpusu, około 20 trofeów i trzech bossów więcej, żeby gra trzymała 15 godzin, a nie trzy.
-4. **Pomiar, ale za zgodą gracza.** Trzy liczby: ilu kończy pierwszą bitwę, ilu zaczyna drugą
-   wyprawę, ilu wraca następnego dnia. Dziś nie wiemy o graczach nic.
-5. **Wspólna tabela Rozkazu dnia.** Wymaga małego serwera i ochrony przed podrabianiem wyniku.
-6. **Chiński uproszczony**, gdy angielskie demo pokaże zainteresowanie: 22% rynku, a tłumaczenie
-   to jeden plik.
-7. **Steam Next Fest z demem**, dopiero gdy punkty 1–4 stoją. Mediana dem w czerwcu 2026:
-   19,3% grających dodaje grę do listy życzeń
-   ([howtomarketagame](https://howtomarketagame.com/2026/06/30/nobody-plays-demos-and-that-is-ok/)).
+- Reklama tylko na życzenie i nigdy w trakcie bitwy. Nagroda jest napisana na przycisku.
+- Żaden korpus, karta ani trofeum nie jest tylko za reklamę: wszystko da się odblokować graniem.
+- W Rozkazie dnia reklama nie zmienia wyniku, bo wtedy tabela nic by nie znaczyła.
+- Gdy reklamy nie ma, przycisku nie ma. To też wymóg portali
+  ([CrazyGames](https://docs.crazygames.com/requirements/ads/)).
+- Reklam wymuszonych między bitwami nie dokładamy, dopóki nie zmierzymy powrotów bez nich.
 
-## Ile to może dać
+## Kolejność
 
-Założenia moje, do podważenia: średnia cena po zniżkach 9 $, a po prowizji Steama, podatkach
-i zwrotach zostaje około 55%.
-
-| sprzedaż | wpływ do spółki |
-|---|---|
-| 10 tys. sztuk | ok. 50 tys. $ |
-| 50 tys. sztuk | ok. 250 tys. $ |
-| 100 tys. sztuk (dolny szacunek Warpipsa) | ok. 500 tys. $ |
+1. **CrazyGames albo Poki.** Gra już działa w przeglądarce, a portal sam przyprowadza graczy i daje reklamy.
+   Najtańszy sposób, żeby poznać prawdziwe powroty. Potrzebne konto spółki na portalu.
+2. **Pomiar.** Ilu kończy pierwszą bitwę, ilu zaczyna drugą wyprawę, ilu wraca jutro, ilu ogląda reklamę i gdzie.
+3. **Android przez Capacitor + AdMob**, potem iOS. Potrzebne konta w Google Play i AdMob, polityka
+   prywatności i okno zgody na reklamy (RODO). Najpierw test wydajności na słabszym telefonie.
+4. **Pakiet za 4,99 $** razem z wersją na Androida.
+5. **Treść:** odblokowania kończą się przy 700 sławy, a podwajanie za reklamę to jeszcze przyspiesza.
+   Potrzeba czwartego i piątego korpusu, około 20 trofeów i trzech bossów więcej.
+6. **Chiński uproszczony i kolejne języki**, gdy angielska wersja pokaże zainteresowanie. To jeden plik na język.
+7. **Steam** jako wydanie bez reklam, jeśli gra się przyjmie na telefonach.
 
 ## Kiedy przestać dokładać pieniędzy
 
-- Mniej niż 60% nowych graczy kończy pierwszą bitwę: wracamy do wejścia w grę, nie do treści.
-- Mniej niż 25% zaczyna drugą wyprawę: problemem jest pętla wyprawy, nie reklama.
-- Demo na Next Fest poniżej 10% dodań do listy życzeń: wydajemy małą wersję za 7,99 $ i kończymy.
+- Mniej niż 60% nowych graczy kończy pierwszą bitwę: poprawiamy wejście w grę, nie treść.
+- Następnego dnia wraca mniej niż 22% (mediana rynku): poprawiamy powód do powrotu, nie reklamy.
+- Reklamę ogląda mniej niż 15% grających: nagrody są źle dobrane.
 
-Progi są moją propozycją, nie branżową normą. Trzeba je zatwierdzić, zanim przyjdą wyniki.
+Pierwszy i trzeci próg to moja propozycja, nie norma branżowa.

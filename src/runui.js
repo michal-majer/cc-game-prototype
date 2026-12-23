@@ -9,10 +9,11 @@
 import { S, SECT } from './state.js';
 import { BASE_R, BAS_X, U, pl } from './config.js';
 import * as W from './run.js';
-import { deploy, useSupport, cardBlock, costOf, cdSpd, incomeK, supplyK, capK, setStanceK, openAwans, ocena, STAN, PUNKT, STYLE, AFFIX, BOSS } from './battle.js';
+import { deploy, useSupport, cardBlock, costOf, cdSpd, awMax, incomeK, supplyK, capK, setStanceK, openAwans, ocena, STAN, PUNKT, STYLE, AFFIX, BOSS } from './battle.js';
 import { ic } from './icons.js';
 import { tr } from './i18n.js';
 import { paintSheet, paintFront, PX } from './staffmap.js';
+import { jestReklama, reklama } from './reklama.js';
 import { ensureIcons, ensureArt, toast, renderCards, setKrHud, setPlainHud } from './hud.js';
 import { cam, setFollow, panTo } from './render.js';
 import { resumeAudio, zRadia, sygnal, klik, isMuted, setMuted, isMusic, setMusic } from './audio.js';
@@ -87,6 +88,7 @@ const SCR = {
     const m = W.loadMeta(), nx = W.TOR.find(t => t.p > m.fame), pv = [...W.TOR].reverse().find(t => t.p <= m.fame);
     return naglowek(['menu', 'wstecz', 'Wróć do menu'], 'Nowa wyprawa', 'Trzy fronty i jeden sztab, którego wytrzymałość musi starczyć do końca.') + `
       <div class="kbody st"><div class="kcorp">${W.KORPUS.map(k => { const ok = W.korpusOpen(k); return `<button class="kco" data-k="korpus" data-a="${k.id}" ${ok ? '' : 'disabled'}><span class="kco-a">${k.u.slice(0, 3).map(mini).join('')}</span><b>${k.n}</b><span class="d">${k.d}</span><span class="is">${k.u.map(t => `<span>${ico(t)}<em>${CARDS[t].name}</em></span>`).join('')}${k.s.map(s => `<span>${ic(CARDS[s].ico)}<em>${CARDS[s].name}</em></span>`).join('')}${k.r ? `<span class="t">${ic(TROF[k.r].ico)}<em>${TROF[k.r].n}</em></span>` : ''}</span><span class="f">${ok ? 'Wyruszaj' : ic('klodka') + `${k.need} sławy, masz ${m.fame}`}</span></button>`; }).join('')}</div>
+      ${jestReklama() ? `<div class="krek">${W.KORPUS.filter(W.korpusNaProbe).map(k => rek('proba', k.id, k.n + ' na jedną wyprawę')).join('')}</div>` : ''}
       <div class="kfame">${ic('slawa')}<div><b>${m.fame} sławy</b><span>${nx ? 'Przy ' + nx.p + ' odblokujesz: ' + W.torName(nx) : 'Wszystko odblokowane'}${m.runs ? '. Wyprawy: ' + m.runs + ', wygrane: ' + m.wins : ''}</span><i><u style="width:${slawa(m.fame, nx, pv ? pv.p : 0)}%"></u></i></div></div></div>`; },
   rozkaz(){
     const z = W.rozkaz(), k = z.k, b = BOSS[z.boss], n = W.seria(), w = W.wynikDnia();
@@ -100,7 +102,9 @@ const SCR = {
   nagroda(){
     const r = W.R.reward, t = r.trof && r.trof.length, n = W.node();
     const line = [`+${r.gold} żołdu`, r.heal ? `sztab +${r.heal}` : '', r.slot || ''].filter(Boolean);
-    return head(t ? 'Wybierz trofeum' : 'Wybierz kartę', (r.kind === 'boss' ? 'Front przełamany: ' : 'Zdobyte: ') + (n ? nazwa(n) : '')) + `<div class="kbody mid"><p class="kline">${line.map(x => `<span>${x}</span>`).join('')}</p><div class="krow">${t ? r.trof.map(id => trofHtml(id, { act:'trofeum' })).join('') : r.cards.map(id => { const c = W.cardOf(id); return cardHtml(id, c ? c.lvl : 0, { act:'karta', up:!!c }); }).join('')}</div>${t ? '' : '<button class="kskip" data-k="pomin">Nie biorę karty, wolę 12 żołdu</button>'}</div>`; },
+    return head(t ? 'Wybierz trofeum' : 'Wybierz kartę', (r.kind === 'boss' ? 'Front przełamany: ' : 'Zdobyte: ') + (n ? nazwa(n) : '')) + `<div class="kbody mid"><p class="kline">${line.map(x => `<span>${x}</span>`).join('')}</p><div class="krow">${t ? r.trof.map(id => trofHtml(id, { act:'trofeum' })).join('') : r.cards.map(id => { const c = W.cardOf(id); return cardHtml(id, c ? c.lvl : 0, { act:'karta', up:!!c }); }).join('')}</div>${t ? '' : `<div class="krek">${jestReklama() && W.mozeKarty() ? rek('inne', '', 'Trzy inne karty') : ''}<button class="kskip" data-k="pomin">Nie biorę karty, wolę 12 żołdu</button></div>`}</div>`; },
+  szansa(){
+    return `<div class="kbody mid end lose"><h2>SZTAB PADŁ</h2><p class="lead">Możesz wrócić raz na wyprawę. Bitwa zacznie się od nowa, a sztab będzie miał co najmniej połowę wytrzymałości.</p><div class="kact">${rek('wroc', '', 'Druga szansa')}<button class="kgo alt" data-k="poddaj">Kończę wyprawę</button></div></div>`; },
   sklep(){
     const s = W.openShop(), R = W.R, pr = it => it.sold ? 'Kupione' : ic('bank') + it.p;
     return head('Magazyn', 'Kupujesz za żołd. Towar jest jeden, drugiej dostawy nie będzie.') + `<div class="kbody mid"><div class="krow">${s.cards.map((it, i) => { const c = W.cardOf(it.id); return cardHtml(it.id, c ? c.lvl : 0, { act:'kup', arg:'cards,' + i, up:!!c && c.lvl < 3 && !it.sold, dis:it.sold || R.gold < it.p, price:pr(it) }); }).join('')}${s.trof.map((it, i) => trofHtml(it.id, { act:'kup', arg:'trof,' + i, dis:it.sold || R.gold < it.p, price:pr(it) })).join('')}</div>
@@ -123,7 +127,7 @@ const SCR = {
     return `<div class="kbody mid end ${e.win ? 'win' : 'lose'}"><h2>${e.win ? e.daily ? 'ROZKAZ WYKONANY' : 'WYPRAWA WYGRANA' : 'SZTAB PADŁ'}</h2><p class="lead">${e.daily ? e.tren ? 'Trening, wynik się nie liczy.' : e.win ? 'Jutro czeka następny.' : 'Jutro będzie następna szansa.' : e.win ? 'Przełamaliście wszystkie trzy fronty.' : 'Front ' + (e.act + 1) + ', ' + AKT[e.act].n + '. Następna wyprawa zacznie z większą sławą.'}</p>${slad(e.slad)}
       <div class="kwyn">${e.daily ? `<div class="pkt"><b>${e.pkt}</b><small>${pl(e.pkt, 'punkt', 'punkty', 'punktów')}</small></div>` : ''}<div><b>${s.won}</b><small>${pl(s.won, 'wygrana bitwa', 'wygrane bitwy', 'wygranych bitew')}</small></div><div><b>${s.kills}</b><small>${pl(s.kills, 'rozbity oddział', 'rozbite oddziały', 'rozbitych oddziałów')} wroga</small></div><div><b>${min}</b><small>${pl(min, 'minuta', 'minuty', 'minut')} walki</small></div></div>
       <div class="kslots">${e.cards.map(c => `<span class="ks ${CARDS[c.id].kind === 'sup' ? 'sup' : ''}">${CARDS[c.id].kind === 'unit' ? mini(c.id) : ic(CARDS[c.id].ico)}${pips(c.lvl)}<span>${CARDS[c.id].name}</span></span>`).join('')}</div>${e.trof.length ? `<div class="ktr">${e.trof.map(trof1).join('')}</div>` : ''}
-      <div class="kfame">${ic('slawa')}<div><b>+${e.fame} sławy</b><span>${e.got.length ? 'Odblokowane: ' + e.got.map(W.torName).join(', ') : e.next ? 'Jeszcze ' + (e.next.p - e.f1) + ' do odblokowania: ' + W.torName(e.next) : 'Wszystko odblokowane'}</span><i><u style="width:${slawa(e.f1, e.next, pv ? pv.p : 0)}%"></u></i></div></div>
+      <div class="kfame">${ic('slawa')}<div><b>+${e.fame} sławy</b><span>${e.got.length ? 'Odblokowane: ' + e.got.map(W.torName).join(', ') : e.next ? 'Jeszcze ' + (e.next.p - e.f1) + ' do odblokowania: ' + W.torName(e.next) : 'Wszystko odblokowane'}</span><i><u style="width:${slawa(e.f1, e.next, pv ? pv.p : 0)}%"></u></i></div></div>${jestReklama() && e.fame && !e.x2 ? `<div class="krek">${rek('slawa', '', 'Jeszcze +' + e.fame + ' sławy')}</div>` : ''}
       <div class="kact">${e.daily ? `<button class="kgo" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button><button class="kgo alt" data-k="wyprawa">${W.hasNormal() ? 'Wróć na wyprawę' : 'Nowa wyprawa'}</button>` : `<button class="kgo" data-k="nowa">Nowa wyprawa</button><button class="kgo alt" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button>`}<button class="kgo alt" data-k="menu">Menu</button></div></div>`; },
   pauza(){ return `<div class="kpau"><h2>Pauza</h2><button class="kgo" data-k="wznow">Wracam do walki</button><button class="kgo alt" data-k="cisza">${ic(isMuted() ? 'glosnik' : 'cisza')}${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}</button><button class="kgo alt" data-k="muz">${ic('nuta')}${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}</button><button class="kgo alt" data-k="porzuc">${ic('menu')}Wyjdź do menu</button><p>Wyprawa jest zapisana. Ta bitwa zacznie się od nowa.</p></div>`; },
 };
@@ -141,6 +145,7 @@ function resume(){ const R = W.R, n = W.node();
   sel = W.R.at && !W.node().done ? [...W.R.at] : null; show('mapa'); }
 export function openWyprawa(co){ ensureIcons(); ensureArt(Object.keys(CARDS).filter(k => CARDS[k].kind === 'unit')); setPlainHud(true); document.body.classList.add('run');
   if (co === 'rozkaz'){ if (!W.loadRozkaz()){ sel = null; return show('rozkaz'); } } else W.load();
+  if (W.R && W.R.padl) return poKlesce();
   // pierwsza gra w życiu: żadnych wyborów, od razu bitwa. Korpusy i mapa przyjdą, gdy będzie już wiadomo, po co są.
   if (!W.R && !W.loadMeta().runs && !co){ W.newWyprawa('piechota'); W.go(0, 1); return fight(W.node()); }
   sel = W.R && W.R.at && !W.node().done ? [...W.R.at] : null; W.R ? show(W.R.reward ? 'nagroda' : (n => n && !n.done && !W.isFight(n.kind) ? n.kind : 'mapa')(W.node())) : show('start'); }
@@ -184,8 +189,9 @@ function nauka(K){
 export function runEnded(win){ S.slow = 1; endT = performance.now(); const K = S.kr, n = W.node(); qs('krhud').classList.add('hidden');
   setTimeout(() => { if (!W.R) return;
     if (win){ n.done = true; W.winFight(n, S.hq.hp, K); if (n.kind === 'boss' && W.ostatni()){ over = W.finish(true); show('koniec'); } else show('nagroda'); }
-    else { W.przegrana(K); over = W.finish(false); show('koniec'); }
+    else { W.padl(K); poKlesce(); }
     document.body.classList.remove('krb'); }, win ? 700 : 1500); }
+const poKlesce = () => jestReklama() && W.mozeSzansa() ? show('szansa') : DO.poddaj();
 function nodeDone(){ const n = W.node(); if (n) n.done = true; W.R.shop = null; note = ''; sel = null; W.save(); show('mapa'); }
 function afterReward(){ const r = W.R.reward; if (r.trof && r.trof.length) return;
   W.R.reward = null; if (r.kind === 'boss') W.nextAct(); sel = null; W.save(); show('mapa'); }
@@ -204,6 +210,8 @@ async function wyslij(a){
   try { await navigator.clipboard.writeText(text); toast('Wynik skopiowany. Wklej go znajomym.'); } catch (e) { toast('Przeglądarka nie pozwala kopiować'); }
 }
 
+const rek = (akcja, arg, napis) => `<button class="kgo rek" data-k="${akcja}" data-a="${arg}">${ic('film')}<span>${napis}<small>za obejrzenie reklamy</small></span></button>`;
+async function zaReklame(miejsce){ const gdzie = scr, ok = await reklama(miejsce); if (!ok) toast('Reklama przerwana, nagrody nie ma'); return ok && scr === gdzie; }
 const DO = {
   menu(){ closeWyprawa(); G.menu(); },
   wyjdz(){ W.save(); closeWyprawa(); G.menu(); },
@@ -228,6 +236,12 @@ const DO = {
   wznow(){ show(''); S.state = 'play'; },
   cisza(){ setMuted(!isMuted()); show('pauza'); }, muz(){ setMusic(!isMusic()); show('pauza'); },
   porzuc(){ closeWyprawa(); G.menu(); },
+  poddaj(){ W.przegrana(W.R.padl); over = W.finish(false); show('koniec'); },
+  // reklamy: nagroda dopiero po obejrzeniu, a przerwana niczego nie zabiera
+  async proba(id){ if (await zaReklame('korpus')){ W.wezNaProbe(id); DO.korpus(id); } },
+  async inne(){ if (await zaReklame('karty')){ W.inneKarty(); show('nagroda'); } },
+  async slawa(){ if (await zaReklame('slawa')){ W.podwojSlawe(over); show('koniec'); } },
+  async wroc(){ if (await zaReklame('szansa')){ W.szansa(); fight(W.node()); } },
 };
 export function pauseRun(){ if (S.state === 'pauza') return DO.wznow(); if (S.state !== 'play') return; S.aim = null; S.state = 'pauza'; show('pauza'); }
 
@@ -270,7 +284,7 @@ function tickHud(){
   if (--H.oc < 0){ H.oc = 14; K.cards.forEach((c, i) => { const o = ocena(c.type), el = H.u[i], k = o.k + (o.t || ''); if (el._o === k) return; el._o = k; el.classList.toggle('dobra', o.k > 0); el.classList.toggle('zla', o.k < 0); el.querySelector('.oc').innerHTML = o.k ? ic(o.k > 0 ? 'wyzej' : 'nizej') + ico(o.t, 'e') : ''; }); }
   const F = 100*(S.frontX - BASE_R)/(BAS_X - BASE_R); put(qs('kf'), 'width', F.toFixed(1) + '%'); put(qs('ks'), 'left', F.toFixed(1) + '%');
   SECT.forEach((q, i) => put(qs('kq' + i), 'c', q.own === 1 ? 'p' : q.own === -1 ? 'e' : ''));
-  const xp = qs('kxp'); put(xp.firstElementChild, 'width', Math.min(100, 100*K.xp/K.need).toFixed(0) + '%'); put(xp.lastElementChild, 't', 'awans ' + (K.lvl + 1));
+  const xp = qs('kxp'); const pelne = K.lvl >= awMax(); put(xp.firstElementChild, 'width', (pelne ? 100 : Math.min(100, 100*K.xp/K.need)).toFixed(0) + '%'); put(xp.lastElementChild, 't', pelne ? 'awanse ' + K.lvl + '/' + awMax() : 'awans ' + (K.lvl + 1) + '/' + awMax());
   const T = Math.floor(K.t); put(qs('kt'), 't', Math.floor(T/60) + ':' + String(T % 60).padStart(2, '0')); put(qs('kspd').lastElementChild, 't', S.speed + '×');
   put(qs('km'), 't', String(Math.floor(S.money))); put(qs('ki'), 't', '+' + incomeK().toFixed(0) + '/s'); const n = Math.round(supplyK('p')), cap = capK(); put(qs('kc'), 't', n + '/' + cap); put(qs('kc'), 'color', n >= cap - 1 ? 'var(--warn)' : ''); put(qs('kcu'), 'width', Math.min(100, 100*n/cap).toFixed(0) + '%');
   const upd = (el, c) => { const why = cardBlock(c), p = c.cd > 0 ? c.cd/c.cdMax : 0; put(el.querySelector('.cd'), '--p', (p*100).toFixed(0) + '%'); put(el.querySelector('.c'), 't', c.cd > 0 ? Math.ceil(c.cd/cdSpd(c)) + ' s' : c.kind === 'sup' ? c.name : String(costOf(c))); el.classList.toggle('cdn', c.cd > 0);

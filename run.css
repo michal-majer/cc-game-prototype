@@ -188,3 +188,7 @@
 @media (prefers-reduced-motion:reduce){ .kmap path.can, .kn.go::before, .ks.pick{ animation:none !important; } }
 /* trzy wsparcia obok siebie: podpis ma się zmieścić, a nie uciąć w połowie słowa */
 .kb-sup:has(> :nth-child(3)) .c{ font-size:12px; font-stretch:64%; } .kb-ord:has(.kb-sup > :nth-child(3)) .kb-sup{ flex:3 1 0; }
+
+/* reklama za nagrodę: zawsze widać, co się dostaje, i że to reklama */
+.krek{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; width:100%; } .kgo.rek{ flex:0 1 340px; display:flex; align-items:center; justify-content:center; gap:12px; color:#eaf6ff; text-shadow:0 1px 0 #000; border-image:var(--f-btn) 24 fill / 12px !important; } .kgo.rek .ic{ font-size:26px; color:var(--warn); } .kgo.rek span{ display:grid; text-align:left; line-height:1.1; } .kgo.rek small{ font-size:13px; font-weight:500; color:#b9c8ce; }
+#reklama{ position:fixed; inset:0; z-index:99; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b0f12; color:#fff; font-size:18px; } #reklama b{ font-size:30px; }
