@@ -34,13 +34,14 @@ export const SUP = { inf:1, rkt:1, lazik:2, tank:3, arty:3, kolos:7, snip:1.5, o
 
 export const RB = {
   SPD:1.42,                    // marsz szybszy niż w partii: tempo jest tu całą grą
-  START:95, INC:7.5, FLAG:1.7, // kredyty na start · dochód/s · dochód za punkt
+  START:150, INC:7.5, FLAG:1.7, // kredyty na start · dochód/s · dochód za punkt
   CAP:42, E_CAP:58,            // limit wojska po obu stronach
   CAP_RATE:24,                 // przejmowanie: ok. 4 s, nie 17
-  XP:70, XP_K:1.42,            // próg pierwszego awansu i jak rosną następne
+  XP:120, XP_K:2.3, XP_D:0.16, // próg pierwszego awansu · ile razy większy jest następny · o ile rośnie z głębokością (dalej wroga jest więcej)
+  AW:3,                        // tyle awansów w bitwie i koniec: decyzja ma ważyć
   LOOT:0.10,                   // ułamek wartości zabitego, który wraca w kredytach
   CRACK:{ from:75, per:1/40, low:0.45 },          // mury: do 75 s twarde, potem coraz kruchsze
-  E:{ rate:5.2, depth:0.90, ramp:1.05, t:150, tired:165, drop:1/110, flag:0.9, vk:0.062, pulse:15, elite:4, wywiad:7 },      // wywiad: ile sekund przed rzutem widać jego skład
+  E:{ rate:5.2, depth:0.72, ramp:1.05, t:150, tired:165, drop:1/110, flag:0.9, vk:0.048, pulse:15, elite:4, wywiad:7 },      // wywiad: ile sekund przed rzutem widać jego skład
   SALWA:{ every:15, dmg:15, vk:0.9, fly:2.2, late:210, min:6 },     // rakiety na sztab: czas bitwy kosztuje zdrowie, które ma starczyć na całą wyprawę
   ODWODY:[0.66, 0.33], ODW:{ bank:44, vk:5.5 },    // bastion przy tych progach wypuszcza odwody
   HQ_TAKE:0.42,                // sztab przechodzi z bitwy do bitwy, więc nie może znikać w sekundę
@@ -71,7 +72,7 @@ export const krHp = (t, side) => side === 'p' ? MT('hp', t) : S.kr.eHp;
 export const krOut = u => {
   if (u.side !== 'p') return S.kr.eDmg*(u.vk || 1);
   let k = MT('dmg', u.type)*(u.vk || 1)*(1 + 0.12*(u.rank || 0));
-  if (S.kr.stance === 2 && has('szarza')) k *= 1.15;
+  if (S.kr.stance === 2) k *= M('dmgN')*(has('szarza') ? 1.15 : 1);
   if (has('rozpacz') && u.x < BASE_R + 420) k *= 1.35;
   return k;
 };
@@ -85,7 +86,7 @@ export function krTake(t, d, src){
   if (t.side === 'p' && U[t.type]){
     d *= MT('take', t.type);
     if (K.shield > 0) d *= 0.45;
-    if (K.stance === 1 && has('okop')) d *= 0.75;
+    if (K.stance === 1) d *= M('takeT')*(has('okop') ? 0.75 : 1);
   } else if (t.side === 'e' && src && has('lowca') && !isSoldier(t.type)) d *= 1.25;
   return d;
 }
@@ -96,7 +97,7 @@ export function krTake(t, d, src){
 export function initBattle(spec, deck, mods, flags, over){
   S.kr = {
     spec, t:0, m:{}, flags:{ ...flags }, stance:2, lineX:BAS_X, q:[], rain:[], fires:[], shield:0,
-    cards:[], sup:[], xp:0, lvl:0, need:RB.XP, kills:0, lost:0, sent:0,
+    cards:[], sup:[], xp:0, lvl:0, need:Math.round(RB.XP*(1 + spec.depth*RB.XP_D)), kills:0, lost:0, sent:0,
     eHp:1, eDmg:1, eSpd:1, eBank:0, ePulse:9, eN:0, eStrike:26, next:null, batT:{},
     boss:null, won:false, endT:0, picks:0, waves:0, plan:null,
   };
@@ -128,9 +129,9 @@ const GROUP = { inf:5, rkt:3, lazik:2, tank:1, arty:1, kolos:1, snip:2, ogn:3, m
 const FROM = { rkt:1, lazik:1, ogn:2, tank:2, snip:4, med:3, arty:4, heli:7, kolos:9 };      // od której głębokości wyprawy typ w ogóle się pojawia
 
 export const AFFIX = {
-  pancerz: { n:'Gruba blacha', d:'Wojsko wroga wytrzymuje więcej.', f:K => { K.eHp *= 1.14 + 0.08*K.spec.act; } },
-  furia:   { n:'Furia',        d:'Wojsko wroga bije mocniej i idzie szybciej.', f:K => { K.eDmg *= 1.12 + 0.07*K.spec.act; K.eSpd *= 1.15; } },
-  roj:     { n:'Rój',          d:'Przeciwnik wystawia więcej wojska.', f:K => { K.eInc *= 1.14 + 0.07*K.spec.act; } },
+  pancerz: { n:'Gruba blacha', d:'Wojsko wroga wytrzymuje więcej.', f:K => { K.eHp *= 1.06 + 0.1*K.spec.act; } },
+  furia:   { n:'Furia',        d:'Wojsko wroga bije mocniej i idzie szybciej.', f:K => { K.eDmg *= 1.05 + 0.09*K.spec.act; K.eSpd *= 1.15; } },
+  roj:     { n:'Rój',          d:'Przeciwnik wystawia więcej wojska.', f:K => { K.eInc *= 1.06 + 0.09*K.spec.act; } },
   niebo:   { n:'Ich niebo',    d:'Regularne naloty na największe skupisko.', f:K => { K.strikes = 27 - 3*K.spec.act; } },
 };
 
@@ -145,7 +146,7 @@ export const supplyK = side => { let s = 0; for (const u of S.units) if (u.side 
 export const capK = () => Math.round(RB.CAP*M('cap')) + 8*owned('most');
 export const costOf = c => Math.round(c.cost*MT('cost', c.type));
 export const incomeK = () => (RB.INC + RB.FLAG*SECT.filter(q => q.own === 1).length*M('flag') + 3*owned('sztab'))*M('inc');
-const cdSpd = c => c.kind === 'sup' ? M('cdS')*(1 + 0.6*owned('wieza')) : M('cdU')*(1 + 0.25*owned('sklad'));
+export const cdSpd = c => c.kind === 'sup' ? M('cdS')*(1 + 0.6*owned('wieza')) : M('cdU')*(1 + 0.25*owned('sklad'));
 
 export function cardBlock(c){
   if (S.state !== 'play' || !S.ready || S.kr.endT > 0) return 'Nie teraz';
@@ -170,7 +171,7 @@ export function deploy(i){
   const K = S.kr, c = K.cards[i]; if (!c) return '';
   const why = cardBlock(c); if (why) return why;
   S.money -= costOf(c); c.cd = c.cdMax; c.used++; K.sent++;
-  let n = c.n + (M('n:' + cls(c.type)) > 1 && isSoldier(c.type) ? 1 : 0);
+  let n = c.n + (M('n:' + cls(c.type)) > 1 && isSoldier(c.type) ? 3 : 0);
   if (has('trzeci') && c.used % 3 === 0) n *= 2;
   const p = outAt('p');
   for (let j = 0; j < n; j++) K.q.push({ side:'p', type:c.type, t:j*0.13, vk:c.vk, x:p.x, y:p.y, j, n });
@@ -369,35 +370,43 @@ export function krDeath(u){
   if (best){ best.kv = (best.kv || 0) + v; const r = Math.min(3, Math.floor(best.kv/(26 + 14*SUP[best.type]))); if (r > (best.rank || 0)){ best.rank = r; const a = best.maxHp*0.12; best.maxHp += a; best.hp += a; best.flash = 1; } }
   gainXp(v);
 }
+export const awMax = () => RB.AW + (has('kronika') ? 1 : 0);
 function gainXp(v){
-  const K = S.kr; if (K.endT) return; K.xp += v*M('xp');
+  const K = S.kr; if (K.endT || K.lvl >= awMax()) return; K.xp += v*M('xp');
   if (K.xp < K.need) return;
   K.xp -= K.need; K.need = Math.round(K.need*RB.XP_K); K.lvl++; K.picks++;
 }
-/* Awans zatrzymuje walkę na jedną decyzję. Ekran jest wspólny z kartami partii
-   (hud.renderCards), więc klawisze 1–3 i dotyk działają bez osobnego kodu.      */
+/* AWANS zatrzymuje walkę na jedną decyzję: mało razy (RB.AW), za to mocno.
+   Wcześniej wypadał co kilkanaście sekund, do dziewięciu w bitwie, i dawał +20%
+   czegoś, więc gracz klikał na ślepo. Teraz każda z trzech kart jest z innej grupy
+   (`k`), żadna się nie powtarza, a karta pokazuje, których oddziałów z talii dotyczy.
+   Ekran jest wspólny z kartami partii (hud.renderCards), więc klawisze 1–3 i dotyk
+   działają bez osobnego kodu.                                                       */
 export const AWANS = [
-  { n:'Celne oko',        k:'Wojsko', ico:'rozpoznanie',  d:'Całe wojsko +18% obrażeń.',                     m:{ dmg:1.18 } },
-  { n:'Kamizelki',        k:'Wojsko', ico:'helm',  d:'Żołnierze +30% wytrzymałości.',                 m:{ 'hp:foot':1.3 }, c:'foot' },
-  { n:'Nawała',           k:'Wojsko', ico:'amunicja',  d:'Żołnierze strzelają o 22% szybciej.',           m:{ 'rate:foot':1.22 }, c:'foot' },
-  { n:'Pełne drużyny',    k:'Wojsko', ico:'wojsko',  d:'Każdy oddział żołnierzy o jednego większy.',    m:{ 'n:foot':2 }, c:'foot', once:true },
-  { n:'Kompozyt',         k:'Pancerz', ico:'plyty', d:'Czołgi i kolosy +30% wytrzymałości.',           m:{ 'hp:arm':1.3 }, c:'arm' },
-  { n:'Pociski rdzeniowe',k:'Pancerz', ico:'pocisk', d:'Czołgi i kolosy +28% obrażeń.',                 m:{ 'dmg:arm':1.28 }, c:'arm' },
-  { n:'Tuning',           k:'Pojazdy', ico:'turbo', d:'Łaziki, haubice i śmigłowce +25% ognia i +15% marszu.', m:{ 'rate:veh':1.25, 'spd:veh':1.15 }, c:'veh' },
-  { n:'Kontrakt',         k:'Zaplecze', ico:'bank',d:'Dochód +25%.',                                  m:{ inc:1.25 } },
-  { n:'Kolej polowa',     k:'Zaplecze', ico:'czas',d:'Oddziały wracają o 25% szybciej.',              m:{ cdU:1.25 } },
-  { n:'Łączność',         k:'Zaplecze', ico:'lacznosc',d:'Wsparcie wraca o 35% szybciej.',                m:{ cdS:1.35 } },
-  { n:'Pobór',            k:'Zaplecze', ico:'koszary',d:'Limit wojska +25%.',                            m:{ cap:1.25 } },
-  { n:'Kasa wojenna',     k:'Zaplecze', ico:'kredyty',d:'Od razu 160 kredytów.',                         f:() => { S.money += 160; } },
-  { n:'Wszyscy na front', k:'Wojsko', ico:'trabka',  d:'Wszystkie karty od razu gotowe.',               f:() => { for (const c of [...S.kr.cards, ...S.kr.sup]) c.cd = 0; } },
-  { n:'Saperzy szturmowi',k:'Wróg', ico:'granat',    d:'Mury bastionu pękają o 35% szybciej.',          m:{ siege:1.35 }, bas:true },
-  { n:'Sanitariusze',     k:'Wojsko', ico:'krzyz',  d:'Całe wojsko leczy się od razu do pełna i +10% wytrzymałości.', m:{ hp:1.1 }, f:() => { for (const u of S.units) if (u.side === 'p') u.hp = u.maxHp; } },
+  { n:'Celne oko',        k:'Wojsko',  ico:'rozpoznanie', d:'Całe wojsko +30% obrażeń.',                                    m:{ dmg:1.3 } },
+  { n:'Sanitariusze',     k:'Wojsko',  ico:'krzyz',       d:'Całe wojsko leczy się od razu do pełna i +20% wytrzymałości.', m:{ hp:1.2 }, f:() => { for (const u of S.units) if (u.side === 'p') u.hp = u.maxHp; } },
+  { n:'Kamizelki',        k:'Żołnierze', ico:'helm',      d:'+60% wytrzymałości, ale idą o 10% wolniej.',                   m:{ 'hp:foot':1.6, 'spd:foot':0.9 }, c:'foot' },
+  { n:'Nawała',           k:'Żołnierze', ico:'amunicja',  d:'Strzelają o 50% szybciej, ale tracą 15% wytrzymałości.',       m:{ 'rate:foot':1.5, 'hp:foot':0.85 }, c:'foot' },
+  { n:'Pełne drużyny',    k:'Żołnierze', ico:'wojsko',    d:'Każdy oddział żołnierzy o trzech większy.',                    m:{ 'n:foot':2 }, c:'foot' },
+  { n:'Kompozyt',         k:'Pancerz', ico:'plyty',       d:'Czołgi i kolosy +65% wytrzymałości, ale jadą o 10% wolniej.',  m:{ 'hp:arm':1.65, 'spd:arm':0.9 }, c:'arm' },
+  { n:'Pociski rdzeniowe',k:'Pancerz', ico:'pocisk',      d:'Czołgi i kolosy +55% obrażeń.',                                m:{ 'dmg:arm':1.55 }, c:'arm' },
+  { n:'Tuning',           k:'Pojazdy', ico:'turbo',       d:'Łaziki, haubice i śmigłowce +50% ognia i +20% marszu.',        m:{ 'rate:veh':1.5, 'spd:veh':1.2 }, c:'veh' },
+  { n:'Natarcie',         k:'Rozkazy', ico:'naprzod',     d:'Przy rozkazie „Naprzód” całe wojsko +45% obrażeń.',            m:{ dmgN:1.45 } },
+  { n:'Okopy',            k:'Rozkazy', ico:'worki',       d:'Przy rozkazie „Trzymaj” całe wojsko dostaje o 45% mniej obrażeń.', m:{ takeT:0.55 } },
+  { n:'Kontrakt',         k:'Zaplecze', ico:'bank',       d:'Dochód +50%.',                                                 m:{ inc:1.5 } },
+  { n:'Front płaci',      k:'Zaplecze', ico:'choragiew',  d:'Zdobyte punkty płacą trzy razy tyle.',                         m:{ flag:3 } },
+  { n:'Łączność',         k:'Zaplecze', ico:'lacznosc',   d:'Wsparcie wraca o 70% szybciej.',                               m:{ cdS:1.7 } },
+  { n:'Pobór',            k:'Zaplecze', ico:'koszary',    d:'Limit wojska +40%.',                                           m:{ cap:1.4 } },
+  { n:'Kasa wojenna',     k:'Zaplecze', ico:'kredyty',    d:'Od razu 350 kredytów.',                                        f:() => { S.money += 350; } },
+  { n:'Saperzy szturmowi',k:'Wróg',    ico:'granat',      d:'Mury bastionu pękają o 70% szybciej.',                         m:{ siege:1.7 }, bas:true },
 ];
 export function openAwans(){
-  const K = S.kr; K.picks--;
-  const cl = new Set(K.cards.map(c => cls(c.type))), pool = AWANS.filter(a => (!a.c || cl.has(a.c)) && !(a.once && K.taken && K.taken.has(a.n)) && !(a.bas && !(S.bastion.target && K.spec.kind !== 'boss'))), pick = [];
-  while (pick.length < 3 && pool.length) pick.push(pool.splice((Math.random()*pool.length) | 0, 1)[0]);
-  S.draft = pick.map(a => ({ ...a, repeat:true, f:() => { (K.taken ||= new Set()).add(a.n); if (a.m) addMods(a.m); if (a.f) a.f(); } }));
-  S.draftT = 'Awans ' + 'I'.repeat(Math.min(3, K.lvl)) + (K.lvl > 3 ? '+' + (K.lvl - 3) : ''); S.draftS = 'Działa do końca tej bitwy';
+  const K = S.kr, T = K.taken ||= new Set(), cl = new Set(K.cards.map(c => cls(c.type))); K.picks--;
+  const pool = AWANS.filter(a => (!a.c || cl.has(a.c)) && !T.has(a.n) && !(a.bas && !(S.bastion.target && K.spec.kind !== 'boss'))), pick = [];
+  while (pick.length < 3 && pool.length){
+    const nowe = pool.filter(a => !pick.some(p => p.k === a.k)), L = nowe.length ? nowe : pool, gr = [...new Set(L.map(a => a.k))], g = gr[(Math.random()*gr.length) | 0], w = L.filter(a => a.k === g), a = w[(Math.random()*w.length) | 0];
+    pick.push(a); pool.splice(pool.indexOf(a), 1); }
+  S.draft = pick.map(a => ({ ...a, repeat:true, kto:a.c ? K.cards.filter(c => cls(c.type) === a.c).map(c => c.type) : null, f:() => { T.add(a.n); if (a.m) addMods(a.m); if (a.f) a.f(); } }));
+  S.draftT = 'Awans ' + K.lvl + ' z ' + awMax(); S.draftS = 'Działa do końca tej bitwy';
   S.state = 'draft'; sygnal('awans');
 }

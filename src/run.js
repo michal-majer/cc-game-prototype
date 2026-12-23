@@ -12,6 +12,7 @@
    w localStorage to JSON.stringify i nic więcej.
    ========================================================================= */
 
+import { maPakiet } from './zakup.js';
 import { VAL, SUP, STYLE, AFFIX, BOSS } from './battle.js';
 import { feats } from './missions.js';
 
@@ -30,18 +31,21 @@ export const shuffle = L => { const a = [...L]; for (let i = a.length - 1; i > 0
 
 /* --------------------------------- KARTY ----------------------------------
    n — ilu wychodzi (na poziomach I, II, III) · cost, cd — cena i odnowienie.
-   Poziom podnosi też wyszkolenie (+20% wytrzymałości i ognia za stopień).     */
+   Poziom podnosi też wyszkolenie (+20% wytrzymałości i ognia za stopień).
+   Oddziały są DUŻE i drogie celowo: przy dochodzie ok. 11 kr./s karta wychodzi co
+   5–6 s. Mniejsze i tańsze robiły z bitwy klikanie na wyścigi (19 kart na minutę).
+   Hamuje cena, nie zegar: samo dwa razy dłuższe odnowienie dawało dalej 17.      */
 export const CARDS = {
-  inf:   { kind:'unit', n:[4,4,5], cost:30, cd:5,  name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
-  rkt:   { kind:'unit', n:[3,3,4], cost:38, cd:8,  name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
-  lazik: { kind:'unit', n:[2,2,3], cost:42, cd:9,  name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
-  ogn:   { kind:'unit', n:[3,3,4], cost:46, cd:9,  name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
-  snip:  { kind:'unit', n:[2,2,3], cost:44, cd:11, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
-  med:   { kind:'unit', n:[1,2,2], cost:32, cd:12, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
-  tank:  { kind:'unit', n:[1,1,2], cost:44, cd:10, name:'Czołg',        d:'Przyjmuje ogień, gniecie piechotę.', rar:1 },
-  arty:  { kind:'unit', n:[1,1,2], cost:46, cd:14, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
-  heli:  { kind:'unit', n:[1,1,2], cost:62, cd:16, name:'Śmigłowiec',   d:'Leci nad frontem, poluje na czołgi i haubice.', rar:3 },
-  kolos: { kind:'unit', n:[1,1,1], cost:110,cd:26, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
+  inf:   { kind:'unit', n:[8,8,10], cost:60, cd:10, name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
+  rkt:   { kind:'unit', n:[6,6,8], cost:75, cd:16, name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
+  lazik: { kind:'unit', n:[4,4,6], cost:85, cd:18, name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
+  ogn:   { kind:'unit', n:[6,6,8], cost:90, cd:18, name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
+  snip:  { kind:'unit', n:[4,4,6], cost:90, cd:22, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
+  med:   { kind:'unit', n:[2,4,4], cost:65, cd:24, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
+  tank:  { kind:'unit', n:[2,2,4], cost:90, cd:20, name:'Czołgi',       d:'Przyjmują ogień, gniotą piechotę.', rar:1 },
+  arty:  { kind:'unit', n:[2,2,4], cost:90, cd:28, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
+  heli:  { kind:'unit', n:[2,2,4], cost:125, cd:32, name:'Śmigłowce',    d:'Lecą nad frontem, polują na czołgi i haubice.', rar:3 },
+  kolos: { kind:'unit', n:[1,1,1], cost:110, cd:36, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
   zryw:   { kind:'sup', cd:42, name:'Zryw',    ico:'zryw', d:'Leczy wojsko o 30% i przyspiesza je na 9 s.', rar:1 },
   ostrzal:{ kind:'sup', cd:36, name:'Ostrzał', ico:'ostrzal', aim:true, r:92,  d:'Szesnaście pocisków w okrąg.', rar:1 },
   nalot:  { kind:'sup', cd:46, name:'Nalot',   ico:'nalot', aim:true, r:92,  d:'Seria bomb wzdłuż drogi, przebija pancerz.', rar:2 },
@@ -68,7 +72,7 @@ export const TROF = {
   plyty:    { n:'Płyty reaktywne',   ico:'plyty', d:'Czołgi i kolosy dostają o 22% mniej obrażeń.',            m:{ 'take:arm':0.78 } },
   silniki:  { n:'Silniki turbo',     ico:'turbo', d:'Całe wojsko maszeruje o 20% szybciej.',                  m:{ spd:1.2 } },
   polityka: { n:'Tania produkcja',   ico:'metka', d:'Oddziały tańsze o 15%.',                                 m:{ cost:0.85 } },
-  kronika:  { n:'Kronika wojenna',   ico:'kronika', d:'Doświadczenie w bitwie +35%.',                           m:{ xp:1.35 } },
+  kronika:  { n:'Kronika wojenna',   ico:'kronika', d:'Doświadczenie w bitwie +35% i jeden awans więcej.',      m:{ xp:1.35 }, f:1 },
   lupy:     { n:'Łowcy łupów',       ico:'lup', d:'Zabici zostawiają trzy razy więcej kredytów.',           m:{ loot:3 } },
   mlot:     { n:'Młot oblężniczy',   ico:'mlot', d:'Bastion dostaje o 50% więcej obrażeń.',                  m:{ siege:1.5 } },
   mapy:     { n:'Mapy sztabowe',     ico:'mapa', d:'Wsparcie o 30% silniejsze.',                             m:{ sup:1.3 } },
@@ -89,8 +93,8 @@ export const TROF = {
 /* ------------------------------- KORPUSY ---------------------------------- */
 export const KORPUS = [
   { id:'piechota', n:'Korpus piechoty',  d:'Dużo ludzi. Dobry na początek.',              u:['inf','rkt','lazik','tank'], s:['ostrzal'], r:null,      need:0 },
-  { id:'pancerny', n:'Korpus pancerny',  d:'Mniej kart, za to czołg na poziomie II.',     u:['inf','tank','rkt','med'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
-  { id:'desant',   n:'Korpus desantowy', d:'Szybkie uderzenia i niebo po Twojej stronie.',u:['ogn','lazik','snip','rkt'], s:['desant'],  r:'silniki', need:300, lvl:{ ogn:2 } },
+  { id:'pancerny', n:'Korpus pancerny',  d:'Czołgi od razu na poziomie II i w lepszej blasze.', u:['inf','tank','rkt','ogn'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
+  { id:'desant',   n:'Korpus desantowy', d:'Szybkie uderzenia i niebo po Twojej stronie.',u:['ogn','lazik','snip','rkt'], s:['desant'],  r:'silniki', need:300 },
 ];
 /* SŁAWA: każda wyprawa, także przegrana, przybliża następne odblokowanie. */
 export const TOR = [
@@ -103,7 +107,20 @@ const LOCKED = new Set(TOR.filter(t => t.t !== 'korpus').map(t => t.id));
 export function loadMeta(){ try { return { fame:0, runs:0, wins:0, best:0, ...JSON.parse(localStorage.getItem(META)) }; } catch (e) { return { fame:0, runs:0, wins:0, best:0 }; } }
 const saveMeta = m => { try { localStorage.setItem(META, JSON.stringify(m)); } catch (e) {} };
 const open = id => !LOCKED.has(id) || (R && R.daily) || loadMeta().fame >= TOR.find(t => t.id === id).p;
-export const korpusOpen = k => loadMeta().fame >= k.need;
+export const korpusOpen = k => loadMeta().fame >= k.need || maPakiet();
+const tor = () => maPakiet() ? TOR.filter(t => t.t !== 'korpus') : TOR;                 // z pakietem korpusy nie są już czymś do zdobycia
+export const nastepne = f => tor().find(t => t.p > f);
+const zdobyte = (f0, f1) => tor().filter(t => t.p > f0 && t.p <= f1);
+/* Co daje obejrzana reklama (reklama.js). Zasady i limity są tutaj, żeby dało się je sprawdzić bez ekranu. */
+export const korpusNaProbe = k => !korpusOpen(k) && (loadMeta().proba || {})[k.id] !== dzis();
+export function wezNaProbe(id){ const m = loadMeta(); m.proba = { ...m.proba, [id]:dzis() }; saveMeta(m); }
+export const mozeSzansa = () => !!R && !R.daily && !R.szansa;
+export function padl(kr){ R.padl = { kills:kr.kills, t:kr.t, hq0:kr.hq0, last:kr.last ? 1 : 0 }; save(); }                 // przegrana jest zapisana, więc odświeżenie strony nie jest darmową drugą szansą
+export function szansa(){ R.szansa = 1; R.padl = null; R.hp = Math.max(R.hp, Math.round(R.max*0.5)); save(); }
+export const mozeKarty = () => !!R && !R.daily && !!R.reward && !(R.reward.trof && R.reward.trof.length) && R.inne !== R.act;
+export function inneKarty(){ const r = R.reward, bylo = r.cards; R.inne = R.act; zZiarna(tu('inne'), () => { const L = offerCards(6).filter(id => !bylo.includes(id)); r.cards = [...L, ...bylo].slice(0, 3); }); save(); }
+export function podwojSlawe(o){ if (o.x2 || !o.fame) return; const m = loadMeta(), f0 = m.fame; m.fame += o.fame; saveMeta(m);
+  o.x2 = 1; o.fame *= 2; o.f1 = m.fame; o.got = [...o.got, ...zdobyte(f0, m.fame)]; o.next = nastepne(m.fame); }
 export const torName = t => t.t === 'karta' ? 'karta ' + CARDS[t.id].name : t.t === 'trofeum' ? 'trofeum ' + TROF[t.id].n : KORPUS.find(k => k.id === t.id).n;
 
 /* ---------------------------------- AKTY ---------------------------------- */
@@ -244,7 +261,7 @@ export function finish(win){
   if (dz){ if (licz){ m.dni = { ...m.dni, [dz]:{ p:pkt, w:win ? 1 : 0, s:R.slad.join(''), h:Math.round(100*R.hp/R.max) } }; const L = Object.keys(m.dni).sort(); while (L.length > 60) delete m.dni[L.shift()]; } }
   else { m.runs++; if (win) m.wins++; m.best = Math.max(m.best, win ? 18 : depth); }
   m.fame += fame; saveMeta(m);
-  const out = { daily:dz, tren:!!R.tren, pkt, slad:R.slad, hp:Math.round(100*R.hp/R.max), boss:bossNr(), biom:R.daily ? R.biom : R.act, win, fame, f0, f1:m.fame, depth, stat:R.stat, act:R.act, trof:R.trof, cards:R.cards, got:TOR.filter(t => t.p > f0 && t.p <= m.fame), next:TOR.find(t => t.p > m.fame) };
+  const out = { daily:dz, tren:!!R.tren, pkt, slad:R.slad, hp:Math.round(100*R.hp/R.max), boss:bossNr(), biom:R.daily ? R.biom : R.act, win, fame, f0, f1:m.fame, depth, stat:R.stat, act:R.act, trof:R.trof, cards:R.cards, got:zdobyte(f0, m.fame), next:nastepne(m.fame) };
   drop(); return out;
 }
 

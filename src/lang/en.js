@@ -23,9 +23,9 @@ export default {
 'Miotacze':'Flamers', 'Miotacz':'Flamer', 'Z bliska palą całe grupy piechoty.':'Burn whole groups of infantry at close range.',
 'Snajperzy':'Snipers', 'Snajper':'Sniper', 'Jeden strzał, jeden żołnierz, ogromny zasięg.':'One shot, one soldier, huge range.',
 'Medycy':'Medics', 'Medyk':'Medic', 'Idą za strzelcami i stawiają rannych na nogi.':'Follow the riflemen and put the wounded back on their feet.',
-'Czołg':'Tank', 'Czołgi':'Tanks', 'Przyjmuje ogień, gniecie piechotę.':'Soaks up fire, crushes infantry.',
+'Czołg':'Tank', 'Czołgi':'Tanks', 'Przyjmują ogień, gniotą piechotę.':'Soak up fire, crush infantry.',
 'Haubice':'Howitzers', 'Artyleria':'Artillery', 'Biją przez pół pola, bezbronne z bliska.':'Hit across half the field, helpless up close.',
-'Śmigłowiec':'Gunship', 'Śmigłowce':'Gunships', 'Leci nad frontem, poluje na czołgi i haubice.':'Flies over the front, hunts tanks and howitzers.',
+'Śmigłowiec':'Gunship', 'Śmigłowce':'Gunships', 'Lecą nad frontem, polują na czołgi i haubice.':'Fly over the front, hunt tanks and howitzers.',
 'Kolos':'Colossus', 'Kolosy':'Colossi', 'Żelazna ściana z dwoma działami.':'A wall of iron with two guns.', 'Ciężarówka':'Truck',
 'Zryw':'Rally', 'Leczy wojsko o #% i przyspiesza je na # s.':'Heals the army by #% and speeds it up for # s.',
 'Ostrzał':'Barrage', 'Szesnaście pocisków w okrąg.':'Sixteen shells inside a circle.',
@@ -48,7 +48,7 @@ export default {
 'Płyty reaktywne':'Reactive Plates', 'Czołgi i kolosy dostają o #% mniej obrażeń.':'Tanks and colossi take #% less damage.',
 'Silniki turbo':'Turbo Engines', 'Całe wojsko maszeruje o #% szybciej.':'The whole army marches #% faster.',
 'Tania produkcja':'Cheap Production', 'Oddziały tańsze o #%.':'Squads cost #% less.',
-'Kronika wojenna':'War Chronicle', 'Doświadczenie w bitwie +#%.':'Battle experience +#%.',
+'Kronika wojenna':'War Chronicle', 'Doświadczenie w bitwie +#% i jeden awans więcej.':'Battle experience +#% and one more promotion.',
 'Łowcy łupów':'Looters', 'Zabici zostawiają trzy razy więcej kredytów.':'Kills drop three times as many credits.',
 'Młot oblężniczy':'Siege Hammer', 'Bastion dostaje o #% więcej obrażeń.':'The bastion takes #% more damage.',
 'Mapy sztabowe':'Staff Maps', 'Wsparcie o #% silniejsze.':'Support is #% stronger.',
@@ -66,7 +66,7 @@ export default {
 
 /* ---------- korpusy, sława ---------- */
 'Korpus piechoty':'Infantry Corps', 'Dużo ludzi. Dobry na początek.':'Plenty of people. A good place to start.',
-'Korpus pancerny':'Armoured Corps', 'Mniej kart, za to czołg na poziomie II.':'Fewer cards, but a tank at level II.',
+'Korpus pancerny':'Armoured Corps', 'Czołgi od razu na poziomie II i w lepszej blasze.':'Tanks at level II from the start, in better armour.',
 'Korpus desantowy':'Airborne Corps', 'Szybkie uderzenia i niebo po Twojej stronie.':'Fast strikes, and the sky is on your side.',
 'karta {}':'card {}', 'trofeum {}':'trophy {}', 'piąty oddział w składzie':'fifth squad slot', 'drugie wsparcie w składzie':'second support slot',
 'Przy # odblokujesz: {}':'At # you unlock: {}', 'Przy # odblokujesz: {}. Wyprawy: #, wygrane: #':'At # you unlock: {}. Expeditions: #, won: #', 'Wszystko odblokowane':'Everything unlocked', 'Wszystko odblokowane. Wyprawy: #, wygrane: #':'Everything unlocked. Expeditions: #, won: #',
@@ -107,8 +107,15 @@ export default {
 
 /* ---------- awanse ---------- */
 'Awans #':'Promotion #', 'Awans {}':'Promotion {}', 'Awans':'Promotion', 'Działa do końca tej bitwy':'Lasts until the end of this battle', 'Wojsko':'Army', 'Pancerz':'Armour', 'Pojazdy':'Vehicles', 'Zaplecze':'Logistics', 'Wróg':'Enemy', 'Ruda':'Ore', 'Baza':'Base', 'Rozkazy':'Orders',
-'Celne oko':'Sharp Eye', 'Całe wojsko +#% obrażeń.':'The whole army +#% damage.', 'Kamizelki':'Flak Vests', 'Nawała':'Rapid Fire', 'Żołnierze strzelają o #% szybciej.':'Soldiers fire #% faster.', 'Pełne drużyny':'Full Squads', 'Każdy oddział żołnierzy o jednego większy.':'Every soldier squad gets one more man.', 'Kompozyt':'Composite', 'Czołgi i kolosy +#% wytrzymałości.':'Tanks and colossi +#% health.', 'Pociski rdzeniowe':'Core Rounds', 'Czołgi i kolosy +#% obrażeń.':'Tanks and colossi +#% damage.',
-'Tuning':'Tuning', 'Łaziki, haubice i śmigłowce +#% ognia i +#% marszu.':'Buggies, howitzers and gunships +#% fire and +#% speed.', 'Kontrakt':'Contract', 'Dochód +#%.':'Income +#%.', 'Kolej polowa':'Field Railway', 'Pobór':'Draft', 'Kasa wojenna':'War Chest', 'Od razu # kredytów.':'# credits right away.', 'Wszyscy na front':'All Hands', 'Wszystkie karty od razu gotowe.':'All cards ready at once.', 'Saperzy szturmowi':'Assault Sappers', 'Mury bastionu pękają o #% szybciej.':'Bastion walls crack #% faster.', 'Sanitariusze':'Field Medics', 'Całe wojsko leczy się od razu do pełna i +#% wytrzymałości.':'The whole army heals to full at once and gets +#% health.',
+'Celne oko':'Sharp Eye', 'Całe wojsko +#% obrażeń.':'The whole army +#% damage.', 'Kamizelki':'Flak Vests', 'Nawała':'Rapid Fire', 'Pełne drużyny':'Full Squads', 'Każdy oddział żołnierzy o trzech większy.':'Every soldier squad gets three more soldiers.', 'Kompozyt':'Composite', 'Czołgi i kolosy +#% wytrzymałości, ale jadą o #% wolniej.':'Tanks and colossi +#% health, but drive #% slower.', 'Pociski rdzeniowe':'Core Rounds', 'Czołgi i kolosy +#% obrażeń.':'Tanks and colossi +#% damage.',
+'Żołnierze':'Soldiers', '+#% wytrzymałości, ale idą o #% wolniej.':'+#% health, but march #% slower.', 'Strzelają o #% szybciej, ale tracą #% wytrzymałości.':'Fire #% faster, but lose #% health.',
+'Przy rozkazie „Naprzód” całe wojsko +#% obrażeń.':'On “Advance” the whole army deals +#% damage.', 'Okopy':'Trenches', 'Przy rozkazie „Trzymaj” całe wojsko dostaje o #% mniej obrażeń.':'On “Hold” the whole army takes #% less damage.', 'Front płaci':'Front Pays', 'Zdobyte punkty płacą trzy razy tyle.':'Captured points pay three times as much.', 'Awans # z #':'Promotion # of #', 'awans #/#':'rank #/#', 'awanse #/#':'ranks #/#',
+'Tuning':'Tuning', 'Łaziki, haubice i śmigłowce +#% ognia i +#% marszu.':'Buggies, howitzers and gunships +#% fire and +#% speed.', 'Kontrakt':'Contract', 'Dochód +#%.':'Income +#%.', 'Pobór':'Draft', 'Kasa wojenna':'War Chest', 'Od razu # kredytów.':'# credits right away.', 'Saperzy szturmowi':'Assault Sappers', 'Mury bastionu pękają o #% szybciej.':'Bastion walls crack #% faster.', 'Sanitariusze':'Field Medics', 'Całe wojsko leczy się od razu do pełna i +#% wytrzymałości.':'The whole army heals to full at once and gets +#% health.',
+
+/* ---------- reklamy za nagrodę i pakiet ---------- */
+'Pakiet dowódcy':"Commander's Pack", 'Wszystkie korpusy od razu i nagrody bez oglądania reklam. Płacisz raz.':'Every corps right away and rewards without watching ads. You pay once.', 'Kup za':'Buy for', 'Przywróć zakup':'Restore purchase', 'masz w pakiecie dowódcy':"included in your Commander's Pack", 'Pakiet dowódcy jest Twój. Dziękujemy!':"The Commander's Pack is yours. Thank you!", 'Zakup przywrócony':'Purchase restored', 'Nie znaleziono zakupu na tym koncie':'No purchase found on this account', 'Tu otworzy się sklep':'The store opens here', 'To próba, nic nie płacisz.':'This is a test, you pay nothing.', 'Kup na próbę':'Buy as a test', 'Rezygnuję':'Cancel',
+'za obejrzenie reklamy':'for watching an ad', '{} na jedną wyprawę':'{} for one expedition', 'Trzy inne karty':'Three other cards', 'Druga szansa':'Second chance', 'Kończę wyprawę':'End the expedition', 'Jeszcze +# sławy':'Another +# renown',
+'Możesz wrócić raz na wyprawę. Bitwa zacznie się od nowa, a sztab będzie miał co najmniej połowę wytrzymałości.':'You can come back once per expedition. The battle starts over and the HQ has at least half its health.', 'Reklama przerwana, nagrody nie ma':'Ad interrupted, no reward', 'Tu będzie reklama':'An ad goes here', 'Nagroda za # s':'Reward in # s', 'Zamknij bez nagrody':'Close without the reward',
 
 /* ---------- nagrody, magazyn, warsztat, skład ---------- */
 '+# żołdu':'+# pay', 'sztab +#':'HQ +#', 'Wybierz trofeum':'Choose a trophy', 'Wybierz kartę':'Choose a card', 'Front przełamany: {}':'Front broken: {}', 'Nie biorę karty, wolę # żołdu':'Skip the card, take # pay', 'Kupione':'Bought', 'Kupujesz za żołd. Towar jest jeden, drugiej dostawy nie będzie.':'You buy with pay. One of each, no second delivery.', 'Napraw #% sztabu za #':'Repair #% of the HQ for #', 'Ruszamy dalej':'Move on',
