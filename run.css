@@ -216,3 +216,4 @@
 /* baner w wyprawie stoi na środku ekranu (tu nie ma paska budowy), a zapowiedź ciosu jest mniejsza: pod nią trzeba widzieć pole */
 body.run #wavebanner{ left:50%; } #wavebanner.zly{ padding:8px 0 10px; } #wavebanner.zly .wb-n{ font-size:clamp(26px, 5vw, 46px); }
 @media (max-height:520px) and (orientation:landscape){ #wavebanner.zly{ top:52px; padding:4px 0 6px; } #wavebanner.zly .wb-n{ display:inline-block; font-size:25px; } #wavebanner.zly .wb-s{ display:inline-block; margin:0 0 0 14px; padding:0; font-size:19px; } }
+.kofe{ display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:0 7px; min-height:44px; padding:10px 14px; align-content:center; background:none; border:0; font-size:15.5px; line-height:1.35; color:#dbe5e4; cursor:pointer; } .kofe b{ font-weight:600; } .kofe > span{ color:var(--warn); text-decoration:underline; text-underline-offset:3px; }

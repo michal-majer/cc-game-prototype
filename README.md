@@ -154,6 +154,8 @@ planszę zastępczą na trzy sekundy i pozwala przejść cały obieg.
 
 **Pakiet dowódcy** (`src/zakup.js`) działa tak samo: opakowanie wstawia `window.frontSklep` z ceną, stanem
 zakupu i funkcjami `kup` oraz `przywroc`. Pakiet otwiera korpusy i daje nagrody z reklam bez reklam.
+Po udanej wyprawie próbnej (wygrana albo drugi front, `ofertaPoProbie` w `run.js`) ostatni ekran pyta o niego
+jedną linijką, która rozwija się w pełną ofertę.
 O tym, czy gracz go ma, decyduje tylko sklep; gra niczego nie zapisuje. `?sklep=test` to zakup na próbę.
 
 ## Laboratorium wyprawy
