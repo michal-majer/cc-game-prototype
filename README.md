@@ -81,6 +81,10 @@ src/
   buildings.js    stawianie, moc, poziomy, technologia, walidacja kratek
   enemy.js        AI wroga, bastion, wywiad, kontry
   cards.js        talia (ulepszenia ze sztabu) + otwarcia
+  doctrine.js     doktryna gracza (doktryny wroga są w config)
+  twists.js       haczyki misji i zrzuty
+  run.js          WYPRAWA: mapa, karty, trofea, sklepy, zdarzenia (zasady bez obrazu)
+  battle.js       bitwa wyprawy: oddziały z kart, wsparcie, awanse, rozkazy
   sim.js          rdzeń: obrażenia, spawn, fala, krok update(dt), linia
   orders.js       rozkazy generała, silos i lotnictwo wroga (zasady)
   render.js       kamera pod kątem (rzut równoległy) + nakładka z informacją + teren
@@ -93,6 +97,10 @@ src/
   ground.js       TEREN Z KODU: wysokości, mapa sterująca gruntu, rozstawienie drzew, lejów, zapór
   hud.js          HUD w DOM (paski, pasek budowy, suwak, karty, log)
   ordersui.js     panel rozkazów, celowanie, limit armii, zegar głowicy wroga (DOM)
+  runui.js        ekrany wyprawy: mapa, nagroda, magazyn, warsztat, skład
+  staffmap.js     mapa sztabowa: rzeźba, lasy, rzeki i żywa linia frontu
+  skin.js         ramki, przyciski i panele rysowane w kodzie
+  icons.js        własne ikony (pismo składane przez tools/ikony.py)
   input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
   meta.js         warianty pola (modyfikatory) + eskalacja między runami
                   (localStorage) + metryki i RAPORT KOŃCOWY do analizy
@@ -101,6 +109,7 @@ src/
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        proceduralne boom/siren + rejestr własnych próbek
+assets/fonts/     Saira i szablon (OFL) oraz pismo z ikonami
 assets/           stare arkusze PNG (nieużywane) i miejsce na dźwięki — patrz assets/README.md
 ```
 
@@ -418,10 +427,14 @@ Jak to jest zrobione:
 - **Powierzchnie** (`src/surface3d.js`) — przy starcie shader wypieka tekstury: ziemię,
   trawę, skałę, ściółkę, asfalt, beton, blachę, liście, kłęby dymu i atlas odcisków
   (leje, osmalenia, ślady gąsienic). Pancerz i budynki mają materiał PBR, który odbija
-  niebo, a krawędzie płyt same dostają przetarcia i spoiny.
+  niebo, a krawędzie płyt same dostają przetarcia i spoiny. Szwy i nity liczą się z wymiarów
+  ściany, zacieki idą od okapów, brud siedzi w zakamarkach. Okna, świetliki, żar i słoje
+  laboratorium maluje osobny materiał świateł. Słabszy telefon rysuje same szwy (`uDet`).
 - **Bryły** (`src/mesh3d.js`) — budowniczy siatek zna skrzynie ze ściętymi krawędziami,
   profile, rury, walce, głazy i belki. Pas na dachu i pancerzu ma barwę strony. Każdy
   obiekt ma siatkę oświetlaną i świecącą (okna, lampy), a pojazdy i działa osobną wieżę.
+  Cień otoczenia wypieka się raz, w wierzchołkach. Drzewo to karty z gałęziami, których
+  normalne patrzą od środka korony, a po łąkach rosną kępy traw.
 - **Scena** (`src/scene3d.js`) — słońce z cieniem i światło nieba; sześć najważniejszych
   lamp w kadrze to prawdziwe światła, reszta kładzie na ziemi plamę blasku. Wieże
   obracają się za celem, budynek w budowie **wyrasta z płyty**, okna gasną bez prądu,
@@ -430,7 +443,7 @@ Jak to jest zrobione:
   między nimi w kilka sekund, a w nocy lampy i reflektory grają pierwsze skrzypce.
 - **Strzał to pocisk, nie kreska**: symulacja zgłasza odcinek lufa→cel, a scena puszcza
   po nim krótką, jasną smugę od samej lufy; w celu zostają iskry i kurz.
-- **Wybuch** ma jądro błysku, kulę ognia, która stygnie w dym, odłamki, falę kurzu
+- **Wybuch** ma jądro błysku z językami ognia, iskry-smużki, kulę ognia, która stygnie w dym, odłamki, falę kurzu
   i ślad na ziemi. W wielkiej bitwie nowy dym jest rzadszy, żeby było widać jednostki.
 - **Ruda**: kryształów stoi tyle, ile żyła ma zasobów — wydobycie ją przerzedza, odrost
   widać jako dorastanie. Żyły w bazie są złote, bogate złoża na froncie fioletowe.

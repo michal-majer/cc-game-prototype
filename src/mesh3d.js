@@ -7,9 +7,15 @@
    z surface3d.js, więc tutaj liczy się SYLWETKA: gąsienice z kołami, pochyłe
    pancerze, przypory, żurawie, wentylatory, rury.
 
-   Wierzchołek niesie trzy rzeczy ponad kolor:
-     aE — położenie na ścianie i jej wymiary (u, v, szer., wys.) → krawędzie,
-     aS — szorstkość, metaliczność, ile płyt pancernych.
+   Wierzchołek niesie dwie rzeczy ponad kolor:
+     aE — położenie na ścianie i jej wymiary (u, v, szer., wys.) → krawędzie i szwy
+          płyt; w części wirującej: środek obrotu,
+     aS — szorstkość, metaliczność, ile płyt pancernych (ujemne = prędkość wirowania)
+          i wypieczony cień otoczenia (metoda `ao`). W siatce świecącej: rodzaj
+          światła (okno, świetlik, brama, żar, słój, migająca lampa) i los szyby.
+
+   Drobnicę na wolnych miejscach dachów i placów (wentylatory, skrzynie, beczki)
+   rozstawia samo `dress`; bryła rejestruje dach (`roofs`) i miejsca zajęte (`keep`).
 
    Jeden obiekt = siatka OŚWIETLANA i ŚWIECĄCA (okna, lampy, żar). Wieżyczki mają
    trzecią: działo, które obraca się za celem. Jednostki, harwester i samoloty

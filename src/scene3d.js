@@ -415,7 +415,8 @@ function burst(x, z, n, c, kind){
   for (let i = 0, k = 1 + (s/12 | 0); i < k; i++) puff(x + R(-rad, rad)*0.5, R(6, 12), z + R(-rad, rad)*0.4, { s0: rad*1.3, s1: rad*R(3.4, 5), life: R(1.2, 2.2) + s*0.02, a: 0.42, tone: 0.10, heat: 0.35, hl: 0.25, vy: R(18, 32) });
   if (s >= 22) for (let i = 0; i < 12; i++){ const a = i*0.5236 + R(-0.2, 0.2), sp = R(40, 70) + s*0.5;     // pierścień kurzu po ziemi
     puff(x + Math.cos(a)*rad*0.6, 3, z + Math.sin(a)*rad*0.45, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(3, 8), s0: rad*0.8, s1: rad*2.8, life: R(1.1, 1.9), a: 0.42, tone: DUST, drag: 1.8 }); }
-  for (let i = 0, k = 5 + (s/4 | 0); i < k; i++){ const a = R(0, 6.28), sp = R(30, 80 + s*1.6);
+  for (let i = 0, k = (5 + (s/4 | 0))*(1 - 0.7*Math.min(1, P.d.length/220)); i < k; i++){ const a = R(0, 6.28), sp = R(30, 80 + s*1.6);      // w tłoku rzadziej: widać jednostki, nie same iskry
+   
     spark(x, R(2, 8), z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(24, 80 + s), life: R(0.3, 0.8), s: R(2, 3.6), c: i % 3 ? 0xffa030 : 0xfff0b0, k: 4, g: 150 }); }
   if (s >= 12) for (let i = 0, k = 2 + (s/9 | 0); i < k; i++) chunk(x, 5, z, R(16, 40 + s), R(50, 90 + s*0.9), R(0.5, 0.9 + s*0.012), s >= 26 && i % 3 === 0);
   if (s >= 12) mark({ c: 2 + (Math.random()*2 | 0), x, y: z, r: rad*1.25, a: 0.8, ang: R(0, 6.28), life: 90 });     // ślad zostaje na ziemi
