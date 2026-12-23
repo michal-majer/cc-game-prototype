@@ -501,6 +501,12 @@ Pod koniec wróg dobija do limitu wojska, więc większy dochód już go nie wzm
 **Siła kart** (`tools/sila-test.mjs`, 440 bitew na głębokości 9): od −71 (haubica) do +90 (czołg) przy błędzie ±20. Po tym pomiarze
 czołg osłabiono, haubicę, śmigłowiec i „Zryw” wzmocniono, a „Desant” wraca wolniej; powtórki całej tabeli jeszcze nie było.
 
+**Paski życia** (`render.pasekKr`). Uwaga gracza z 23.12.2026: „o co chodzi z tym kółkiem pod jednostkami podczas ataku? jakieś
+fajne paski życia?”. Kółka ładowania, okopania i leczenia zniknęły. Każda jednostka ma stale pasek: niebieski nasz, czerwony wroga.
+Jedna kreska to zawsze 75 zdrowia, więc długość mówi, kto jest twardy, a ramka, kto jest lepszy (stal II, złoto III). Biały ogon
+to życie stracone przed chwilą, zielony błysk to leczenie, tarcza z boku to okopanie. Okręgi zostały tylko tam, gdzie coś znaczą
+dla gracza: elita i boss, osłona, namierzony cel.
+
 **Atak ma być widać** (`ataki3d.js`). Uwaga gracza z 23.12.2026: „bardziej musi być czuć medyków czy miotaczy ognia, jak coś jest
 lepsze, powinno być bardziej widoczne”. Miotacz ma ciągłą strugę, która podpala cel, medyk zieloną wiązkę i krzyżyki nad rannym,
 karabiny strzelają seriami, a czołg, haubica i kolos mają ogień z hamulca, kurz i odrzut. O skali decyduje jedna funkcja,
@@ -726,8 +732,8 @@ i w walce ok. 90% jednostek nachodziło na sąsiada. Teraz to 2–30%. Piechur j
 ### Umiejętności
 
 Każdy typ ma jedną (`ab` w tabeli `U`, liczby w `AB`), odpalaną samoczynnie po
-odnowieniu. Przed odpaleniem jednostka **ładuje** — zbiegający się pierścień i światło
-u lufy mówią, co zaraz się stanie. Obie strony mają te same.
+odnowieniu. Przed odpaleniem jednostka **ładuje** — światło rosnące u wylotu lufy mówi,
+co zaraz się stanie. Obie strony mają te same.
 
 | Jednostka | Umiejętność | Co robi |
 |---|---|---|

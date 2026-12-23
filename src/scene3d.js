@@ -47,7 +47,7 @@ const MOB = matchMedia('(pointer: coarse)').matches, OUT = 2;
 const LV = [ { px: FX ? 0.8 : 0.5, max: 1.0e6, ms: 0, sh: 0, post: 0 }, { px: 1.25, max: 1.4e6, ms: 4, sh: 1024, post: 1 }, { px: 1.5, max: 2.0e6, ms: 4, sh: 1024, post: 1 }, { px: 1.75, max: 3.0e6, ms: 4, sh: 2048, post: 1 }, { px: 2, max: 4.6e6, ms: 4, sh: MOB ? 2048 : 4096, post: 2 } ];
 const USC = 1.3;        // jednostki rysowane o 30% większe niż ich ślad w symulacji — inaczej giną w terenie
 export const HELI_H = 46;                                    // wysokość lotu śmigłowca (render.js wiesza na niej pasek)
-const VS = t => (isFoot(t) ? 1.62 : t === 'heli' ? 1.5 : USC)*(S.kr ? 1.16 : 1);   // piechur jeszcze większy: ma być widać postać, nie kropkę
+export const VS = t => (isFoot(t) ? 1.62 : t === 'heli' ? 1.5 : USC)*(S.kr ? 1.16 : 1);   // piechur jeszcze większy: ma być widać postać, nie kropkę
 const RICH = 34;        // kryształów w jednym złożu na froncie
 const NL = 6, MAXU = 320, MAXPOOL = 420, MAXP = 900, MAXS = 700, MAXT = 400, MAXD = 900, MAXR = 48, MAXC = 160;
 const R = (a, b) => a + Math.random()*(b - a);
@@ -700,12 +700,11 @@ function syncUnits(dt){
       if (k > 0.85){ lreq.push({ x: mx, h: mh + 2, z: mz, range: (60 + z*8)*(1 + 0.15*g.g), color: 0xffc070, k: 1.2 + 0.2*g.g, prio: 1.4 }); if (!foot && Math.random() < 0.5) puff(mx + ca*4, mh, mz - sa*4, { s0: 5 + z*0.4, s1: 14 + z*1.4, life: 0.8, a: 0.32, tone: 0.42, vx: ca*26, vz: -sa*26, vy: 5, drag: 2.4, heat: 0.7, hl: 0.12 }); }
       if (foot) glow(mx, mz, 20, 0xffc070, 0.35*k); else if (!air) oval(mx + ca*14, mz - sa*14, 52 + z*3, 24, a, 0xffc070, 0.5*k);      // odblask strzału na ziemi
     }
-    /* UMIEJĘTNOŚĆ. Ładowanie widać z daleka: pierścień ZBIEGA SIĘ do jednostki,
-       a u wylotu lufy rośnie światło w barwie strony. Odpalenie to większy błysk;
-       ogłuszony ma nad sobą krążące iskry i stoi przygaszony.                   */
+    /* UMIEJĘTNOŚĆ. Ładowanie widać u wylotu lufy: rośnie tam światło w barwie strony.
+       Odpalenie to większy błysk; ogłuszony ma nad sobą krążące iskry i stoi przygaszony.
+       Pierścień na ziemi, który zbiegał się do jednostki, wypadł: gracz pytał, co znaczy. */
     if (u.abT > 0){
-      const k = 1 - Math.min(1, u.abT/d.ab.tell), g = 0.6 + 1.5*k;
-      ring(u.x, u.y, (30 + d.sz*2)*(1 - 0.72*k), p ? 0.35*g : 1.2*g, p ? 0.8*g : 0.35*g, p ? 1.3*g : 0.25*g);
+      const k = 1 - Math.min(1, u.abT/d.ab.tell);
       spark(mx, mh, mz, { life: 0.05, s: 4 + (12 + d.sz*1.5)*k, c: p ? 0x9fd4ff : 0xffb090, k: 3.2, f: 1 });
       if (k > 0.3) lreq.push({ x: u.x, h: D[2] + 4, z: u.y, range: 50 + d.sz*6, color: p ? 0x60a8ff : 0xff6040, k: 0.9*k, prio: 1.3 });
     }
@@ -764,7 +763,6 @@ function syncWrecks(dt, out){
    leczony żołnierz zielone iskry. Płonący pas napalmu pali się naprawdę.          */
 function krFx(u, p, foot, d, dt){
   if (u.boss) ring(u.x, u.y, 46 + 3*Math.sin(time*4), 1.5, 0.3, 0.16); else if (u.elite) ring(u.x, u.y, 13 + d.sz, 1.2, 0.35, 0.12);
-  if (p && u.dug >= 1.2) ring(u.x, u.y, 9 + d.sz, 0.08, 0.36, 0.15);                  // okopany: rozkaz „Trzymaj” już działa
   if (u.boss && S.kr.boss && S.kr.boss.open > 0) ring(u.x, u.y, 58 + 6*Math.sin(time*9), 1.7, 1.2, 0.25);      // odsłonięty: teraz bierze więcej
   if (p && S.kr.shield > 0) ring(u.x, u.y, 12 + d.sz + Math.sin(time*7 + u.x)*1.5, 0.3, 0.8, 1.6);
   if (p && S.rally > 0 && Math.random() < dt*3) spark(u.x + R(-6, 6), 3, u.y + R(-5, 5), { vy: R(20, 44), life: 0.45, s: 3, c: 0xffc850, k: 3 });

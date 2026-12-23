@@ -114,8 +114,8 @@ function wstega(u, v, m, dt, t){
   if (raz(dt, 26)){ const f = Math.random(); F.spark(x1 + dx*f, h1 + (h2 - h1)*f + Math.sin(f*3.1416)*up, z1 + dz*f, { vx:R(-8, 8), vy:R(-4, 10), vz:R(-8, 8), life:0.5, s:3.4, c, k:2.4 }); }
   F.spark(x1, h1, z1, { life:0.05, s:(9 + 2*g)*(0.8 + 0.2*Math.sin(t*12)), c, k:1.8*k, f:1 });
   if (!kt) F.light({ x:x2, h:20, z:z2, range:78 + 12*g, color:c, k:(0.6 + 0.15*g)*k, prio:1.35 });
-  // ranny: krążek światła, fala od stóp i krzyżyki w górę
-  const b = fr(t*1.25 + v.seed), r = 8 + 13*b + 3*g; if (!kt) F.glow(x2, z2, 21 + 3*g, c, 0.42*k); if (!kt) F.ring(x2, z2, r, (zas ? 1.3 : 0.25)*(1 - b)*k*1.7, 1.7*(1 - b)*k, (zas ? 0.3 : 0.75)*(1 - b)*k);
+  // ranny: krążek światła i krzyżyki w górę
+  if (!kt) F.glow(x2, z2, 21 + 3*g, c, 0.42*k);
   for (let i = raz(dt, (2.6 + 1.1*g)/(1 + kt)); i > 0; i--) F.spark(x2 + R(-10, 10), R(14, 22), z2 + R(-3, 3), { f:4, vy:R(34, 46), life:R(0.9, 1.25), s:R(9, 11) + 1.6*g, c:zas && Math.random() < 0.5 ? 0xffd84a : c, k:1.15 });
   F.glow(u.x, u.y, 15, c, 0.28*k);
   const bicie = fr(t*1.7); v.r0 = Math.max(v.r0, bicie < 0.12 ? 0.55 : 0);
@@ -151,7 +151,7 @@ export const cofniecie = (u, v) => v.bk > 0 ? v.bk*v.bk*(ODRZUT[u.type] || 0) : 
 /* CO JEST LEPSZE, TO WIDAĆ, zanim jeszcze strzeli: rozżarzony wylot u wzmocnionych,
    błysk i pierścień przy awansie na weterana, złote iskry u pobudzonych Zastrzykiem. */
 export function wyroznij(u, v, m, dt, t){
-  if (u.rank > 0 && v.rk !== u.rank){ if (v.rk != null || u.kv) { F.shock({ x:u.x, z:u.y, r:46, t:0, dur:0.55, c:[2.2, 1.6, 0.5] }); F.spark(u.x, 16, u.y, { life:0.3, s:44, c:0xffd860, k:2.2, f:1 });
+  if (u.rank > 0 && v.rk !== u.rank){ if (v.rk != null || u.kv) { F.spark(u.x, 16, u.y, { life:0.3, s:44, c:0xffd860, k:2.2, f:1 });
       for (let i = 0; i < 10; i++) F.spark(u.x + R(-7, 7), R(2, 12), u.y + R(-5, 5), { vy:R(50, 95), vx:R(-14, 14), vz:R(-8, 8), g:60, life:R(0.5, 0.9), s:2.6, c:0xffd860, k:3.6 }); } }
   v.rk = u.rank || 0;
   const g = u.side === 'p' ? v.g || 0 : 0; if (g > 1.2 && u.type !== 'ogn' && u.type !== 'med') F.spark(m[0], m[1], m[2], { life:0.05, s:2.4 + 1.3*g, c:g > 1.9 ? 0xffc050 : 0x8fdcff, k:1.5 + 0.35*Math.sin(t*6 + v.seed*20) });

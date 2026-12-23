@@ -263,7 +263,11 @@ export const RB_BAS = { dmg:24, range:150, splR:30, splN:2 };      // zasięg li
 /* MUR, NIE PUNKT. Bastion był celem o rozmiarze zera na środku drogi, choć mur ma prawie 300 px, więc
    piechota spod bocznych baszt przepychała się pod bramę i strzelał co trzeci (pomiar 23.12.2026).
    W wyprawie każdy bije w ten kawałek muru, który ma przed sobą. Partia zostaje przy starym liczeniu. */
-const MUR_H = 124, MUR_X = 12;
+/* LICO MURU stoi tam, gdzie na obrazie baszty i kozły pod bramą (26 px przed środkiem), a NOS to pół długości
+   bryły z lufą. Uwaga gracza z 23.12.2026: „wojska zamiast atakować bastion to w niego wchodzą” — zasady miały
+   mur 14 px głębiej, a ścisk i pościg za wrogiem spod bramy dopychały czołg lufą w basztę.                    */
+export const MUR_X = 26; const MUR_H = 124, NOS = { inf:17, rkt:13, snip:24, ogn:18, med:13, lazik:15, tank:33, arty:33, kolos:44 };
+export const podMurem = t => S.bastion.x - MUR_X - 10 - (NOS[t] || 17);      // dalej nie wchodzi nikt z naszych
 const mur = o => !!S.kr && o === S.bastion;
 const celY = (o, y) => mur(o) ? clamp(y, o.y - MUR_H, o.y + MUR_H) : o.y;
 // luźny szyk i obchodzenie kolegów: wojna mas i wyprawa
@@ -769,6 +773,8 @@ export function update(dt){
     const ma=fa[0]*fa[1], mb=fb[0]*fb[1], wa=mb/(ma+mb), wb=1-wa;
     a.x-=dx*k*wa; a.y-=dy*k*wa; b.x+=dx*k*wb; b.y+=dy*k*wb;
   }
+  // mur jest ścianą także dla ścisku i pościgu (celem bywa oddział pod samą bramą)
+  if (S.kr) for (const u of S.units) if (u.side==='p' && !u.air){ const x=podMurem(u.type); if (u.x>x) u.x=x; }
 
   // Animacja chodu wg REALNEGO przesunięcia (po kolizjach), nie zamiaru ruchu — żołnierz
   // ściśnięty w tłumie i drepczący w miejscu pokazuje idle (stoi i strzela) zamiast „ślizgać się".

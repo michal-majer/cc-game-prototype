@@ -311,7 +311,7 @@ const SUPPORT = {
   nalot(x, y, k){ bombRun('p', x, y, 0.9, k*1.6); say('Nalot w drodze', 'good'); },
   ostrzal(x, y, k){ for (let i = 0; i < 16; i++) S.kr.rain.push({ t:0.7 + i*0.17, x:x + (Math.random()*2 - 1)*88, y:y + (Math.random()*2 - 1)*62, dmg:46*k }); S.strikes.push({ kind:'krag', side:'p', x, y, r:92, t:3.5, T:3.5, n:0, ghost:true }); },
   napalm(x, y, k){ S.planes.push({ x:x - 860, y, v:950, side:'p', t:0 }); for (let i = 0; i < 5; i++) S.kr.fires.push({ x:x + (i - 2)*34, y:y + (i % 2 ? 14 : -14), r:42, t:7, wait:0.82 + i*0.06, dps:42*k }); },
-  desant(x, y, k, c){ const L = ['inf','rkt', ...(c.lvl > 1 ? ['ogn'] : []), ...(c.lvl > 2 ? ['inf'] : [])];
+  desant(x, y, k, c){ x = Math.min(x, BAS_X - 95); const L = ['inf','rkt', ...(c.lvl > 1 ? ['ogn'] : []), ...(c.lvl > 2 ? ['inf'] : [])];
     const X = clamp(x, BASE_R + 40, S.bastion.x - 190);
     L.forEach((t, i) => S.drops.push({ type:t, x:X + (i % 4)*18 - 27, y:LANE_Y + ((y - LANE_Y)*0.6) + ((i/4) | 0)*26 - 13, road:0, t:-i*0.09, vk:k }));
     S.planes.push({ x:X - 820, y, v:900, side:'p', t:0 }); say('Desant w drodze', 'good'); },

@@ -31,7 +31,7 @@ import {
 import { orderById, dropRange } from './orders.js';
 import { isWar } from './campaign.js';
 import { S, SECT, lineX } from './state.js';
-import { shellMark, crack, RB_BAS } from './sim.js';
+import { shellMark, crack, RB_BAS, MUR_X } from './sim.js';
 import { siteRate } from './harvesters.js';
 import { I } from './icons.js';
 import { linkAt, linkTo, linkOf, linkVal, linkText, placeText, roadBands, rankAt, roadAt, LINK_ICO, LINK_COL } from './layout.js';
@@ -40,10 +40,10 @@ import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps } from './ground.js';
 import { rally, PUNKT, crackK, CIOS, dzialoXY } from './battle.js';
-import { HELI_H, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
+import { HELI_H, VS, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel } from './mesh3d.js';
 import { UNIT_DIM } from './units3d.js';
-import { wzrost } from './ataki3d.js';
+import { wzrost, ranga } from './ataki3d.js';
 
 export const app = new PIXI.Application();
 // Prostokąt świata — LICZONY PER MISJA (measureWorld), nie stała. Mapa jest
@@ -620,7 +620,7 @@ function drawKr(g, m){
     if (q.own===-1 && !S.kr.endT){ const d=dzialoXY(q), s=Math.ceil(S.kr.dz[q.x]||0), c=q.nasi>0;      // zegar działa: ile zostało do strzału w sztab
       wt(c?'działo milczy':'w sztab za '+s+' s', d.x, d.y, 9, c?'#a8e6b4':s<=4&&(t/200|0)%2?'#ffffff':'#ff9a83', {h:46}); }
   }
-  if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-12-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
+  if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-MUR_X-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
     for (let y=LANE_Y-h; y<LANE_Y+h; y+=22) g.moveTo(x,y).lineTo(x,Math.min(LANE_Y+h,y+11));
     g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, LANE_Y+h, 8, '#ff9a83', {dy:8}); }
   if (S.kr.stance<2){ const x=lineX(), h=corridorHalf(x), c=S.kr.stance?CO.ok:CO.warn, d=(t/40)%12;
@@ -716,17 +716,40 @@ function drawBastionUi(){
 }
 /* Paski zdrowia i kontakty radarowe całej armii w JEDNEJ grafice. Prostokąty
    zbierane są kolorami i wypełniane czterema wywołaniami, nie tysiącem.       */
-const uiH = u => UNIT_DIM[u.type][0]*1.3*wzrost(u) + (u.air ? HELI_H : 0);      // wysokość paska: nad bryłą, u śmigłowca nad kadłubem w powietrzu
+const uiH = u => UNIT_DIM[u.type][0]*(S.kr ? VS(u.type) : 1.3)*wzrost(u) + (u.air ? HELI_H : 0);      // wysokość paska: nad bryłą, u śmigłowca nad kadłubem w powietrzu
+/* PASEK ŻYCIA W WYPRAWIE. Jednostek jest mało, więc każda ma swój pasek przez cały czas.
+   Niebieski to nasz, czerwony to wróg, tak samo jak sztab i bastion na górze ekranu.
+   Kreska to zawsze tyle samo zdrowia, więc DŁUGOŚĆ mówi, kto jest twardy, a ramka, kto jest
+   lepszy (stal: poziom II, złoto: III). Biały ogon to życie stracone przed chwilą.
+   Zielony błysk: medyk leczy. Tarcza z boku: okopany.                              */
+const KRESKA = 75, PSTAL = '#cfe6f2', PZLOTO = '#ffd257';
+let pasT = 0;
+function pasekKr(g, u, z, dt){
+  const p=u.side==='p', f=clamp(u.hp/u.maxHp,0,1), q=u._pz || (u._pz={ d:f, l:f, t:0, b:0 });
+  if (f<q.l-0.001){ q.t=0.28; q.b=1; } q.l=f; q.b=Math.max(0,q.b-dt*7);
+  if ((q.t-=dt)<=0) q.d-=dt*1.2; if (q.d<f) q.d=f;
+  const n=clamp(Math.round(u.maxHp/KRESKA),2,u.boss?16:11), P=project(u.x,u.y,uiH(u)+5), m=clamp(z,0.75,1.5)*(u.boss?1.5:1);
+  const w=(11+3.3*n)*m, h=(f<0.999||u.boss ? 4.2 : 3)*m*(1+0.22*q.b), x=P.x-w/2, y=P.y-h/2, sk=h*0.34, r=ranga(u);
+  const bryla=(a,b,o,c,al=1)=>g.poly([x+w*a+sk-o, y-o, x+w*b+sk+o, y-o, x+w*b-sk+o, y+h+o, x+w*a-sk-o, y+h+o]).fill({color:c, alpha:al});
+  const os=p&&S.kr.shield>0; if (os||r||u.elite) bryla(0,1,2.1, os?'#8fe0ff':r>1||!p?(p?PZLOTO:'#ffae5c'):PSTAL);
+  bryla(0,1,1.1,'#070b0e',0.92);
+  const kol = p ? (f>0.5?'#4fb2ff':f>0.25?'#ffc53d':'#ff8a3a') : '#ff4a3c', c = q.b>0.55?'#ffffff':p&&u.healT>0?'#6dffa8':kol, s=0.9/w;      // s: szczelina między kreskami
+  for (let i=0;i<n;i++){ const a=i/n+(i?s:0), b=(i+1)/n-(i<n-1?s:0); if (q.d>a&&q.d>f) bryla(Math.max(a,f),Math.max(Math.max(a,f),Math.min(b,q.d)),0,'#fff2cf',0.95); if (f>a) bryla(a,Math.min(b,f),0,c); }
+  if (p&&u.dug>=1.2){ const X=x-sk-6.4*m, Y=P.y, k=3.6*m; for (const [e,cc] of [[1.1,'#070b0e'],[0,'#8dffb6']]) g.poly([X-k-e,Y-k-e, X+k+e,Y-k-e, X+k+e,Y+k*0.25, X,Y+k*1.35+e, X-k-e,Y+k*0.25]).fill(cc); }
+  if (p) for (let i=0;i<(u.rank||0);i++){ const Y=y-(3.4+i*3.2)*m, k=3.6*m; g.poly([P.x-k,Y, P.x,Y-k*0.62, P.x+k,Y, P.x+k,Y+1.7*m, P.x,Y-k*0.62+1.7*m, P.x-k,Y+1.7*m]).fill(PZLOTO); }
+}
 function drawUnitsUi(){
   const rl=radarLvl(), g=gUnit, z=cam.zoom; g.clear();
   const blip = 0.55 + 0.35*Math.sin(now()/160);
   const bg=[], ok=[], warn=[], red=[], blips=[], vet=[];
-  for (const u of S.units){
+  const t=now(), dt=Math.min(0.1,(t-pasT)/1000); pasT=t;
+  for (const u of S.kr ? [...S.units].sort((a,b)=>a.y-b.y) : S.units){          // bliższy na wierzchu
     const s=U[u.type].sz, p=u.side==='p';
     if (!(p || u.nearT>0 || rl>=1)) continue;          // radar I: widać ich kształty na całym polu
     if (!(p || u.seenT>0)){                            // KONTAKT RADAROWY: coś tam jest, nie wiesz co
       const P=project(u.x,u.y,6); blips.push(P.x, P.y, s*0.95*z); continue;
     }
+    if (S.kr){ if (u.hp>0) pasekKr(g,u,z,dt); continue; }
     // belki weterana (doktryna GWARDIA): tyle żółtych kresek nad jednostką, ile ma stopni
     if (p && u.rank>0){ const V=project(u.x,u.y,uiH(u)+9); for (let i=0;i<u.rank;i++) vet.push(V.x-3.2*z, V.y-i*3.1*z, 6.4*z, 1.7*z); }
     const f=Math.max(0,u.hp/u.maxHp);
