@@ -18,6 +18,6 @@ export const I = {
   wstecz:'\uE042',  dalej:'\uE043',  zamknij:'\uE044',  przesun:'\uE045',  rozbierz:'\uE046',  kopiuj:'\uE047',
   wojsko:'\uE048',  czas:'\uE049',  klodka:'\uE04A',  wyzej:'\uE04B',  nizej:'\uE04C',  uwaga:'\uE04D',
   slawa:'\uE04E',  pocisk:'\uE04F',  pancerz:'\uE050',  punkt:'\uE051',  nuta:'\uE052',  film:'\uE053',
-
+  telefon:'\uE054',
 };
 export const ic = (n, cls = '') => `<i class="ic ${cls}" aria-hidden="true">${I[n] || n}</i>`;
