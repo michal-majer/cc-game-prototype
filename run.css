@@ -194,4 +194,26 @@
 .plansza{ position:fixed; inset:0; z-index:99; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b0f12; color:#fff; font-size:18px; } .plansza b{ font-size:30px; }
 .kpak{ display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:8px 14px; width:min(720px, 100%); margin:0 auto; padding:12px 16px 13px; border:1px solid transparent; border-image:var(--f-k3, var(--f-k2)) 24 fill / 19px; } .kpak h3{ margin:0; font-size:21px; font-stretch:74%; color:var(--warn); } .kpak p{ margin:3px 0 0; font-size:14.5px; line-height:1.38; color:#dbe5e4; } .kpak .kgo{ gap:5px; white-space:nowrap; } .kpak .kskip{ grid-column:1 / -1; justify-self:center; min-height:44px; font-size:14px; }
 @media (max-width:640px){ .kpak{ grid-template-columns:1fr; } }
+
+/* rezerwa: trzy progi kasy, które przyspieszają dochód (battle.RB.REZ) */
+#krez{ display:inline-flex; align-self:center; gap:3px; margin-left:2px; } #krez i{ width:9px; height:15px; background:#071019; box-shadow:0 0 0 1px rgba(255,255,255,.28); transform:skewX(-14deg); transition:background .2s; } #krez i.on{ background:linear-gradient(#d6ffb8, #57c957); box-shadow:0 0 0 1px #0c2a10, 0 0 8px rgba(110,230,110,.7); }
+/* cel dodatkowy: ikona i stan, między kasą a limitem */
+#krcel{ display:flex; align-items:center; gap:6px; margin:0 auto; padding:2px 11px 3px; font-size:17px; line-height:1.1; border:1px solid transparent; border-image:var(--f-glass) 24 fill / 10px; } #krcel .ic{ font-size:17px; color:var(--warn); } #krcel.ok, #krcel.ok .ic{ color:#9df59f; } #krcel.nie{ opacity:.55; }
+/* rozkaz, o który właśnie prosi walka */
+.kb-st button.rada{ border-image-source:var(--f-gold); color:#fff; animation:rada .5s ease-in-out infinite alternate; } .kb-st button.okno{ border-image-source:var(--f-gold); color:#fff; } @keyframes rada{ to{ filter:brightness(1.55); transform:translateY(-3px); } }
+.kt-hq.ods{ animation:rada .5s ease-in-out infinite alternate; } .kt-hq.ods small{ color:var(--warn); }
+#wavebanner.zly .wb-n{ color:#ff8a72; } #wavebanner.zly .wb-s{ font-size:22px; font-weight:700; color:#fff; } #wavebanner.zly::before, #wavebanner.zly::after{ background:linear-gradient(90deg, transparent, #ff6a55 30%, #ff6a55 70%, transparent); }
+/* cel na mapie i na ekranie nagrody, najlepszy oddział */
+.kcel{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px; } .kcel .ic{ font-size:16px; color:var(--warn); } .kcel b{ display:inline-flex; align-items:center; gap:3px; color:var(--warn); }
+.kline span{ display:inline-flex; align-items:center; gap:7px; } .kline em{ font-style:normal; } .kline .ok{ color:#a6f3a4; } .kline .nie{ color:#aebcc0; } .kline .nie em{ text-decoration:line-through; } .kline .naj{ color:#e4eef0; } .kline .ui{ width:32px; height:24px; margin:-4px 0; background-position:center; }
+/* zgranie: para na karcie do wyboru i lista w składzie */
+.kc-z{ display:flex; align-items:flex-start; gap:7px; margin-top:7px; padding:5px 8px 6px 5px; font-size:.95em; line-height:1.3; color:#d8f5d2; background:rgba(60,150,70,.2); box-shadow:inset 2px 0 0 #6fd873; } .kc-z .ui{ flex:0 0 32px; width:32px; height:24px; background-position:center; } .kc-z em, .kz em{ font-style:normal; } .kc-z b, .kz b{ color:#a6f3a4; }
+.kzs{ display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:6px; width:min(900px, 100%); } .kz{ display:flex; align-items:center; gap:10px; padding:8px 13px 9px; border:1px solid transparent; border-image:var(--f-well) 24 fill / 12px; } .kz > span{ flex:0 0 auto; display:flex; } .kz .ui{ width:38px; height:29px; background-position:center; } .kz p{ margin:0; font-size:14.5px; line-height:1.35; color:#dbe5e4; } .kz.nie{ opacity:.6; } .kz.nie b{ color:#cfdbdc; }
+.ksq h4 small{ margin-left:9px; font-size:13px; font-weight:600; color:#a6f3a4; }
+@media (max-width:600px){ #krcel{ padding:2px 8px 3px; font-size:16px; } #wavebanner.zly .wb-s{ font-size:19px; } }
+@media (max-height:520px) and (orientation:landscape){ #krcel{ margin:0; font-size:15px; } #krez i{ height:12px; } }
+@media (prefers-reduced-motion:reduce){ .kb-st button.rada, .kt-hq.ods{ animation:none !important; } }
+/* baner w wyprawie stoi na środku ekranu (tu nie ma paska budowy), a zapowiedź ciosu jest mniejsza: pod nią trzeba widzieć pole */
+body.run #wavebanner{ left:50%; } #wavebanner.zly{ padding:8px 0 10px; } #wavebanner.zly .wb-n{ font-size:clamp(26px, 5vw, 46px); }
+@media (max-height:520px) and (orientation:landscape){ #wavebanner.zly{ top:52px; padding:4px 0 6px; } #wavebanner.zly .wb-n{ display:inline-block; font-size:25px; } #wavebanner.zly .wb-s{ display:inline-block; margin:0 0 0 14px; padding:0; font-size:19px; } }
 .kofe{ display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:0 7px; min-height:44px; padding:10px 14px; align-content:center; background:none; border:0; font-size:15.5px; line-height:1.35; color:#dbe5e4; cursor:pointer; } .kofe b{ font-weight:600; } .kofe > span{ color:var(--warn); text-decoration:underline; text-underline-offset:3px; }

@@ -733,6 +733,8 @@ function syncWrecks(dt, out){
    leczony żołnierz zielone iskry. Płonący pas napalmu pali się naprawdę.          */
 function krFx(u, p, foot, d, dt){
   if (u.boss) ring(u.x, u.y, 46 + 3*Math.sin(time*4), 1.5, 0.3, 0.16); else if (u.elite) ring(u.x, u.y, 13 + d.sz, 1.2, 0.35, 0.12);
+  if (p && u.dug >= 1.2) ring(u.x, u.y, 9 + d.sz, 0.3, 0.62, 0.34);                  // okopany: rozkaz „Trzymaj” już działa
+  if (u.boss && S.kr.boss && S.kr.boss.open > 0) ring(u.x, u.y, 58 + 6*Math.sin(time*9), 1.7, 1.2, 0.25);      // odsłonięty: teraz bierze więcej
   if (p && S.kr.shield > 0) ring(u.x, u.y, 12 + d.sz + Math.sin(time*7 + u.x)*1.5, 0.3, 0.8, 1.6);
   if (p && S.rally > 0 && Math.random() < dt*3) spark(u.x + R(-6, 6), 3, u.y + R(-5, 5), { vy: R(20, 44), life: 0.45, s: 3, c: 0xffc850, k: 3 });
   if (u.healT > 0){ u.healT -= dt; if (Math.random() < dt*9) spark(u.x + R(-6, 6), R(4, 16), u.y + R(-5, 5), { vy: R(14, 30), life: 0.55, s: 3.4, c: 0x70ffa0, k: 3 }); }
