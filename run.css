@@ -191,4 +191,6 @@
 
 /* reklama za nagrodę: zawsze widać, co się dostaje, i że to reklama */
 .krek{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; width:100%; } .kgo.rek{ flex:0 1 340px; display:flex; align-items:center; justify-content:center; gap:12px; color:#eaf6ff; text-shadow:0 1px 0 #000; border-image:var(--f-btn) 24 fill / 12px !important; } .kgo.rek .ic{ font-size:26px; color:var(--warn); } .kgo.rek span{ display:grid; text-align:left; line-height:1.1; } .kgo.rek small{ font-size:13px; font-weight:500; color:#b9c8ce; }
-#reklama{ position:fixed; inset:0; z-index:99; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b0f12; color:#fff; font-size:18px; } #reklama b{ font-size:30px; }
+.plansza{ position:fixed; inset:0; z-index:99; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b0f12; color:#fff; font-size:18px; } .plansza b{ font-size:30px; }
+.kpak{ display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:8px 14px; width:min(720px, 100%); margin:0 auto; padding:12px 16px 13px; border:1px solid transparent; border-image:var(--f-k3, var(--f-k2)) 24 fill / 19px; } .kpak h3{ margin:0; font-size:21px; font-stretch:74%; color:var(--warn); } .kpak p{ margin:3px 0 0; font-size:14.5px; line-height:1.38; color:#dbe5e4; } .kpak .kgo{ gap:5px; white-space:nowrap; } .kpak .kskip{ grid-column:1 / -1; justify-self:center; min-height:44px; font-size:14px; }
+@media (max-width:640px){ .kpak{ grid-template-columns:1fr; } }

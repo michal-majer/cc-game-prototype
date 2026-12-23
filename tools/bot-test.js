@@ -246,7 +246,7 @@ const fmt = s => Math.floor(s/60) + ':' + String(Math.floor(s)%60).padStart(2, '
       ord.fireOrder('desant', Math.max(cfg.BASE_R + 80, Math.min(S.bastion.x - 260, S.frontX + 20)), cfg.LANE_Y);
     }
     window.__botTick = function(){
-      if (S.state === 'draft'){ const pick = (S.draft || []).find(c => c.repeat) || (S.draft || [])[S.draft.length - 1]; if (pick) cards.takeCard(pick); return; }
+      if (S.state === 'draft'){ const pick = (S.draft || []).find(c => c.repeat) || (S.draft || [])[S.draft.length - 1]; if (pick){ S.draftAt = 0; cards.takeCard(pick); } return; }      // bot nie ma palca: blokada przypadkowego dotyku go nie dotyczy
       if (S.state !== 'play') return;
       if (!S.ready) S.ready = true;
       S.speed = WOLNO ? SPEED : 0;                      // 0 = pętla gry nie liczy symulacji, robi to skrypt

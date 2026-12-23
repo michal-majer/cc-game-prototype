@@ -111,6 +111,7 @@ src/
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        DŹWIĘK Z KODU: broń, sygnały, muzyka idąca za walką; rejestr własnych próbek
   reklama.js      REKLAMY ZA NAGRODĘ: wtyczka na dostawcę, bez niego nie ma żadnych przycisków
+  zakup.js        PAKIET DOWÓDCY: jednorazowy zakup, też wtyczka na dostawcę
   i18n.js         JĘZYK: warstwa na wyjściu (DOM i napisy na polu), polski zostaje w kodzie
   lang/en.js      słownik angielski
 assets/fonts/     Saira i szablon (OFL) oraz pismo z ikonami
@@ -150,6 +151,10 @@ window.frontReklamy = { gotowa: () => true, pokaz: async miejsce => true };   //
 Miejsca: `szansa`, `karty`, `slawa`, `korpus`. Limity i nagrody są w `run.js`, żeby dało się je sprawdzić
 bez ekranu. Bez dostawcy gra nie pokazuje ani jednego przycisku z reklamą. `?reklama=test` wstawia
 planszę zastępczą na trzy sekundy i pozwala przejść cały obieg.
+
+**Pakiet dowódcy** (`src/zakup.js`) działa tak samo: opakowanie wstawia `window.frontSklep` z ceną, stanem
+zakupu i funkcjami `kup` oraz `przywroc`. Pakiet otwiera korpusy i daje nagrody z reklam bez reklam.
+O tym, czy gracz go ma, decyduje tylko sklep; gra niczego nie zapisuje. `?sklep=test` to zakup na próbę.
 
 ## Laboratorium wyprawy
 

@@ -12,6 +12,7 @@
    w localStorage to JSON.stringify i nic więcej.
    ========================================================================= */
 
+import { maPakiet } from './zakup.js';
 import { VAL, SUP, STYLE, AFFIX, BOSS } from './battle.js';
 import { feats } from './missions.js';
 
@@ -106,7 +107,10 @@ const LOCKED = new Set(TOR.filter(t => t.t !== 'korpus').map(t => t.id));
 export function loadMeta(){ try { return { fame:0, runs:0, wins:0, best:0, ...JSON.parse(localStorage.getItem(META)) }; } catch (e) { return { fame:0, runs:0, wins:0, best:0 }; } }
 const saveMeta = m => { try { localStorage.setItem(META, JSON.stringify(m)); } catch (e) {} };
 const open = id => !LOCKED.has(id) || (R && R.daily) || loadMeta().fame >= TOR.find(t => t.id === id).p;
-export const korpusOpen = k => loadMeta().fame >= k.need;
+export const korpusOpen = k => loadMeta().fame >= k.need || maPakiet();
+const tor = () => maPakiet() ? TOR.filter(t => t.t !== 'korpus') : TOR;                 // z pakietem korpusy nie są już czymś do zdobycia
+export const nastepne = f => tor().find(t => t.p > f);
+const zdobyte = (f0, f1) => tor().filter(t => t.p > f0 && t.p <= f1);
 /* Co daje obejrzana reklama (reklama.js). Zasady i limity są tutaj, żeby dało się je sprawdzić bez ekranu. */
 export const korpusNaProbe = k => !korpusOpen(k) && (loadMeta().proba || {})[k.id] !== dzis();
 export function wezNaProbe(id){ const m = loadMeta(); m.proba = { ...m.proba, [id]:dzis() }; saveMeta(m); }
@@ -116,7 +120,7 @@ export function szansa(){ R.szansa = 1; R.padl = null; R.hp = Math.max(R.hp, Mat
 export const mozeKarty = () => !!R && !R.daily && !!R.reward && !(R.reward.trof && R.reward.trof.length) && R.inne !== R.act;
 export function inneKarty(){ const r = R.reward, bylo = r.cards; R.inne = R.act; zZiarna(tu('inne'), () => { const L = offerCards(6).filter(id => !bylo.includes(id)); r.cards = [...L, ...bylo].slice(0, 3); }); save(); }
 export function podwojSlawe(o){ if (o.x2 || !o.fame) return; const m = loadMeta(), f0 = m.fame; m.fame += o.fame; saveMeta(m);
-  o.x2 = 1; o.fame *= 2; o.f1 = m.fame; o.got = [...o.got, ...TOR.filter(t => t.p > f0 && t.p <= m.fame)]; o.next = TOR.find(t => t.p > m.fame); }
+  o.x2 = 1; o.fame *= 2; o.f1 = m.fame; o.got = [...o.got, ...zdobyte(f0, m.fame)]; o.next = nastepne(m.fame); }
 export const torName = t => t.t === 'karta' ? 'karta ' + CARDS[t.id].name : t.t === 'trofeum' ? 'trofeum ' + TROF[t.id].n : KORPUS.find(k => k.id === t.id).n;
 
 /* ---------------------------------- AKTY ---------------------------------- */
@@ -257,7 +261,7 @@ export function finish(win){
   if (dz){ if (licz){ m.dni = { ...m.dni, [dz]:{ p:pkt, w:win ? 1 : 0, s:R.slad.join(''), h:Math.round(100*R.hp/R.max) } }; const L = Object.keys(m.dni).sort(); while (L.length > 60) delete m.dni[L.shift()]; } }
   else { m.runs++; if (win) m.wins++; m.best = Math.max(m.best, win ? 18 : depth); }
   m.fame += fame; saveMeta(m);
-  const out = { daily:dz, tren:!!R.tren, pkt, slad:R.slad, hp:Math.round(100*R.hp/R.max), boss:bossNr(), biom:R.daily ? R.biom : R.act, win, fame, f0, f1:m.fame, depth, stat:R.stat, act:R.act, trof:R.trof, cards:R.cards, got:TOR.filter(t => t.p > f0 && t.p <= m.fame), next:TOR.find(t => t.p > m.fame) };
+  const out = { daily:dz, tren:!!R.tren, pkt, slad:R.slad, hp:Math.round(100*R.hp/R.max), boss:bossNr(), biom:R.daily ? R.biom : R.act, win, fame, f0, f1:m.fame, depth, stat:R.stat, act:R.act, trof:R.trof, cards:R.cards, got:zdobyte(f0, m.fame), next:nastepne(m.fame) };
   drop(); return out;
 }
 

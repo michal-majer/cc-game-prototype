@@ -10,8 +10,8 @@ Bitwę lądową, która wygląda jak z Red Alerta, a gra się w nią jak w Warpi
 
 ## Na czym zarabiamy
 
-Na **reklamach za nagrodę**, które gracz sam włącza: druga szansa, inne karty, podwójna sława, korpus na
-próbę. Nie kupujemy reklam, żeby przyprowadzać graczy (decyzja właściciela, 23.12.2026).
+Na **reklamach za nagrodę**, które gracz sam włącza (druga szansa, inne karty, podwójna sława, korpus na
+próbę), i na **pakiecie dowódcy za 4,99 €**, który tych reklam już nie wymaga. Nie kupujemy reklam, żeby przyprowadzać graczy (decyzja właściciela, 23.12.2026).
 
 | co | liczba | źródło |
 |---|---|---|
@@ -19,12 +19,30 @@ próbę. Nie kupujemy reklam, żeby przyprowadzać graczy (decyzja właściciela
 | To samo w USA | ok. 16,5 $ Android, 19,6 $ iOS | [Playio](https://blog.playio.co/rewarded-ad-benchmarks-2026) |
 | Gracze, którzy wracają: następnego dnia, po 7 i po 30 dniach | 22%, 3,4–3,9%, ok. 0,7% (mediana) | [GameAnalytics przez GGA](https://gamegrowthadvisor.com/blog/2026-03-17-mobile-game-kpis-benchmarks-2026/) |
 
-**Ile to daje:** przy trzech obejrzanych reklamach na gracza dziennie (założenie) każdy 1000 grających
-dziennie to około 460–800 $ miesięcznie w Europie i 1500–1800 $ w USA. Przychód rośnie więc z trzech rzeczy,
-w tej kolejności: ilu gra dziennie, ilu wraca, ile reklam ogląda jeden gracz.
+**Ile to daje.** Dwie różne liczby, których nie wolno mylić (trzy reklamy na gracza dziennie to założenie):
+
+| z samych reklam | Europa | USA |
+|---|---|---|
+| 1000 osób **zainstalowało** grę | ok. 30–55 $ łącznie | ok. 100–115 $ łącznie |
+| 1000 osób gra **codziennie**, przez miesiąc | ok. 460–800 $ | ok. 1500–1800 $ |
+
+Przy medianie powrotów gracz gra średnio dwa dni, więc żeby codziennie grało 1000 osób, musi przychodzić
+około 500 nowych dziennie, czyli 15 000 miesięcznie. Przychód rośnie z trzech rzeczy, w tej kolejności:
+ilu przychodzi, ilu wraca, ile reklam ogląda jeden gracz.
 
 W jednej wyprawie jest najwyżej sześć okazji: próba korpusu, trzy razy inne karty, druga szansa i sława.
 Więcej miejsc dokładamy dopiero, gdy pomiar pokaże, że te są używane.
+
+## Pakiet dowódcy, 4,99 €
+
+Jeden zakup, raz na zawsze (`src/zakup.js`): wszystkie korpusy od razu i te same nagrody bez oglądania
+reklam, z tymi samymi limitami. Karty i trofea dalej zdobywa się graniem, a wynik Rozkazu dnia od pakietu
+nie zależy, więc nikt nie kupuje przewagi w porównaniu ze znajomymi.
+
+- Oferta stoi tylko na ekranie wyboru korpusu, nigdy w bitwie ani po porażce.
+- Cenę podaje sklep, w walucie gracza. Zwrot pieniędzy cofa pakiet. „Przywróć zakup” jest obok ceny.
+- Z 4,99 € po VAT 23% i 15% prowizji sklepu (założenie) zostaje ok. 3,45 €. Gdyby kupiło 1–2% graczy
+  (też założenie), to ok. 35–70 € na 1000 instalacji, czyli mniej więcej tyle co reklamy w Europie.
 
 ## Zasady reklam
 
@@ -49,12 +67,12 @@ Wszystkie są w kodzie (`src/reklama.js`, limity w `src/run.js`).
 1. **CrazyGames albo Poki.** Gra już działa w przeglądarce, a portal sam przyprowadza graczy i daje reklamy.
    Najtańszy sposób, żeby poznać prawdziwe powroty. Potrzebne konto spółki na portalu.
 2. **Pomiar.** Ilu kończy pierwszą bitwę, ilu zaczyna drugą wyprawę, ilu wraca jutro, ilu ogląda reklamę i gdzie.
-3. **Android przez Capacitor + AdMob**, potem iOS. Potrzebne konta w Google Play i AdMob, polityka
+3. **Android przez Capacitor + AdMob + pakiet przez Google Play**, potem iOS. Potrzebne konta w Google Play i AdMob, polityka
    prywatności i okno zgody na reklamy (RODO). Najpierw test wydajności na słabszym telefonie.
 4. **Treść:** odblokowania kończą się przy 700 sławy, a podwajanie za reklamę to jeszcze przyspiesza.
    Potrzeba czwartego i piątego korpusu, około 20 trofeów i trzech bossów więcej.
 5. **Chiński uproszczony i kolejne języki**, gdy angielska wersja pokaże zainteresowanie. To jeden plik na język.
-6. **Do rozważenia później:** jednorazowy zakup, który usuwa reklamy, oraz Steam.
+6. **Do rozważenia później:** Steam jako wydanie bez reklam.
 
 ## Kiedy przestać dokładać pieniędzy
 

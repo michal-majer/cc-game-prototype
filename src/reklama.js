@@ -18,15 +18,17 @@
    W ROZKAZIE DNIA reklama nie zmienia wyniku: zostaje w nim tylko sława.
    ========================================================================= */
 import { S } from './state.js';
+import { maPakiet } from './zakup.js';
 import { setQuiet, przyciszMuzyke } from './audio.js';
 
 const W = typeof window === 'undefined' ? {} : window;
 let trwa = false;
 const dostawca = () => W.frontReklamy || null;
 
-export function jestReklama(){ try { const d = dostawca(); return !!d && !trwa && !!d.gotowa(); } catch (e) { return false; } }
+export function jestReklama(){ if (maPakiet()) return true; try { const d = dostawca(); return !!d && !trwa && !!d.gotowa(); } catch (e) { return false; } }
 
 export async function reklama(miejsce){
+  if (maPakiet()) return true;                             // pakiet (zakup.js): ta sama nagroda i te same limity, bez reklamy
   if (!jestReklama()) return false;
   trwa = true; setQuiet(true); przyciszMuzyke(true);
   try { return (await dostawca().pokaz(miejsce)) === true; }
@@ -36,7 +38,7 @@ export async function reklama(miejsce){
 
 /* Plansza zastępcza: trzy sekundy, przed końcem da się wyjść bez nagrody. */
 const plansza = () => new Promise(ok => {
-  const el = document.createElement('div'); el.id = 'reklama'; let s = 3;
+  const el = document.createElement('div'); el.className = 'plansza'; el.id = 'reklama'; let s = 3;
   el.innerHTML = '<b>Tu będzie reklama</b><span></span><button class="kgo alt">Zamknij bez nagrody</button>';
   const opis = () => el.children[1].textContent = 'Nagroda za ' + s + ' s', koniec = v => { clearInterval(z); el.remove(); ok(v); };
   const z = setInterval(() => { if (--s <= 0) koniec(true); else opis(); }, 1000);

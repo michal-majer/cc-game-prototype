@@ -14,6 +14,7 @@ import { ic } from './icons.js';
 import { tr } from './i18n.js';
 import { paintSheet, paintFront, PX } from './staffmap.js';
 import { jestReklama, reklama } from './reklama.js';
+import { maPakiet, cenaPakietu, kupPakiet, przywrocPakiet } from './zakup.js';
 import { ensureIcons, ensureArt, toast, renderCards, setKrHud, setPlainHud } from './hud.js';
 import { cam, setFollow, panTo } from './render.js';
 import { resumeAudio, zRadia, sygnal, klik, isMuted, setMuted, isMusic, setMusic } from './audio.js';
@@ -85,10 +86,11 @@ function squadStrip(){ const R = W.R, res = R.cards.length - R.u.length - R.s.le
 const slawa = (f, nx, pv) => nx ? 100*Math.min(1, (f - pv)/(nx.p - pv)) : 100;
 const SCR = {
   start(){
-    const m = W.loadMeta(), nx = W.TOR.find(t => t.p > m.fame), pv = [...W.TOR].reverse().find(t => t.p <= m.fame);
+    const m = W.loadMeta(), cena = cenaPakietu(), nx = W.nastepne(m.fame), pv = [...W.TOR].reverse().find(t => t.p <= m.fame);
     return naglowek(['menu', 'wstecz', 'Wróć do menu'], 'Nowa wyprawa', 'Trzy fronty i jeden sztab, którego wytrzymałość musi starczyć do końca.') + `
       <div class="kbody st"><div class="kcorp">${W.KORPUS.map(k => { const ok = W.korpusOpen(k); return `<button class="kco" data-k="korpus" data-a="${k.id}" ${ok ? '' : 'disabled'}><span class="kco-a">${k.u.slice(0, 3).map(mini).join('')}</span><b>${k.n}</b><span class="d">${k.d}</span><span class="is">${k.u.map(t => `<span>${ico(t)}<em>${CARDS[t].name}</em></span>`).join('')}${k.s.map(s => `<span>${ic(CARDS[s].ico)}<em>${CARDS[s].name}</em></span>`).join('')}${k.r ? `<span class="t">${ic(TROF[k.r].ico)}<em>${TROF[k.r].n}</em></span>` : ''}</span><span class="f">${ok ? 'Wyruszaj' : ic('klodka') + `${k.need} sławy, masz ${m.fame}`}</span></button>`; }).join('')}</div>
       ${jestReklama() ? `<div class="krek">${W.KORPUS.filter(W.korpusNaProbe).map(k => rek('proba', k.id, k.n + ' na jedną wyprawę')).join('')}</div>` : ''}
+      ${cena ? `<section class="kpak"><div><h3>Pakiet dowódcy</h3><p>Wszystkie korpusy od razu i nagrody bez oglądania reklam. Płacisz raz.</p></div><button class="kgo" data-k="kupPak"><span>Kup za</span> <span>${cena}</span></button><button class="kskip" data-k="przywroc">Przywróć zakup</button></section>` : ''}
       <div class="kfame">${ic('slawa')}<div><b>${m.fame} sławy</b><span>${nx ? 'Przy ' + nx.p + ' odblokujesz: ' + W.torName(nx) : 'Wszystko odblokowane'}${m.runs ? '. Wyprawy: ' + m.runs + ', wygrane: ' + m.wins : ''}</span><i><u style="width:${slawa(m.fame, nx, pv ? pv.p : 0)}%"></u></i></div></div></div>`; },
   rozkaz(){
     const z = W.rozkaz(), k = z.k, b = BOSS[z.boss], n = W.seria(), w = W.wynikDnia();
@@ -210,7 +212,7 @@ async function wyslij(a){
   try { await navigator.clipboard.writeText(text); toast('Wynik skopiowany. Wklej go znajomym.'); } catch (e) { toast('Przeglądarka nie pozwala kopiować'); }
 }
 
-const rek = (akcja, arg, napis) => `<button class="kgo rek" data-k="${akcja}" data-a="${arg}">${ic('film')}<span>${napis}<small>za obejrzenie reklamy</small></span></button>`;
+const rek = (akcja, arg, napis) => `<button class="kgo rek" data-k="${akcja}" data-a="${arg}">${ic('film')}<span>${napis}<small>${maPakiet() ? 'masz w pakiecie dowódcy' : 'za obejrzenie reklamy'}</small></span></button>`;
 async function zaReklame(miejsce){ const gdzie = scr, ok = await reklama(miejsce); if (!ok) toast('Reklama przerwana, nagrody nie ma'); return ok && scr === gdzie; }
 const DO = {
   menu(){ closeWyprawa(); G.menu(); },
@@ -237,6 +239,8 @@ const DO = {
   cisza(){ setMuted(!isMuted()); show('pauza'); }, muz(){ setMusic(!isMusic()); show('pauza'); },
   porzuc(){ closeWyprawa(); G.menu(); },
   poddaj(){ W.przegrana(W.R.padl); over = W.finish(false); show('koniec'); },
+  async kupPak(){ if (await kupPakiet()){ sygnal('awans'); toast('Pakiet dowódcy jest Twój. Dziękujemy!'); } if (scr === 'start') show('start'); },
+  async przywroc(){ toast(await przywrocPakiet() ? 'Zakup przywrócony' : 'Nie znaleziono zakupu na tym koncie'); if (scr === 'start') show('start'); },
   // reklamy: nagroda dopiero po obejrzeniu, a przerwana niczego nie zabiera
   async proba(id){ if (await zaReklame('korpus')){ W.wezNaProbe(id); DO.korpus(id); } },
   async inne(){ if (await zaReklame('karty')){ W.inneKarty(); show('nagroda'); } },
