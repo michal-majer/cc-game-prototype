@@ -20,7 +20,9 @@ import { WORLDS, MISSIONS, SKIRMISH } from './missions.js';
 import { loadProgress, resetProgress, missionOpen, fmtTime, goalText } from './campaign.js';
 import { syncOverlays } from './hud.js';
 import { hasRun, nowyGracz } from './runui.js';
-import { rozkaz, wynikDnia, seria, trwaRozkaz } from './run.js';
+import { rozkaz, wynikDnia, seria, trwaRozkaz, loadMeta } from './run.js';
+import { stopien, insygnia, zadania } from './kariera.js';
+import { umieDrgac, czyDrga, setDrga } from './drgania.js';
 import { resumeAudio, klik, isMuted, setMuted, isMusic, setMusic } from './audio.js';
 import { LANG, setLang } from './i18n.js';
 import { ic } from './icons.js';
@@ -47,6 +49,7 @@ function act(what, arg){
     case 'jezyk':    setLang(LANG === 'pl' ? 'en' : 'pl'); break;
     case 'dzwiek':   setMuted(!isMuted()); qs('m-set').innerHTML = ustawienia(); break;
     case 'muzyka':   setMusic(!isMusic()); qs('m-set').innerHTML = ustawienia(); break;
+    case 'drgania':  setDrga(!czyDrga()); qs('m-set').innerHTML = ustawienia(); break;
     case 'freeplay': API.newRun(arg); break;
     case 'mission':  API.startMission(arg); break;
     case 'go':       hideMenu(); S.ready=false; syncOverlays(); break;   // odprawa → pole (czeka na GOTÓW)
@@ -86,7 +89,14 @@ const opisWyprawy = () => { const r = hasRun(); return r ? `Wróć na front ${r.
 // przełączniki w rogu: język podpisany tym, na co się przełączy
 const ustawienia = () => `<button data-act="jezyk" title="${LANG === 'pl' ? 'English version' : 'Wersja polska'}" aria-label="${LANG === 'pl' ? 'English version' : 'Wersja polska'}">${LANG === 'pl' ? 'EN' : 'PL'}</button>
   <button data-act="muzyka" class="${isMusic() ? '' : 'off'}" title="${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}" aria-label="${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}">${ic('nuta')}</button>
-  <button data-act="dzwiek" class="${isMuted() ? 'off' : ''}" title="${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}" aria-label="${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}">${ic(isMuted() ? 'cisza' : 'glosnik')}</button>`;
+  <button data-act="dzwiek" class="${isMuted() ? 'off' : ''}" title="${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}" aria-label="${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}">${ic(isMuted() ? 'cisza' : 'glosnik')}</button>${umieDrgac() ? `
+  <button data-act="drgania" class="${czyDrga() ? '' : 'off'}" title="${czyDrga() ? 'Wyłącz drgania' : 'Włącz drgania'}" aria-label="${czyDrga() ? 'Wyłącz drgania' : 'Włącz drgania'}">${ic('telefon')}</button>` : ''}`;
+/* KARIERA: jedna linijka o tym, kim gracz jest i co ma dziś do zrobienia. Pojawia się po pierwszej wyprawie. */
+function kariera(){
+  const m = loadMeta(); if (!m.runs && !m.fame) return '';
+  const s = stopien(m.fame), b = insygnia(s.i), Z = zadania(), ok = Z.filter(z => z.ok).length, nast = Z.find(z => !z.ok);
+  return `<button class="m-big m-kar" data-act="wyprawa" data-arg="kariera"><span class="m-bel ${b.ico}">${b.n ? ic(b.ico).repeat(b.n) : ic('punkt')}</span><span><b>${s.n}</b><span>${nast ? `Zadania na dziś: ${ok} z 3` : 'Zadania na dziś zrobione'}</span><i><u style="width:${s.k*100}%"></u></i></span></button>`;
+}
 /* ------------------------------- main ------------------------------------ */
 function mainScreen(){
   // Tylko GRA DOWOLNA (2026-11-30): kampania wyszła słabo, zostaje jeden tryb.
@@ -101,8 +111,9 @@ function mainScreen(){
     <div class="m-btns">
       <button class="m-big m-run" data-act="wyprawa">${ic('mapa')}<span><b>${nowy ? 'Do boju' : hasRun() ? 'Kontynuuj wyprawę' : 'Wyprawa'}</b><span>${nowy ? 'Pierwsza bitwa od razu, trwa około minuty' : opisWyprawy()}</span></span>${ic('dalej', 'strz')}</button>
       <button class="m-big" data-act="wyprawa" data-arg="rozkaz">${ic('radio')}<span><b>Rozkaz dnia</b><span>${dnia}</span></span></button>
-      <button class="m-big" data-act="freeplay" data-arg="skirmish1">${ic('baza')}<span><b>Jedna droga</b><span>Budujesz bazę, front jest krótki</span></span><kbd>Spacja</kbd></button>
-      <button class="m-big" data-act="freeplay" data-arg="skirmish">${ic('kratki')}<span><b>Rozwidlenia</b><span>Budujesz bazę, trzy drogi do obrony</span></span></button>
+      ${kariera()}
+      <button class="m-big m-pol" data-act="freeplay" data-arg="skirmish1">${ic('baza')}<span><b>Jedna droga</b><span>Budujesz bazę</span></span><kbd>Spacja</kbd></button>
+      <button class="m-big m-pol" data-act="freeplay" data-arg="skirmish">${ic('kratki')}<span><b>Rozwidlenia</b><span>Budujesz bazę</span></span></button>
     </div>`;
 }
 

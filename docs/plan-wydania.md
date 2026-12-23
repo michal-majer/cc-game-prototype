@@ -61,6 +61,7 @@ Wszystkie są w kodzie (`src/reklama.js`, limity w `src/run.js`).
 - W Rozkazie dnia reklama nie zmienia wyniku, bo wtedy tabela nic by nie znaczyła.
 - Gdy reklamy nie ma, przycisku nie ma. To też wymóg portali
   ([CrazyGames](https://docs.crazygames.com/requirements/ads/)).
+- Powód do powrotu to zadania na dziś, Rozkaz dnia i następne odblokowanie. Bez energii, skrzynek i kar za opuszczony dzień.
 - Reklam wymuszonych między bitwami nie dokładamy, dopóki nie zmierzymy powrotów bez nich.
 
 ## Kolejność
@@ -70,8 +71,8 @@ Wszystkie są w kodzie (`src/reklama.js`, limity w `src/run.js`).
 2. **Pomiar.** Ilu kończy pierwszą bitwę, ilu zaczyna drugą wyprawę, ilu wraca jutro, ilu ogląda reklamę i gdzie.
 3. **Android przez Capacitor + AdMob + pakiet przez Google Play**, potem iOS. Potrzebne konta w Google Play i AdMob, polityka
    prywatności i okno zgody na reklamy (RODO). Najpierw test wydajności na słabszym telefonie.
-4. **Treść:** odblokowania kończą się przy 700 sławy, a podwajanie za reklamę to jeszcze przyspiesza.
-   Potrzeba czwartego i piątego korpusu, około 20 trofeów i trzech bossów więcej.
+4. **Treść:** jest pięć korpusów, 18 nowych trofeów i odblokowania do 2700 sławy (wcześniej 700), a po nich zostają
+   stopnie i medale. Brakuje trzech bossów więcej: dziś każda wyprawa kończy się na tej samej trójce.
 5. **Chiński uproszczony i kolejne języki**, gdy angielska wersja pokaże zainteresowanie. To jeden plik na język.
 6. **Do rozważenia później:** Steam jako wydanie bez reklam.
 

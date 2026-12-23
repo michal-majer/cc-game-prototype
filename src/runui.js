@@ -9,7 +9,9 @@
 import { S, SECT, say } from './state.js';
 import { BASE_R, BAS_X, U, pl } from './config.js';
 import * as W from './run.js';
-import { RB, deploy, useSupport, cardBlock, costOf, cdSpd, awMax, incomeK, supplyK, capK, setStanceK, openAwans, ocena, okopany, rezK, STAN, PUNKT, STYLE, AFFIX, BOSS, CELE, celTxt } from './battle.js';
+import * as Kar from './kariera.js';
+import { drgnij, umieDrgac, czyDrga, setDrga } from './drgania.js';
+import { RB, deploy, useSupport, cardBlock, costOf, weksel, rezMax, cdSpd, awMax, incomeK, supplyK, capK, setStanceK, openAwans, ocena, okopany, rezK, STAN, PUNKT, STYLE, AFFIX, BOSS, CELE, celTxt } from './battle.js';
 import { ic } from './icons.js';
 import { tr } from './i18n.js';
 import { paintSheet, paintFront, PX } from './staffmap.js';
@@ -34,16 +36,20 @@ const pips = n => `<span class="pips">${[1, 2, 3].map(i => `<i class="${i <= n ?
    Portret z modelu 3D na tle bieżącego frontu, pod nim nazwa, trzy liczby i
    jedno zdanie. Rama mówi o rzadkości: stal, błękit, złoto.                  */
 function cardHtml(id, lvl, o = {}){
-  const D = CARDS[id], unit = D.kind === 'unit', up = o.up ? lvl : 0, L = up ? lvl + 1 : lvl || 1;
-  const st = unit ? `<span title="liczebność">${ic('wojsko')}${D.n[L-1]}</span><span class="kr">${ic('kredyty')}${D.cost}</span><span>${ic('czas')}${D.cd} s</span>` : `<span>${ic('czas')}${Math.round(D.cd*(1 - 0.1*(L-1)))} s</span><span>${D.aim ? ic('rozpoznanie') + 'wskazujesz cel' : ic('ok') + 'działa od razu'}</span>`;
+  const D = CARDS[id], unit = D.kind === 'unit', up = o.up ? lvl : 0, L = up ? lvl + 1 : lvl || 1, c0 = W.R && lvl ? W.cardOf(id) : null, dr = c0 && W.droga(c0);
+  const st = unit ? `<span title="liczebność">${ic('wojsko')}${W.cardN({ id, lvl:L, sp:c0 && c0.sp })}</span><span class="kr">${ic('kredyty')}${D.cost}</span><span>${ic('czas')}${D.cd} s</span>` : `<span>${ic('czas')}${Math.round(D.cd*(1 - 0.1*(L-1)))} s</span><span>${D.aim ? ic('rozpoznanie') + 'wskazujesz cel' : ic('ok') + 'działa od razu'}</span>`;
   const tag = up ? `poziom ${rom(L)}` : lvl ? '' : 'nowa';
-  // zgranie: tylko tam, gdzie gracz wybiera nową kartę, i tylko z tym, co już ma w składzie
-  const zg = o.zg && unit ? W.zgraSie(id).filter(() => !W.R.u.includes(id)).map(({ z, z2 }) => `<span class="kc-z">${ico(z2)}<em><b>${z.n}.</b> ${z.d}</em></span>`).join('') : '';
+  // droga wybrana na poziomie II, a przy awansie na II zapowiedź, że będzie co wybierać
+  const zg = !unit ? '' : dr ? `<span class="kc-z">${ic(dr.ico)}<em><b>${dr.n}.</b> ${dr.d}</em></span>` : up === 1 ? `<span class="kc-z">${ic('wyzej')}<em>Na poziomie II wybierasz jedną z dwóch dróg.</em></span>` : '';
   return `<button class="kc r${D.rar} ${unit ? '' : 'sup'} ${o.cls || ''}" data-k="${o.act || ''}" data-a="${o.arg != null ? o.arg : id}" ${o.dis ? 'disabled' : ''}>
     <span class="kc-a">${unit ? art(id) : ic(D.ico)}</span>${tag ? `<span class="kc-t ${up ? 'up' : ''}">${up ? ic('wyzej') : ''}${tag}</span>` : ''}
     <span class="kc-n"><b>${D.name}</b>${pips(L || 1)}</span><span class="kc-s">${st}</span><span class="kc-d">${D.d}${zg}</span>${o.price != null ? `<span class="kc-p">${o.price}</span>` : ''}</button>`;
 }
-const zgrHtml = (z, o = '') => `<div class="kz ${o}"><span>${ico(z.u[0])}${ico(z.u[1])}</span><p><b>${z.n}.</b> ${z.d}</p></div>`;
+const drogaHtml = (id, i) => { const D = W.SPEC[id][i - 1]; return `<button class="kc tr dr" data-k="droga" data-a="${i}"><span class="kc-a">${ic(D.ico)}</span><span class="kc-n"><b>${D.n}</b></span><span class="kc-d">${D.d}</span></button>`; };
+// co znaczą słowa użyte w tych opisach (run.SLOWA): definicja i nic więcej
+const slownik = L => { const w = W.slowa(L); return w.length ? `<dl class="kslo">${w.map(x => `<dt>${x.n}:</dt><dd>${x.d}</dd>`).join('')}</dl>` : ''; };
+const opisK = id => { const c = W.cardOf(id), d = c && W.droga(c); return CARDS[id].d + (d ? ' ' + d.d : ''); };
+const zolte = n => `${ic('bank')}${n}`;
 const trofHtml = (id, o = {}) => { const T = TROF[id]; return `<button class="kc tr ${T.rar === 2 ? 'r3' : ''} ${o.cls || ''}" data-k="${o.act || ''}" data-a="${o.arg != null ? o.arg : id}" ${o.dis ? 'disabled' : ''}><span class="kc-a">${ic(T.ico)}</span><span class="kc-n"><b>${T.n}</b></span><span class="kc-d">${T.d}</span>${o.price != null ? `<span class="kc-p">${o.price}</span>` : ''}</button>`; };
 
 /* ------------------------------- NAGŁÓWEK --------------------------------- */
@@ -69,21 +75,24 @@ function mapScreen(){
     const p = at(c, r), here = last && last[0] === c && last[1] === r, go = W.canGo(c, r), dn = done.has(c + ',' + r), on = sel && sel[0] === c && sel[1] === r;
     for (const t of n.to){ const q = at(c + 1, t), i = R.path.findIndex(x => x[0] === c && x[1] === r), was = i >= 0 && R.path[i + 1] && R.path[i + 1][1] === t, can = here && W.canGo(c + 1, t), d = `d="M${p[0]} ${p[1]} C${p[0] + 7} ${p[1]} ${q[0] - 7} ${q[1]} ${q[0]} ${q[1]}"`;
       e0 += `<path class="cas" ${d}/>`; e1 += `<path class="${was ? 'was' : can ? 'can' : ''}" ${d}/>`; }
-    nd += `<button class="kn k-${n.kind} ${go ? 'go' : dn ? 'dn' : 'no'} ${here ? 'here' : ''} ${on ? 'on' : ''}" style="left:${p[0]}%;top:${p[1]}%" data-k="wezel" data-a="${c},${r}" aria-label="${nazwa(n)}, ${NODE[n.kind].n.toLowerCase()}"><b>${ic(dn ? 'ok' : NODE[n.kind].ico)}</b><span>${nazwa(n)}</span></button>`;
+    nd += `<button class="kn k-${n.kind} ${go ? 'go' : dn ? 'dn' : 'no'} ${here ? 'here' : ''} ${on ? 'on' : ''}" style="left:${p[0]}%;top:${p[1]}%" data-k="wezel" data-a="${c},${r}" aria-label="${nazwa(n)}, ${NODE[n.kind].n.toLowerCase()}"><b>${ic(dn ? 'ok' : NODE[n.kind].ico)}</b>${dn ? '' : nagIko(n)}<span>${nazwa(n)}</span></button>`;
   }));
   return head(A.n) + `<div class="kmap"><canvas id="krpap"></canvas><canvas id="krfront"></canvas><svg viewBox="0 0 100 100" preserveAspectRatio="none">${e0}${e1}</svg>${nd}</div><div class="kdown">${nodeInfo()}<div class="kside">${squadStrip()}${trofRow()}</div></div>`;
 }
+const nagIko = n => { const g = W.zapowiedz(n); return g ? `<u class="nag ${g.t ? 't' : ''}">${g.t ? ic(TROF[g.t].ico) : CARDS[g.c].kind === 'unit' ? ico(g.c) : ic(CARDS[g.c].ico)}</u>` : ''; };
+function nagTxt(n){ const g = W.zapowiedz(n); if (!g) return ''; const c = g.c && W.cardOf(g.c);
+  return `<dt>Do zdobycia</dt><dd class="kng">${g.t ? ic(TROF[g.t].ico) : CARDS[g.c].kind === 'unit' ? ico(g.c) : ic(CARDS[g.c].ico)}<span><b>${g.t ? TROF[g.t].n : CARDS[g.c].name}</b> <small>${g.t ? TROF[g.t].d : c ? 'poziom ' + rom(c.lvl + 1) : CARDS[g.c].d}</small></span></dd>`; }
 function nodeInfo(){
   if (!sel) return `<section class="kinfo empty"><h3>${W.R.at ? 'Dokąd dalej?' : 'Od czego zaczynacie?'}</h3><p>Podświetlone miejsca są w zasięgu. Dotknij dowolnego, żeby zobaczyć, co tam czeka.</p></section>`;
   const n = W.R.map[sel[0]][sel[1]], D = NODE[n.kind], go = W.canGo(...sel), f = W.isFight(n.kind), st = f && STYLE[n.doc], boss = n.kind === 'boss' && BOSS[W.bossNr()];
   return `<section class="kinfo"><header><b class="kn-m k-${n.kind}">${ic(D.ico)}</b><div><h3>${nazwa(n)}</h3><small>${boss ? 'Ostatnia bitwa na tym froncie' : D.n}</small></div>${go ? `<button class="kgo" data-k="idz">${f ? 'Do boju' : 'Jedź tam'}</button>` : ''}</header>
     <p>${go && W.R.at && sel.join() === W.R.at.join() ? '<span class="warn">Ta bitwa została przerwana i zaczyna się od nowa.</span> ' : ''}${boss ? boss.d : D.d}${go ? '' : W.R.path.some(p => p.join() === sel.join()) ? ' <span class="dim">Już za wami.</span>' : ' <span class="dim">Jeszcze poza zasięgiem.</span>'}</p>${f ? `
-    <dl><dt>Przeciwnik</dt><dd>${st.ico.map(t => ico(t, 'e')).join('')}${st.d[0].toUpperCase() + st.d.slice(1)}</dd><dt>Działa na nich</dt><dd>${st.c[0].toUpperCase() + st.c.slice(1)}</dd>
+    <dl>${go ? nagTxt(n) : ''}<dt>Przeciwnik</dt><dd>${st.ico.map(t => ico(t, 'e')).join('')}${st.d[0].toUpperCase() + st.d.slice(1)}</dd><dt>Działa na nich</dt><dd>${st.c[0].toUpperCase() + st.c.slice(1)}</dd>
     ${n.affix ? `<dt>Uwaga</dt><dd><b class="warn">${AFFIX[n.affix].n}.</b> ${AFFIX[n.affix].d}</dd>` : ''}${n.cel ? `<dt>Cel dodatkowy</dt><dd class="kcel">${ic(CELE[n.cel.id].ico)}<span>${celTxt(n.cel)}</span><b>${ic('bank')}+${W.ZOLD_CEL}</b></dd>` : ''}<dt>Do zajęcia</dt><dd class="kpt">${n.flags.map(k => `<span title="${PUNKT[k].d}">${ic(PUNKT[k].ico)}${PUNKT[k].n}</span>`).join('')}</dd></dl>` : ''}</section>`;
 }
-const slot = (id, o = {}) => { const c = W.cardOf(id), D = CARDS[id]; return `<button class="ks ${D.kind === 'sup' ? 'sup' : ''} ${o.cls || ''}" data-k="${o.act || 'sklad'}" data-a="${id}" title="${D.name}. ${D.d}">${D.kind === 'unit' ? mini(id) : ic(D.ico)}${pips(c.lvl)}<span>${D.name}</span></button>`; };
+const slot = (id, o = {}) => { const c = W.cardOf(id), D = CARDS[id]; return `<button class="ks ${D.kind === 'sup' ? 'sup' : ''} ${o.cls || ''}" data-k="${o.act || 'sklad'}" data-a="${id}" title="${D.name}. ${(W.droga(c) || D).d}">${D.kind === 'unit' ? mini(id) : ic(D.ico)}${pips(c.lvl)}${W.droga(c) ? `<u class="dro">${ic(W.droga(c).ico)}</u>` : ''}<span>${D.name}</span></button>`; };
 function squadStrip(){ const R = W.R, res = R.cards.length - R.u.length - R.s.length;
-  return `<section class="ksq"><header><h4>Twój skład${W.zgrane().length ? `<small>${W.zgrane().map(z => `<span>${z.n}</span>`).join(', ')}</small>` : ''}</h4><button data-k="sklad">${res ? 'Zmień, ' + res + ' w odwodzie' : 'Pokaż karty'}</button></header><div>${R.u.map(id => slot(id)).join('')}${R.s.map(id => slot(id)).join('')}</div></section>`; }
+  return `<section class="ksq"><header><h4>Twój skład</h4><button data-k="sklad">${res ? 'Zmień, ' + res + ' w odwodzie' : 'Pokaż karty'}</button></header><div>${R.u.map(id => slot(id)).join('')}${Array.from({ length:R.slotU - R.u.length }, () => '<span class="ks nil">wolne</span>').join('')}${R.s.map(id => slot(id)).join('')}</div></section>`; }
 
 /* --------------------------------- EKRANY --------------------------------- */
 const pakiet = cena => `<section class="kpak"><div><h3>Pakiet dowódcy</h3><p>Wszystkie korpusy od razu i nagrody bez oglądania reklam. Płacisz raz.</p></div><button class="kgo" data-k="kupPak"><span>Kup za</span> <span>${cena}</span></button><button class="kskip" data-k="przywroc">Przywróć zakup</button></section>`;
@@ -92,7 +101,7 @@ const SCR = {
   start(){
     const m = W.loadMeta(), cena = cenaPakietu(), nx = W.nastepne(m.fame), pv = [...W.TOR].reverse().find(t => t.p <= m.fame);
     return naglowek(['menu', 'wstecz', 'Wróć do menu'], 'Nowa wyprawa', 'Trzy fronty i jeden sztab, którego wytrzymałość musi starczyć do końca.') + `
-      <div class="kbody st"><div class="kcorp">${W.KORPUS.map(k => { const ok = W.korpusOpen(k); return `<button class="kco" data-k="korpus" data-a="${k.id}" ${ok ? '' : 'disabled'}><span class="kco-a">${k.u.slice(0, 3).map(mini).join('')}</span><b>${k.n}</b><span class="d">${k.d}</span><span class="is">${k.u.map(t => `<span>${ico(t)}<em>${CARDS[t].name}</em></span>`).join('')}${k.s.map(s => `<span>${ic(CARDS[s].ico)}<em>${CARDS[s].name}</em></span>`).join('')}${k.r ? `<span class="t">${ic(TROF[k.r].ico)}<em>${TROF[k.r].n}</em></span>` : ''}</span><span class="f">${ok ? 'Wyruszaj' : ic('klodka') + `${k.need} sławy, masz ${m.fame}`}</span></button>`; }).join('')}</div>
+      <div class="kbody st"><div class="kcorp">${W.KORPUS.map(k => { const ok = W.korpusOpen(k); return `<button class="kco" data-k="korpus" data-a="${k.id}" ${ok ? '' : 'disabled'}><span class="kco-a">${k.u.map(mini).join('')}</span><b>${k.n}</b><span class="d">${k.d}</span><span class="is">${k.u.map(t => `<span>${ico(t)}<em>${CARDS[t].name}</em></span>`).join('')}${k.s.map(s => `<span>${ic(CARDS[s].ico)}<em>${CARDS[s].name}</em></span>`).join('')}${k.r ? `<span class="t">${ic(TROF[k.r].ico)}<em>${TROF[k.r].n}</em></span>` : ''}</span><span class="f">${ok ? 'Wyruszaj' : ic('klodka') + `${k.need} sławy, masz ${m.fame}`}</span></button>`; }).join('')}</div>
       ${jestReklama() ? `<div class="krek">${W.KORPUS.filter(W.korpusNaProbe).map(k => rek('proba', k.id, k.n + ' na jedną wyprawę')).join('')}</div>` : ''}
       ${cena ? pakiet(cena) : ''}
       <div class="kfame">${ic('slawa')}<div><b>${m.fame} sławy</b><span>${nx ? 'Przy ' + nx.p + ' odblokujesz: ' + W.torName(nx) : 'Wszystko odblokowane'}${m.runs ? '. Wyprawy: ' + m.runs + ', wygrane: ' + m.wins : ''}</span><i><u style="width:${slawa(m.fame, nx, pv ? pv.p : 0)}%"></u></i></div></div></div>`; },
@@ -101,21 +110,39 @@ const SCR = {
     return naglowek(['menu', 'wstecz', 'Wróć do menu'], 'Rozkaz dnia', dataPl(z.d)) + `
       <div class="kbody mid"><p class="lead">Jeden front, dziś ten sam dla wszystkich. Liczy się pierwsza próba.</p>
       ${n || w ? `<p class="kline">${w ? `<span>Dzisiejszy wynik: ${w.p}</span>` : ''}${n ? `<span>Dni z rzędu: ${n}</span>` : ''}</p>` : ''}
-      <div class="krow dz"><div class="kco kdz"><span class="kco-a">${k.u.slice(0, 3).map(mini).join('')}</span><b>${k.n}</b><span class="is">${k.u.map(t => `<span>${ico(t)}<em>${CARDS[t].name}</em></span>`).join('')}${k.s.map(s => `<span>${ic(CARDS[s].ico)}<em>${CARDS[s].name}</em></span>`).join('')}</span></div>
+      <div class="krow dz"><div class="kco kdz"><span class="kco-a">${k.u.map(mini).join('')}</span><b>${k.n}</b><span class="is">${k.u.map(t => `<span>${ico(t)}<em>${CARDS[t].name}</em></span>`).join('')}${k.s.map(s => `<span>${ic(CARDS[s].ico)}<em>${CARDS[s].name}</em></span>`).join('')}</span></div>
       ${z.trof.map(id => trofHtml(id)).join('')}<div class="kc tr kboss"><span class="kc-a">${ico(b.t, 'e')}</span><span class="kc-n"><b>${b.n}</b></span><span class="kc-d">${b.d}</span></div></div>
       <div class="kact">${w ? `<button class="kgo" data-k="wyslij" data-a="dzien">${ic('kopiuj')}Udostępnij wynik</button><button class="kgo alt" data-k="rozkazuj" data-a="tren">Zagraj dla treningu</button>` : '<button class="kgo" data-k="rozkazuj">Przyjmuję rozkaz</button>'}</div></div>`; },
   mapa: mapScreen,
+  /* DOBÓR: trzeci oddział przed pierwszą bitwą. Pierwsza decyzja wyprawy, więc każda wyprawa zaczyna się inaczej. */
+  dobor(){
+    const R = W.R, L = W.dobor(), n = R.u.length + 1;
+    return head(n > 3 ? 'Czwarty oddział' : 'Trzeci oddział', 'Kogo zabieracie na front?') + `<div class="kbody mid"><div class="kslots">${R.u.map(id => slot(id, { act:'pokaz' })).join('')}<span class="ks nil pick">?</span><em></em>${R.s.map(id => slot(id, { act:'pokaz' })).join('')}</div>
+      <div class="krow">${L.map(id => cardHtml(id, 0, { act:'dobierz' })).join('')}</div></div>`; },
+  /* DROGA: karta weszła na poziom II i wybiera jedną z dwóch. Bez podpowiedzi, co z czym zagra. */
+  droga(){
+    const id = W.R.spec[0], S2 = W.SPEC[id];
+    return naglowek(['wyjdz', 'menu', 'Wyjdź do menu'], CARDS[id].name + ' na poziomie ' + rom(W.cardOf(id).lvl), 'Wybierz drogę. Zostaje do końca wyprawy.', kasa()) + `<div class="kbody mid"><div class="kdro">${art(id)}</div><div class="krow">${drogaHtml(id, 1)}${drogaHtml(id, 2)}</div>${slownik(S2.map(x => x.d))}<div class="kdown"><div class="kside">${squadStrip()}${trofRow()}</div></div></div>`; },
+  /* KARIERA: stopień, zadania na dziś, co dalej do odblokowania i medale. */
+  kariera(){
+    const m = W.loadMeta(), s = Kar.stopien(m.fame), Z = Kar.zadania(), T = W.TOR.filter(t => t.p > m.fame && !(maPakiet() && t.t === 'korpus')).slice(0, 4), ma = Kar.medale();
+    return naglowek(['menu', 'wstecz', 'Wróć do menu'], 'Kariera', 'Stopień, zadania i medale') + `<div class="kbody kar">
+      <section class="kst">${belki(s.i)}<div><h3>${s.n}</h3><span>${s.do ? `${m.fame} z ${s.do} sławy` : `${m.fame} sławy`}</span><i><u style="width:${s.k*100}%"></u></i>${s.nast ? `<small>Następny stopień: ${s.nast}</small>` : '<small>Najwyższy stopień</small>'}</div></section>
+      <section class="kza"><h4>Zadania na dziś</h4>${Z.map(z => `<div class="${z.ok ? 'ok' : ''}">${ic(z.ok ? 'ok' : 'slawa')}<span>${z.t}</span><b>${z.ok ? '+' + z.g : z.s + '/' + z.n}</b><i><u style="width:${100*z.s/z.n}%"></u></i></div>`).join('')}<p>Za komplet jeszcze ${Kar.ZA_KOMPLET} sławy. Jutro będą trzy nowe.</p></section>
+      ${T.length ? `<section class="kto"><h4>Do odblokowania</h4>${T.map(t => `<div>${ic(t.t === 'karta' ? CARDS[t.id].ico || 'wojsko' : t.t === 'trofeum' ? TROF[t.id].ico : 'choragiew')}<span><b>${t.t === 'karta' ? CARDS[t.id].name : t.t === 'trofeum' ? TROF[t.id].n : W.KORPUS.find(k => k.id === t.id).n}</b><small>${t.t === 'karta' ? CARDS[t.id].d : t.t === 'trofeum' ? TROF[t.id].d : W.KORPUS.find(k => k.id === t.id).d}</small></span><em>${ic('slawa')}${t.p}</em></div>`).join('')}</section>` : ''}
+      <section class="kme"><h4>Medale</h4><div>${ma.map(x => `<div class="g${x.g}"><b>${ic(x.ico)}</b><strong>${x.n}</strong><small>${x.t}</small><span>${x.g < 3 ? x.s + '/' + x.cel : x.s}</span></div>`).join('')}</div></section></div>`; },
   nagroda(){
     const r = W.R.reward, t = r.trof && r.trof.length, n = W.node();
     const line = [`+${r.gold} żołdu`, r.heal ? `sztab +${r.heal}` : '', r.slot || ''].filter(Boolean);
     const cel = r.cel ? `<span class="${r.cel.ok ? 'ok' : 'nie'}">${ic(r.cel.ok ? 'ok' : 'zamknij')}<em>${celTxt(r.cel)}</em>${r.cel.ok ? `<b>+${r.cel.g} żołdu</b>` : ''}</span>` : '';
+    const oc = r.oc != null ? `<h3 class="koc s${r.oc}">${['', 'Obronieni ostatkiem sił', 'Zwycięstwo z ranami', 'Gładkie zwycięstwo'][r.oc]}</h3>` : '';
     const naj = r.naj && CARDS[r.naj.t] ? `<span class="naj">${ico(r.naj.t)}<em>Najlepsi: ${CARDS[r.naj.t].name.toLowerCase()}, ${Math.round(100*r.naj.k)}% obrażeń</em></span>` : '';
-    return head(t ? 'Wybierz trofeum' : 'Wybierz kartę', (r.kind === 'boss' ? 'Front przełamany: ' : 'Zdobyte: ') + (n ? nazwa(n) : '')) + `<div class="kbody mid"><p class="kline">${line.map(x => `<span>${x}</span>`).join('')}${cel}${naj}</p><div class="krow">${t ? r.trof.map(id => trofHtml(id, { act:'trofeum' })).join('') : r.cards.map(id => { const c = W.cardOf(id); return cardHtml(id, c ? c.lvl : 0, { act:'karta', up:!!c, zg:1 }); }).join('')}</div>${t ? '' : `<div class="krek">${jestReklama() && W.mozeKarty() ? rek('inne', '', 'Trzy inne karty') : ''}<button class="kskip" data-k="pomin">Nie biorę karty, wolę 12 żołdu</button></div>`}</div>`; },
+    return head(t ? 'Wybierz trofeum' : 'Wybierz kartę', (r.kind === 'boss' ? 'Front przełamany: ' : 'Zdobyte: ') + (n ? nazwa(n) : '')) + `<div class="kbody mid">${oc}${wiesci(r.wie)}<p class="kline">${line.map(x => `<span>${x}</span>`).join('')}${cel}${naj}</p><div class="krow">${t ? r.trof.map(id => trofHtml(id, { act:'trofeum' })).join('') : r.cards.map(id => { const c = W.cardOf(id); return cardHtml(id, c ? c.lvl : 0, { act:'karta', up:!!c }); }).join('')}</div>${slownik(t ? r.trof.map(id => TROF[id].d) : r.cards.map(opisK))}${t ? `<div class="krek">${losB()}</div>` : `<div class="krek">${losB()}${jestReklama() && W.mozeKarty() ? rek('inne', '', 'Trzy inne karty') : ''}<button class="kskip" data-k="pomin">Nie biorę karty, wolę 12 żołdu</button></div>`}</div>`; },
   szansa(){
     return `<div class="kbody mid end lose"><h2>SZTAB PADŁ</h2><p class="lead">Możesz wrócić raz na wyprawę. Bitwa zacznie się od nowa, a sztab będzie miał co najmniej połowę wytrzymałości.</p><div class="kact">${rek('wroc', '', 'Druga szansa')}<button class="kgo alt" data-k="poddaj">Kończę wyprawę</button></div></div>`; },
   sklep(){
     const s = W.openShop(), R = W.R, pr = it => it.sold ? 'Kupione' : ic('bank') + it.p;
-    return head('Magazyn', 'Kupujesz za żołd. Towar jest jeden, drugiej dostawy nie będzie.') + `<div class="kbody mid"><div class="krow">${s.cards.map((it, i) => { const c = W.cardOf(it.id); return cardHtml(it.id, c ? c.lvl : 0, { act:'kup', arg:'cards,' + i, up:!!c && c.lvl < 3 && !it.sold, dis:it.sold || R.gold < it.p, price:pr(it), zg:1 }); }).join('')}${s.trof.map((it, i) => trofHtml(it.id, { act:'kup', arg:'trof,' + i, dis:it.sold || R.gold < it.p, price:pr(it) })).join('')}</div>
+    return head('Magazyn', 'Kupujesz za żołd. Towar jest jeden, drugiej dostawy nie będzie.') + `<div class="kbody mid"><div class="krow">${s.cards.map((it, i) => { const c = W.cardOf(it.id); return cardHtml(it.id, c ? c.lvl : 0, { act:'kup', arg:'cards,' + i, up:!!c && c.lvl < 3 && !it.sold, dis:it.sold || R.gold < it.p, price:pr(it) }); }).join('')}${s.trof.map((it, i) => trofHtml(it.id, { act:'kup', arg:'trof,' + i, dis:it.sold || R.gold < it.p, price:pr(it) })).join('')}</div>
       <div class="kact"><button class="kgo alt" data-k="kup" data-a="fix,0" ${R.gold < s.fix || R.hp >= R.max ? 'disabled' : ''}>${ic('klucz')}Napraw 20% sztabu za ${s.fix}</button><button class="kgo" data-k="dalej">Ruszamy dalej</button></div></div>`; },
   warsztat(){
     const L = W.R.cards.filter(c => c.lvl < 3);
@@ -126,24 +153,31 @@ const SCR = {
   sklad(){
     const R = W.R, res = R.cards.filter(c => !R.u.includes(c.id) && !R.s.includes(c.id)), D = swapId && CARDS[swapId], kind = D && (D.kind === 'unit' ? 'u' : 's');
     const free = (L, n) => Array.from({ length:n - R[L].length }, () => `<span class="ks nil">wolne</span>`).join('');
-    // zgranie: co działa teraz, a pod tym pary, które da się złożyć z kart w odwodzie
-    const ma = id => R.cards.some(c => c.id === id), on = W.zgrane(), moze = W.ZGRANIE.filter(z => !on.includes(z) && z.u.every(ma));
-    const zgr = `<h4 class="or">${on.length ? 'Zgranie. Te pary walczą lepiej razem.' : 'Zgranie. Żadna para w składzie się jeszcze nie zgrała.'}</h4><div class="kzs">${on.map(z => zgrHtml(z)).join('')}${moze.map(z => zgrHtml(z, 'nie')).join('')}</div>`;
+    // drogi wybrane na poziomie II: działają też na żołnierzy z odwodu i z desantu
+    const dr = R.cards.filter(c => W.droga(c)), zgr = dr.length ? `<h4 class="or">Wybrane drogi</h4><div class="kzs">${dr.map(c => `<div class="kz"><span>${ico(c.id)}</span><p><b>${W.droga(c).n}.</b> ${W.droga(c).d}</p></div>`).join('')}</div>` : '';
     const row = (L, n) => R[L].map(id => slot(id, { act:kind === L ? 'wymien' : 'pokaz', cls:kind === L ? 'pick' : '' })).join('') + free(L, n);
     return naglowek(['mapa', 'wstecz', 'Wróć na mapę'], 'Twój skład', D ? D.name + ' wchodzi do składu. Kogo zastępuje?' : 'Te karty idą do bitwy.') + `
-      <div class="kbody mid"><div class="kslots">${row('u', R.slotU)}<em></em>${row('s', R.slotS)}</div><h4 class="or">${res.length ? 'Odwód. Dotknij karty, żeby weszła do składu.' : 'Odwód jest pusty. Karty dostajesz za bitwy.'}</h4><div class="krow sm">${res.map(c => cardHtml(c.id, c.lvl, { act:'wez', cls:swapId === c.id ? 'pick' : '', zg:1 })).join('')}</div>
+      <div class="kbody mid"><div class="kslots">${row('u', R.slotU)}<em></em>${row('s', R.slotS)}</div><h4 class="or">${res.length ? 'Odwód. Dotknij karty, żeby weszła do składu.' : 'Odwód jest pusty. Karty dostajesz za bitwy.'}</h4><div class="krow sm">${res.map(c => cardHtml(c.id, c.lvl, { act:'wez', cls:swapId === c.id ? 'pick' : '' })).join('')}</div>
       ${zgr}
-      ${R.trof.length ? `<h4 class="or">Trofea</h4><div class="krow sm">${R.trof.map(id => trofHtml(id)).join('')}</div>` : ''}</div>`; },
+      ${R.trof.length ? `<h4 class="or">Trofea</h4><div class="krow sm">${R.trof.map(id => trofHtml(id)).join('')}</div>` : ''}${slownik([...dr.map(c => W.droga(c).d), ...R.trof.map(id => TROF[id].d)])}</div>`; },
   koniec(){
     const e = over, s = e.stat, nx = W.nastepne(e.f1), cena = cenaPakietu(), po = cena && W.ofertaPoProbie(e), min = Math.floor(s.t/60), pv = [...W.TOR].reverse().find(t => t.p <= e.f1);
-    return `<div class="kbody mid end ${e.win ? 'win' : 'lose'}"><h2>${e.win ? e.daily ? 'ROZKAZ WYKONANY' : 'WYPRAWA WYGRANA' : 'SZTAB PADŁ'}</h2><p class="lead">${e.daily ? e.tren ? 'Trening, wynik się nie liczy.' : e.win ? 'Jutro czeka następny.' : 'Jutro będzie następna szansa.' : e.win ? 'Przełamaliście wszystkie trzy fronty.' : 'Front ' + (e.act + 1) + ', ' + AKT[e.act].n + '. Następna wyprawa zacznie z większą sławą.'}</p>${slad(e.slad)}
+    return `<div class="kbody mid end ${e.win ? 'win' : 'lose'}"><h2>${e.win ? e.daily ? 'ROZKAZ WYKONANY' : 'WYPRAWA WYGRANA' : 'SZTAB PADŁ'}</h2><p class="lead">${e.daily ? e.tren ? 'Trening, wynik się nie liczy.' : e.win ? 'Jutro czeka następny.' : 'Jutro będzie następna szansa.' : e.win ? 'Przełamaliście wszystkie trzy fronty.' : 'Front ' + (e.act + 1) + ', ' + AKT[e.act].n + '. Następna wyprawa zacznie z większą sławą.'}</p>${slad(e.slad)}${wiesci(e.wie)}
       <div class="kwyn">${e.daily ? `<div class="pkt"><b>${e.pkt}</b><small>${pl(e.pkt, 'punkt', 'punkty', 'punktów')}</small></div>` : ''}<div><b>${s.won}</b><small>${pl(s.won, 'wygrana bitwa', 'wygrane bitwy', 'wygranych bitew')}</small></div><div><b>${s.kills}</b><small>${pl(s.kills, 'rozbity oddział', 'rozbite oddziały', 'rozbitych oddziałów')} wroga</small></div><div><b>${min}</b><small>${pl(min, 'minuta', 'minuty', 'minut')} walki</small></div></div>
       <div class="kslots">${e.cards.map(c => `<span class="ks ${CARDS[c.id].kind === 'sup' ? 'sup' : ''}">${CARDS[c.id].kind === 'unit' ? mini(c.id) : ic(CARDS[c.id].ico)}${pips(c.lvl)}<span>${CARDS[c.id].name}</span></span>`).join('')}</div>${e.trof.length ? `<div class="ktr">${e.trof.map(trof1).join('')}</div>` : ''}
-      <div class="kfame">${ic('slawa')}<div><b>+${e.fame} sławy</b><span>${e.got.length ? 'Odblokowane: ' + e.got.map(W.torName).join(', ') : nx ? 'Jeszcze ' + (nx.p - e.f1) + ' do odblokowania: ' + W.torName(nx) : 'Wszystko odblokowane'}</span><i><u style="width:${slawa(e.f1, nx, pv ? pv.p : 0)}%"></u></i></div></div>${jestReklama() && e.fame && !e.x2 ? `<div class="krek">${rek('slawa', '', 'Jeszcze +' + e.fame + ' sławy')}</div>` : ''}${!po ? '' : e.pak ? pakiet(cena) : `<button class="kofe" data-k="oferta"><b>${'Podobał Ci się ' + po.n + '?'}</b> <span><span>Pakiet dowódcy</span>, <span>${cena}</span></span></button>`}
-      <div class="kact">${e.daily ? `<button class="kgo" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button><button class="kgo alt" data-k="wyprawa">${W.hasNormal() ? 'Wróć na wyprawę' : 'Nowa wyprawa'}</button>` : `<button class="kgo" data-k="nowa">Nowa wyprawa</button><button class="kgo alt" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button>`}<button class="kgo alt" data-k="menu">Menu</button></div></div>`; },
-  pauza(){ return `<div class="kpau"><h2>Pauza</h2><button class="kgo" data-k="wznow">Wracam do walki</button><button class="kgo alt" data-k="cisza">${ic(isMuted() ? 'glosnik' : 'cisza')}${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}</button><button class="kgo alt" data-k="muz">${ic('nuta')}${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}</button><button class="kgo alt" data-k="porzuc">${ic('menu')}Wyjdź do menu</button><p>Wyprawa jest zapisana. Ta bitwa zacznie się od nowa.</p></div>`; },
+      <div class="kfame ${e.swiezy ? 'rosnie' : ''}">${ic('slawa')}<div><b>+${e.fame} sławy</b><em>${Kar.stopien(e.f1).n}</em><span>${e.got.length ? 'Odblokowane: ' + e.got.map(W.torName).join(', ') : nx ? 'Jeszcze ' + (nx.p - e.f1) + ' do odblokowania: ' + W.torName(nx) : 'Wszystko odblokowane'}</span><i><u style="width:${slawa(e.f1, nx, pv ? pv.p : 0)}%;--z:${Math.max(0, slawa(e.f0, nx, pv ? pv.p : 0)).toFixed(0)}%"></u></i></div></div>${jestReklama() && e.fame && !e.x2 ? `<div class="krek">${rek('slawa', '', 'Jeszcze +' + e.fame + ' sławy')}</div>` : ''}${!po ? '' : e.pak ? pakiet(cena) : `<button class="kofe" data-k="oferta"><b>${'Podobał Ci się ' + po.n + '?'}</b> <span><span>Pakiet dowódcy</span>, <span>${cena}</span></span></button>`}
+      <div class="kact">${e.daily ? `<button class="kgo" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button><button class="kgo alt" data-k="wyprawa">${W.hasNormal() ? 'Wróć na wyprawę' : 'Nowa wyprawa'}</button>` : `<button class="kgo" data-k="znow" data-a="${e.korpus}">${ic('nowa')}<span>Jeszcze raz<small>${W.KORPUS.find(k => k.id === e.korpus).n}</small></span></button>${nowyK(e)}<button class="kgo alt" data-k="nowa">Inny korpus</button><button class="kgo alt" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button>`}<button class="kgo alt" data-k="menu">Menu</button></div></div>`; },
+  pauza(){ return `<div class="kpau"><h2>Pauza</h2><button class="kgo" data-k="wznow">Wracam do walki</button><button class="kgo alt" data-k="cisza">${ic(isMuted() ? 'glosnik' : 'cisza')}${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}</button><button class="kgo alt" data-k="muz">${ic('nuta')}${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}</button>${umieDrgac() ? `<button class="kgo alt" data-k="drga">${ic('telefon')}${czyDrga() ? 'Wyłącz drgania' : 'Włącz drgania'}</button>` : ''}<button class="kgo alt" data-k="porzuc">${ic('menu')}Wyjdź do menu</button><p>Wyprawa jest zapisana. Ta bitwa zacznie się od nowa.</p></div>`; },
 };
+/* WIEŚCI: zadania, medale, awans i odblokowania, każda w jednej linijce (kariera.js). */
+const wiesci = L => L && L.length ? `<ul class="kwie">${L.map(w => `<li class="${w.st ? 'st' : w.od ? 'od' : w.m ? 'm' + w.m : ''}">${ic(w.ico)}<span>${w.t}</span>${w.g ? `<b>+${w.g}</b>` : ''}</li>`).join('')}</ul>` : '';
+const belki = i => { const b = Kar.insygnia(i); return `<span class="kbe ${b.ico}">${b.n ? ic(b.ico).repeat(b.n) : ic('punkt')}</span>`; };
+const losB = () => { const c = W.cenaLosu(); return `<button class="kgo alt los" data-k="losuj" ${W.R.gold < c ? 'disabled' : ''}>${ic('los')}<span>Losuj od nowa</span>${zolte(c)}</button>`; };
+// świeżo odblokowany korpus dostaje własny przycisk: to po niego była ta wyprawa
+const nowyK = e => { const t = e.got.find(t => t.t === 'korpus'); return t ? `<button class="kgo alt" data-k="korpus" data-a="${t.id}">${ic('choragiew')}<span>Wypróbuj<small>${W.torName(t)}</small></span></button>` : ''; };
 function show(id){
+  if (id === 'mapa' && W.R) id = W.dobor() ? 'dobor' : W.R.spec.length ? 'droga' : id;          // zanim ruszy dalej, gracz kończy to, co ma do wybrania
+  if (id === 'mapa' && W.R && !sel){ const L = W.reachable(); if (L.length === 1) sel = [...L[0]]; else if (!W.R.at) sel = [0, 1]; }      // jedyna droga jest już zaznaczona
   scr = id; const el = qs('kr'); el.dataset.scr = id; el.classList.toggle('hidden', !id); document.body.classList.toggle('krs', !!id && id !== 'pauza');
   if (!id){ el.innerHTML = ''; return; }
   el.innerHTML = (id === 'mapa' || id === 'pauza' ? '' : '<canvas id="krpap"></canvas><i class="kbg"></i>') + `<div class="kr-in">${SCR[id]()}</div>`; paintMap();
@@ -155,21 +189,21 @@ function resume(){ const R = W.R, n = W.node();
   if (R.reward) return show('nagroda');
   if (n && !n.done){ if (W.isFight(n.kind)) { sel = null; return fight(n); } return show(n.kind); }
   sel = W.R.at && !W.node().done ? [...W.R.at] : null; show('mapa'); }
-export function openWyprawa(co){ ensureIcons(); ensureArt(Object.keys(CARDS).filter(k => CARDS[k].kind === 'unit')); setPlainHud(true); document.body.classList.add('run');
+export function openWyprawa(co){ if (co === 'kariera'){ setPlainHud(true); document.body.classList.add('run'); W.load(); return show('kariera'); } ensureIcons(); ensureArt(Object.keys(CARDS).filter(k => CARDS[k].kind === 'unit')); setPlainHud(true); document.body.classList.add('run');
   if (co === 'rozkaz'){ if (!W.loadRozkaz()){ sel = null; return show('rozkaz'); } } else W.load();
   if (W.R && W.R.padl) return poKlesce();
   // pierwsza gra w życiu: żadnych wyborów, od razu bitwa. Korpusy i mapa przyjdą, gdy będzie już wiadomo, po co są.
-  if (!W.R && !W.loadMeta().runs && !co){ W.newWyprawa('piechota'); W.go(0, 1); return fight(W.node()); }
+  if (!W.R && !W.loadMeta().runs && !co){ W.newWyprawa('piechota', true); W.go(0, 1); return fight(W.node()); }
   sel = W.R && W.R.at && !W.node().done ? [...W.R.at] : null; W.R ? show(W.R.reward ? 'nagroda' : (n => n && !n.done && !W.isFight(n.kind) ? n.kind : 'mapa')(W.node())) : show('start'); }
 export const hasRun = () => { W.load(); return W.R; };
 export const nowyGracz = () => !hasRun() && !W.loadMeta().runs;
-export function closeWyprawa(){ show(''); document.body.classList.remove('run', 'krb'); qs('krhud').classList.add('hidden'); setPlainHud(false); }
+export function closeWyprawa(){ nieGas(false); show(''); document.body.classList.remove('run', 'krb'); qs('krhud').classList.add('hidden'); setPlainHud(false); }
 
 /* ------------------------------ PRZEBIEG ---------------------------------- */
 function fight(n){
   const f = W.trofMods(), sp = W.spec(n); if (W.R.curse){ sp.depth += 2.5; W.R.curse = 0; } W.R.fight = 1; W.save();
   show(''); G.startRunBattle(W.mission(n), sp, W.deck(), f.m, f.f, W.R.hp, W.R.max);
-  document.body.classList.add('run', 'krb'); buildHud(); endT = 0; if (S.kr.cel) say('Cel: ' + celTxt(S.kr.cel));
+  document.body.classList.add('run', 'krb'); buildHud(); nieGas(true); endT = 0; if (S.kr.cel) say('Cel: ' + celTxt(S.kr.cel));
   const m = W.loadMeta(); if (!W.R.act && !W.R.stat.won && !m.runs && !Object.keys(m.dni || {}).length) S.kr.nauka = NAUKA.map(n => ({ ...n, t0:-1, ok:false }));
 }
 let endT = 0;
@@ -200,11 +234,12 @@ function nauka(K){
   d.classList.toggle('nad', gora); put(d, 'left', x.toFixed(0) + 'px'); put(d, 'top', (gora ? gt - d.offsetHeight - 14 : r.bottom + 14).toFixed(0) + 'px'); put(d, '--ax', Math.max(16, Math.min(w - 16, r.left + r.width/2 - x)).toFixed(0) + 'px');
 }
 // woła pętla gry, gdy bitwa się rozstrzygnie; ekran przychodzi po krótkiej chwili
-export function runEnded(win){ S.slow = 1; endT = performance.now(); const K = S.kr, n = W.node(); qs('krhud').classList.add('hidden');
+export function runEnded(win){ S.slow = 1; endT = performance.now(); nieGas(false); const K = S.kr, n = W.node(); qs('krhud').classList.add('hidden');
   setTimeout(() => { if (!W.R) return;
-    if (win){ n.done = true; W.winFight(n, S.hq.hp, K); if (n.kind === 'boss' && W.ostatni()){ over = W.finish(true); show('koniec'); } else show('nagroda'); }
-    else { W.padl(K); poKlesce(); }
+    if (win){ n.done = true; const h0 = W.R.hp, r = W.winFight(n, S.hq.hp, K); r.oc = W.R.slad[W.R.slad.length - 1]; r.wie = Kar.poBitwie(n, K, W.R, true, (h0 - Math.max(0, S.hq.hp))/W.R.max, r.cel && r.cel.ok); W.save(); if (n.kind === 'boss' && W.ostatni()) koniec(true, r.wie); else show('nagroda'); }
+    else { W.padl(K); W.R.padl.wie = Kar.poBitwie(n, K, W.R, false, 1, false); W.save(); poKlesce(); }
     document.body.classList.remove('krb'); }, win ? 700 : 1500); }
+function koniec(win, wie = []){ over = W.finish(win); over.wie = [...wie, ...Kar.poWyprawie(over), ...Kar.skutki({ f0:over.f0, f1:over.f1, got:[] })]; over.swiezy = 1; show('koniec'); over.swiezy = 0; }
 const poZakupie = () => { if (scr === 'start' || scr === 'koniec') show(scr); };
 const poKlesce = () => jestReklama() && W.mozeSzansa() ? show('szansa') : DO.poddaj();
 function nodeDone(){ const n = W.node(); if (n) n.done = true; W.R.shop = null; note = ''; sel = null; W.save(); show('mapa'); }
@@ -251,7 +286,12 @@ const DO = {
   wznow(){ show(''); S.state = 'play'; },
   cisza(){ setMuted(!isMuted()); show('pauza'); }, muz(){ setMusic(!isMusic()); show('pauza'); },
   porzuc(){ closeWyprawa(); G.menu(); },
-  poddaj(){ W.przegrana(W.R.padl); over = W.finish(false); show('koniec'); },
+  poddaj(){ const p = W.R.padl; W.przegrana(p); koniec(false, p.wie); },
+  znow(id){ over = null; const k = W.KORPUS.find(x => x.id === id); W.newWyprawa(k && W.korpusOpen(k) ? id : 'piechota'); sel = null; show('mapa'); },
+  dobierz(id){ W.wezDobor(id); sel = null; sygnal('gotowe'); show('mapa'); },
+  droga(i){ W.wezDroge(+i); sygnal('awans'); show('mapa'); },
+  losuj(){ if (W.przelosuj()) show('nagroda'); },
+  drga(){ setDrga(!czyDrga()); show('pauza'); },
   oferta(){ over.pak = 1; show('koniec'); document.querySelector('.kpak').scrollIntoView({ block:'center' }); },      // linijka po wyprawie próbnej rozwija się w pełną ofertę: najpierw widać, co się kupuje
   async kupPak(){ if (await kupPakiet()){ sygnal('awans'); toast('Pakiet dowódcy jest Twój. Dziękujemy!'); poZakupie(); } },
   async przywroc(){ const ok = await przywrocPakiet(); toast(ok ? 'Zakup przywrócony' : 'Nie znaleziono zakupu na tym koncie'); if (ok) poZakupie(); },
@@ -274,15 +314,15 @@ function buildHud(){
       <div class="kt-hq e"><small id="kb0"></small><b id="kb1"></b><i><u id="kb2"></u></i></div></div>
     <div id="krdym" class="hidden"><span></span></div>
     <button id="krcam" class="hidden" data-h="cam">${ic('front')}Wróć na front</button>
-    <div id="krbot"><div class="kb-info"><span class="kb-m">${ic('kredyty')}<b id="km"></b><small id="ki"></small><span id="krez" title="Rezerwa: każde 50 kredytów w kasie przyspiesza dochód">${'<i></i>'.repeat(RB.REZ.max)}</span></span>${K.cel ? `<button id="krcel" data-h="cel" title="${celTxt(K.cel)}" aria-label="${celTxt(K.cel)}">${ic(CELE[K.cel.id].ico)}<b></b></button>` : ''}<span class="kb-c">${ic('wojsko')}<b id="kc"></b><i><u id="kcu"></u></i></span></div><div class="kb-cards">${K.cards.map((c, i) => `<button class="kd" data-h="u${i}" aria-label="${CARDS[c.type].name}">${mini(c.type)}<i class="cd"></i><span class="x">${c.n}×</span>${pips(c.lvl)}<span class="c"></span><span class="oc"></span>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('')}</div>
+    <div id="krbot"><div class="kb-info"><span class="kb-m">${ic('kredyty')}<b id="km"></b><small id="ki"></small><span id="krez" title="Rezerwa: każde 50 kredytów w kasie przyspiesza dochód">${'<i></i>'.repeat(rezMax())}</span></span>${K.cel ? `<button id="krcel" data-h="cel" title="${celTxt(K.cel)}" aria-label="${celTxt(K.cel)}">${ic(CELE[K.cel.id].ico)}<b></b></button>` : ''}<span class="kb-c">${ic('wojsko')}<b id="kc"></b><i><u id="kcu"></u></i></span></div><div class="kb-cards">${K.cards.map((c, i) => `<button class="kd" data-h="u${i}" aria-label="${CARDS[c.type].name}">${mini(c.type)}<i class="cd"></i><span class="x">${c.n}×</span>${pips(c.lvl)}<span class="c"></span><span class="oc"></span>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('')}</div>
       <div class="kb-ord"><div class="kb-st">${STAN.map((s, i) => `<button data-h="s${i}" title="${s.d}">${ic(s.ico)}<span>${s.n}</span></button>`).join('')}</div><div class="kb-sup">${K.sup.map((c, i) => `<button class="kd sup" data-h="w${i}">${ic(c.ico)}<i class="cd"></i><span class="c"></span>${touch ? '' : `<kbd>${'QWE'[i]}</kbd>`}</button>`).join('')}</div></div></div>`;
   H = { oc:0, kop:0, okop:false, u:[...el.querySelectorAll('[data-h^=u]')], w:[...el.querySelectorAll('[data-h^=w]')], s:[...el.querySelectorAll('[data-h^=s]')].filter(b => b.dataset.h !== 'spd') };
 }
 const put = (el, k, v) => { const c = el['_' + k]; if (c === v) return; el['_' + k] = v; if (k === 't') el.textContent = v; else if (k === 'c') el.className = v; else if (k[0] === '-') el.style.setProperty(k, v); else el.style[k] = v; };
 export function act(h){
   if (!S.kr || S.kr.endT) return; let why = '';
-  if (h[0] === 'u'){ const b = H.u[+h[1]], dobra = b && b.classList.contains('dobra'); why = deploy(+h[1]); if (!why && dobra) S.kr.kontra = 1; } else if (h[0] === 'w') why = useSupport(+h[1]); else if (h === 'spd') S.speed = S.speed >= 2 ? 1 : 2; else if (h === 'pau') pauseRun(); else if (h === 'cam') setFollow('front'); else if (h === 'cel') toast(celTxt(S.kr.cel)); else if (h[0] === 's') setStanceK(+h[1]);
-  if (why){ const b = H[h[0]] && H[h[0]][+h[1]]; if (b){ b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } if (!why.startsWith('Gotowe')) toast(why); }
+  if (h[0] === 'u'){ const b = H.u[+h[1]], dobra = b && b.classList.contains('dobra'); why = deploy(+h[1]); if (!why){ drgnij('karta'); if (dobra){ S.kr.kontra = 1; S.kr.kontry++; } } } else if (h[0] === 'w'){ why = useSupport(+h[1]); if (!why) drgnij('wsparcie'); } else if (h === 'spd') S.speed = S.speed >= 2 ? 1 : 2; else if (h === 'pau') pauseRun(); else if (h === 'cam') setFollow('front'); else if (h === 'cel') toast(celTxt(S.kr.cel)); else if (h[0] === 's') { if (S.kr.stance !== +h[1]) drgnij('karta'); setStanceK(+h[1]); }
+  if (why){ drgnij('nie'); const b = H[h[0]] && H[h[0]][+h[1]]; if (b){ b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } if (!why.startsWith('Gotowe')) toast(why); }
 }
 function tickHud(){
   const K = S.kr; if (!K || !H || S.demo) return;
@@ -306,8 +346,9 @@ function tickHud(){
   const xp = qs('kxp'); const pelne = K.lvl >= awMax(); put(xp.firstElementChild, 'width', (pelne ? 100 : Math.min(100, 100*K.xp/K.need)).toFixed(0) + '%'); put(xp.lastElementChild, 't', pelne ? 'awanse ' + K.lvl + '/' + awMax() : 'awans ' + (K.lvl + 1) + '/' + awMax());
   const T = Math.floor(K.t); put(qs('kt'), 't', Math.floor(T/60) + ':' + String(T % 60).padStart(2, '0')); put(qs('kspd').lastElementChild, 't', S.speed + '×');
   put(qs('km'), 't', String(Math.floor(S.money))); put(qs('ki'), 't', '+' + incomeK().toFixed(0) + '/s'); const n = Math.round(supplyK('p')), cap = capK(); put(qs('kc'), 't', n + '/' + cap); put(qs('kc'), 'color', n >= cap - 1 ? 'var(--warn)' : ''); put(qs('kcu'), 'width', Math.min(100, 100*n/cap).toFixed(0) + '%');
-  const upd = (el, c) => { const why = cardBlock(c), p = c.cd > 0 ? c.cd/c.cdMax : 0; put(el.querySelector('.cd'), '--p', (p*100).toFixed(0) + '%'); put(el.querySelector('.c'), 't', c.cd > 0 ? Math.ceil(c.cd/cdSpd(c)) + ' s' : c.kind === 'sup' ? c.name : String(costOf(c))); el.classList.toggle('cdn', c.cd > 0);
-    const poor = c.kind === 'unit' && S.money < costOf(c); el.classList.toggle('dis', !!why); el.classList.toggle('poor', poor); el.classList.toggle('aim', S.aim === c.id);
+  const upd = (el, c) => { const why = cardBlock(c), wk = why ? 0 : weksel(c), p = c.cd > 0 ? c.cd/c.cdMax : 0; put(el.querySelector('.cd'), '--p', (p*100).toFixed(0) + '%'); put(el.querySelector('.c'), 't', c.cd > 0 ? Math.ceil(c.cd/cdSpd(c)) + ' s' : c.kind === 'sup' ? c.name : String(wk || costOf(c))); el.classList.toggle('cdn', c.cd > 0);
+    const u = c.kind === 'unit', poor = u && S.money < costOf(c); el.classList.toggle('weks', wk > 0);      // ikona sztabu i to, ile z niego zejdzie
+    el.classList.toggle('tani', u && costOf(c) < c.cost*0.8); el.classList.toggle('dis', !!why); el.classList.toggle('poor', poor && !!why); el.classList.toggle('aim', S.aim === c.id);
     if (el._w && !why){ el.classList.remove('rdy'); void el.offsetWidth; el.classList.add('rdy'); } el._w = why; };
   K.cards.forEach((c, i) => upd(H.u[i], c)); K.sup.forEach((c, i) => upd(H.w[i], c));
   rozkazyHud(K);
@@ -347,6 +388,11 @@ export function initWyprawa(hooks){
   hd.addEventListener('pointerdown', e => { const b = e.target.closest('[data-h]'); if (b){ e.preventDefault(); resumeAudio(); act(b.dataset.h); return; }
     const r = e.target.closest('#krbar'); if (r){ const q = r.getBoundingClientRect(); panTo(BASE_R + (BAS_X - BASE_R)*Math.max(0, Math.min(1, (e.clientX - q.left)/q.width)), undefined); } });
   addEventListener('resize', paintMap);
+  /* TELEFON: ktoś dzwoni albo przechodzi do innej aplikacji. Bitwa czeka w pauzie, a nie rusza z miejsca,
+     gdy tylko gra wróci na ekran. Ekran nie gaśnie, dopóki trwa walka (mało się go w niej dotyka). */
+  document.addEventListener('visibilitychange', () => { if (document.hidden){ if (S.kr && !S.demo && !S.kr.endT && S.state === 'play') pauseRun(); } else if (S.kr && !S.demo && document.body.classList.contains('krb')) nieGas(true); });
 }
+let blok = null;
+async function nieGas(v){ try { if (v && navigator.wakeLock){ if (!blok || blok.released) blok = await navigator.wakeLock.request('screen'); } else if (!v && blok){ const b = blok; blok = null; await b.release(); } } catch (e) {} }      // bez zgody przeglądarki po prostu nie działa
 export const onRunScreen = () => !!scr && scr !== 'pauza';
 export const debugRun = { W, show, fight, DO, resume };

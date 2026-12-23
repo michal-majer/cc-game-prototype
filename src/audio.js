@@ -14,6 +14,8 @@
    albo nazwa sygnału. Dopóki pliku nie ma, gra wersja z kodu.
    ========================================================================= */
 
+import { drgnij } from './drgania.js';
+
 let actx = null, szyna = null;
 let muted = false, quiet = false, grajM = true;
 const LS = 'front.dzwiek';
@@ -122,6 +124,7 @@ export function play(name, vol){ if (muted || quiet || !(sfx[name] && sfx[name].
 
 // krótki stuk przełącznika: potwierdza dotknięcie przycisku, nie zagłusza bitwy
 export function klik(){
+  drgnij('klik');
   if (muted || !actx || actx.state !== 'running') return;
   const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
   o.type = 'triangle'; o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(420, t + 0.035);
@@ -149,6 +152,7 @@ const MOTYW = {
   przegrana:{ l:[[57, 0, 0.5], [55, 0.45, 0.5], [53, 0.9, 0.5], [50, 1.35, 1.5, 0.13], [38, 1.35, 1.6, 0.16]], o:{ lp:850, atak:0.05 } },
 };
 export function sygnal(name){
+  if (!quiet) drgnij(name);
   if (muted || quiet) return; const a = actxOf(), M = MOTYW[name]; if (!a || a.state !== 'running' || !M) return;
   const t = performance.now(); if (t - (ost['s' + name] || 0) < 500) return; ost['s' + name] = t;
   if (play(name)) return;

@@ -12,7 +12,7 @@ export default {
 'Wróć na front # z #. Sztab #%':'Back to front # of #. HQ #%',
 'Rozkaz dnia':'Order of the Day', 'Rozpoczęty, wróć na front':'Under way, back to the front', 'Jeden front, dziś: {}':'One front, today: {}',
 'Jeden front, dziś: {}. Dni z rzędu: #':'One front, today: {}. Day streak: #', 'Dzisiejszy wynik: #':"Today's score: #", 'Dzisiejszy wynik: #. Dni z rzędu: #':"Today's score: #. Day streak: #", 'Dni z rzędu: #':'Day streak: #',
-'Jedna droga':'One Road', 'Budujesz bazę, front jest krótki':'Base building, short front', 'Rozwidlenia':'Crossroads', 'Budujesz bazę, trzy drogi do obrony':'Base building, three roads', 'Spacja':'Space',
+'Jedna droga':'One Road', 'Rozwidlenia':'Crossroads', 'Spacja':'Space',
 'Wersja polska':'Wersja polska', 'English version':'English version', 'Włącz dźwięk':'Turn sound on', 'Wycisz dźwięk':'Mute sound', 'Wyłącz muzykę':'Turn music off', 'Włącz muzykę':'Turn music on',
 'Menu':'Menu', 'Wróć do menu':'Back to menu', 'Pauza':'Pause', 'Wracam do walki':'Back to the fight', 'Wyjdź do menu':'Exit to menu', 'Wyprawa jest zapisana. Ta bitwa zacznie się od nowa.':'The expedition is saved. This battle will start over.',
 
@@ -57,7 +57,7 @@ export default {
 'Szpital polowy':'Field Hospital', 'Co piąty poległy wraca na pole.':'One in five of the fallen returns to the field.',
 'Podwójny rozkaz':'Double Order', 'Co czwarte użycie karty wystawia podwójny oddział.':'Every fourth use of a card sends a double squad.',
 'Trąbka szarży':'Charge Bugle', 'Na rozkaz „Naprzód” +#% obrażeń i +#% tempa.':'On “Advance”: +#% damage and +#% speed.',
-'Worki z piaskiem':'Sandbags', 'Na rozkaz „Trzymaj” wojsko dostaje o #% mniej obrażeń.':'On “Hold” the army takes #% less damage.',
+'Worki z piaskiem':'Sandbags', 
 'Wczesne rozpoznanie':'Early Recon', 'Wsparcie jest gotowe od pierwszej sekundy i wraca o #% szybciej.':'Support is ready from the first second and recharges #% faster.',
 'Łowca maszyn':'Machine Hunter', 'Całe wojsko +#% obrażeń przeciw pojazdom.':'The whole army deals +#% damage to vehicles.',
 'Ni kroku wstecz':'Not One Step Back', 'Kontratak po odpartym szturmie trwa dwa razy dłużej i daje # kredytów.':'The counterattack after a repelled assault lasts twice as long and pays # credits.',
@@ -65,9 +65,9 @@ export default {
 'Ekipa remontowa':'Repair Crew', 'Sztab powoli naprawia się w trakcie bitwy.':'HQ slowly repairs itself during battle.',
 
 /* ---------- korpusy, sława ---------- */
-'Korpus piechoty':'Infantry Corps', 'Dużo ludzi w stalowych hełmach. Dobry na początek.':'Plenty of people in steel helmets. A good place to start.',
+'Korpus piechoty':'Infantry Corps', 
 'Korpus pancerny':'Armoured Corps', 'Czołgi od razu na poziomie II i w lepszej blasze.':'Tanks at level II from the start, in better armour.',
-'Korpus desantowy':'Airborne Corps', 'Szybkie uderzenia i niebo po Twojej stronie.':'Fast strikes, and the sky is on your side.',
+'Korpus desantowy':'Airborne Corps', 'Snajperzy od razu na poziomie II i niebo po Twojej stronie.':'Snipers at level II from the start, and the sky on your side.',
 'karta {}':'card {}', 'trofeum {}':'trophy {}', 'piąty oddział w składzie':'fifth squad slot', 'drugie wsparcie w składzie':'second support slot',
 'Przy # odblokujesz: {}':'At # you unlock: {}', 'Przy # odblokujesz: {}. Wyprawy: #, wygrane: #':'At # you unlock: {}. Expeditions: #, won: #', 'Wszystko odblokowane':'Everything unlocked', 'Wszystko odblokowane. Wyprawy: #, wygrane: #':'Everything unlocked. Expeditions: #, won: #',
 '# sławy':'# renown', '+# sławy':'+# renown', '# sławy, masz #':'# renown, you have #', 'Odblokowane: {}':'Unlocked: {}', 'Jeszcze # do odblokowania: {}':'# more to unlock: {}',
@@ -99,13 +99,52 @@ export default {
 'Szturm odparty':'Assault repelled', 'Kontratak: „Naprzód” bije teraz o #% mocniej':'Counterattack: “Advance” now hits #% harder', 'Rezerwa: każde # kredytów w kasie przyspiesza dochód':'Reserve: every # credits you keep speeds up income',
 'Cel dodatkowy':'Bonus goal', 'Cel dodatkowy zaliczony':'Bonus goal complete', 'Cel: {}':'Goal: {}', 'Wygraj przed #:#':'Win before #:#', 'Sztab straci najwyżej #':'HQ loses at most #', 'Wyślij najwyżej # oddziałów':'Send at most # squads', 'Zajmij wszystkie punkty naraz':'Hold every point at once', 'Odeprzyj dwa szturmy':'Repel two assaults', 'Odeprzyj szturm':'Repel an assault', 'Zachowaj do końca # weteranów':'Finish with # veterans alive', 'Najlepsi: {}, #% obrażeń':'Top squad: {}, #% of damage',
 
-/* ---------- zgranie ---------- */
-'Zgranie. Te pary walczą lepiej razem.':'Teamwork. These pairs fight better together.', 'Zgranie. Żadna para w składzie się jeszcze nie zgrała.':'Teamwork. No pair in your squads works together yet.',
-'Klin':'Wedge', 'Piechota bije o #% mocniej, czołgi dostają o #% mniej obrażeń.':'Infantry hits #% harder, tanks take #% less damage.', 'Punkt opatrunkowy':'Aid Post', 'Piechota i medycy +#% wytrzymałości.':'Infantry and medics +#% health.',
-'Straż ogniowa':'Fire Brigade', 'Miotacze dostają o #% mniej obrażeń, medycy wracają o #% szybciej.':'Flamers take #% less damage, medics recharge #% faster.', 'Ogień i żelazo':'Fire and Iron', 'Miotacze i kolos biją o #% mocniej.':'Flamers and the colossus hit #% harder.',
-'Za pancerzem':'Behind the Armour', 'Rakietowcy biją o #% mocniej, kolos dostaje o #% mniej obrażeń.':'Rocket teams hit #% harder, the colossus takes #% less damage.', 'Łowcy czołgów':'Tank Hunters', 'Rakietowcy i łaziki strzelają o #% szybciej.':'Rocket teams and buggies fire #% faster.',
-'Kawaleria':'Cavalry', 'Łaziki i śmigłowce są tańsze o #%.':'Buggies and gunships cost #% less.', 'Oko w niebie':'Eye in the Sky', 'Śmigłowce i snajperzy strzelają o #% szybciej.':'Gunships and snipers fire #% faster.',
-'Obserwator':'Spotter', 'Haubice i snajperzy biją o #% mocniej.':'Howitzers and snipers hit #% harder.', 'Przygotowanie ogniowe':'Fire Preparation', 'Haubice strzelają o #% szybciej, czołgi jadą o #% szybciej.':'Howitzers fire #% faster, tanks drive #% faster.',
+/* ---------- drogi na poziomie II i słownik ---------- */
+'Na poziomie II wybierasz jedną z dwóch dróg.':'At level II you pick one of two paths.', 'Wybierz drogę. Zostaje do końca wyprawy.':'Pick a path. It stays for the whole expedition.', '{} na poziomie {}':'{} at level {}', 'Wybrane drogi':'Chosen paths', 'Butelki zapalające':'Fire Bottles',
+'Co szósty strzał piechoty podpala cel.':'Every sixth infantry shot sets the target on fire.', 'Pospolite ruszenie':'Levy', 'Oddział jest o dwóch ludzi większy, ale każdy ma o #% mniej zdrowia.':'The squad has two more men, but each has #% less health.', 'Znacznik':'Marker',
+'Trafiony rakietą jest namierzony.':'Anything hit by a rocket is marked.', 'Ładunek wstrząsowy':'Shock Charge', 'Rakieta na chwilę ogłusza pojazd.':'Rockets briefly stun vehicles.', 'Rabusie':'Raiders', 'Zabici przez łaziki płacą trzy razy tyle.':'Buggy kills pay three times as much.', 'Dobijanie':'Finishers',
+'Łaziki biją dwa razy mocniej w płonących i ogłuszonych.':'Buggies hit burning and stunned targets twice as hard.', 'Lepka mieszanka':'Sticky Mix', 'Kogo dosięgnie miotacz, ten płonie dalej.':'Whoever a flamer reaches keeps burning.', 'Pełny zbiornik':'Full Tank',
+'Poległy miotacz wybucha i podpala wrogów obok.':'A fallen flamer explodes and sets nearby enemies on fire.', 'Smuga na celu':'Tracer Mark', 'Kto przeżyje strzał snajpera, jest namierzony.':'Anyone who survives a sniper shot is marked.', 'Meldunek':'Field Report',
+'Każdy zabity przez snajpera skraca czekanie na wsparcie o # s.':'Each sniper kill cuts the wait for support by # s.', 'Zastrzyk':'Stimulant', 'Leczony strzela o #% szybciej.':'Soldiers being healed fire #% faster.', 'Nosze':'Stretcher',
+'Dopóki medyk żyje, co czwarty poległy żołnierz wraca na pole.':'While a medic lives, every fourth fallen soldier returns to the field.', 'Kadłub w ziemi':'Hull Down', 'Okopany czołg strzela o #% szybciej.':'A dug-in tank fires #% faster.', 'Desant na pancerzu':'Tank Riders',
+'Z rozbitego czołgu wyskakuje trzech piechurów.':'Three infantrymen jump out of a destroyed tank.', 'Pociski zapalające':'Incendiary Shells', 'Trafieni pociskiem haubicy płoną.':'Anything hit by a howitzer shell burns.', 'Według współrzędnych':'By the Coordinates',
+'Haubice biją dwa razy mocniej w namierzonych.':'Howitzers hit marked targets twice as hard.', 'Reflektor':'Searchlight', 'Trafiony ze śmigłowca jest namierzony.':'Anything hit by a gunship is marked.', 'Wolna droga':'Clear Road',
+'Każdy zabity przez śmigłowiec skraca czekanie na oddziały o # s.':'Each gunship kill cuts the wait for squads by # s.', 'Ruchoma osłona':'Moving Cover', 'Wojsko obok kolosa dostaje o #% mniej obrażeń.':'Troops next to the colossus take #% less damage.', 'Części zamienne':'Spare Parts',
+'Każda śmierć w pobliżu, także wroga, naprawia kolosa o #%.':'Every death nearby, enemy or not, repairs the colossus by #%.', 'Płonie:':'Burning:', 'traci zdrowie przez # s.':'loses health for # s.', 'Namierzony:':'Marked:', 'przez # s dostaje o #% więcej obrażeń od wszystkiego.':'takes #% more damage from everything for # s.',
+'Ogłuszony:':'Stunned:', 'stoi i nie strzela.':'stands still and does not fire.', 'Okopany:':'Dug in:', 'od sekundy stoi na rozkazie „Trzymaj”.':'has stood on the “Hold” order for a second.', 'Weteran:':'Veteran:',
+'zdobywa belki za zabitych: więcej zdrowia i obrażeń za każdą.':'earns stripes for kills: more health and damage for each.', 'Rezerwa:':'Reserve:', 'niewydane kredyty, próg co #. Każdy pełny próg przyspiesza dochód.':'unspent credits, a step every #. Each full step speeds up income.', 'Szturm:':'Assault:',
+'co trzeci, wzmocniony atak wroga.':'every third enemy attack, reinforced.',
+
+/* ---------- nowe wsparcie, trofea, awanse i korpusy ---------- */
+'Impuls':'Pulse', 'Ogłusza na # s wszystkich w okręgu, a pojazdy uszkadza.':'Stuns everyone in the circle for # s and damages vehicles.', 'Zrzut':'Supply Drop', '# kredytów, a wszystkie oddziały są od razu gotowe.':'# credits, and every squad is ready at once.', 'Zrzut dotarł':'Supplies landed',
+'Co ósmy strzał Twojego wojska podpala cel.':'Every eighth shot your troops fire sets the target on fire.', 'Obserwatorzy':'Observers', 'Kogo trafi Twoje wsparcie, ten jest namierzony.':'Anyone your support hits is marked.',
+'Okopane wojsko strzela o #% szybciej, a na rozkaz „Trzymaj” dostaje o #% mniej obrażeń.':'Dug-in troops fire #% faster and take #% less damage on the “Hold” order.', 'Zarzewie':'Embers', 'Kto ginie w płomieniach, podpala sąsiadów.':'Whoever dies burning sets their neighbours on fire.', 'Termit':'Thermite',
+'Płonący dostają o #% więcej obrażeń od wszystkiego.':'Burning targets take #% more damage from everything.', 'Przekazany cel':'Target Handover', 'Zabity namierzony przekazuje namierzenie trzem najbliższym.':'A marked enemy passes the mark to the three nearest when killed.', 'Krótkie spięcie':'Short Circuit',
+'Każdy zabity ogłuszony skraca czekanie na wsparcie o # s.':'Each stunned enemy killed cuts the wait for support by # s.', 'Żołd wdów':'Widows’ Pay', 'Za każdego Twojego poległego dostajesz # kredytów.':'You get # credits for each of your fallen.', 'Kasa pancerna':'Strongbox',
+'Każdy pełny próg rezerwy to +#% obrażeń całego wojska.':'Each full reserve step gives the whole army +#% damage.', 'Musztra':'Drill', 'Po # s na jednym rozkazie zmiana rozkazu daje wojsku # s ognia szybszego o #%.':'After # s on one order, changing it gives your troops # s of #% faster fire.',
+'Atak wroga widzisz o # s wcześniej, a jego szturmy są o #% mniejsze.':'You see enemy attacks # s earlier, and their assaults are #% smaller.', 'Pole minowe':'Minefield', 'Szturm wchodzi na miny: jest ogłuszony na # s i ranny o #%.':'Assaults walk into mines: stunned for # s and wounded by #%.', 'Garstka':'A Handful',
+'Gdy masz na polu najwyżej # ludzi i maszyn, biją o #% mocniej.':'With at most # men and machines on the field, they hit #% harder.', 'Taśma produkcyjna':'Assembly Line',
+'Ta sama karta drugi raz z rzędu jest o #% tańsza, trzeci o #%, aż do #%.':'The same card costs #% less the second time in a row, #% less the third, down to #% less.', 'Trzy bronie':'Three Arms',
+'Trzy różne karty z rzędu: trzecia za pół ceny i od razu znów gotowa.':'Three different cards in a row: the third is half price and ready again at once.', 'Echo':'Echo', 'Każde wsparcie działa drugi raz po # s, z połową siły.':'Every support strikes again after # s at half strength.', 'Stara gwardia':'Old Guard',
+'Poległy weteran oddaje belki najbliższemu.':'A fallen veteran hands their stripes to the nearest comrade.', 'Skarbiec':'Vault', 'Rezerwa ma pięć progów zamiast trzech.':'The reserve has five steps instead of three.', 'Miejscowi':'Locals',
+'Każdy zdobyty punkt wystawia od razu trzech piechurów.':'Every point you take fields three infantrymen at once.', 'Nóż na gardle':'Knife at the Throat', 'Im słabszy sztab, tym mocniej bije wojsko: do +#% obrażeń.':'The weaker your HQ, the harder your army hits: up to +#% damage.', 'Weksel':'Promissory Note',
+'Gdy brakuje kredytów, resztę ceny oddziału płaci sztab swoją wytrzymałością.':'When you are short of credits, the HQ pays the rest of the squad with its own health.', 'Ludzie i ogień w stalowych hełmach. Dobry na początek.':'Men and fire in steel helmets. A good place to start.', 'Korpus ogniowy':'Fire Support Corps',
+'Bije z daleka i dużo wzywa z góry. Z bliska jest bezbronny.':'Hits from afar and calls in plenty from above. Helpless up close.', 'Kompania karna':'Penal Company', 'Nikt nie płaci im żołdu. Gdy brakuje kredytów, płaci sztab.':'Nobody pays them. When credits run short, the HQ does.',
+
+/* ---------- dobór, mapa, nagroda i koniec ---------- */
+'Trzeci oddział':'Third squad', 'Czwarty oddział':'Fourth squad', 'Kogo zabieracie na front?':'Who are you taking to the front?', 'Do zdobycia':'Up for grabs', 'Losuj od nowa':'Reroll', 'Gładkie zwycięstwo':'Clean victory', 'Zwycięstwo z ranami':'Costly victory', 'Obronieni ostatkiem sił':'Held by a thread',
+'Inny korpus':'Another corps', 'Wypróbuj':'Try it out',
+
+/* ---------- kariera ---------- */
+'Kariera':'Career', 'Stopień, zadania i medale':'Rank, tasks and medals', '# z # sławy':'# of # renown', 'Następny stopień: {}':'Next rank: {}', 'Najwyższy stopień':'Highest rank', 'Zadania na dziś':'Today’s tasks', 'Zadania na dziś: # z #':'Today’s tasks: # of #', 'Zadania na dziś zrobione':'Today’s tasks done',
+'Za komplet jeszcze # sławy. Jutro będą trzy nowe.':'Finish all three for another # renown. Three new ones tomorrow.', 'Do odblokowania':'To unlock', 'Medale':'Medals', 'Awans: {}':'Promoted: {}', 'Zadanie: {}':'Task: {}', 'Komplet zadań na dziś':'All of today’s tasks', 'Medal brązowy: {}':'Bronze medal: {}',
+'Medal srebrny: {}':'Silver medal: {}', 'Medal złoty: {}':'Gold medal: {}', 'Rekrut':'Recruit', 'Szeregowy':'Private', 'Kapral':'Corporal', 'Plutonowy':'Lance Sergeant', 'Sierżant':'Sergeant', 'Chorąży':'Warrant Officer', 'Podporucznik':'Second Lieutenant', 'Porucznik':'Lieutenant', 'Kapitan':'Captain', 'Major':'Major',
+'Pułkownik':'Colonel', 'Generał':'General', 'Marszałek':'Marshal', 'Wygraj # bitwy':'Win # battles', 'Rozbij # oddziałów wroga':'Destroy # enemy units', 'Zajmij # punktów na drodze':'Take # points on the road', 'Wezwij wsparcie # razy':'Call in support # times', 'Odeprzyj # szturmy':'Repel # assaults',
+'Zalicz # cele dodatkowe':'Complete # bonus goals', 'Wychowaj # weteranów':'Raise # veterans', 'Wyślij # oddziałów z zielonym znakiem':'Send # squads with a green mark', 'Rozbij bossa':'Destroy a boss', 'Wygraj z elitą':'Beat an elite',
+'Wygraj # bitwy, w których sztab straci najwyżej #%':'Win # battles with the HQ losing at most #%', 'Wygraj # bitwy przed upływem # sekund':'Win # battles in under # seconds', 'Pogromca':'Vanquisher', 'Rozbite oddziały wroga':'Enemy units destroyed', 'Zdobywca':'Conqueror', 'Zajęte punkty na drodze':'Points taken on the road',
+'Mur':'The Wall', 'Odparte szturmy':'Assaults repelled', 'Strateg':'Strategist', 'Oddziały wysłane z zielonym znakiem':'Squads sent with a green mark', 'Wychowawca':'Mentor', 'Wychowani weterani':'Veterans raised', 'Łamacz elit':'Elite Breaker', 'Wygrane bitwy z elitą':'Elite battles won', 'Olbrzymobójca':'Giant Slayer',
+'Rozbici bossowie':'Bosses destroyed', 'Skrupulatny':'Thorough', 'Zaliczone cele dodatkowe':'Bonus goals completed', 'Specjalista':'Specialist', 'Różne specjalizacje, z którymi wygrałeś bitwę':'Different paths you have won a battle with', 'Zbieracz':'Collector', 'Różne zdobyte trofea':'Different trophies found',
+'Marszałek polny':'Field Marshal', 'Wygrane wyprawy':'Expeditions won', 'Stała służba':'Regular Duty', 'Rozegrane rozkazy dnia':'Orders of the Day played', 'Włącz drgania':'Turn vibration on', 'Wyłącz drgania':'Turn vibration off', 'Budujesz bazę':'Base building',
 
 /* ---------- bitwa ---------- */
 'Posterunek':'Outpost', 'oddziały wracają o #% szybciej':'squads recharge #% faster', 'Łączność':'Signals', 'wsparcie o #% szybciej':'support #% faster', 'Bateria':'Battery', 'ostrzeliwuje przeciwnika':'shells the enemy', 'Przeprawa':'Crossing', '+# do limitu wojska':'+# army limit', '+# kr./s':'+# cr/s',

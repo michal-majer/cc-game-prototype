@@ -737,6 +737,8 @@ function krFx(u, p, foot, d, dt){
   if (u.boss && S.kr.boss && S.kr.boss.open > 0) ring(u.x, u.y, 58 + 6*Math.sin(time*9), 1.7, 1.2, 0.25);      // odsłonięty: teraz bierze więcej
   if (p && S.kr.shield > 0) ring(u.x, u.y, 12 + d.sz + Math.sin(time*7 + u.x)*1.5, 0.3, 0.8, 1.6);
   if (p && S.rally > 0 && Math.random() < dt*3) spark(u.x + R(-6, 6), 3, u.y + R(-5, 5), { vy: R(20, 44), life: 0.45, s: 3, c: 0xffc850, k: 3 });
+  if (!p && u.ogT > 0) fireAt(u.x + R(-0.4, 0.4)*d.sz, u.air ? HELI_H : foot ? 5 : 9, u.y + R(-0.3, 0.3)*d.sz, (foot ? 3.4 : 4.6 + d.sz*0.16)*Math.min(1, 0.5 + u.ogT), dt*(foot ? 1.1 : 1.7));      // płonie
+  if (!p && u.nmT > 0){ const r = 10 + d.sz*1.15, k = Math.min(1, u.nmT); ring(u.x, u.y, r, 1.7*k, 1.35*k, 0.2*k); ring(u.x, u.y, r*0.55 + 1.5*Math.sin(time*8), 1.5*k, 1.1*k, 0.15*k); }      // namierzony: dwa żółte okręgi, jak celownik
   if (u.healT > 0){ u.healT -= dt; if (Math.random() < dt*9) spark(u.x + R(-6, 6), R(4, 16), u.y + R(-5, 5), { vy: R(14, 30), life: 0.55, s: 3.4, c: 0x70ffa0, k: 3 }); }
 }
 function syncKr(dt){ if (!S.kr) return;

@@ -39,7 +39,7 @@ function wprost(s){
 function jeden(s){
   let t = wprost(s); if (t !== null) return t;
   const D1 = s[0].toUpperCase() + s.slice(1), m1 = s[0].toLowerCase() + s.slice(1);      // „bastion” w środku zdania to ten sam „Bastion”, i odwrotnie
-  if (D1 !== s && (t = wprost(D1)) !== null) return t[0].toLowerCase() + t.slice(1);
+  if (D1 !== s && (t = wprost(D1)) !== null) return /^\p{Lu}{2}/u.test(t) ? t : t[0].toLowerCase() + t.slice(1);      // skrót (HQ) zostaje skrótem
   if (m1 !== s && (t = wprost(m1)) !== null) return t[0].toUpperCase() + t.slice(1);
   if (/[^.][.:]$/.test(s) && (t = wprost(s.slice(0, -1))) !== null) return t + s.slice(-1);
   if (s.length > 3 && s === s.toUpperCase() && (t = wprost(s[0] + s.slice(1).toLowerCase())) !== null) return t.toUpperCase();      // banery piszą wersalikami to, co w słowniku stoi normalnie
