@@ -179,8 +179,8 @@ export function recalcPower(){
   if (nBrown>S.offBrown) say('Przeciążenie: '+nBrown+' '+plObj(nBrown)+' bez prądu','bad');
   S.offBrown=nBrown;
   const r=radarLvl();
-  if (S.hadRadar>r && r===0) say('Nie mamy radaru. Wywiad milczy.','bad');
-  if (S.hadRadar<r && r===1) say('Radar działa. Widzisz ich sylwetki, typ poznasz w zwarciu.','good');
-  if (S.hadRadar<r && r===2) say('Radar na poziomie II. Znasz skład następnej fali.','good');
+  if (!S.kr && S.hadRadar>r && r===0) say('Nie mamy radaru. Wywiad milczy.','bad');
+  if (!S.kr && S.hadRadar<r && r===1) say('Radar działa. Widzisz ich sylwetki, typ poznasz w zwarciu.','good');
+  if (!S.kr && S.hadRadar<r && r===2) say('Radar na poziomie II. Znasz skład następnej fali.','good');
   S.hadRadar=r;
 }

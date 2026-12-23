@@ -12,3 +12,6 @@ package-lock.json
 # katalog roboczy testów (zrzuty ekranu, skrypty playwright)
 .tmp/
 __pycache__/
+
+# próbki z tools/dzwiek.js
+/dzwiek/

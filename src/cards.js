@@ -7,7 +7,7 @@
 
 import { ROWS, COLS, BAL, B, U, CO } from './config.js';
 import { S, say } from './state.js';
-import { boom, siren } from './audio.js';
+import { boom, sygnal } from './audio.js';
 import { explode } from './effects.js';
 import { mkBuilding, recalcPower, fits } from './buildings.js';
 import { oreAround, seedSeam } from './economy.js';
@@ -98,7 +98,7 @@ export function openDraft(src, tytul, pod){
   }
   S.draft=pick; S.draftT=tytul||'Karta ze sztabu';
   S.draftS=pod||('Fala '+S.wave+'. Wybierz jedną kartę.');
-  S.state='draft'; siren(); S.shake=Math.max(S.shake,8);
+  S.state='draft'; sygnal('awans'); S.shake=Math.max(S.shake,8);
   renderCards();
 }
 export function takeCard(c){
@@ -110,6 +110,6 @@ export function takeCard(c){
   if (!c.repeat) S.deck=S.deck.filter(x=>x!==c);   // powtarzalne tory zostają w talii
   S.draft=null; S.state='play';
   say(c.n+'. '+c.d,'good');
-  boom(0.4);
+  sygnal('gotowe');
   syncOverlays();
 }
