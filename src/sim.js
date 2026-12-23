@@ -27,7 +27,7 @@ import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } fro
 import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
 import { tickOrders, tickAir, RALLY } from './orders.js';
-import { RB, BIJE, grupa, runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, razy, triumph } from './battle.js';
+import { RB, BIJE, grupa, runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, krStoi, krLiniaE, razy, triumph } from './battle.js';
 import { autoFollowFront } from './render.js';
 
 // Odstęp do następnej fali. Wolniejszy początek: pierwsze fale rzadziej, żeby
@@ -95,7 +95,7 @@ export function dmgTo(t, amount, srcType, ap){
   if (t.type==='hq' && isWar() && S.hqShield>0) d *= WAR.SHIELD_K;
   if (t===S.bastion && isWar()){ if (S.bastion.shield>0) d *= WAR.SHIELD_K; S.basHurtT = 4; }
   if (t.link && t.link.cover) d *= 1-t.link.cover;          // gniazdo obok osłania budynek (layout.js)
-  t.hp -= d; t.flash=1;
+  t.hp -= d; t.flash=1; if (S.kr && src) t.bity = RB.TRZYMAJ.pam;
   if (t.side==='e' && U[t.type]) S.eDmgWave += d;
   if (t===S.bastion && isWar()) bastionPhase(t);
   if (t.type==='hq' && isWar()) hqPhase(t);
@@ -665,6 +665,8 @@ export function update(dt){
         const poX = bok >= r ? 0 : Math.sqrt(r*r - bok*bok);
         LIM = Math.max(LIM0, t.x - poX);
       }
+      // wyprawa, „Trzymaj”: kto oberwał, wychodzi przed linię, żeby odpowiedzieć ogniem (RB.TRZYMAJ)
+      if (S.kr && u.side==='p' && S.kr.stance === 1 && u.bity>0 && t && t.x > u.x){ const x = t.x - d.range*0.8; if (x > LIM && x <= LIM0 + RB.TRZYMAJ.wypad) LIM = x; }
       if (u.side==='p'){
         /* STREFA TRZYMANIA, nie kreska. Jednostka staje NA linii, ale cofa się
            dopiero, gdy wyjdzie za nią dalej niż HOLD — inaczej przy dużej
@@ -691,6 +693,8 @@ export function update(dt){
         if (u.zal.own===1 && !u.tyl){ u.zal=null; u.dug=0; }
         else { const dx=u.zx-u.x; if (!t || bd > d.range+RB.ZAL.czuj){ vx = Math.abs(dx)<6 ? 0 : Math.sign(dx); vy = 0; } else if (vx<0 && u.x < u.zal.x-RB.ZAL.smycz) vx = 0; }
       }
+      // rozkaz „trzymaj” po ich stronie (battle.dowodca): wraca na linię, a za celem wychodzi najwyżej o smycz
+      else if (S.kr && krStoi(u)){ const hx=krLiniaE(u), dx=hx-u.x; if (!t || bd > d.range+(u.bity>0 ? RB.TRZYMAJ.wypad : RB.ZAL.czuj) || dx > (u.bity>0 ? RB.TRZYMAJ.wypad : RB.WROG.smycz)){ vx = Math.abs(dx)<8 ? 0 : Math.sign(dx); vy = 0; } }
       // wyprawa: wróg nie mija punktu, który da się odbić, tylko staje przy nim, aż go przejmie
       if (S.kr && u.side==='e' && !t && !u.boss && !u.air && vx<0 && SECT.some(q=>q.own!==-1 && !q.spal && Math.abs(u.x-q.x)<24)) vx=0;
       const fwd = u.side==='p' ? 1 : -1;

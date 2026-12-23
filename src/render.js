@@ -39,7 +39,7 @@ import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost 
 import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps, setZiarno } from './ground.js';
-import { kombo, PUNKT, crackK, CIOS, dzialoXY } from './battle.js';
+import { kombo, PUNKT, crackK, CIOS, dzialoXY, krStoi, RB } from './battle.js';
 import { HELI_H, VS, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel } from './mesh3d.js';
 import { UNIT_DIM } from './units3d.js';
@@ -331,11 +331,14 @@ function edgeScroll(dt){
   cam.panX -= cam.zoom*AX.xx*wx; cam.panY -= cam.zoom*AX.xy*wx;
   clampCam();
 }
+let kamX = 0, kamB = null;
 // Prowadzenie kamery — wygładzone, żeby front „niósł" widok, a nie szarpał nim.
 function updateCam(dt){
   edgeScroll(dt);
   if (!cam.follow) return;
   const p = followPoint(), px = cam.panX, py = cam.panY, k = Math.min(1, dt*3.2);
+  // wyprawa: gdy pada pierwszy w kolumnie, cel kamery przeskakuje do następnego, więc najpierw łagodzimy sam cel
+  if (S.kr && cam.follow==='front'){ if (kamB !== S.kr){ kamB = S.kr; kamX = p.x; } kamX += (p.x - kamX)*Math.min(1, dt*2); p.x = kamX; p.y = AXIS(kamX); }
   centerOn(p.x, p.y);
   cam.panX = px + (cam.panX - px)*k; cam.panY = py + (cam.panY - py)*k;
   clampCam();
@@ -634,6 +637,8 @@ function drawKr(g, m){
   if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-MUR_X-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
     const Y0=AXIS(x); for (let y=Y0-h; y<Y0+h; y+=22) g.moveTo(x,y).lineTo(x,Math.min(Y0+h,y+11));
     g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, Y0+h, 8, '#ff9a83', {dy:8}); }
+  if (S.kr.eSt===1 && S.kr.eQ && !S.kr.endT && S.units.some(krStoi)){ const x=S.kr.eLine-14, h=corridorHalf(x), Y0=AXIS(x);      // tu stoją okopani
+    for (let y=Y0-h; y<Y0+h; y+=12) g.moveTo(x,y).lineTo(x,Math.min(Y0+h,y+6)); g.stroke({width:3, color:CO.red, alpha:0.75}); wt('Wróg trzyma linię', x, Y0+h, 9, '#ff9a83', {dy:8}); }
   if (S.kr.stance<2){ const x=lineX(), h=corridorHalf(x), c=S.kr.stance?CO.ok:CO.warn, d=(t/40)%12;
     const Y0=AXIS(x); for (let y=Y0-h-d; y<Y0+h; y+=12) g.moveTo(x,Math.max(Y0-h,y)).lineTo(x,Math.max(Y0-h,Math.min(Y0+h,y+6)));
     g.stroke({width:3, color:c, alpha:0.75}); wt(S.kr.stance?'Trzymamy tu linię':'Cofamy się tutaj', x, Y0+h, 9, c, {dy:8}); }
@@ -715,6 +720,8 @@ function drawBastionUi(){
   plyta(g, P, 92, 13, -0.5, '#0b1216', '#ff8a70', 3, cam.zoom);
   sRect(g,P,-43,-4,86,7).fill('#3a0f0a');
   sRect(g,P,-43,-4,86*hf,7).fill(CO.red); sRect(g,P,-43,-4,86*hf,2.2).fill({color:'#ffffff', alpha:0.32});
+  if (S.kr) for (const th of RB.ODWODY) sRect(g,P,-43+86*th-0.7,-5,1.6,9).fill('#000000');       // progi, na których bastion zamyka bramy
+  if (S.kr && b.shield>0){ sRect(g,P,-44,-6,88,11).stroke({width:1.5,color:'#8fd0ff'}); put(basEff,'Osłona '+Math.ceil(b.shield)+' s','#8fd0ff',-16); return; }
   if (S.kr){ const k=crackK(); if (k>1.15) put(basEff,'Mury pękają ×'+k.toFixed(1),CO.warn,-16); return; }
   const war=isWar();
   if (war) for (const th of WAR.PHASES) sRect(g,P,-43+86*th-0.7,-5,1.6,9).fill('#000000');       // progi, na których rzucą odwody
