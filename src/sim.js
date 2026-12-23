@@ -15,7 +15,7 @@ import {
 } from './config.js';
 import { S, say, lineX, SECT } from './state.js';
 import { MIS, feat, goalDone, goalFailed, isWar } from './campaign.js';
-import { boom, siren } from './audio.js';
+import { boom, siren, strzal, sygnal } from './audio.js';
 import { explode } from './effects.js';
 import { twistWave, tickTwists, cargoStep, eRoads } from './twists.js';
 import { pmod, promote } from './doctrine.js';
@@ -517,7 +517,7 @@ export function update(dt){
                        .slice(0,wb.splN);
         for (const u of near) dmgTo(u,wb.dmg*(isWar() ? fortGun() : 1),null);
         S.tracers.push({x1:S.bastion.x,y1:S.bastion.y,x2:tgt.x,y2:tgt.y,t:0.11,c:CO.red,w:2.4});
-        explode(tgt.x,tgt.y,14,CO.warn); boom(0.22); S.shake=Math.max(S.shake,2);
+        explode(tgt.x,tgt.y,14,CO.warn); strzal('arty', S.bastion.x); boom(0.22, tgt.x); S.shake=Math.max(S.shake,2);
         S.bastion.ax=tgt.x; S.bastion.ay=tgt.y; S.bastion.cd=BAS_RATE*TTK_MUL;
       }
     }
@@ -601,7 +601,7 @@ export function update(dt){
             S.fx.push({x:t.x,y:t.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.2,c:'#ffe680',r:2.4});
           }
         }
-        u.cd=d.rate*TTK_MUL*(u.rapidT>0 ? AB.seria.rate : 1); u.fireT=0.5; u.muzT=0.16;   // fireT: poza „shoot” trzyma dłużej; muzT: błysk z lufy (widoczniejszy)
+        u.cd=d.rate*TTK_MUL*(u.rapidT>0 ? AB.seria.rate : 1); u.fireT=0.5; u.muzT=0.16; strzal(u.type, u.x);   // fireT: poza „shoot” trzyma dłużej; muzT: błysk z lufy (widoczniejszy)
       }
     } else {
       u.abT=0;                                             // cel uciekł z zasięgu — ładowanie przepada, odnowienie nie
@@ -785,13 +785,13 @@ export function update(dt){
     }
     if (S.deaths.length>200) S.deaths.shift();
     explode(u.x,u.y,U[u.type].sz*1.6,u.side==='p'?CO.blue:CO.red);
-    if (U[u.type].sz>=8){ boom(0.18); S.shake=Math.max(S.shake,3); }
+    if (U[u.type].sz>=8){ boom(0.18, u.x); S.shake=Math.max(S.shake,3); }
     if (u._view){ u._view.destroy({children:true}); u._view=null; }
     S.units.splice(i,1);
   }
   for (let i=S.buildings.length-1;i>=0;i--) if (S.buildings[i] && S.buildings[i].hp<=0){
     const b=S.buildings[i];
-    if (b.type==='hq'){ S.state='over'; S.endReason='Straciliśmy sztab'; boom(0.8); S.shake=24; }
+    if (b.type==='hq'){ S.state='over'; S.endReason='Straciliśmy sztab'; boom(0.8); sygnal('przegrana'); S.shake=24; }
     killBuilding(b);
   }
   if (S.bastion.hp<=0 && !S.bastion.dead){
@@ -803,11 +803,11 @@ export function update(dt){
   // JEDEN warunek wygranej, czytany z danych misji (campaign.goalDone). Dodanie
   // nowego rodzaju celu nie wymaga dotykania sim.js — patrz campaign.js.
   if (S.state==='play' && (S.kr ? S.kr.won : goalDone())){
-    S.state='win';
+    S.state='win'; if (!S.kr) sygnal('wygrana');
     S.endReason = (MIS().goal||{}).kind==='bastion' ? 'Bastion zdobyty' : 'Cel osiągnięty';
   } else if (S.state==='play' && !S.kr && goalFailed()){
     S.state='over'; S.endReason='Czas minął, cel nieosiągnięty';
-    siren(); S.shake=Math.max(S.shake,16);
+    sygnal('przegrana'); S.shake=Math.max(S.shake,16);
   }
   if (S.state!=='play' && S.wave>S.best) S.best=S.wave;
 
@@ -903,7 +903,7 @@ function cast(u,t,d,out){
       .filter(o=>o!==t && o.hp>0 && Math.hypot(o.x-t.x,o.y-t.y)<=a.r).slice(0,a.max);
     for (const o of pool) dmgTo(o,out*a.side,u.type);
     S.tracers.push({by:u,x1:u.x,y1:u.y,x2:t.x,y2:t.y,t:0.14,c:'#ffd9a0',w:3.6});
-    explode(t.x,t.y,24,CO.warn); boom(0.12);
+    explode(t.x,t.y,24,CO.warn); boom(0.12, t.x);
   } else if (id==='seria'){
     u.rapidT=a.dur; u.cd=0;
   } else if (id==='zapora'){
@@ -913,7 +913,7 @@ function cast(u,t,d,out){
     dmgTo(t,out*a.mul,u.type);
     for (const o of S.units) if (o.side!==u.side && o.hp>0 && !o.boss && !o.air && Math.hypot(o.x-t.x,o.y-t.y)<=a.r) o.stunT=Math.max(o.stunT||0,a.stun);
     for (const dy of [-3,3]) S.tracers.push({by:u,side:dy,x1:u.x,y1:u.y+dy,x2:t.x,y2:t.y+dy,t:0.14,c:col,w:3.2});
-    explode(t.x,t.y,a.r,'#bfe4ff','shock'); boom(0.16);
+    explode(t.x,t.y,a.r,'#bfe4ff','shock'); boom(0.16, t.x);
   }
 }
 
@@ -948,7 +948,7 @@ function impact(p){
       .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))
       .slice(0,spl);
     for (const o of foes) dmgTo(o,p.dmg,p.src);
-    explode(p.x,p.y,p.spl?10:16,CO.warn); boom(p.spl?0.08:0.13);
+    explode(p.x,p.y,p.spl?10:16,CO.warn); boom(p.spl?0.08:0.13, p.x);
   } else {
     const t=p.tgt;
     if (t && t.hp>0){

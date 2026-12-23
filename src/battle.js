@@ -20,12 +20,12 @@
    (null = to nie wyprawa); trwały stan wyprawy trzyma run.js.
    ========================================================================= */
 
-import { U, CO, BASE_R, BAS_X, LANE_Y, CAP_R, isSoldier, isArmored, clamp, roadHalf } from './config.js';
+import { U, CO, BASE_R, BAS_X, LANE_Y, CAP_R, isSoldier, isArmored, hitsAir, clamp, roadHalf } from './config.js';
 import { S, SECT, say } from './state.js';
 import { spawn } from './sim.js';
 import { bombRun, cluster, enemyStrike, RALLY } from './orders.js';
 import { explode } from './effects.js';
-import { boom, siren } from './audio.js';
+import { boom, siren, sygnal, zRadia } from './audio.js';
 
 /* WARTOŚĆ jednostki w kredytach: tyle płaci za nią dowódca wroga i z tego liczy
    się doświadczenie oraz łup. Koszty kart gracza są na tej samej skali.        */
@@ -40,7 +40,7 @@ export const RB = {
   XP:70, XP_K:1.42,            // próg pierwszego awansu i jak rosną następne
   LOOT:0.10,                   // ułamek wartości zabitego, który wraca w kredytach
   CRACK:{ from:75, per:1/40, low:0.45 },          // mury: do 75 s twarde, potem coraz kruchsze
-  E:{ rate:5.0, depth:0.74, ramp:1.05, t:150, tired:165, drop:1/110, flag:0.9, vk:0.056, pulse:15, elite:4 },
+  E:{ rate:5.2, depth:0.90, ramp:1.05, t:150, tired:165, drop:1/110, flag:0.9, vk:0.062, pulse:15, elite:4, wywiad:7 },      // wywiad: ile sekund przed rzutem widać jego skład
   SALWA:{ every:15, dmg:15, vk:0.9, fly:2.2, late:210, min:6 },     // rakiety na sztab: czas bitwy kosztuje zdrowie, które ma starczyć na całą wyprawę
   ODWODY:[0.66, 0.33], ODW:{ bank:44, vk:5.5 },    // bastion przy tych progach wypuszcza odwody
   HQ_TAKE:0.42,                // sztab przechodzi z bitwy do bitwy, więc nie może znikać w sekundę
@@ -98,7 +98,7 @@ export function initBattle(spec, deck, mods, flags, over){
     spec, t:0, m:{}, flags:{ ...flags }, stance:2, lineX:BAS_X, q:[], rain:[], fires:[], shield:0,
     cards:[], sup:[], xp:0, lvl:0, need:RB.XP, kills:0, lost:0, sent:0,
     eHp:1, eDmg:1, eSpd:1, eBank:0, ePulse:9, eN:0, eStrike:26, next:null, batT:{},
-    boss:null, won:false, endT:0, picks:0, waves:0,
+    boss:null, won:false, endT:0, picks:0, waves:0, plan:null,
   };
   const K = S.kr, E = RB.E;
   addMods(mods || {});
@@ -174,7 +174,7 @@ export function deploy(i){
   if (has('trzeci') && c.used % 3 === 0) n *= 2;
   const p = outAt('p');
   for (let j = 0; j < n; j++) K.q.push({ side:'p', type:c.type, t:j*0.13, vk:c.vk, x:p.x, y:p.y, j, n });
-  explode(p.x, p.y, 9, CO.blue, 'puff');
+  explode(p.x, p.y, 9, CO.blue, 'puff'); zRadia();
   return '';
 }
 export function useSupport(i, x, y){
@@ -212,12 +212,13 @@ function setLine(){
 
 /* -------------------------------- KROK ------------------------------------ */
 export function runTick(dt){
-  const K = S.kr; K.t += dt;
-  S.wave = 1;                                                     // reszta silnika pyta „czy już się zaczęło"
+  const K = S.kr; S.wave = 1;                                     // reszta silnika pyta „czy już się zaczęło"
+  if (K.nauka && !K.sent) return;                                 // pierwsza bitwa w życiu gracza czeka, aż wyśle pierwszy oddział
+  K.t += dt;
   if (K.endT > 0){ K.endT -= dt; if (K.endT <= 0) K.won = true; }
   S.money = Math.min(999, S.money + incomeK()*dt);
   for (const c of K.cards) if (c.cd > 0) c.cd = Math.max(0, c.cd - dt*cdSpd(c));
-  for (const c of K.sup) if (c.cd > 0){ c.cd = Math.max(0, c.cd - dt*cdSpd(c)); if (!c.cd) say('Gotowe: ' + c.n, 'good'); }
+  for (const c of K.sup) if (c.cd > 0){ c.cd = Math.max(0, c.cd - dt*cdSpd(c)); if (!c.cd){ say('Gotowe: ' + c.n, 'good'); sygnal('gotowe'); } }
   if (K.shield > 0) K.shield -= dt;
   if (has('naprawa')) S.hq.hp = Math.min(S.hq.maxHp, S.hq.hp + dt*1.1);
   flags(dt); setLine(); batteries(dt);
@@ -233,8 +234,8 @@ export function runTick(dt){
     if (q.elite){ u.elite = true; u.maxHp = u.hp = Math.round(u.hp*1.5); u.sc = 1.18; }
     K.q.splice(i--, 1); }
   // deszcz pocisków i napalm
-  for (let i = K.rain.length - 1; i >= 0; i--){ const r = K.rain[i]; r.t -= dt; if (r.t > 0) continue; hitArea(r.x, r.y, 36, r.dmg, 5); explode(r.x, r.y, 20, CO.warn); boom(0.22); S.shake = Math.max(S.shake, 4); K.rain.splice(i, 1); }
-  for (let i = K.fires.length - 1; i >= 0; i--){ const f = K.fires[i]; if (f.wait > 0){ f.wait -= dt; if (f.wait <= 0){ explode(f.x, f.y, 24, CO.warn); boom(0.3); } continue; }
+  for (let i = K.rain.length - 1; i >= 0; i--){ const r = K.rain[i]; r.t -= dt; if (r.t > 0) continue; hitArea(r.x, r.y, 36, r.dmg, 5); explode(r.x, r.y, 20, CO.warn); boom(0.22, r.x); S.shake = Math.max(S.shake, 4); K.rain.splice(i, 1); }
+  for (let i = K.fires.length - 1; i >= 0; i--){ const f = K.fires[i]; if (f.wait > 0){ f.wait -= dt; if (f.wait <= 0){ explode(f.x, f.y, 24, CO.warn); boom(0.3, f.x); } continue; }
     f.t -= dt; for (const u of S.units) if (u.side === 'e' && !u.air && Math.hypot(u.x - f.x, u.y - f.y) < f.r) u.hp -= f.dps*dt; if (f.t <= 0) K.fires.splice(i, 1); }
   if (K.boss && !K.boss.dead && K.boss.u.hp <= 0){ K.boss.dead = true; S.shake = 26; for (let i = 0; i < 5; i++) explode(K.boss.u.x + Math.random()*70 - 35, K.boss.u.y + Math.random()*50 - 25, 46, CO.warn); boom(1); triumph(K.boss.def.n + ' ROZBITY'); }
   if (K.spec.kind === 'obrona' && !K.endT && K.t >= K.spec.T) triumph('POZYCJA UTRZYMANA');
@@ -250,7 +251,7 @@ function salwa(dt){
 }
 function odwody(){
   const K = S.kr, b = S.bastion, P = RB.ODWODY; if (!b.target || K.odw >= P.length || b.hp > b.maxHp*P[K.odw]) return;
-  K.odw++; wave(RB.ODW.bank + K.spec.depth*RB.ODW.vk, true); S.waveFlash = { title:'Odwody', sub:'Bastion pęka i rzuca wszystko, co ma' }; siren(); S.shake = Math.max(S.shake, 10);
+  K.odw++; wyjdzE(skladE(RB.ODW.bank + K.spec.depth*RB.ODW.vk).out, true); S.waveFlash = { title:'Odwody', sub:'Bastion pęka i rzuca wszystko, co ma' }; siren(); S.shake = Math.max(S.shake, 10);
 }
 function hitArea(x, y, r, dmg, max){
   let n = 0; for (const u of S.units) if (u.side === 'e' && Math.hypot(u.x - x, u.y - y) < r && n < max){ n++; u.hp -= dmg*(U[u.type].arm ? 0.8 : 1); u.flash = 1; }
@@ -260,7 +261,7 @@ function hitArea(x, y, r, dmg, max){
    potem przychodzi ekran nagrody.                                              */
 export function triumph(txt){
   const K = S.kr; if (K.endT) return; K.endT = 1.5; K.endTxt = txt; S.slow = 0.42; S.aim = null;
-  S.waveFlash = { title:txt, sub:'' }; siren(); K.q = K.q.filter(q => q.side === 'p');
+  S.waveFlash = { title:txt, sub:'' }; sygnal('wygrana'); K.q = K.q.filter(q => q.side === 'p');
   for (const u of S.units) if (u.side === 'e') u.doom = 0.1 + Math.random()*1.1;
 }
 
@@ -274,8 +275,8 @@ function flags(dt){
     const o = q.cap >= 100 ? 1 : q.cap <= -100 ? -1 : (q.own === 1 && q.cap > 0) || (q.own === -1 && q.cap < 0) ? q.own : 0;
     if (o === q.own) continue;
     const was = q.own; q.own = o; const P = PUNKT[q.kind];
-    if (o === 1){ say('Zdobyte: ' + P.n + ', ' + P.d, 'good'); boom(0.35); siren(); q.pop = 1; gainXp(16); if (has('zdobycz')) S.money += 25; }
-    else if (was === 1) say('Stracone: ' + P.n, 'bad');
+    if (o === 1){ say('Zdobyte: ' + P.n + ', ' + P.d, 'good'); boom(0.2, q.x); sygnal('zdobyte'); q.pop = 1; gainXp(16); if (has('zdobycz')) S.money += 25; }
+    else if (was === 1){ say('Stracone: ' + P.n, 'bad'); sygnal('stracone'); }
     else if (o === -1){ say('Wróg zajął: ' + P.n, 'bad'); q.pop = 1; }
   }
 }
@@ -306,24 +307,49 @@ function pickE(bank, out){
   let sum = 0; const L = []; for (const t in st.w) if (d >= (FROM[t] || 0) && VAL[t] <= bank*1.6 && !dosc(t)){ sum += st.w[t]; L.push([t, st.w[t]]); }
   let r = Math.random()*sum; for (const [t, w] of L){ r -= w; if (r <= 0) return t; } return 'inf';
 }
-function wave(bank, elite){
-  const K = S.kr, out = []; let left = bank, guard = 0, room = RB.E_CAP - supplyK('e');
+function skladE(bank){
+  const out = []; let left = bank, guard = 0, room = RB.E_CAP - supplyK('e');
   while (left > 6 && guard++ < 40 && room > 0){ const t = pickE(left, out), n = Math.max(1, Math.min(GROUP[t], Math.ceil(left/VAL[t]))); left -= n*VAL[t]; room -= n*SUP[t]; for (let i = 0; i < n; i++) out.push(t); }
+  return { out, left:Math.max(0, left) };
+}
+function wyjdzE(out, elite){
   const p = outAt('e');
-  out.forEach((t, i) => K.q.push({ side:'e', type:t, t:i*0.16, x:p.x, y:p.y, elite:elite && VAL[t] >= 15 && Math.random() < 0.5 }));
-  return Math.max(0, left);
+  out.forEach((t, i) => S.kr.q.push({ side:'e', type:t, t:i*0.16, x:p.x, y:p.y, elite:elite && VAL[t] >= 15 && Math.random() < 0.5 }));
+}
+/* WYWIAD: skład rzutu zapada kilka sekund przed wejściem i jest widoczny na pasku.
+   Bez tego kontra była odpowiedzią po fakcie, a nie planem: gracz widział wroga
+   dopiero w ogniu. Kasa, która jeszcze wpłynie, jest wydana z góry.              */
+function planuj(doch){
+  const K = S.kr, big = (K.eN + 1) % RB.E.elite === 0, t = Math.max(0, K.ePulse), wplynie = doch*t, { out, left } = skladE((K.eBank + wplynie)*(big ? 1.55 : 1));
+  const n = {}; for (const k of out) n[k] = (n[k] || 0) + 1;
+  K.plan = { out, big, n:Object.entries(n).sort((a, b) => b[1]*VAL[b[0]] - a[1]*VAL[a[0]]) }; K.eBank = left - wplynie;
+}
+/* Jak karta wypada przeciw temu, co wróg ma i co zaraz wyśle: ta sama tabela
+   kontr, co w walce. Zwraca { k: 1 dobra · 0 zwykła · −1 zła, t: typ, przez który }. */
+export function ocena(typ){
+  const K = S.kr, e = {}; let all = 0; const dod = (t, w) => { e[t] = (e[t] || 0) + w; all += w; };
+  for (const u of S.units) if (u.side === 'e' && u.hp > 0) dod(u.type, u.boss ? 160 : VAL[u.type] || 0);
+  if (K.plan) for (const t of K.plan.out) dod(t, (VAL[t] || 0)*0.8);
+  if (all < 16) return { k:0, t:null };
+  const D = U[typ]; let g = 0, z = 0, gt = null, zt = null;
+  for (const t in e){ const w = e[t]/all, air = U[t].air && !hitsAir(typ);
+    if (!air && (D.strong || []).includes(t)){ g += w; if (!gt || e[t] > e[gt]) gt = t; }
+    if (air || (U[t].strong || []).includes(typ)){ z += w; if (!zt || e[t] > e[zt]) zt = t; } }
+  return g >= 0.34 && g >= z ? { k:1, t:gt } : z >= 0.5 && z > g + 0.2 ? { k:-1, t:zt } : { k:0, t:null };
 }
 function director(dt){
   const K = S.kr, E = RB.E, sp = K.spec;
   let ef = 0; for (const q of SECT) if (q.own === -1) ef++;
-  K.eBank += (E.rate + sp.depth*E.depth + ef*E.flag)*Math.max(0.12, 1 + E.ramp*Math.min(1, K.t/E.t) - Math.max(0, K.t - E.tired)*E.drop)*K.eInc*dt;      // długa bitwa ich wykrwawia
-  if (sp.kind === 'boss' && !K.bossSent && K.t > 14){ K.bossSent = true; const b = BOSS[sp.act];
-    K.q.push({ side:'e', type:b.t, t:4, x:BAS_X - 60, y:LANE_Y, boss:b }); S.waveFlash = { title:b.n, sub:b.d }; siren(); S.shake = 14; say(b.n + ' wchodzi do walki', 'bad'); }
+  const doch = (E.rate + sp.depth*E.depth + ef*E.flag)*Math.max(0.12, 1 + E.ramp*Math.min(1, K.t/E.t) - Math.max(0, K.t - E.tired)*E.drop)*K.eInc;      // długa bitwa ich wykrwawia
+  K.eBank += doch*dt;
+  if (sp.kind === 'boss' && !K.bossSent && K.t > 14){ K.bossSent = true; const b0 = BOSS[sp.bi], b = { ...b0, hp:b0.hp*sp.bk };
+    K.q.push({ side:'e', type:b.t, t:4, x:BAS_X - 60, y:LANE_Y, boss:b }); S.waveFlash = { title:b.n, sub:b.d }; sygnal('boss'); S.shake = 14; say(b.n + ' wchodzi do walki', 'bad'); }
   K.ePulse -= dt;
   const big = (K.eN + 1) % E.elite === 0;
+  if (!K.plan && K.ePulse < E.wywiad) planuj(doch);
   if (big && !K.warned && K.ePulse < 5.5){ K.warned = true; S.waveFlash = { title:'Szturm', sub:'Za 5 sekund. Trzymaj linię!' }; say('Szykują szturm', 'bad'); siren(); }
-  if (K.ePulse <= 0){ K.eN++; K.warned = false; K.eBank = wave(K.eBank*(big ? 1.55 : 1), big); K.ePulse = E.pulse*(0.85 + Math.random()*0.3)*(big ? 1.35 : 1)*(1 - 0.02*Math.min(12, sp.depth)); }
-  const every = K.strikes || (sp.kind === 'boss' && sp.act === 2 ? 24 : 0);
+  if (K.ePulse <= 0){ K.eN++; K.warned = false; wyjdzE(K.plan.out, big); K.plan = null; K.ePulse = E.pulse*(0.85 + Math.random()*0.3)*(big ? 1.35 : 1)*(1 - 0.02*Math.min(12, sp.depth)); }
+  const every = K.strikes || (sp.kind === 'boss' && sp.bi === 2 ? 24 : 0);
   if (every){ K.eStrike -= dt; if (K.eStrike <= 0) K.eStrike = enemyStrike(2.6) ? every : 3; }
 }
 
@@ -373,5 +399,5 @@ export function openAwans(){
   while (pick.length < 3 && pool.length) pick.push(pool.splice((Math.random()*pool.length) | 0, 1)[0]);
   S.draft = pick.map(a => ({ ...a, repeat:true, f:() => { (K.taken ||= new Set()).add(a.n); if (a.m) addMods(a.m); if (a.f) a.f(); } }));
   S.draftT = 'Awans ' + 'I'.repeat(Math.min(3, K.lvl)) + (K.lvl > 3 ? '+' + (K.lvl - 3) : ''); S.draftS = 'Działa do końca tej bitwy';
-  S.state = 'draft'; siren();
+  S.state = 'draft'; sygnal('awans');
 }

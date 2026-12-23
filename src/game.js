@@ -19,7 +19,7 @@ import { resetTables, tuneWar, WAR, DOCTRINES, BAS_HP, BAS_X, BASE_R, LANE_Y, ST
          FRONT_MIN, FRONT_MAX, COLS, ROWS, cellAt, hqCell, setGrid, GRID_MAX_COLS,
          CARRY_FRAC, CARRY_CAP, B, roadY, roadCount } from './config.js';
 import { S, say, SECT } from './state.js';
-import { siren, setQuiet } from './audio.js';
+import { siren, setQuiet, muzyka } from './audio.js';
 import { genOre, oreFromMap, checkOreLayout, oreTotal, ensureRefinerySpot } from './economy.js';
 import { resetSect } from './sectors.js';
 import { resetTwists } from './twists.js';
@@ -30,6 +30,7 @@ import { openDraft, OPEN, DECK } from './cards.js';
 import { rollRun, finishRun, newStat, getMeta, resetMeta } from './meta.js';
 import { update, waveInterval, setStance, spawn } from './sim.js';
 import { initSkin } from './skin.js';
+import { initJezyk } from './i18n.js';
 import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, setFollow, outroStep } from './render.js';
 import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap, layoutSide } from './hud.js';
 import { initInput, worldTap } from './input.js';
@@ -273,6 +274,7 @@ function startRunBattle(m, spec, deck, mods, flags, hp, max){
   S.demo = false; setQuiet(false);
   applyMission(m); buildField(m, null);
   S.hq.maxHp = max; S.hq.hp = hp;
+  S.waveFlash = null;                                      // baner z pokazu pod menu nie należy do tej bitwy
   S.sky = m.niebo || 0;                                    // pora dnia krainy; skrajne wartości to noc i niski świt
   const K = initBattle(spec, deck, mods, flags);
   if (spec.kind !== 'boss' && spec.kind !== 'obrona') S.bastion.target = true;
@@ -282,6 +284,7 @@ function startRunBattle(m, spec, deck, mods, flags, hp, max){
 }
 
 async function main(){
+  await initJezyk();                                        // przed skórą i menu, żeby nic nie mignęło w drugim języku
   await initSkin();                                         // ramy, ikony i kroje: napisy na polu biorą z nich tekstury
   await initPixi();
   // ?hud=0 — sama scena, bez interfejsu (zrzuty, zwiastun)
@@ -296,6 +299,7 @@ async function main(){
 
   // pole musi istnieć, zanim menu cokolwiek narysuje — showMenu stawia pod nim pokaz
   showMenu();
+  if (new URLSearchParams(location.search).has('rozkaz')) openWyprawa('rozkaz');      // link z udostępnionego wyniku prowadzi prosto do rozkazu dnia
 
   // hak deweloperski (tylko z ?debug w URL) — podgląd kamery i stanu
   if (location.search.includes('debug')){
@@ -310,9 +314,20 @@ async function main(){
     window.__demoStep = demoStep;
   }
 
+  /* MUZYKA IDZIE ZA WALKĄ: ilu naszych i ich strzela w tej chwili, a mury i boss
+     podnoszą ją do końca. Schodzi z opóźnieniem, żeby nie skakała co salwę.   */
+  let mT=0, mHot=0;
+  const nastroj = t => {
+    if (t < mT) return; mT = t+500;
+    if (S.state==='menu' || onRunScreen() || S.demo) return muzyka(0);
+    let ogien=0; for (const u of S.units) if (u.fireT>0) ogien++;
+    mHot = Math.max(mHot*0.86, ogien);
+    const K=S.kr, b=S.bastion, final = K ? (K.boss && !K.boss.dead) || (b.target && b.hp < b.maxHp*0.66) || S.hq.hp < K.hq0*0.66 : b.target && b.hp < b.maxHp*0.5;
+    muzyka(!S.ready ? 0 : final ? 3 : mHot > (S.kr ? 7 : 16) ? 2 : 1);
+  };
   let last=performance.now(), prevState=S.state;
   app.ticker.add(()=>{
-    const nowT=performance.now();
+    const nowT=performance.now(); nastroj(nowT);
     if (onRunScreen()){ last=nowT; prevState=S.state; return; }            // mapa wyprawy zasłania pole w całości: scena stoi
     const raw=Math.min(0.05,(nowT-last)/1000)*(S.slow||1); last=nowT;
     if (S.state==='menu' && S.demo) demoStep(raw);

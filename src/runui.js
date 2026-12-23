@@ -6,18 +6,21 @@
    w run.js, walka w battle.js — tu jest tylko to, co gracz widzi i klika.
    ========================================================================= */
 
-import { S, SECT, say } from './state.js';
+import { S, SECT } from './state.js';
 import { BASE_R, BAS_X, U, pl } from './config.js';
 import * as W from './run.js';
-import { deploy, useSupport, cardBlock, costOf, incomeK, supplyK, capK, setStanceK, openAwans, STAN, PUNKT, STYLE, AFFIX, BOSS } from './battle.js';
-import { ic, I } from './icons.js';
+import { deploy, useSupport, cardBlock, costOf, incomeK, supplyK, capK, setStanceK, openAwans, ocena, STAN, PUNKT, STYLE, AFFIX, BOSS } from './battle.js';
+import { ic } from './icons.js';
+import { tr } from './i18n.js';
 import { paintSheet, paintFront, PX } from './staffmap.js';
 import { ensureIcons, ensureArt, toast, renderCards, setKrHud, setPlainHud } from './hud.js';
 import { cam, setFollow, panTo } from './render.js';
-import { resumeAudio, boom, siren, klik, isMuted, setMuted } from './audio.js';
+import { resumeAudio, zRadia, sygnal, klik, isMuted, setMuted, isMusic, setMusic } from './audio.js';
 
 const qs = id => document.getElementById(id);
 const { CARDS, TROF, NODE, AKT } = W;
+const ADRES = 'https://michal-majer.github.io/cc-game-prototype/';      // dokąd prowadzi udostępniony wynik, gdy gra nie stoi na stronie (Electron, plik)
+const dataPl = d => d.split('-').reverse().join('.');
 let G = {}, scr = '', sel = null, note = '', swapId = null, over = null, seen = false;
 const ico = (t, sd = 'p') => `<i class="ui ui-${t}-${sd}"></i>`;
 const art = t => `<i class="ui ua ui-${t}-p ua-${t}"></i>`;
@@ -41,7 +44,7 @@ const trofHtml = (id, o = {}) => { const T = TROF[id]; return `<button class="kc
 /* ------------------------------- NAGŁÓWEK --------------------------------- */
 const kasa = () => { const R = W.R, k = R.hp/R.max; return `<div class="kh-s"><div class="kh-hp ${k < 0.35 ? 'low' : ''}" title="Wytrzymałość sztabu, jedna na całą wyprawę">${ic('baza')}<b>${R.hp}</b><small>sztab</small><i><u style="width:${k*100}%"></u></i></div><div class="kh-g">${ic('bank')}<b>${R.gold}</b><small>żołd</small></div></div>`; };
 const naglowek = (btn, title, sub, right = '') => `<header class="kh"><button class="kx" data-k="${btn[0]}" aria-label="${btn[2]}">${ic(btn[1])}</button><div class="kh-t"><h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${right}</header>`;
-const head = (title, sub) => naglowek(['wyjdz', 'menu', 'Wyjdź do menu'], title, sub || 'Front ' + (W.R.act + 1) + ' z 3', kasa());
+const head = (title, sub) => naglowek(['wyjdz', 'menu', 'Wyjdź do menu'], title, sub || (W.R.daily ? dataPl(W.R.daily) + (W.R.tren ? ', trening' : '') : 'Front ' + (W.R.act + 1) + ' z 3'), kasa());
 const trof1 = id => `<button class="kt1" data-k="info" data-a="${id}" title="${TROF[id].n}. ${TROF[id].d}" aria-label="${TROF[id].n}">${ic(TROF[id].ico)}</button>`;
 const trofRow = () => W.R.trof.length ? `<div class="ktr">${W.R.trof.map(trof1).join('')}</div>` : '';
 
@@ -50,12 +53,12 @@ const trofRow = () => W.R.trof.length ? `<div class="ktr">${W.R.trof.map(trof1).
 const PY = (r, n) => n === 1 ? 50 : 21 + r*28;
 const jig = (c, r) => [((c*37 + r*53) % 7 - 3)*0.5, ((c*29 + r*71) % 9 - 4)*0.95];
 const at = (c, r) => { const n = W.R.map[c].length, j = jig(c, r); return [PX(c) + (n > 1 ? j[0] : 0), PY(r, n) + (n > 1 ? j[1] : 0)]; };
-const nazwa = n => n.kind === 'boss' ? BOSS[W.R.act].n : W.miejsce(n);
+const nazwa = n => n.kind === 'boss' ? BOSS[W.bossNr()].n : W.miejsce(n);
 // front stoi za ostatnią zdobytą kolumną, wybrzuszony tam, gdzie właśnie walczymy
 let frOld = null;
 function frontNow(){ const R = W.R, d = R.path.filter(p => R.map[p[0]][p[1]].done), l = d[d.length - 1]; return l ? { k:R.act + ':' + l[0], b:l[0], y:at(...l)[1] } : { k:R.act + ':-1', b:-1, y:50 }; }
 function mapScreen(){
-  const R = W.R, A = AKT[R.act], done = new Set(R.path.filter(p => R.map[p[0]][p[1]].done).map(p => p.join())), last = R.at;
+  const R = W.R, A = W.front(), done = new Set(R.path.filter(p => R.map[p[0]][p[1]].done).map(p => p.join())), last = R.at;
   let e0 = '', e1 = '', nd = '';
   R.map.forEach((col, c) => col.forEach((n, r) => {
     const p = at(c, r), here = last && last[0] === c && last[1] === r, go = W.canGo(c, r), dn = done.has(c + ',' + r), on = sel && sel[0] === c && sel[1] === r;
@@ -67,7 +70,7 @@ function mapScreen(){
 }
 function nodeInfo(){
   if (!sel) return `<section class="kinfo empty"><h3>${W.R.at ? 'Dokąd dalej?' : 'Od czego zaczynacie?'}</h3><p>Podświetlone miejsca są w zasięgu. Dotknij dowolnego, żeby zobaczyć, co tam czeka.</p></section>`;
-  const n = W.R.map[sel[0]][sel[1]], D = NODE[n.kind], go = W.canGo(...sel), f = W.isFight(n.kind), st = f && STYLE[n.doc], boss = n.kind === 'boss' && BOSS[W.R.act];
+  const n = W.R.map[sel[0]][sel[1]], D = NODE[n.kind], go = W.canGo(...sel), f = W.isFight(n.kind), st = f && STYLE[n.doc], boss = n.kind === 'boss' && BOSS[W.bossNr()];
   return `<section class="kinfo"><header><b class="kn-m k-${n.kind}">${ic(D.ico)}</b><div><h3>${nazwa(n)}</h3><small>${boss ? 'Ostatnia bitwa na tym froncie' : D.n}</small></div>${go ? `<button class="kgo" data-k="idz">${f ? 'Do boju' : 'Jedź tam'}</button>` : ''}</header>
     <p>${go && W.R.at && sel.join() === W.R.at.join() ? '<span class="warn">Ta bitwa została przerwana i zaczyna się od nowa.</span> ' : ''}${boss ? boss.d : D.d}${go ? '' : W.R.path.some(p => p.join() === sel.join()) ? ' <span class="dim">Już za wami.</span>' : ' <span class="dim">Jeszcze poza zasięgiem.</span>'}</p>${f ? `
     <dl><dt>Przeciwnik</dt><dd>${st.ico.map(t => ico(t, 'e')).join('')}${st.d[0].toUpperCase() + st.d.slice(1)}</dd><dt>Działa na nich</dt><dd>${st.c[0].toUpperCase() + st.c.slice(1)}</dd>
@@ -75,7 +78,7 @@ function nodeInfo(){
 }
 const slot = (id, o = {}) => { const c = W.cardOf(id), D = CARDS[id]; return `<button class="ks ${D.kind === 'sup' ? 'sup' : ''} ${o.cls || ''}" data-k="${o.act || 'sklad'}" data-a="${id}" title="${D.name}. ${D.d}">${D.kind === 'unit' ? mini(id) : ic(D.ico)}${pips(c.lvl)}<span>${D.name}</span></button>`; };
 function squadStrip(){ const R = W.R, res = R.cards.length - R.u.length - R.s.length;
-  return `<section class="ksq"><header><h4>Skład</h4><button data-k="sklad">${res ? 'Zmień, ' + res + ' w odwodzie' : 'Pokaż karty'}</button></header><div>${R.u.map(id => slot(id)).join('')}${R.s.map(id => slot(id)).join('')}</div></section>`; }
+  return `<section class="ksq"><header><h4>Twój skład</h4><button data-k="sklad">${res ? 'Zmień, ' + res + ' w odwodzie' : 'Pokaż karty'}</button></header><div>${R.u.map(id => slot(id)).join('')}${R.s.map(id => slot(id)).join('')}</div></section>`; }
 
 /* --------------------------------- EKRANY --------------------------------- */
 const slawa = (f, nx, pv) => nx ? 100*Math.min(1, (f - pv)/(nx.p - pv)) : 100;
@@ -85,6 +88,14 @@ const SCR = {
     return naglowek(['menu', 'wstecz', 'Wróć do menu'], 'Nowa wyprawa', 'Trzy fronty i jeden sztab, którego wytrzymałość musi starczyć do końca.') + `
       <div class="kbody st"><div class="kcorp">${W.KORPUS.map(k => { const ok = W.korpusOpen(k); return `<button class="kco" data-k="korpus" data-a="${k.id}" ${ok ? '' : 'disabled'}><span class="kco-a">${k.u.slice(0, 3).map(mini).join('')}</span><b>${k.n}</b><span class="d">${k.d}</span><span class="is">${k.u.map(t => `<span>${ico(t)}<em>${CARDS[t].name}</em></span>`).join('')}${k.s.map(s => `<span>${ic(CARDS[s].ico)}<em>${CARDS[s].name}</em></span>`).join('')}${k.r ? `<span class="t">${ic(TROF[k.r].ico)}<em>${TROF[k.r].n}</em></span>` : ''}</span><span class="f">${ok ? 'Wyruszaj' : ic('klodka') + `${k.need} sławy, masz ${m.fame}`}</span></button>`; }).join('')}</div>
       <div class="kfame">${ic('slawa')}<div><b>${m.fame} sławy</b><span>${nx ? 'Przy ' + nx.p + ' odblokujesz: ' + W.torName(nx) : 'Wszystko odblokowane'}${m.runs ? '. Wyprawy: ' + m.runs + ', wygrane: ' + m.wins : ''}</span><i><u style="width:${slawa(m.fame, nx, pv ? pv.p : 0)}%"></u></i></div></div></div>`; },
+  rozkaz(){
+    const z = W.rozkaz(), k = z.k, b = BOSS[z.boss], n = W.seria(), w = W.wynikDnia();
+    return naglowek(['menu', 'wstecz', 'Wróć do menu'], 'Rozkaz dnia', dataPl(z.d)) + `
+      <div class="kbody mid"><p class="lead">Jeden front, dziś ten sam dla wszystkich. Liczy się pierwsza próba.</p>
+      ${n || w ? `<p class="kline">${w ? `<span>Dzisiejszy wynik: ${w.p}</span>` : ''}${n ? `<span>Dni z rzędu: ${n}</span>` : ''}</p>` : ''}
+      <div class="krow dz"><div class="kco kdz"><span class="kco-a">${k.u.slice(0, 3).map(mini).join('')}</span><b>${k.n}</b><span class="is">${k.u.map(t => `<span>${ico(t)}<em>${CARDS[t].name}</em></span>`).join('')}${k.s.map(s => `<span>${ic(CARDS[s].ico)}<em>${CARDS[s].name}</em></span>`).join('')}</span></div>
+      ${z.trof.map(id => trofHtml(id)).join('')}<div class="kc tr kboss"><span class="kc-a">${ico(b.t, 'e')}</span><span class="kc-n"><b>${b.n}</b></span><span class="kc-d">${b.d}</span></div></div>
+      <div class="kact">${w ? `<button class="kgo" data-k="wyslij" data-a="dzien">${ic('kopiuj')}Udostępnij wynik</button><button class="kgo alt" data-k="rozkazuj" data-a="tren">Zagraj dla treningu</button>` : '<button class="kgo" data-k="rozkazuj">Przyjmuję rozkaz</button>'}</div></div>`; },
   mapa: mapScreen,
   nagroda(){
     const r = W.R.reward, t = r.trof && r.trof.length, n = W.node();
@@ -104,32 +115,37 @@ const SCR = {
     const R = W.R, res = R.cards.filter(c => !R.u.includes(c.id) && !R.s.includes(c.id)), D = swapId && CARDS[swapId], kind = D && (D.kind === 'unit' ? 'u' : 's');
     const free = (L, n) => Array.from({ length:n - R[L].length }, () => `<span class="ks nil">wolne</span>`).join('');
     const row = (L, n) => R[L].map(id => slot(id, { act:kind === L ? 'wymien' : 'pokaz', cls:kind === L ? 'pick' : '' })).join('') + free(L, n);
-    return naglowek(['mapa', 'wstecz', 'Wróć na mapę'], 'Skład', D ? D.name + ' wchodzi do składu. Kogo zastępuje?' : 'Te karty idą do bitwy.') + `
+    return naglowek(['mapa', 'wstecz', 'Wróć na mapę'], 'Twój skład', D ? D.name + ' wchodzi do składu. Kogo zastępuje?' : 'Te karty idą do bitwy.') + `
       <div class="kbody mid"><div class="kslots">${row('u', R.slotU)}<em></em>${row('s', R.slotS)}</div><h4 class="or">${res.length ? 'Odwód. Dotknij karty, żeby weszła do składu.' : 'Odwód jest pusty. Karty dostajesz za bitwy.'}</h4><div class="krow sm">${res.map(c => cardHtml(c.id, c.lvl, { act:'wez', cls:swapId === c.id ? 'pick' : '' })).join('')}</div>
       ${R.trof.length ? `<h4 class="or">Trofea</h4><div class="krow sm">${R.trof.map(id => trofHtml(id)).join('')}</div>` : ''}</div>`; },
   koniec(){
     const e = over, s = e.stat, min = Math.floor(s.t/60), pv = [...W.TOR].reverse().find(t => t.p <= e.f1);
-    return `<div class="kbody mid end ${e.win ? 'win' : 'lose'}"><h2>${e.win ? 'WYPRAWA WYGRANA' : 'SZTAB PADŁ'}</h2><p class="lead">${e.win ? 'Przełamaliście wszystkie trzy fronty.' : 'Front ' + (e.act + 1) + ', ' + AKT[e.act].n + '. Następna wyprawa zacznie z większą sławą.'}</p>
-      <div class="kwyn"><div><b>${s.won}</b><small>${pl(s.won, 'wygrana bitwa', 'wygrane bitwy', 'wygranych bitew')}</small></div><div><b>${s.kills}</b><small>${pl(s.kills, 'rozbity oddział', 'rozbite oddziały', 'rozbitych oddziałów')} wroga</small></div><div><b>${min}</b><small>${pl(min, 'minuta', 'minuty', 'minut')} walki</small></div></div>
+    return `<div class="kbody mid end ${e.win ? 'win' : 'lose'}"><h2>${e.win ? e.daily ? 'ROZKAZ WYKONANY' : 'WYPRAWA WYGRANA' : 'SZTAB PADŁ'}</h2><p class="lead">${e.daily ? e.tren ? 'Trening, wynik się nie liczy.' : e.win ? 'Jutro czeka następny.' : 'Jutro będzie następna szansa.' : e.win ? 'Przełamaliście wszystkie trzy fronty.' : 'Front ' + (e.act + 1) + ', ' + AKT[e.act].n + '. Następna wyprawa zacznie z większą sławą.'}</p>${slad(e.slad)}
+      <div class="kwyn">${e.daily ? `<div class="pkt"><b>${e.pkt}</b><small>${pl(e.pkt, 'punkt', 'punkty', 'punktów')}</small></div>` : ''}<div><b>${s.won}</b><small>${pl(s.won, 'wygrana bitwa', 'wygrane bitwy', 'wygranych bitew')}</small></div><div><b>${s.kills}</b><small>${pl(s.kills, 'rozbity oddział', 'rozbite oddziały', 'rozbitych oddziałów')} wroga</small></div><div><b>${min}</b><small>${pl(min, 'minuta', 'minuty', 'minut')} walki</small></div></div>
       <div class="kslots">${e.cards.map(c => `<span class="ks ${CARDS[c.id].kind === 'sup' ? 'sup' : ''}">${CARDS[c.id].kind === 'unit' ? mini(c.id) : ic(CARDS[c.id].ico)}${pips(c.lvl)}<span>${CARDS[c.id].name}</span></span>`).join('')}</div>${e.trof.length ? `<div class="ktr">${e.trof.map(trof1).join('')}</div>` : ''}
       <div class="kfame">${ic('slawa')}<div><b>+${e.fame} sławy</b><span>${e.got.length ? 'Odblokowane: ' + e.got.map(W.torName).join(', ') : e.next ? 'Jeszcze ' + (e.next.p - e.f1) + ' do odblokowania: ' + W.torName(e.next) : 'Wszystko odblokowane'}</span><i><u style="width:${slawa(e.f1, e.next, pv ? pv.p : 0)}%"></u></i></div></div>
-      <div class="kact"><button class="kgo" data-k="nowa">Nowa wyprawa</button><button class="kgo alt" data-k="menu">Menu</button></div></div>`; },
-  pauza(){ return `<div class="kpau"><h2>Pauza</h2><button class="kgo" data-k="wznow">Wracam do walki</button><button class="kgo alt" data-k="cisza">${ic(isMuted() ? 'glosnik' : 'cisza')}${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}</button><button class="kgo alt" data-k="porzuc">${ic('menu')}Wyjdź do menu</button><p>Wyprawa jest zapisana. Ta bitwa zacznie się od nowa.</p></div>`; },
+      <div class="kact">${e.daily ? `<button class="kgo" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button><button class="kgo alt" data-k="wyprawa">${W.hasNormal() ? 'Wróć na wyprawę' : 'Nowa wyprawa'}</button>` : `<button class="kgo" data-k="nowa">Nowa wyprawa</button><button class="kgo alt" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button>`}<button class="kgo alt" data-k="menu">Menu</button></div></div>`; },
+  pauza(){ return `<div class="kpau"><h2>Pauza</h2><button class="kgo" data-k="wznow">Wracam do walki</button><button class="kgo alt" data-k="cisza">${ic(isMuted() ? 'glosnik' : 'cisza')}${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}</button><button class="kgo alt" data-k="muz">${ic('nuta')}${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}</button><button class="kgo alt" data-k="porzuc">${ic('menu')}Wyjdź do menu</button><p>Wyprawa jest zapisana. Ta bitwa zacznie się od nowa.</p></div>`; },
 };
 function show(id){
   scr = id; const el = qs('kr'); el.dataset.scr = id; el.classList.toggle('hidden', !id); document.body.classList.toggle('krs', !!id && id !== 'pauza');
   if (!id){ el.innerHTML = ''; return; }
   el.innerHTML = (id === 'mapa' || id === 'pauza' ? '' : '<canvas id="krpap"></canvas><i class="kbg"></i>') + `<div class="kr-in">${SCR[id]()}</div>`; paintMap();
 }
-function paintMap(){ const c = qs('krpap'), f = qs('krfront'), a = W.R ? W.R.act : over ? over.act : 0; if (!c) return; qs('kr').dataset.biom = AKT[a].biom; paintSheet(c, a, AKT[a].biom);
+function paintMap(){ const c = qs('krpap'), f = qs('krfront'), a = W.R ? W.R.daily ? W.R.biom : W.R.act : over ? over.biom : scr === 'rozkaz' ? W.rozkaz().biom : 0; if (!c) return; qs('kr').dataset.biom = AKT[a].biom; paintSheet(c, a, AKT[a].biom);
   if (f){ const n = frontNow(), o = frOld && frOld.k !== n.k && frOld.k[0] === n.k[0] ? frOld : null; frOld = n; paintFront(f, n, a, o); } }
 // po powrocie do gry: dokładnie ten ekran, na którym gracz skończył
 function resume(){ const R = W.R, n = W.node();
   if (R.reward) return show('nagroda');
   if (n && !n.done){ if (W.isFight(n.kind)) { sel = null; return fight(n); } return show(n.kind); }
   sel = W.R.at && !W.node().done ? [...W.R.at] : null; show('mapa'); }
-export function openWyprawa(){ ensureIcons(); ensureArt(Object.keys(CARDS).filter(k => CARDS[k].kind === 'unit')); setPlainHud(true); document.body.classList.add('run'); W.load(); sel = W.R && W.R.at && !W.node().done ? [...W.R.at] : null; W.R ? show(W.R.reward ? 'nagroda' : (n => n && !n.done && !W.isFight(n.kind) ? n.kind : 'mapa')(W.node())) : show('start'); }
+export function openWyprawa(co){ ensureIcons(); ensureArt(Object.keys(CARDS).filter(k => CARDS[k].kind === 'unit')); setPlainHud(true); document.body.classList.add('run');
+  if (co === 'rozkaz'){ if (!W.loadRozkaz()){ sel = null; return show('rozkaz'); } } else W.load();
+  // pierwsza gra w życiu: żadnych wyborów, od razu bitwa. Korpusy i mapa przyjdą, gdy będzie już wiadomo, po co są.
+  if (!W.R && !W.loadMeta().runs && !co){ W.newWyprawa('piechota'); W.go(0, 1); return fight(W.node()); }
+  sel = W.R && W.R.at && !W.node().done ? [...W.R.at] : null; W.R ? show(W.R.reward ? 'nagroda' : (n => n && !n.done && !W.isFight(n.kind) ? n.kind : 'mapa')(W.node())) : show('start'); }
 export const hasRun = () => { W.load(); return W.R; };
+export const nowyGracz = () => !hasRun() && !W.loadMeta().runs;
 export function closeWyprawa(){ show(''); document.body.classList.remove('run', 'krb'); qs('krhud').classList.add('hidden'); setPlainHud(false); }
 
 /* ------------------------------ PRZEBIEG ---------------------------------- */
@@ -137,43 +153,80 @@ function fight(n){
   const f = W.trofMods(), sp = W.spec(n); if (W.R.curse){ sp.depth += 2.5; W.R.curse = 0; } W.R.fight = 1; W.save();
   show(''); G.startRunBattle(W.mission(n), sp, W.deck(), f.m, f.f, W.R.hp, W.R.max);
   document.body.classList.add('run', 'krb'); buildHud(); endT = 0;
-  if (!W.R.act && !W.R.stat.won && !W.loadMeta().runs) S.kr.tips = TIPS.map(t => [...t]);
+  const m = W.loadMeta(); if (!W.R.act && !W.R.stat.won && !m.runs && !Object.keys(m.dni || {}).length) S.kr.nauka = NAUKA.map(n => ({ ...n, t0:-1, ok:false }));
 }
 let endT = 0;
-// podpowiedzi tylko w pierwszej bitwie pierwszej wyprawy: jedno zdanie naraz, wtedy, gdy ma sens
-const TIPS = [[0.6, 'Dotknij karty na dole, żeby wysłać oddział'], [9, 'Zajęte punkty płacą i dają premie'], [19, 'Posiłki wychodzą spod przedostatniego zdobytego punktu'], [30, 'Wsparcie: wybierz je, a potem wskaż miejsce na polu'], [42, 'Rozkaz „Trzymaj” zatrzymuje wojsko przy ostatnim punkcie'], [56, 'Bastion strzela rakietami w sztab. Nie zwlekaj']];
+/* NAUKA: tylko pierwsza bitwa pierwszej wyprawy. Dymek stoi przy tym, o czym mówi,
+   pojawia się dopiero, gdy to ma sens (`gdy`), i znika, gdy gracz to zrobił (`po`)
+   albo po chwili. s — sekundy bitwy od pokazania dymku.                          */
+const NAUKA = [
+  { el:() => H.u[0], gdy:() => true, po:K => K.sent > 0, t:'Dotknij karty, żeby wysłać oddział' },
+  { el:() => qs('km').parentElement, gdy:K => K.t > 3, po:(K, s) => K.sent > 3 || s > 7, t:'Kredyty płyną same. Wysyłaj, gdy karta się rozjaśni' },
+  { el:() => qs('krwyw'), gdy:K => K.plan && K.plan.out.length, po:(K, s) => s > 6, t:'Tu widać, co wróg zaraz wyśle' },
+  { el:() => H.u.find(b => b.classList.contains('dobra')), gdy:() => H.u.some(b => b.classList.contains('dobra')), po:(K, s) => K.kontra || s > 8, t:'Zielony znak: ta karta bije to, co nadchodzi' },
+  { el:() => H.w[0], gdy:K => K.sup[0] && K.sup[0].cd <= 0 && S.units.filter(u => u.side === 'e').length > 3, po:(K, s) => K.sup[0].used > 0 || s > 12, t:'Wsparcie gotowe. Wybierz je i wskaż wroga na polu' },
+  { el:() => qs('krbar'), gdy:() => SECT.filter(q => q.own === 1).length > 1, po:(K, s) => s > 6, t:'Zajęte punkty płacą, a posiłki wychodzą bliżej frontu' },
+  { el:() => H.s[1], gdy:K => K.warned, po:(K, s) => K.stance !== 2 || s > 6, t:'Idzie szturm. „Trzymaj” ustawi wojsko przy ostatnim punkcie' },
+  { el:() => qs('kh1').parentElement, gdy:() => S.hq.hp < S.hq.maxHp, po:(K, s) => s > 6, t:'Bastion strzela w sztab. Ta wytrzymałość jest jedna na całą wyprawę' },
+];
+let dymN = null, dymE = null;
+function nauka(K){
+  const d = qs('krdym'), gra = !K.endT && S.state === 'play';
+  if (dymN && (dymN.ok || !K.nauka.includes(dymN))) dymN = null;
+  let n = gra ? dymN || K.nauka.find(n => !n.ok && n.gdy(K)) : null;             // najpierw dokończ zdanie, które już wisi
+  if (n){ if (n.t0 < 0){ n.t0 = K.t; d.firstElementChild.textContent = n.t; } dymN = n; if (n.po(K, K.t - n.t0)){ n.ok = true; n = null; } }
+  const e = n ? n.el() : null; if (dymE && dymE !== e) dymE.classList.remove('naucz');
+  dymE = e; d.classList.toggle('hidden', !e); if (!e) return;
+  e.classList.add('naucz'); const r = e.getBoundingClientRect(), w = d.offsetWidth, x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width/2 - w/2)), gora = r.top > innerHeight/2, gt = e.closest('.kb-cards') ? Math.min(r.top, qs('km').getBoundingClientRect().top) : r.top;      // nad kartami stoją kredyty: dymek ich nie zasłania
+  d.classList.toggle('nad', gora); put(d, 'left', x.toFixed(0) + 'px'); put(d, 'top', (gora ? gt - d.offsetHeight - 14 : r.bottom + 14).toFixed(0) + 'px'); put(d, '--ax', Math.max(16, Math.min(w - 16, r.left + r.width/2 - x)).toFixed(0) + 'px');
+}
 // woła pętla gry, gdy bitwa się rozstrzygnie; ekran przychodzi po krótkiej chwili
 export function runEnded(win){ S.slow = 1; endT = performance.now(); const K = S.kr, n = W.node(); qs('krhud').classList.add('hidden');
   setTimeout(() => { if (!W.R) return;
-    if (win){ n.done = true; W.winFight(n, S.hq.hp, K); if (n.kind === 'boss' && W.R.act === 2){ over = W.finish(true); show('koniec'); } else show('nagroda'); }
-    else { W.R.stat.kills += K.kills; W.R.stat.t += K.t; over = W.finish(false); show('koniec'); }
+    if (win){ n.done = true; W.winFight(n, S.hq.hp, K); if (n.kind === 'boss' && W.ostatni()){ over = W.finish(true); show('koniec'); } else show('nagroda'); }
+    else { W.przegrana(K); over = W.finish(false); show('koniec'); }
     document.body.classList.remove('krb'); }, win ? 700 : 1500); }
 function nodeDone(){ const n = W.node(); if (n) n.done = true; W.R.shop = null; note = ''; sel = null; W.save(); show('mapa'); }
 function afterReward(){ const r = W.R.reward; if (r.trof && r.trof.length) return;
   W.R.reward = null; if (r.kind === 'boss') W.nextAct(); sel = null; W.save(); show('mapa'); }
 
+/* WYNIK DO WYSŁANIA: tekst, który da się wkleić wszędzie. Kwadraty to kolejne bitwy. */
+const KW = ['\u{1F7E5}', '\u{1F7E7}', '\u{1F7E8}', '\u{1F7E9}'];
+const slad = L => L && L.length ? `<div class="kslad" title="Kolejne bitwy">${L.map(x => `<i class="s${x}"></i>`).join('')}</div>` : '';
+function tekstWyniku(dzien){
+  const w = W.wynikDnia(), z = W.rozkaz(), e = dzien || !over ? { daily:z.d, pkt:w.p, slad:[...w.s].map(Number), win:w.w, hp:w.h, boss:z.boss } : over, web = /^https?:/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname);
+  const wynik = e.daily ? [tr('Punkty: ' + e.pkt), e.win ? tr('boss rozbity') + ' (' + tr(BOSS[e.boss].n) + ')' : tr('sztab padł'), ...(e.win ? [tr('sztab ' + e.hp + '%')] : [])] : [tr(e.win ? 'Trzy fronty przełamane' : 'Front ' + (e.act + 1) + ' z 3'), tr('wygrane bitwy: ' + e.stat.won)];
+  return ['FRONT, ' + tr(e.daily ? 'Rozkaz dnia' : 'Wyprawa') + (e.daily ? ' ' + dataPl(e.daily) : ''), e.slad.map(x => KW[x]).join(''), wynik.join(', '), (web ? location.origin + location.pathname : ADRES) + (e.daily ? '?rozkaz' : '')].join('\n');
+}
+async function wyslij(a){
+  const text = tekstWyniku(a === 'dzien');
+  if (navigator.share && matchMedia('(hover: none)').matches){ try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Wynik skopiowany. Wklej go znajomym.'); } catch (e) { toast('Przeglądarka nie pozwala kopiować'); }
+}
+
 const DO = {
   menu(){ closeWyprawa(); G.menu(); },
   wyjdz(){ W.save(); closeWyprawa(); G.menu(); },
-  nowa(){ show('start'); },
+  nowa(){ show('start'); }, wyprawa(){ over = null; openWyprawa(); }, wyslij,
+  rozkazuj(t){ W.newRozkaz(t === 'tren'); sel = null; show('mapa'); },
   korpus(id){ W.newWyprawa(id); sel = null; show('mapa'); },
   mapa(){ swapId = null; show('mapa'); },
   sklad(){ swapId = null; show('sklad'); }, pokaz(){},
   info(id){ toast(TROF[id].n + '. ' + TROF[id].d); },
   wezel(a){ const p = a.split(',').map(Number); if (sel && sel.join() === a && W.canGo(...p) && !S.touch) return DO.idz(); sel = p; show('mapa'); },
-  idz(){ if (!sel || !W.canGo(...sel)) return; const n = W.go(...sel); siren(); if (W.isFight(n.kind)) fight(n); else { sel = null; note = ''; show(n.kind); } },
+  idz(){ if (!sel || !W.canGo(...sel)) return; const n = W.go(...sel); zRadia(); if (W.isFight(n.kind)) fight(n); else { sel = null; note = ''; show(n.kind); } },
   karta(id){ W.gainCard(id); W.R.reward.cards = []; afterReward(); },
   trofeum(id){ W.gainTrof(id); W.R.reward.trof = null; W.save(); show('nagroda'); },
   pomin(){ W.R.gold += 12; afterReward(); },
-  kup(a){ const [k, i] = a.split(','); if (W.buy(k, +i)){ boom(0.15); show('sklep'); } },
+  kup(a){ const [k, i] = a.split(','); if (W.buy(k, +i)){ sygnal('gotowe'); show('sklep'); } },
   napraw(){ W.heal(0.35); nodeDone(); },
   podnies(id){ W.gainCard(id); nodeDone(); },
-  los(i){ note = W.losFor(W.node()).o[+i].f(); W.save(); show('los'); },
+  los(i){ note = W.losuj(W.losFor(W.node()), +i); W.save(); show('los'); },
   dalej: nodeDone,
   wez(id){ const L = CARDS[id].kind === 'unit' ? 'u' : 's', n = W.R[L === 'u' ? 'slotU' : 'slotS']; if (W.R[L].length < n){ W.swap(id); swapId = null; } else if (n === 1){ W.swap(id, W.R[L][0]); swapId = null; } else swapId = swapId === id ? null : id; show('sklad'); },
   wymien(out){ W.swap(swapId, out); swapId = null; show('sklad'); },
   wznow(){ show(''); S.state = 'play'; },
-  cisza(){ setMuted(!isMuted()); show('pauza'); },
+  cisza(){ setMuted(!isMuted()); show('pauza'); }, muz(){ setMusic(!isMusic()); show('pauza'); },
   porzuc(){ closeWyprawa(); G.menu(); },
 };
 export function pauseRun(){ if (S.state === 'pauza') return DO.wznow(); if (S.state !== 'play') return; S.aim = null; S.state = 'pauza'; show('pauza'); }
@@ -185,17 +238,18 @@ function buildHud(){
   el.dataset.biom = S.mission.biom || 'dolina';
   el.innerHTML = `<div id="krtop"><div class="kt-hq"><small>Sztab</small><b id="kh1"></b><i><u id="kh2"></u></i></div>
       <div class="kt-mid"><button class="kt-bar" id="krbar" aria-label="Mapa frontu, przewija kamerę"><span class="tr"><u id="kf"></u></span>${SECT.map((q, i) => `<em id="kq${i}" style="left:${100*(q.x - BASE_R)/(BAS_X - BASE_R)}%">${ic(PUNKT[q.kind].ico)}</em>`).join('')}<s id="ks"></s></button>
-      <div class="kt2"><span class="kt-lv" id="kxp"><u></u><b></b></span><span id="kt"></span><button id="kspd" data-h="spd" aria-label="Tempo gry">${ic('szybko')}<b></b></button><button data-h="pau" aria-label="Pauza">${ic('pauza')}</button></div></div>
+      <div class="kt2"><span class="kt-lv" id="kxp"><u></u><b></b></span><span id="kt"></span><button id="kspd" data-h="spd" aria-label="Tempo gry">${ic('szybko')}<b></b></button><button data-h="pau" aria-label="Pauza">${ic('pauza')}</button></div><div id="krwyw"></div></div>
       <div class="kt-hq e"><small id="kb0"></small><b id="kb1"></b><i><u id="kb2"></u></i></div></div>
+    <div id="krdym" class="hidden"><span></span></div>
     <button id="krcam" class="hidden" data-h="cam">${ic('front')}Wróć na front</button>
-    <div id="krbot"><div class="kb-info"><span class="kb-m">${ic('kredyty')}<b id="km"></b><small id="ki"></small></span><span class="kb-c">${ic('wojsko')}<b id="kc"></b><i><u id="kcu"></u></i></span></div><div class="kb-cards">${K.cards.map((c, i) => `<button class="kd" data-h="u${i}" aria-label="${CARDS[c.type].name}">${mini(c.type)}<i class="cd"></i><span class="x">${c.n}×</span>${pips(c.lvl)}<span class="c"></span>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('')}</div>
+    <div id="krbot"><div class="kb-info"><span class="kb-m">${ic('kredyty')}<b id="km"></b><small id="ki"></small></span><span class="kb-c">${ic('wojsko')}<b id="kc"></b><i><u id="kcu"></u></i></span></div><div class="kb-cards">${K.cards.map((c, i) => `<button class="kd" data-h="u${i}" aria-label="${CARDS[c.type].name}">${mini(c.type)}<i class="cd"></i><span class="x">${c.n}×</span>${pips(c.lvl)}<span class="c"></span><span class="oc"></span>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('')}</div>
       <div class="kb-ord"><div class="kb-st">${STAN.map((s, i) => `<button data-h="s${i}">${ic(s.ico)}<span>${s.n}</span></button>`).join('')}</div><div class="kb-sup">${K.sup.map((c, i) => `<button class="kd sup" data-h="w${i}">${ic(c.ico)}<i class="cd"></i><span class="c"></span>${touch ? '' : `<kbd>${'QWE'[i]}</kbd>`}</button>`).join('')}</div></div></div>`;
-  H = { u:[...el.querySelectorAll('[data-h^=u]')], w:[...el.querySelectorAll('[data-h^=w]')], s:[...el.querySelectorAll('[data-h^=s]')].filter(b => b.dataset.h !== 'spd') };
+  H = { oc:0, u:[...el.querySelectorAll('[data-h^=u]')], w:[...el.querySelectorAll('[data-h^=w]')], s:[...el.querySelectorAll('[data-h^=s]')].filter(b => b.dataset.h !== 'spd') };
 }
 const put = (el, k, v) => { const c = el['_' + k]; if (c === v) return; el['_' + k] = v; if (k === 't') el.textContent = v; else if (k === 'c') el.className = v; else if (k[0] === '-') el.style.setProperty(k, v); else el.style[k] = v; };
 export function act(h){
   if (!S.kr || S.kr.endT) return; let why = '';
-  if (h[0] === 'u') why = deploy(+h[1]); else if (h[0] === 'w') why = useSupport(+h[1]); else if (h === 'spd') S.speed = S.speed >= 2 ? 1 : 2; else if (h === 'pau') pauseRun(); else if (h === 'cam') setFollow('front'); else if (h[0] === 's') setStanceK(+h[1]);
+  if (h[0] === 'u'){ const b = H.u[+h[1]], dobra = b && b.classList.contains('dobra'); why = deploy(+h[1]); if (!why && dobra) S.kr.kontra = 1; } else if (h[0] === 'w') why = useSupport(+h[1]); else if (h === 'spd') S.speed = S.speed >= 2 ? 1 : 2; else if (h === 'pau') pauseRun(); else if (h === 'cam') setFollow('front'); else if (h[0] === 's') setStanceK(+h[1]);
   if (why){ const b = H[h[0]] && H[h[0]][+h[1]]; if (b){ b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); } if (!why.startsWith('Gotowe')) toast(why); }
 }
 function tickHud(){
@@ -203,12 +257,17 @@ function tickHud(){
   if (K.picks > 0 && S.state === 'play' && !K.endT && S.ready){ openAwans(); renderCards(); }
   const hq = S.hq, b = S.bastion, hk = Math.max(0, hq.hp/hq.maxHp), ob = K.spec.kind === 'obrona', bo = K.spec.kind === 'boss';
   put(qs('kh1'), 't', String(Math.max(0, Math.ceil(hq.hp)))); put(qs('kh2'), 'width', (hk*100).toFixed(1) + '%');
-  put(qs('kb0'), 't', ob ? 'Wytrzymaj' : bo ? BOSS[K.spec.act].n : 'Bastion');
+  put(qs('kb0'), 't', ob ? 'Wytrzymaj' : bo ? BOSS[K.spec.bi].n : 'Bastion');
   const left = Math.max(0, Math.ceil((K.spec.T || 0) - K.t)), bk = ob ? left/K.spec.T : bo ? (K.boss ? Math.max(0, K.boss.u.hp/K.boss.u.maxHp) : 1) : Math.max(0, b.hp/b.maxHp);
   put(qs('kb1'), 't', ob ? Math.floor(left/60) + ':' + String(left % 60).padStart(2, '0') : bo && !K.boss ? '…' : Math.ceil(bk*100) + '%'); put(qs('kb2'), 'width', (bk*100).toFixed(1) + '%');
   const th = qs('krtop').offsetHeight; if (th !== H.th){ H.th = th; document.documentElement.style.setProperty('--krt', th + 'px'); }
   if (K.hqHit){ const e = qs('kh1').parentElement; e.dataset.hit = '−' + K.hqHit; e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); K.hqHit = 0; }
-  if (K.tips){ const t = K.tips[0]; if (!t) K.tips = null; else if (K.t > t[0]){ say(t[1], 'warn'); K.tips.shift(); } }
+  // wywiad: co wyjdzie z ich strony i za ile sekund
+  const pw = K.plan && K.plan.out.length && !K.endT ? K.plan : null, we = qs('krwyw');
+  if (we._p !== pw){ we._p = pw; we.className = pw ? pw.big ? 'on big' : 'on' : ''; if (pw) we.innerHTML = `<span>${pw.big ? 'Szturm' : 'Nadchodzi'}</span>${pw.n.slice(0, 5).map(([t, n]) => `<b>${ico(t, 'e')}${n}</b>`).join('')}<em></em>`; }
+  if (pw) put(we.lastElementChild, 't', Math.max(0, Math.ceil(K.ePulse)) + ' s');
+  // znak na karcie: bije to, co stoi i nadchodzi (zielony), albo od tego ginie (czerwony)
+  if (--H.oc < 0){ H.oc = 14; K.cards.forEach((c, i) => { const o = ocena(c.type), el = H.u[i], k = o.k + (o.t || ''); if (el._o === k) return; el._o = k; el.classList.toggle('dobra', o.k > 0); el.classList.toggle('zla', o.k < 0); el.querySelector('.oc').innerHTML = o.k ? ic(o.k > 0 ? 'wyzej' : 'nizej') + ico(o.t, 'e') : ''; }); }
   const F = 100*(S.frontX - BASE_R)/(BAS_X - BASE_R); put(qs('kf'), 'width', F.toFixed(1) + '%'); put(qs('ks'), 'left', F.toFixed(1) + '%');
   SECT.forEach((q, i) => put(qs('kq' + i), 'c', q.own === 1 ? 'p' : q.own === -1 ? 'e' : ''));
   const xp = qs('kxp'); put(xp.firstElementChild, 'width', Math.min(100, 100*K.xp/K.need).toFixed(0) + '%'); put(xp.lastElementChild, 't', 'awans ' + (K.lvl + 1));
@@ -219,7 +278,7 @@ function tickHud(){
     if (el._w && !why){ el.classList.remove('rdy'); void el.offsetWidth; el.classList.add('rdy'); } el._w = why; };
   K.cards.forEach((c, i) => upd(H.u[i], c)); K.sup.forEach((c, i) => upd(H.w[i], c));
   H.s.forEach((x, i) => x.classList.toggle('on', K.stance === i));
-  qs('krcam').classList.toggle('hidden', cam.follow === 'front' || !S.ready);
+  qs('krcam').classList.toggle('hidden', cam.follow === 'front' || !S.ready); if (K.nauka) nauka(K);
 }
 
 /* klawiatura w wyprawie; zwraca true, gdy klawisz jest obsłużony */
