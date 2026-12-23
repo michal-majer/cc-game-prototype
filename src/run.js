@@ -241,17 +241,17 @@ const KINDS = ['sztab','sklad','wieza','bateria','most'];
 const DOCS = [['fala','fala','pancer'], ['fala','pancer','ogien'], ['fala','pancer','ogien','lot']];
 
 /* TEREN BITWY. Uwaga gracza z 23.12.2026: „3 mapki takie same, wygląda jak powtórka tego samego” i „dłuższa plansza
-   musiałaby być”. Każda bitwa toczy się teraz na innym polu: dl — ile razy dłuższe od miary krainy (AKT.len), k — ile
+   musiałaby być”; po zagraniu jeszcze raz: „może jednak dłuższa plansza?”, więc wszystkie urosły o jedną trzecią. Każda bitwa toczy się teraz na innym polu: dl — ile razy dłuższe od miary krainy (AKT.len), k — ile
    punktów, os i zw — zakręty i zwężenie (config.osY, zwezenie), zal — ile razy mocniejsze załogi, char — co stoi
    przy drodze (ground.CHAR). Sąsiednie kolumny mapy nigdy nie mają tego samego terenu.                              */
 export const TEREN = {
-  trakt:    { n:'Trakt',       d:'Prosta droga przez pola, trzy punkty.', dl:1.28, k:3, char:'pole' },
-  zakole:   { n:'Zakole',      d:'Droga wije się przez gęsty las, trzy punkty.', dl:1.36, k:3, char:'las', os:[[0.08,0],[0.32,-105],[0.62,105],[0.86,0]] },
-  przelecz: { n:'Przełęcz',    d:'W środku droga jest dwa razy węższa i mało kto zmieści się obok siebie. Trzy punkty.', dl:1.3, k:3, char:'skaly', zw:[0.36,0.66,0.5] },
-  miasto:   { n:'Miasteczko',  d:'Krótka droga między ruinami. Tylko dwa punkty, za to mocno obsadzone.', dl:1.1, k:2, zal:1.45, char:'ruiny', os:[[0.12,0],[0.42,60],[0.8,0]] },
-  rownina:  { n:'Równina',     d:'Najdłuższa droga i aż cztery punkty.', dl:1.6, k:4, zal:0.85, char:'step' },
-  luk:      { n:'Wielki łuk',  d:'Droga obchodzi wzgórze szerokim łukiem, trzy punkty.', dl:1.4, k:3, char:'wzgorze', os:[[0.06,0],[0.48,-135],[0.88,0]] },
-  twierdza: { n:'Przedpole',   d:'Zryta pociskami ziemia przed kwaterą bossa.', dl:1.2, k:3, char:'front' },
+  trakt:    { n:'Trakt',       d:'Prosta droga przez pola, trzy punkty.', dl:1.72, k:3, char:'pole' },
+  zakole:   { n:'Zakole',      d:'Droga wije się przez gęsty las, trzy punkty.', dl:1.84, k:3, char:'las', os:[[0.08,0],[0.32,-105],[0.62,105],[0.86,0]] },
+  przelecz: { n:'Przełęcz',    d:'W środku droga jest dwa razy węższa i mało kto zmieści się obok siebie. Trzy punkty.', dl:1.75, k:3, char:'skaly', zw:[0.36,0.66,0.5] },
+  miasto:   { n:'Miasteczko',  d:'Krótka droga między ruinami. Tylko dwa punkty, za to mocno obsadzone.', dl:1.42, k:2, zal:1.45, char:'ruiny', os:[[0.12,0],[0.42,60],[0.8,0]] },
+  rownina:  { n:'Równina',     d:'Najdłuższa droga i aż cztery punkty.', dl:2.15, k:4, zal:0.85, char:'step' },
+  luk:      { n:'Wielki łuk',  d:'Droga obchodzi wzgórze szerokim łukiem, trzy punkty.', dl:1.9, k:3, char:'wzgorze', os:[[0.06,0],[0.48,-135],[0.88,0]] },
+  twierdza: { n:'Przedpole',   d:'Zryta pociskami ziemia przed kwaterą bossa.', dl:1.55, k:3, char:'front' },
 };
 const TERENY = Object.keys(TEREN).filter(t => t !== 'twierdza');
 export const terenId = n => n.kind === 'boss' ? 'twierdza' : TEREN[n.ter] ? n.ter : TERENY[(n.c*3 + n.r + (n.c >> 1) + R.act) % TERENY.length];      // zapis sprzed terenów też dostaje różne pola
@@ -372,7 +372,7 @@ export const zapowiedz = n => { const g = n.nag; return !g ? null : g.t ? (TROF[
 const NAZWY = ['Czarny Las','Stary Młyn','Wzgórze 41','Cegielnia','Zimny Bród','Rozjazd','Kamieniołom','Latarnia','Tartak','Stacja nr 6','Wapiennik','Dwie Wieże','Suchy Jar','Wysoki Brzeg','Stara Kopalnia','Młyńska Grobla','Pusta Karczma','Kolejowa'];
 export const miejsce = n => NAZWY[(n.c*3 + n.r + R.act*5) % NAZWY.length];
 export function mission(n){
-  const A = front(), boss = n.kind === 'boss', T = teren(n), L = punkty(n), k = L.length, len = Math.round(A.len*T.dl), p0 = 370/len, p1 = 0.965 - 330/len;      // od ostatniego punktu do muru jest 330 px przedpola: działa bastionu nie sięgają punktu
+  const A = front(), boss = n.kind === 'boss', T = teren(n), L = punkty(n), k = L.length, len = Math.round(A.len*T.dl), p0 = 480/len, p1 = 0.965 - 330/len;      // od ostatniego punktu do muru jest 330 px przedpola: działa bastionu nie sięgają punktu
   const zi = kostka(R.seed + ':pole:' + R.act + '.' + n.c + '.' + n.r), pora = [0, 0.32, -0.34][(n.c + n.r*2 + R.act) % 3];                                                  // własny układ drzew, skał i wzgórz oraz własna pora dnia
   return { id:'wyprawa-' + R.act + '-' + n.c + '-' + n.r, wyprawa:true, n:'', code:boss ? BOSS[bossNr()].n : miejsce(n), gen:'', biom:A.biom, niebo:n.kind === 'elita' ? -0.85 : A.niebo + pora, ziarno:1 + (zi()*9000 | 0), char:T.char, teren:{ id:terenId(n), n:T.n, d:T.d }, zaloga:T.zal || 1, strefa:176, tempo:1650,
     grid:[3, 6], shape:'1', len, halfH:142, feats:feats({ ore:false, stance:5 }), money:0,

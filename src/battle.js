@@ -29,7 +29,7 @@
    (null = to nie wyprawa); trwały stan wyprawy trzyma run.js.
    ========================================================================= */
 
-import { U, CO, BASE_R, BAS_X, LANE_Y, CAP_R, isSoldier, isArmored, hitsAir, clamp, roadHalf, roadY, LOOSE, TTK_MUL } from './config.js';
+import { U, CO, BASE_R, BAS_X, LANE_Y, CAP_R, isSoldier, isArmored, hitsAir, clamp, roadHalf, roadY, LOOSE, TTK_MUL, SPD_MUL } from './config.js';
 import { S, SECT, say } from './state.js';
 import { spawn, dmgTo, distTo } from './sim.js';
 import { bombRun, cluster, enemyStrike, RALLY } from './orders.js';
@@ -73,9 +73,13 @@ export const RB = {
   /* TEMPO (uwaga gracza z 23.12.2026: „za szybko pojawia się duża armia”). Po 30 sekundach stało na polu
      37 jednostek, więc bitwa od razu była kupą. Obie strony zarabiają teraz wolniej, limity są niższe,
      a między rzutami wroga jest przerwa. Pilnuje tego wiersz „tłok” w laboratorium.               */
+  TEMPO:0.8,                   // cała bitwa biegnie wolniej niż zegar (gracz 23.12.2026: „za szybkie to wszystko”); game.js, nie zmienia balansu
   SPD:1.25,                    // marsz trochę szybszy niż w partii
   START:130, INC:5, FLAG:1.2,  // kredyty na start · dochód/s · dochód za punkt
-  MARSZ:{ r:360, k:2.4 },        // z bazy na front: gdy w promieniu r nie ma wroga, tyle razy szybciej
+  /* Z BAZY NA FRONT: gdy w promieniu r nie ma wroga, kolumna idzie równo tempem v (px/s), ale nikt więcej niż k razy szybciej
+     od siebie. Gracz 23.12.2026: „jakieś za szybkie animacje, jednostki speedują do punktów”: wcześniej każdy szedł 2,4 raza
+     szybciej, więc łazik przelatywał pole. Szybcy trochę czekają na resztę, a wolni się nie wloką. */
+  MARSZ:{ r:360, v:62, k:1.5 },
   CAP:10, E_CAP:9,            // najwyżej tyle jednostek na polu, po każdej stronie
   /* POPRAWKI TYLKO DLA GRACZA I TYLKO W WYPRAWIE. Tabela U jest wspólna z grą dowolną i z wrogiem,
      a pomiar (tools/sila-test.mjs) pokazał, że kart rzadkich nie warto było brać: haubice, kolos
@@ -88,7 +92,7 @@ export const RB = {
      każdy strzał miał czas na przygotowanie, lot i odrzut. Kto kogo sięga pierwszy, zostaje jak w tabeli U.  */
   BRON:{ inf:[84, 1.35, 0, 0.7], lazik:[108, 1.0, 0, 0.6], ogn:[60, 0.48, 0, 0.5], rkt:[200, 3.0, 150, 1.0], tank:[158, 2.4, 620, 0.8], kolos:[165, 2.6, 560, 0.9],
          snip:[285, 3.7, 0, 0.9], arty:[300, 4.8, 190, 0.9], heli:[158, 1.1, 0, 0.5], med:[125] },
-  CAP_RATE:20,                 // przejmowanie z rąk wroga: ok. 8 s w trzech, 5 s w ośmiu
+  CAP_RATE:12, CAP_N:[0.5, 0.2, 0.7, 2],      // przejmowanie z rąk wroga: 24 s w pojedynkę, 15 s w trzech, 10 s w sześciu (gracz 23.12.2026: „przejmowanie budynków jest za szybkie”; było 12, 9 i 6)
   XP:95, XP_K:2.3, XP_D:0.16, // próg pierwszego awansu · ile razy większy jest następny · o ile rośnie z głębokością (dalej wroga jest więcej)
   AW:3,                        // tyle awansów w bitwie i koniec: decyzja ma ważyć
   LOOT:0.10,                   // ułamek wartości zabitego, który wraca w kredytach
@@ -97,7 +101,7 @@ export const RB = {
   TRZYMAJ:{ po:1.2, k:0.74 },   // okopanie: po tylu sekundach w miejscu wojsko dostaje tyle obrażeń
   COFNIJ:{ spd:1.45, heal:0.045 }, // odwrót: tempo marszu · jaką część zdrowia na sekundę odzyskuje ten, kto już zszedł za linię
   ODWET:{ t:10, dmg:1.35, spd:1.3, ile:0.7 },     // odparty szturm (tyle z niego padło): przez t sekund „Naprzód” bije i idzie mocniej
-  E:{ boss:0.47, rate:7.4, depth:1.1, ramp:1.05, t:190, tired:210, drop:1/110, flag:0.65, vk:0.12, luk:0.17, luk0:11, pulse:19, elite:3, szturm:1.6, wywiad:7, odp:0.2, odpD:0.025 },      // wywiad: ile sekund przed rzutem widać jego skład
+  E:{ boss:0.47, rate:7.4, depth:0.45, ramp:1.05, t:190, tired:225, drop:1/110, flag:0.65, vk:0.165, luk:0.17, luk0:11, pulse:19, elite:3, szturm:1.6, wywiad:7, odp:0.2, odpD:0.025, zapas:[150, 9] },      // wywiad: ile sekund przed rzutem widać jego skład
   /* ZAŁOGI PUNKTÓW (uwaga gracza z 23.12.2026: „zdobycie punktów kontrolnych powinno być jakimś wyzwaniem, bardzo szybko
      można dojść do 3”; pomiar: pierwszy padał w 6. sekundzie, drugi w 12.–18.). bank + głębokość·vk: ile warta jest załoga,
      waga: pierwszy, środkowe i ostatni punkt, tarcza: tyle obrażeń bierze okopana, czuj/smycz: skąd widzi i jak daleko wychodzi. */
@@ -196,7 +200,7 @@ export const krRate = u => u.side !== 'p' ? 1 : MT('rate', u.type)*(S.kr.muszT >
    lepsze, to widać (uwaga gracza z 23.12.2026).                                          */
 export const krMoc = u => !S.kr ? (u.vk || 1)*(1 + 0.1*(u.rank || 0)) : u.side !== 'p' ? (u.boss ? 1.9 : u.elite ? 1.45 : 1) : u.type === 'med' ? u.vk || 1 : krOut(u)/kr1(u.type)/(RB.BAZA['dmg:' + u.type] || 1)*krRate(u);
 export const spcFx = t => S.kr ? spc(t) : 0;
-export const krSpd = u => RB.SPD*(u.side === 'p' ? MT('spd', u.type)*(S.kr.stance === 2 ? (has('szarza') ? 1.2 : 1)*(S.kr.odwet > 0 ? RB.ODWET.spd : 1) : S.kr.stance ? 1 : RB.COFNIJ.spd) : S.kr.eSpd)*(u.boss ? 0.62 : u.mar ? RB.MARSZ.k : 1);
+export const krSpd = u => RB.SPD*(u.side === 'p' ? MT('spd', u.type)*(S.kr.stance === 2 ? (has('szarza') ? 1.2 : 1)*(S.kr.odwet > 0 ? RB.ODWET.spd : 1) : S.kr.stance ? 1 : RB.COFNIJ.spd) : S.kr.eSpd)*(u.boss ? 0.62 : u.mf || 1);
 /* ODWRÓT: kto jest przed linią, gdy pada „Cofnij”, przestaje strzelać i schodzi.
    Wcześniej jednostka z celem w zasięgu biła się dalej, więc rozkaz nic nie zmieniał
    dokładnie wtedy, kiedy był potrzebny: pod nalotem i pod ciosem bossa.          */
@@ -350,7 +354,8 @@ export function cardBlock(c){
 const outAt = side => side === 'p' ? { x:BASE_R - 18, y:LANE_Y } : { x:S.bastion.x - 46, y:LANE_Y };
 function marsz(dt){
   const K = S.kr; if ((K.marT = (K.marT || 0) - dt) > 0) return; K.marT = 0.2;
-  for (const u of S.units){ u.mar = !u.boss && !u.zal; if (u.mar) for (const o of S.units) if (o.side !== u.side && o.hp > 0 && Math.abs(o.x - u.x) < RB.MARSZ.r){ u.mar = false; break; } }
+  for (const u of S.units){ u.mar = !u.boss && !u.zal; if (u.mar) for (const o of S.units) if (o.side !== u.side && o.hp > 0 && Math.abs(o.x - u.x) < RB.MARSZ.r){ u.mar = false; break; }
+    const cel = u.mar ? clamp(RB.MARSZ.v/(U[u.type].spd*SPD_MUL*RB.SPD), 0.8, RB.MARSZ.k) : 1; u.mf = (u.mf || 1) + (cel - (u.mf || 1))*0.3; }      // płynnie, bez szarpnięcia
 }
 export function deploy(i){
   const K = S.kr, c = K.cards[i]; if (!c) return '';
@@ -528,7 +533,7 @@ function flags(dt){
     let p = 0, e = 0;
     for (const u of S.units) if (u.hp > 0 && !u.air && Math.abs(u.x - q.x) < CAP_R*0.72) u.side === 'p' ? p++ : e++;
     q.nasi = p;
-    const v = RB.CAP_RATE*dt*(p && !e ? clamp(0.7 + p*0.15, 0.85, 2)*M('capt') : e && !p ? -clamp(0.7 + e*0.15, 0.85, 2)*(q.um ? RB.WYBOR.opor : 1) : 0);
+    const N = RB.CAP_N, ile = n => clamp(N[0] + n*N[1], N[2], N[3]), v = RB.CAP_RATE*dt*(p && !e ? ile(p)*M('capt') : e && !p ? -ile(e)*(q.um ? RB.WYBOR.opor : 1) : 0);
     if (q.own === -1 && p && !q.ods && q.cap > -100 + 100*RB.ODSIECZ.od) odsiecz(q);
     q.cap = clamp(q.cap + v, -100, 100);
     const o = q.cap >= 100 ? 1 : q.cap <= -100 ? -1 : (q.own === 1 && q.cap > 0) || (q.own === -1 && q.cap < 0) ? q.own : 0;
@@ -624,11 +629,12 @@ function wyjdzE(out, elite, szt){
 }
 /* WYWIAD: skład rzutu zapada kilka sekund przed wejściem i jest widoczny na pasku.
    Bez tego kontra była odpowiedzią po fakcie, a nie planem: gracz widział wroga
-   dopiero w ogniu. Kasa, która jeszcze wpłynie, jest wydana z góry.              */
+   dopiero w ogniu. Kasa, która jeszcze wpłynie, jest wydana z góry. Premia szturmu powiększa RZUT, nie zapas:
+   wcześniej mnożyła też to, co zostało, zapas rósł do 114 tysięcy i zabijanie wroga niczego nie zmieniało.  */
 function planuj(doch){
-  const K = S.kr, big = (K.eN + 1) % RB.E.elite === 0, t = Math.max(0, K.ePulse), wplynie = doch*t, { out, left } = skladE((K.eBank + wplynie)*(big ? RB.E.szturm*(has('zwiad') ? 0.8 : 1) : 1));
+  const K = S.kr, big = (K.eN + 1) % RB.E.elite === 0, t = Math.max(0, K.ePulse), wplynie = doch*t, ma = K.eBank + wplynie, bud = ma*(big ? RB.E.szturm*(has('zwiad') ? 0.8 : 1) : 1), { out, left } = skladE(bud);
   const n = {}; for (const k of out) n[k] = (n[k] || 0) + 1;
-  K.plan = { out, big, n:Object.entries(n).sort((a, b) => b[1]*VAL[b[0]] - a[1]*VAL[a[0]]) }; K.eBank = left - wplynie;
+  K.plan = { out, big, n:Object.entries(n).sort((a, b) => b[1]*VAL[b[0]] - a[1]*VAL[a[0]]) }; K.eBank = Math.min(ma, ma - (bud - left)*ma/Math.max(1, bud)) - wplynie;
 }
 /* CO STOI PO TAMTEJ STRONIE, w trzech grupach (GRUPA): ile sztuk i jaka część siły, razem z tym, co zaraz wyjdzie.
    Załogi dalekich punktów się nie liczą, bo jeszcze nikomu nie zagrażają.                                     */
@@ -651,7 +657,7 @@ function director(dt){
   const K = S.kr, E = RB.E, sp = K.spec;
   let ef = 0; for (const q of SECT) if (q.own === -1) ef++;
   const doch = (E.rate + K.d*E.depth + ef*E.flag)*(sp.kind === 'boss' ? E.boss : 1)*Math.max(0.12, 1 + E.ramp*Math.min(1, K.t/E.t) - Math.max(0, K.t - E.tired)*E.drop)*K.eInc*(1 + 0.15*ich('sztab'));      // długa bitwa ich wykrwawia
-  K.eBank += doch*dt;
+  K.eBank = Math.min(K.eBank + doch*dt, Math.max(K.eBank, E.zapas[0] + K.d*E.zapas[1]));      // ponad to nie odkłada: przy pełnym limicie dochód przepada, więc straty bolą
   if (sp.kind === 'boss' && !K.bossSent && K.t > 14){ K.bossSent = true; const b0 = BOSS[sp.bi], b = { ...b0, hp:b0.hp*sp.bk };
     K.q.push({ side:'e', type:b.t, t:4, x:BAS_X - 60, y:LANE_Y, boss:b }); S.waveFlash = { title:b.n, sub:b.d }; sygnal('boss'); S.shake = 14; say(b.n + ' wchodzi do walki', 'bad'); }
   K.ePulse -= dt*(1 + 0.2*ich('sklad'));
@@ -746,9 +752,9 @@ export function openAwans(){
 const mm = s => Math.floor(s/60) + ':' + String(s % 60).padStart(2, '0');
 const weterani = () => S.units.filter(u => u.side === 'p' && u.hp > 0 && u.rank >= 1).length;
 export const CELE = {
-  czas:    { ico:'czas',      p:d => 70 + 5*Math.min(6, d), t:p => 'Wygraj przed ' + mm(p),                      zle:(K, p) => K.t > p, ok:() => true, st:(K, p) => mm(Math.max(0, Math.ceil(p - K.t))) },
-  sztab:   { ico:'schron',    p:d => Math.round((55 + d*4)/10)*10, t:p => 'Sztab straci najwyżej ' + p,                  zle:(K, p) => K.hq0 - S.hq.hp > p, ok:() => true, st:(K, p) => Math.max(0, Math.ceil(K.hq0 - S.hq.hp)) + '/' + p, kind:['walka', 'elita', 'obrona', 'boss'] },
-  karty:   { ico:'wojsko',    p:d => 11 + Math.min(5, d),           t:p => 'Wyślij najwyżej ' + p + ' jednostek',         zle:(K, p) => K.sent > p, ok:() => true, st:(K, p) => K.sent + '/' + p },
+  czas:    { ico:'czas',      p:d => 100 + 5*Math.min(10, d), t:p => 'Wygraj przed ' + mm(p),                      zle:(K, p) => K.t > p, ok:() => true, st:(K, p) => mm(Math.max(0, Math.ceil(p - K.t))) },
+  sztab:   { ico:'schron',    p:d => Math.round((75 + d*5)/10)*10, t:p => 'Sztab straci najwyżej ' + p,                  zle:(K, p) => K.hq0 - S.hq.hp > p, ok:() => true, st:(K, p) => Math.max(0, Math.ceil(K.hq0 - S.hq.hp)) + '/' + p, kind:['walka', 'elita', 'obrona', 'boss'] },
+  karty:   { ico:'wojsko',    p:d => 12 + Math.min(5, d),           t:p => 'Wyślij najwyżej ' + p + ' jednostek',         zle:(K, p) => K.sent > p, ok:() => true, st:(K, p) => K.sent + '/' + p },
   punkty:  { ico:'punkt',     p:() => 0,                           t:() => 'Zajmij wszystkie punkty naraz',              ok:K => K.celOk, juz:() => SECT.every(q => q.own === 1), st:() => SECT.filter(q => q.own === 1).length + '/' + SECT.length, kind:['walka', 'elita', 'obrona', 'boss'] },
   szturm:  { ico:'mur',       p:d => d < 5 ? 1 : 2,                t:p => p > 1 ? 'Odeprzyj dwa szturmy' : 'Odeprzyj szturm', ok:(K, p) => K.odparte >= p, juz:(K, p) => K.odparte >= p, st:(K, p) => Math.min(p, K.odparte) + '/' + p, kind:['walka', 'elita', 'obrona', 'boss'] },
   weteran: { ico:'gwiazda',   p:() => 2,                           t:p => 'Zachowaj do końca ' + p + ' weteranów',        ok:(K, p) => weterani() >= p, st:(K, p) => weterani() + '/' + p, kind:['walka', 'elita', 'obrona', 'boss'] },

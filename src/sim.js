@@ -791,6 +791,8 @@ export function update(dt){
   for (const u of S.units){
     if (u._sx==null) continue;
     if (Math.abs(u.x-u._sx)+Math.abs(u.y-u._sy) > U[u.type].spd*SPD_MUL*dt*0.45) u.moveT=0.12;
+    // wyprawa: kto powoli schodzi na swoje miejsce w szyku albo jest wypychany, też przebiera nogami (scene3d), choć w walce liczy się jako stojący
+    if (S.kr && dt>0){ const k=Math.min(1,dt*7); u._kx=(u._kx||0)*(1-k)+(u.x-u._sx)/dt*k; u._ky=(u._ky||0)*(1-k)+(u.y-u._sy)/dt*k; u.krok=Math.hypot(u._kx,u._ky)>9; }
   }
 
   for (let i=S.units.length-1;i>=0;i--){
