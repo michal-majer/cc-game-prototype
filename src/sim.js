@@ -27,7 +27,7 @@ import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } fro
 import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
 import { tickOrders, tickAir, RALLY } from './orders.js';
-import { runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krOdwrot, triumph } from './battle.js';
+import { runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, triumph } from './battle.js';
 import { autoFollowFront } from './render.js';
 
 // Odstęp do następnej fali. Wolniejszy początek: pierwsze fale rzadziej, żeby
@@ -636,7 +636,7 @@ export function update(dt){
       // zamrażał jednostkę DOKŁADNIE na linii — czołg parkował krok dalej niż jej
       // zasięg i farmił ją bezkarnie („piechota stoi, a czołg w nią strzela").
       let LIM = LIM0;
-      if (u.side==='p' && t && t.x > u.x && t.x <= LIM0 + (mass() ? u.formD||0 : 0) + ENGAGE_BAND){      // tylny rząd wchodzi do walki, w którą wszedł pierwszy
+      if (u.side==='p' && t && t.x > u.x && t.x <= LIM0 + (mass() ? u.formD||0 : 0) + ENGAGE_BAND*(S.kr && S.kr.stance === 1 ? 0.35 : 1)){      // tylny rząd wchodzi do walki, w którą wszedł pierwszy
         /* ZASIĘG JEST OKRĘGIEM, NIE ODCINKIEM. Limit podejścia liczony po samym X
            (`t.x - range`) stawiał żołnierza dokładnie `range` PRZED celem — a gdy
            cel stał choć trochę z boku (szyk, oś drogi, tłok), w linii prostej
@@ -923,7 +923,7 @@ function cast(u,t,d,out){
 function healStep(u,d,dt){
   let best=null, bd=d.heal.r;
   for (const o of S.units) if (o.side===u.side && o!==u && o.hp>0 && o.hp<o.maxHp-1 && isSoldier(o.type)){ const q=Math.hypot(o.x-u.x,o.y-u.y); if (q<bd){ bd=q; best=o; } }
-  if (best){ best.hp=Math.min(best.maxHp, best.hp+d.heal.v*(u.vk||1)*dt); best.healT=0.25; u.ax=best.x; u.ay=best.y; u.aimT=0.3; }
+  if (best){ best.hp=Math.min(best.maxHp, best.hp+d.heal.v*(u.vk||1)*(S.kr ? krHeal(u) : 1)*dt); best.healT=0.25; u.ax=best.x; u.ay=best.y; u.aimT=0.3; }
 }
 
 function updProj(dt){

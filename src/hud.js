@@ -539,12 +539,12 @@ function updatePdoc(){
 /* ------------------------------- toast / log ----------------------------- */
 /* Baner nadejścia fali — duże „FALA n" na środku pola, z podpisem, co idzie.
    Wywoływany z doWave, bo to jedyne miejsce, które wie, że fala WYSZŁA.      */
-export function waveBanner(n, sub, title){
+export function waveBanner(n, sub, title, zly){
   if (S.demo) return;                                  // w pokazie pod menu baner wchodziłby na tytuł
   const el=qs('wavebanner');
   if (!el) return;
   el.innerHTML = `<span class="wb-n">${(title || 'Fala '+n).toUpperCase()}</span>`+(sub?`<span class="wb-s">${sub}</span>`:'');
-  el.classList.remove('on'); void el.offsetWidth;    // restart animacji przy szybkich falach
+  el.classList.toggle('zly', !!zly); el.classList.remove('on'); void el.offsetWidth;    // restart animacji przy szybkich falach
   el.classList.add('on');
 }
 export function toast(msg){
@@ -586,7 +586,7 @@ function syncTopH(){
 /* ------------------------------- pełny HUD ------------------------------- */
 export function updateHUD(){
   if (S.kr && !S.demo){
-    if (S.waveFlash){ waveBanner(0, S.waveFlash.sub, S.waveFlash.title); S.waveFlash=null; }
+    if (S.waveFlash){ waveBanner(0, S.waveFlash.sub, S.waveFlash.title, S.waveFlash.zly); S.waveFlash=null; }
     if (krHud) krHud(); updateLog(); return; }
   syncTopH();
   // kredyty

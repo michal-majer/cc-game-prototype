@@ -166,8 +166,8 @@ export function cluster(side, r, xMin = -1e9){
   return best;
 }
 export function enemyStrike(wait){
-  const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < 5) return false;
-  bombRun('e', c.x, c.y, wait || ORD.E_WARN);
+  const c = cluster('p', 90, BASE_R - 20); if (!c || c.n < (S.kr ? 4 : 5)) return false;
+  bombRun('e', c.x, c.y, wait || ORD.E_WARN, S.kr ? 1.4 : 1);        // w wyprawie jest mniej ludzi, za to twardszych
   say('Ich nalot! Cofnij linię.', 'bad'); siren();
   return true;
 }

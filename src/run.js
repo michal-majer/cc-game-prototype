@@ -36,20 +36,20 @@ export const shuffle = L => { const a = [...L]; for (let i = a.length - 1; i > 0
    5–6 s. Mniejsze i tańsze robiły z bitwy klikanie na wyścigi (19 kart na minutę).
    Hamuje cena, nie zegar: samo dwa razy dłuższe odnowienie dawało dalej 17.      */
 export const CARDS = {
-  inf:   { kind:'unit', n:[8,8,10], cost:60, cd:8, name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
-  rkt:   { kind:'unit', n:[6,6,8], cost:75, cd:10, name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
-  lazik: { kind:'unit', n:[4,4,6], cost:90, cd:12, name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
-  ogn:   { kind:'unit', n:[6,6,8], cost:100, cd:13, name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
-  snip:  { kind:'unit', n:[4,4,6], cost:95, cd:14, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
-  med:   { kind:'unit', n:[3,4,5], cost:65, cd:16, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
+  inf:   { kind:'unit', n:[5,5,6], cost:60, cd:8, name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
+  rkt:   { kind:'unit', n:[4,4,5], cost:75, cd:10, name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
+  lazik: { kind:'unit', n:[3,3,4], cost:90, cd:12, name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
+  ogn:   { kind:'unit', n:[4,4,5], cost:100, cd:13, name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
+  snip:  { kind:'unit', n:[3,3,4], cost:95, cd:14, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
+  med:   { kind:'unit', n:[2,3,3], cost:65, cd:16, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
   tank:  { kind:'unit', n:[2,3,4], cost:90, cd:13, name:'Czołgi',       d:'Przyjmują ogień, gniotą piechotę.', rar:1 },
-  arty:  { kind:'unit', n:[3,3,4], cost:85, cd:14, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
+  arty:  { kind:'unit', n:[2,2,3], cost:85, cd:14, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
   heli:  { kind:'unit', n:[2,2,4], cost:115, cd:20, name:'Śmigłowce',    d:'Lecą nad frontem, polują na czołgi i haubice.', rar:3 },
   kolos: { kind:'unit', n:[1,1,1], cost:100, cd:22, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
-  zryw:   { kind:'sup', cd:32, name:'Zryw',    ico:'zryw', d:'Leczy wojsko o 40% i przyspiesza je na 9 s.', rar:1 },
+  zryw:   { kind:'sup', cd:28, name:'Zryw',    ico:'zryw', d:'Leczy wojsko o 50% i przyspiesza je na 9 s.', rar:1 },
   ostrzal:{ kind:'sup', cd:36, name:'Ostrzał', ico:'ostrzal', aim:true, r:92,  d:'Szesnaście pocisków w okrąg.', rar:1 },
   nalot:  { kind:'sup', cd:46, name:'Nalot',   ico:'nalot', aim:true, r:92,  d:'Seria bomb wzdłuż drogi, przebija pancerz.', rar:2 },
-  desant: { kind:'sup', cd:42, name:'Desant',  ico:'desant', aim:true, r:46,  d:'Drużyna na spadochronach, także za ich linię.', rar:2 },
+  desant: { kind:'sup', cd:46, name:'Desant',  ico:'desant', aim:true, r:46,  d:'Drużyna na spadochronach, także za ich linię.', rar:2 },
   napalm: { kind:'sup', cd:44, name:'Napalm',  ico:'napalm', aim:true, r:88,  d:'Pas ognia przez 7 s, nic pod nim nie przejdzie.', rar:2 },
   oslona: { kind:'sup', cd:40, name:'Osłona',  ico:'oslona', d:'Przez 11 s wojsko dostaje o 60% mniej obrażeń.', rar:2 },
 };
@@ -62,9 +62,9 @@ const battleCard = c => { const D = CARDS[c.id]; return { id:c.id, type:c.id, ki
 export const TROF = {
   busola:   { n:'Busola generała',   ico:'busola', d:'Zaczynasz bitwę z +60% kredytów.',                      m:{ start:1.6 } },
   bank:     { n:'Bank polowy',       ico:'bank', d:'Dochód w bitwie +20%.',                                  m:{ inc:1.2 } },
-  chorag:   { n:'Chorągiew',         ico:'choragiew', d:'Punkty płacą dwa razy tyle i zajmujesz je o 40% szybciej.', m:{ flag:2, capt:1.4 } },
+  chorag:   { n:'Chorągiew',         ico:'choragiew', d:'Punkty płacą o 60% więcej i zajmujesz je o 40% szybciej.', m:{ flag:1.6, capt:1.4 } },
   tryby:    { n:'Nowe tryby',        ico:'tryby', d:'Oddziały wracają o 25% szybciej i są o 8% tańsze.',      m:{ cdU:1.25, cost:0.92 } },
-  radio:    { n:'Radiostacja',       ico:'radio', d:'Wsparcie wraca o 35% szybciej.',                         m:{ cdS:1.35 } },
+  radio:    { n:'Radiostacja',       ico:'radio', d:'Wsparcie wraca o 50% szybciej.',                         m:{ cdS:1.5 } },
   koszary:  { n:'Drugie koszary',    ico:'koszary', d:'Limit wojska +30%, na start +40 kredytów.',              m:{ cap:1.3, start:1.27 } },
   schron:   { n:'Schron sztabowy',   ico:'schron', d:'Sztab dostaje o 30% mniej obrażeń, także od rakiet.',     m:{ hqdef:0.7 } },
   helmy:    { n:'Stalowe hełmy',     ico:'helm', d:'Żołnierze +25% wytrzymałości.',                          m:{ 'hp:foot':1.25 } },
@@ -74,7 +74,7 @@ export const TROF = {
   polityka: { n:'Tania produkcja',   ico:'metka', d:'Oddziały tańsze o 15%.',                                 m:{ cost:0.85 } },
   kronika:  { n:'Kronika wojenna',   ico:'kronika', d:'Bitwę zaczynasz od awansu, a w całej jest o jeden więcej.', f:1 },
   lupy:     { n:'Łowcy łupów',       ico:'lup', d:'Zabici zostawiają dwa razy więcej kredytów.',            m:{ loot:2 } },
-  mlot:     { n:'Młot oblężniczy',   ico:'mlot', d:'Bastion dostaje o 70% więcej obrażeń, a jego odwody są o połowę mniejsze.', m:{ siege:1.7, odw:0.5 } },
+  mlot:     { n:'Młot oblężniczy',   ico:'mlot', d:'Bastion dostaje o 100% więcej obrażeń, a jego odwody są o połowę mniejsze.', m:{ siege:2, odw:0.5 } },
   mapy:     { n:'Mapy sztabowe',     ico:'mapa', d:'Wsparcie o 40% silniejsze i wraca o 15% szybciej.',      m:{ sup:1.4, cdS:1.15 } },
   // te zmieniają zasady, więc są rzadsze i to na nich stoi pomysł na talię
   lancuch:  { n:'Łańcuch wybuchów',  ico:'wybuch', d:'Zniszczony pojazd wroga wybucha i rani wszystkich obok.', f:1, rar:2 },
@@ -86,7 +86,7 @@ export const TROF = {
   gotowe:   { n:'Wczesne rozpoznanie',ico:'rozpoznanie', d:'Wsparcie jest gotowe od pierwszej sekundy i wraca o 20% szybciej.', m:{ cdS:1.2 }, f:1, rar:2 },
   lowca:    { n:'Łowca maszyn',      ico:'lowca', d:'Całe wojsko +35% obrażeń przeciw pojazdom.',              f:1, rar:2 },
   rozpacz:  { n:'Ni kroku wstecz',   ico:'mur', d:'Kontratak po odpartym szturmie trwa dwa razy dłużej i daje 60 kredytów.', f:1, rar:2 },
-  zdobycz:  { n:'Zdobyczne składy',  ico:'zdobycz', d:'Każdy zdobyty punkt daje od razu 25 kredytów.',           f:1, rar:2 },
+  zdobycz:  { n:'Zdobyczne składy',  ico:'zdobycz', d:'Każdy zdobyty punkt daje od razu 35 kredytów.',           f:1, rar:2 },
   naprawa:  { n:'Ekipa remontowa',   ico:'klucz', d:'Sztab powoli naprawia się w trakcie bitwy.',              f:1, rar:2 },
 };
 
@@ -160,7 +160,7 @@ export const NODE = {
   boss:    { n:'Boss',       ico:'boss', d:'Koniec frontu.' },
 };
 export const isFight = k => k === 'walka' || k === 'elita' || k === 'obrona' || k === 'boss';
-const DZIEN_BOSS = [1, 0.95, 0.42];              // wytrzymałość bossa w rozkazie dnia: talia jest tam o jeden front młodsza
+const DZIEN_BOSS = [1.05, 1, 0.42];              // wytrzymałość bossa w rozkazie dnia: talia jest tam o jeden front młodsza
 const ROWS = 3;
 const PLAN = [ ['walka','walka','walka'], ['walka','los','walka'], ['elita','walka','sklep'], ['walka','obrona','los'], ['warsztat','elita','sklep'] ];
 const KINDS = ['sztab','sklad','wieza','bateria','most'];
@@ -201,7 +201,7 @@ export function drop(){ const k = R && R.daily ? KEYD : KEY; R = null; try { loc
    mapa i nagrody liczą się z daty. Liczy się pierwsza próba, następne to trening.
    Wszystkie karty są w nim odblokowane, więc pokazuje też to, na co dopiero zbierasz. */
 export const dzis = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const DZIEN_D = 2;                                                          // o tyle głębiej zaczyna się rozkaz: na starcie są już dwa trofea
+const DZIEN_D = 3;                                                          // o tyle głębiej zaczyna się rozkaz: na starcie są już dwa trofea
 export function rozkaz(d = dzis()){                                        // co jest dziś w rozkazie, bez zakładania wyprawy
   return zZiarna('rozkaz:' + d, () => { const k = pick(KORPUS), biom = rnd(3), boss = rnd(3), wolne = shuffle(Object.keys(TROF).filter(t => t !== k.r)); return { d, k, biom, boss, trof:[...(k.r ? [k.r] : []), ...wolne.slice(0, k.r ? 1 : 2)] }; }); }
 export function newRozkaz(tren){

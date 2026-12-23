@@ -17,6 +17,9 @@
               sredni  — widzi tylko to, co już stoi na polu, myśli trzy razy wolniej, nie cofa się
               klikacz — karty po kolei, zawsze „Naprzód", wsparcie w linię styku
               <karta> — wystawia tylko ją (np. BOT=inf), reszta jak klikacz
+              kolej   — karty równo po kolei, reszta jak gracz (do mierzenia kart, nie gustu bota)
+     SKNERA   ile kredytów rezerwy trzyma bot gracz (0 / 50 / 100 / 150)
+     ROZKAZY  0 — bot gracz nie używa „Trzymaj” przed szturmem ani „Cofnij”, gdy jest słabszy
      ROZKAZ   1 — zamiast wypraw rozkazy dnia, każdy z innej daty (kolejne dni od ZIARNA)
      KORPUS   piechota (domyślnie) | pancerny | desant
      SLAWA    ile sławy ma konto (0 = nowy gracz, 700 = wszystko odblokowane)
@@ -121,16 +124,16 @@ function awans(){
 export function bitwa(n){
   const f = W.trofMods(), sp = W.spec(n); if (W.R.curse){ sp.depth += 2.5; W.R.curse = 0; }
   const K = F.startRunBattle(W.mission(n), sp, W.deck(), f.m, f.f, W.R.hp, W.R.max), h0 = W.R.hp;
-  let t = 0, m = 0, rozk = 0, st = K.stance, szczyt = 0, wyb = 0, pel = 0, ile = 0, rez = 0;
+  let t = 0, m = 0, rozk = 0, st = K.stance, szczyt = 0, wyb = 0, pel = 0, ile = 0, rez = 0, ludzi = 0, na30 = null;
   while (S.state === 'play' || S.state === 'draft'){
     if (S.state === 'draft') awans();
     if (K.picks > 0 && !K.endT){ B.openAwans(); awans(); }
     if ((m -= DT) <= 0){ m = BOT === 'gracz' ? 0.6 : BOT === 'sredni' ? 1.8 : 0.8; if (!K.endT) mysl(); if (K.stance !== st){ st = K.stance; rozk++; } szczyt = Math.max(szczyt, B.supplyK('p')); }
-    if (S.state === 'play'){ const w = K.cards.filter(c => !B.cardBlock(c)).length; ile++; wyb += w > 1; rez += B.rezK()/B.RB.REZ.max; pel += B.supplyK('p') > B.capK() - 3; }
+    if (S.state === 'play'){ const w = K.cards.filter(c => !B.cardBlock(c)).length; ile++; wyb += w > 1; rez += B.rezK()/B.RB.REZ.max; ludzi += S.units.length; if (na30 == null && K.t >= 30) na30 = S.units.length; pel += B.supplyK('p') > B.capK() - 3; }
     F.update(DT); t += DT; if (t > 900) break;
   }
   const uz = {}; for (const c of K.cards) uz[c.type] = c.used;
-  return { win:S.state === 'win', t:K.t, hp:Math.max(0, S.hq.hp), dhp:h0 - Math.max(0, S.hq.hp), K, aw:K.lvl, rozk, szczyt, uz, last:!!K.last, sent:K.sent, wyb:wyb/ile, pel:pel/ile, rez:rez/ile };
+  return { win:S.state === 'win', t:K.t, hp:Math.max(0, S.hq.hp), dhp:h0 - Math.max(0, S.hq.hp), K, aw:K.lvl, rozk, szczyt, uz, last:!!K.last, sent:K.sent, wyb:wyb/ile, pel:pel/ile, rez:rez/ile, ludzi:ludzi/ile, na30 };
 }
 
 /* --------------------------------- WYPRAWA -------------------------------- */
@@ -155,7 +158,7 @@ export function wyprawa(seed, o = {}){
     const n = W.go(...q), act = R.act;
     if (W.isFight(n.kind)){
       sklad(); const b = bitwa(n);
-      out.bitwy.push({ act, c:n.c, kind:n.kind, doc:n.doc, affix:n.affix, win:b.win, t:b.t, hp:b.hp, dhp:b.dhp, aw:b.aw, rozk:b.rozk, szczyt:b.szczyt, uz:b.uz, kills:b.K.kills, last:b.last, sent:b.sent, wyb:b.wyb, pel:b.pel, cel:n.cel && n.cel.id, celOk:b.win && r0(b), odp:b.K.odparte, ods:b.K.boss ? b.K.boss.ile || 0 : 0, rez:b.rez, zgr:b.K.zgrane.length });
+      out.bitwy.push({ act, c:n.c, kind:n.kind, doc:n.doc, affix:n.affix, win:b.win, t:b.t, hp:b.hp, dhp:b.dhp, aw:b.aw, rozk:b.rozk, szczyt:b.szczyt, uz:b.uz, kills:b.K.kills, last:b.last, sent:b.sent, wyb:b.wyb, pel:b.pel, cel:n.cel && n.cel.id, celOk:b.win && r0(b), odp:b.K.odparte, ods:b.K.boss ? b.K.boss.ile || 0 : 0, rez:b.rez, ludzi:b.ludzi, na30:b.na30, zgr:b.K.zgrane.length });
       if (!b.win) break;
       n.done = true; const r = W.winFight(n, b.hp, b.K);
       if (o.jedna || E.JEDNA) { out.win = true; break; }
@@ -181,6 +184,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   log(`BOT ${BOT} · ${E.ROZKAZ ? 'ROZKAZ DNIA' : 'korpus ' + (E.KORPUS || 'piechota')} · sława ${E.SLAWA || 0} · ${N} wypraw · ${((Date.now() - T0)/1000).toFixed(0)} s liczenia`);
   log(`wygrane wyprawy ${wyg}/${N} (${pr(wyg/N)}) · bitew na wyprawę ${sr(all.map(r => r.bitwy.length)).toFixed(1)} · walki na wyprawę ${mm(sr(all.map(r => sr(r.bitwy.map(b => b.t))*r.bitwy.length)))}`);
   const mn = bs.reduce((a, b) => a + b.t, 0)/60; log(`tempo: ${(bs.reduce((a, b) => a + b.sent, 0)/mn).toFixed(1)} kart na minutę · do wyboru przy wysyłaniu śr. ${(wyb2.s/Math.max(1, wyb2.n)).toFixed(1)} karty · wybór z co najmniej dwóch kart ${pr(sr(bs.map(b => b.wyb)))} czasu · pełny limit wojska ${pr(sr(bs.map(b => b.pel)))} czasu`);
+  log(`tłok: średnio ${sr(bs.map(b => b.ludzi)).toFixed(0)} jednostek na polu, po 30 s ${sr(bs.filter(b => b.na30 != null).map(b => b.na30)).toFixed(0)}`);
   log(' akt/kolumna    bitew  wygrane  czas   sztab−  awanse  rozkazy');
   for (let a = 0; a < 3; a++) for (let c = 0; c < 6; c++){ const L = bs.filter(b => b.act === a && b.c === c); if (!L.length) continue;
     log(`  ${a + 1}.${c === 5 ? 'BOSS' : c + 1 + '   '}         ${String(L.length).padStart(3)}    ${pr(sr(L.map(b => +b.win))).padStart(4)}   ${mm(sr(L.map(b => b.t)))}   ${String(Math.round(sr(L.map(b => b.dhp)))).padStart(4)}    ${sr(L.map(b => b.aw)).toFixed(1)}     ${sr(L.map(b => b.rozk)).toFixed(1)}`); }
