@@ -37,7 +37,7 @@ function szyny(a){
   const git = a.createWaveShaper(), k = new Float32Array(513); for (let i = 0; i < 513; i++) k[i] = Math.tanh((i/256 - 1)*7)*0.8; git.curve = k; git.oversample = '2x';
   const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2300; const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 95;
   const gg = a.createGain(); gg.gain.value = 0.17; git.connect(lp); lp.connect(hp); hp.connect(gg); gg.connect(muz);
-  return { a, sfx, muz, git };
+  return { a, sfx, muz, git, g };
 }
 // Kontekst powstaje leniwie — pierwszy gest gracza go odblokowuje.
 export function actxOf(){
@@ -49,6 +49,9 @@ export function resumeAudio(){
 }
 // schowana karta przeglądarki milczy, a telefon nie grzeje się w kieszeni
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!actx) return; document.hidden ? actx.suspend() : actx.resume(); });
+
+// lektor (lektor.js) mówi poza Web Audio: na czas zdania cała reszta schodzi niżej, żeby było go słychać
+export function podGlos(v){ if (szyna) szyna.g.gain.setTargetAtTime(v ? 0.5 : 0.95, actx.currentTime, v ? 0.05 : 0.25); }
 
 /* ------------------------------- WŁASNE PLIKI ------------------------------ */
 const sfx = {};
@@ -129,6 +132,15 @@ export function klik(){
   o.connect(g).connect(szyna.sfx); o.start(t); o.stop(t + 0.07);
 }
 
+// licznik kredytów: suche tyknięcie, wyżej przy wpływie, niżej przy wydatku
+export function tyk(gora){
+  if (muted || quiet || !actx || actx.state !== 'running') return;
+  const p = performance.now(); if (p - (ost.tyk || 0) < 42) return; ost.tyk = p;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'square'; o.frequency.value = gora ? 2350 : 1750; g.gain.setValueAtTime(0.018, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.022);
+  o.connect(g).connect(szyna.sfx); o.start(t); o.stop(t + 0.03);
+}
+
 /* --------------------------------- SYGNAŁY --------------------------------- */
 const hz = m => 440*Math.pow(2, (m - 69)/12);                    // numer nuty MIDI → częstotliwość
 function nuta(a, out, m, t, dl, { typ = 'sawtooth', v = 0.1, lp = 1800, atak = 0.012, roz = 7 } = {}){
@@ -144,6 +156,7 @@ const MOTYW = {
   awans:    { l:[[74, 0, 0.12], [77, 0.08, 0.12], [81, 0.16, 0.12], [86, 0.24, 0.4]], o:{ typ:'triangle', v:0.13, lp:5000, roz:4 } },
   gotowe:   { l:[[81, 0, 0.07], [86, 0.09, 0.14]], o:{ typ:'square', v:0.08, lp:3200, roz:0 } },
   alarm:    { l:[[67, 0, 0.17], [63, 0.17, 0.17], [67, 0.34, 0.17], [63, 0.51, 0.24]], o:{ typ:'square', v:0.06, lp:1500 } },
+  radar:    { l:[[50, 0, 0.35, 0.1], [62, 0.12, 0.3, 0.07], [74, 0.24, 0.3, 0.06], [86, 0.36, 0.5, 0.05]], o:{ typ:'square', lp:2600, roz:3 } },
   boss:     { l:[[38, 0, 1.3, 0.2], [45, 0, 1.3, 0.13], [44, 0.65, 1.0, 0.14], [50, 0.65, 1.0, 0.08]], o:{ lp:900 } },
   wygrana:  { l:[[62, 0, 0.14], [62, 0.15, 0.14], [67, 0.3, 0.3], [69, 0.6, 0.16], [74, 0.78, 1.0], [69, 0.78, 1.0, 0.07], [66, 0.78, 1.0, 0.07], [50, 0.78, 1.1, 0.12]] },
   przegrana:{ l:[[57, 0, 0.5], [55, 0.45, 0.5], [53, 0.9, 0.5], [50, 1.35, 1.5, 0.13], [38, 1.35, 1.6, 0.16]], o:{ lp:850, atak:0.05 } },

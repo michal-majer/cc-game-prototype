@@ -55,8 +55,14 @@ To wszystko. Zero zależności do instalowania.
   drogi i ile z nich trzymasz. Widoczne tylko tam, gdzie dróg jest więcej niż jedna.
 - **Kamera:** `⌖ FRONT` jedzie za linią styku, `⌂ BAZA` wraca na siatkę, przeciągnięcie
   pola zwalnia prowadzenie. **Minimapa** nad suwakiem linii: klik = przewiń tam.
-- **Klawiatura:** `1–5` linia, `←/→` linia, `Spacja` GOTÓW / natarcie / odwrót,
-  `+/−` prędkość, `1/2/3` wybór karty, `Z/X/C/V` drogi, `F/B` kamera, `T` kąt kamery, `Esc` odznacz / menu.
+- **Oddziałami się nie steruje.** Gracz ustawia linię, drogę i rozkazy generała, a wojsko
+  walczy samo. Najechanie myszą na oddział pokazuje tylko jego nazwę i stan.
+- **Mysz:** ekran przewija się przy każdej krawędzi okna, przeciągnięcie lewym albo prawym
+  przyciskiem przesuwa mapę, kółko przybliża. Prawy klik odkłada to, co w ręku, albo zamyka
+  panel budynku; nigdy nie rozkazuje. Kursor pokazuje, co zrobi klik (`src/kursor.js`).
+- **Klawiatura:** `1–5` linia, strzałki przewijają mapę, `Spacja` GOTÓW / natarcie / odwrót,
+  `+/−` prędkość, `1/2/3` wybór karty, `Z/X/C/V` drogi, `F` front, `B` albo `H` baza, `N` miejsce
+  ostatniego alarmu, `T` kąt kamery, `Esc` odznacz / menu.
 - **Rozkazy generała** (gra dowolna, przyciski nad suwakiem linii): `Q` zryw, `W` desant,
   `E` nalot, `R` głowica. Rozkaz celowany wskazujesz tapnięciem w pole; palcem możesz przytrzymać
   i przesunąć znacznik, odpala puszczenie. `Esc` albo prawy przycisk myszy go odkłada.
@@ -102,7 +108,8 @@ src/
   staffmap.js     mapa sztabowa: rzeźba, lasy, rzeki i żywa linia frontu
   skin.js         ramki, przyciski i panele rysowane w kodzie
   icons.js        własne ikony (pismo składane przez tools/ikony.py)
-  input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura
+  input.js        dotyk/mysz (pan/tap) + przyciski + klawiatura + przewijanie krawędzią
+  kursor.js       kursory myszy rysowane w kodzie: co się stanie po kliknięciu
   meta.js         warianty pola (modyfikatory) + eskalacja między runami
                   (localStorage) + metryki i RAPORT KOŃCOWY do analizy
   missions.js     DANE misji i światów (zero logiki rozgrywki)
@@ -110,6 +117,7 @@ src/
   menu.js         menu · wybór misji · odprawa · ocena sztabu (DOM)
   game.js         punkt wejścia: budowa pola pod misję + pętla; ładowany z index.html
   audio.js        DŹWIĘK Z KODU: broń, sygnały, muzyka idąca za walką; rejestr własnych próbek
+  lektor.js       głos sztabu czytający meldunki + znaki alarmów na radarze
   reklama.js      REKLAMY ZA NAGRODĘ: wtyczka na dostawcę, bez niego nie ma żadnych przycisków
   zakup.js        PAKIET DOWÓDCY: jednorazowy zakup, też wtyczka na dostawcę
   i18n.js         JĘZYK: warstwa na wyjściu (DOM i napisy na polu), polski zostaje w kodzie
@@ -402,7 +410,7 @@ albo flagi zmieniające zasady; wszystko mówi jednym słownikiem (`battle.addMo
 i zaczyna się od nowa; nie da się jej ominąć.
 
 **Sterowanie:** `1–6` karty, `Q/W` wsparcie, `A/S/D` cofnij, trzymaj, naprzód, `Spacja` trzymaj albo
-naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszystko jest pod kciukiem.
+naprzód, `F` kamera na front, strzałki przewijają mapę, `N` miejsce ostatniego alarmu, `Tab` prędkość, `Esc` pauza. Na telefonie wszystko jest pod kciukiem.
 
 **Nowe jednostki** (tylko w wyprawie, `U[..].run`): snajper, miotacz ognia, medyk, śmigłowiec.
 Śmigłowca trafiają tylko piechota, rakietowcy, snajperzy, łaziki i inne śmigłowce (`config.hitsAir`).
@@ -526,9 +534,14 @@ Jak to jest zrobione:
 
 HUD trzyma się krawędzi i mówi liczbami i ikonami — pole walki ma wypełniać ekran:
 
-- **panel dowodzenia** (okno od 900 px szerokości) stoi z prawej: radar ze zdjęciem
-  terenu i oknem kamery, kredyty, **słup mocy** (wysokość to produkcja, kreska to pobór),
-  siatka budowy i wywiad. Przewijanie krawędzią działa też na jego skraju,
+- **panel dowodzenia** (okno od 900 px szerokości) stoi z prawej, z frezowanej stali: licznik
+  kredytów, który dobiega do stanu konta i tyka, radar ze zdjęciem terenu i oknem kamery,
+  **słup mocy** (wysokość to produkcja, kreska to pobór; przeciążony mruga), kafle budowy
+  i wywiad. Przewijanie krawędzią działa też na jego skraju,
+- **radar** śnieży, dopóki nie stoi budynek radaru (treść jest ta sama), a miejsca alarmów
+  z lektora zaznacza zbiegającym się kwadratem,
+- **rozkazy generała** stoją na dużym ekranie słupkiem z lewej,
+- w wyprawie karty zostają na dole, pod kciukiem, na konsoli z tej samej blachy,
 - na telefonie te same elementy leżą na dole: pasek budowy, suwak, minimapa,
 - **kafel** to render modelu 3D z ceną, liczbą postawionych i zegarem budowy; pełny
   koszt i opis są w dymku — po najechaniu myszą albo po wybraniu kafla na dotyku,
@@ -557,7 +570,8 @@ przewagę, ten po kilku minutach stoi pod cudzą bazą w dwieście luf (pomiar 3
 z regulacją linia styku trzyma się 300–650 px od murów przez osiem minut).
 
 Kamera menu wisi blisko nad miejscem, gdzie się strzela, i wolno się przesuwa; kadr
-ciąży ku twierdzy, a lewą stronę ekranu zostawia na tytuł i przyciski. Nakładka 2D
+ciąży ku twierdzy, a prawą stronę ekranu zostawia na stalowy panel z przyciskami (na
+telefonie w pionie panel leży na dole). Nakładka 2D
 (paski, ramki, napisy) jest w menu wyłączona — zostaje sama scena.
 
 **Jakość sama schodzi, gdy sprzęt nie wyrabia**: jest pięć stopni, a trzy sekundy zbyt
@@ -578,6 +592,12 @@ przerzedzany, żeby bitwa nie zamieniła się w szum. Sygnały (`sygnal`) mówi�
 było zauważyć: zdobyty i stracony punkt, awans, gotowe wsparcie, szturm. **Muzyka** ma cztery warstwy
 i idzie za walką (`game.nastroj`): menu, marsz, starcie, finał. Dźwięk i muzykę wyłącza się osobno,
 w menu i w pauzie (`front.dzwiek`).
+
+**Lektor sztabu** (`src/lektor.js`) czyta na głos najważniejsze meldunki: „Budowa ukończona”, „Baza jest
+atakowana”, „Za mało mocy”. Mówi syntezatorem przeglądarki, w języku gry; gdy głosu w tym języku nie ma,
+milczy, a napisy zostają. Zna tylko gotowe wpisy dziennika, więc nie wpływa na symulację. Nowe zdanie to
+wiersz w tabeli `MELDUNEK` (wzór, zdanie, waga, odstęp). Wyłącza się go osobno, w menu i w pauzie
+(`front.lektor`).
 
 Własna próbka: `registerSfx('boom', 'assets/sfx/boom.wav')`. `node tools/dzwiek.js <katalog>` zapisuje
 muzykę i wszystkie głosy do WAV i mierzy ich głośność.

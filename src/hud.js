@@ -8,7 +8,8 @@ import {
   beats, fears, bBeats, fighters, WAR, TECH, tierOf
 } from './config.js';
 import { S, say, SECT } from './state.js';
-import { isMuted } from './audio.js';
+import { isMuted, tyk, sygnal } from './audio.js';
+import { lektorTick, mow, zWiadomosci, pingi } from './lektor.js';
 import { linkOf, linkText, placeText } from './layout.js';
 import { incomeRate, oreStat, seamsAlive, fieldsOwned, shaftIncome } from './economy.js';
 import { updatePlace, repairCost, sellBack } from './place.js';
@@ -93,6 +94,17 @@ function updatePower(){
   const el = qs('pwv'), top = Math.max(24, S.supply, S.drain)*1.12, k = S.drain/Math.max(1, S.supply);
   el.firstElementChild.style.height = (S.supply/top*100).toFixed(1) + '%'; el.lastElementChild.style.bottom = (S.drain/top*100).toFixed(1) + '%';
   el.className = k > 1 ? 'bad' : k > 0.85 ? 'mid' : '';
+  document.body.classList.toggle('bezpradu', S.offBrown > 0 && S.state === 'play');
+}
+
+/* LICZNIK KREDYTÓW nie skacze, tylko dobiega do stanu konta i tyka: słychać, że
+   poszły pieniądze. Trwa to ułamek sekundy, a kafle i karty i tak patrzą na S.money. */
+let krStan = null, krT = 0;
+export function kredyty(){
+  const t = performance.now(), dt = Math.min(0.1, (t - krT)/1000), d = S.money - (krStan ?? S.money); krT = t;
+  if (krStan == null || Math.abs(d) < 1.5 || S.state !== 'play') krStan = S.money;
+  else { krStan += Math.sign(d)*Math.min(Math.abs(d), Math.max(1, Math.abs(d)*Math.min(1, dt*9))); if (Math.abs(d) > 30) tyk(d > 0); }
+  return String(Math.max(0, Math.floor(krStan)));
 }
 
 /* --------------------------- pasek budowy -------------------------------- */
@@ -138,7 +150,7 @@ export function buildBar(){
     if (war && tierOf(t)!==tr){ tr=tierOf(t); const h=document.createElement('div'); h.className='tier'; h.dataset.tier=tr; h.innerHTML=`<b>T${tr}</b><span></span><i></i>`; bar.appendChild(h); }
     const el=document.createElement('div'); el.className='tile'; el.dataset.type=t;
     el.innerHTML=`<span class="ico"></span><span class="nm"></span><span class="fp"></span>`+
-                 `<span class="cost"></span><span class="desc"></span><span class="pr"></span><span class="own"></span><span class="clk"></span>`;
+                 `<span class="cost"></span><span class="desc"></span><span class="pr"></span><span class="own"></span><span class="clk"></span><span class="got">Gotowe</span>`;
     /* KONTRY NA KAFLU. W rogu: kogo to bije (ikony w barwie wroga) — decyzja
        „co postawić" ma się dać podjąć jednym spojrzeniem na pasek i plan szturmu.
        Pełny obraz (bije / boi się / umiejętność) jest w dymku.                  */
@@ -201,6 +213,7 @@ function updateBar(){
     if (t==='REPAIR'){ el.classList.toggle('on', S.sel==='REPAIR'); continue; }
     if (t==='MOVE'){ el.classList.toggle('on', S.sel==='MOVE'); continue; }
     const d=B[t], lock=!unlocked(t), afford=S.money>=d.cost;
+    if (el._lk===true && !lock) mow('Nowe opcje budowy', 3, 8); el._lk=lock;
     el.classList.toggle('lock', lock);
     el.classList.toggle('rec', !lock && thr.length>0 && bBeats(t).includes(thr[0]));
     el.classList.toggle('poor', !lock && !afford);
@@ -209,7 +222,10 @@ function updateBar(){
     const costEl=el.querySelector('.cost'), descEl=el.querySelector('.desc');
     { const pr = el.querySelector('.pr'); if (pr._l !== lock || pr._c !== d.cost){ pr._l = lock; pr._c = d.cost; pr.innerHTML = lock ? ic('klodka') : d.cost; } }
     el.querySelector('.own').textContent = own[t] ? '×'+own[t] : '';
-    el.classList.toggle('wip', wip[t] != null); if (wip[t] != null) el.querySelector('.clk').style.setProperty('--p', Math.round(wip[t]*100)+'%');
+    // skończona budowa: kafel przez chwilę miga napisem, jak w każdym C&C
+    const wt = wip[t] != null; if (el._w && !wt && (own[t]||0) >= el._w){ el._g = performance.now() + 2600; } el._w = wt ? own[t] : 0;
+    el.classList.toggle('gotowe', !wt && el._g > performance.now());
+    el.classList.toggle('wip', wt); if (wip[t] != null) el.querySelector('.clk').style.setProperty('--p', Math.round(wip[t]*100)+'%');
     if (lock){ costEl.textContent='Najpierw postaw: '+reqText(t); costEl.style.color=''; descEl.textContent=d.desc||''; }
     else {
       const extra = d.sup?', daje '+d.sup+' mocy' : (d.drn?', bierze '+d.drn+' mocy':'');
@@ -305,7 +321,12 @@ export function syncOverlays(){
    Rysowane w 2D canvasie, nie w Pixi: minimapa należy do HUD-a, a HUD jest
    w DOM — dzięki temu nie wchodzi w kamerę świata ani w jej zoom.
    Klik / przeciągnięcie = przewiń tam (i zwolnij prowadzenie kamery).        */
-let mmCv=null, mmCtx=null;
+let mmCv=null, mmCtx=null, szumCv=null, radBylo=-1, radT=-1e9;
+// śnieg na ekranie radaru: jeden kwadrat szumu, za każdym razem przesunięty
+function szum(g, w, h, a){
+  if (!szumCv){ szumCv=document.createElement('canvas'); szumCv.width=szumCv.height=96; const c=szumCv.getContext('2d'), id=c.createImageData(96, 96); for (let i=0;i<id.data.length;i+=4){ const v=Math.random()*255|0; id.data[i]=v*0.8; id.data[i+1]=v; id.data[i+2]=v*0.86; id.data[i+3]=255; } c.putImageData(id, 0, 0); }
+  const ox=Math.random()*96|0, oy=Math.random()*96|0; g.globalAlpha=a; for (let y=-oy;y<h;y+=96) for (let x=-ox;x<w;x+=96) g.drawImage(szumCv, x, y); g.globalAlpha=1;
+}
 export function initMinimap(){
   mmCv = qs('minimap'); if (!mmCv) return;
   mmCtx = mmCv.getContext('2d');
@@ -354,7 +375,9 @@ function drawMinimap(){
 
   g.fillStyle='#070b0c'; g.fillRect(0,0,wCss,hCss);
   // zdjęcie terenu pod spodem; drogi i cele rysują się na nim
-  if (radar.cv){ const vy = VH/0.44/hCss; g.imageSmoothingEnabled = true; g.globalAlpha = 0.72; g.drawImage(radar.cv, X(radar.x), (radar.y - LANE_Y)/vy + midY, radar.w*sx, radar.h/vy); g.globalAlpha = 1; }
+  // bez radaru obraz jest blady i śnieży; postawiony radar włącza ekran jak stary telewizor (informacja jest ta sama)
+  const rl = radarLvl() > 0 ? 1 : 0, bok = sideOn(); if (rl !== radBylo){ if (rl && radBylo === 0 && S.state === 'play'){ radT = performance.now(); sygnal('radar'); } radBylo = rl; }
+  if (radar.cv){ const vy = VH/0.44/hCss; g.imageSmoothingEnabled = true; g.globalAlpha = bok && !rl ? 0.42 : 0.78; g.drawImage(radar.cv, X(radar.x), (radar.y - LANE_Y)/vy + midY, radar.w*sx, radar.h/vy); g.globalAlpha = 1; }
   // korytarz — jaśniejszy od tła, inaczej pasek jest czarnym prostokątem
   // Każda DROGA to osobny trakt na pasku — minimapa musi pokazywać, że są trzy
   // niezależne kierunki, bo to jest cała treść decyzji „rozdziel czy skup".
@@ -409,6 +432,12 @@ function drawMinimap(){
   // omiatanie radaru: jasna smuga raz na kilka sekund
   const sw = ((performance.now()/4200) % 1)*(wCss + 60) - 30, gr = g.createLinearGradient(sw - 34, 0, sw, 0); gr.addColorStop(0, 'rgba(120,255,190,0)'); gr.addColorStop(1, 'rgba(120,255,190,.20)');
   g.fillStyle = gr; g.fillRect(sw - 34, 0, 34, hCss);
+  // PINGI: kwadrat zbiega się do miejsca, o którym mówi lektor (klawisz N przenosi tam kamerę)
+  for (const p of pingi){ const a = (performance.now() - p.t)/1000; if (a > 5) continue;
+    const r = a < 0.9 ? 6 + 46*(1 - a/0.9) : 6; if (a > 0.9 && Math.floor(a*5) % 2) continue;
+    g.strokeStyle = p.zly ? '#ff5a3c' : '#7df0a6'; g.lineWidth = 2; g.strokeRect(X(p.x) - r, hy(p.y - LANE_Y) - r, r*2, r*2); }
+  const w1 = (performance.now() - radT)/700; if (!rl) szum(g, wCss, hCss, 0.10);
+  if (w1 < 1){ szum(g, wCss, hCss, 1 - w1); const k = Math.max(0.01, Math.min(1, w1*2.2))*hCss/2; g.fillStyle = '#04070a'; g.fillRect(0, 0, wCss, hCss/2 - k); g.fillRect(0, hCss/2 + k, wCss, hCss/2 - k); }
 }
 
 /* ------------------------- cel misji + rozkaz torowy ---------------------- */
@@ -548,6 +577,7 @@ export function waveBanner(n, sub, title){
   el.classList.add('on');
 }
 export function toast(msg){
+  zWiadomosci(msg);
   const box=qs('toasts');
   const el=document.createElement('div'); el.className='toast'; el.textContent=msg;
   box.appendChild(el);
@@ -555,6 +585,7 @@ export function toast(msg){
   while (box.children.length>3) box.firstChild.remove();
 }
 function updateLog(){
+  lektorTick();
   const el=qs('log');
   /* Meldunek jest ważny, kiedy przychodzi — potem ZNIKA. Każda linijka gaśnie
      po kilkunastu sekundach (animacja CSS; wiek idzie jako ujemne opóźnienie,
@@ -591,7 +622,7 @@ export function updateHUD(){
   syncTopH();
   // kredyty
   const ir=incomeRate(), ti=terrIncome();
-  qs('cr').textContent=Math.floor(S.money);
+  put(qs('cr'), kredyty());
   qs('cr-rate').textContent='+'+Math.round(ir+ti)+'/s';
   // Potencjał terenu liczy się z CELÓW NA DROGACH (ile kredytów dają te, których
   // nie trzymasz), nie ze stałej — bo każda misja ma inny zestaw celów.

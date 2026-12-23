@@ -1,13 +1,16 @@
 /* =========================================================================
    FRONT — wejście: dotyk/mysz na polu (pan / pinch / tap), przyciski HUD,
-   klawiatura. Tap na kratkę = buduj / ulepsz / rozbierz (zależnie od trybu).
+   klawiatura, kursory i przewijanie mapy. Tap na kratkę = buduj / ulepsz /
+   rozbierz (zależnie od trybu). Oddziałami się nie steruje: gracz ustawia linię.
    ========================================================================= */
 
 import { B, ROWS, COLS, CO, BASE_X, BASE_Y, CELL, BAL, SALV_CAP, cellAt, cellsOf } from './config.js';
 import { S, say } from './state.js';
 import { boom, resumeAudio, setMuted, isMuted } from './audio.js';
 import { explode } from './effects.js';
-import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt, edge, setView, viewId } from './render.js';
+import { app, cam, clampCam, screenToWorld, freeCam, setFollow, zoomAt, edge, setView, viewId, panTo, podKur } from './render.js';
+import { KURSORY, initKursory } from './kursor.js';
+import { ostatni } from './lektor.js';
 import { fits, canMove, moveCost } from './buildings.js';
 import { buildAt, moveTo, upgrade, repair, sell, placeTo, placeCenter, onGhost, pickBuilding, initPlace } from './place.js';
 import { setStance, toggleStance, setArmyLane } from './sim.js';
@@ -17,7 +20,7 @@ import { takeCard } from './cards.js';
 import { toast, syncOverlays } from './hud.js';
 import { newRun } from './game.js';
 import { aimK } from './battle.js';
-import { runKey } from './runui.js';
+import { runKey, onRunScreen } from './runui.js';
 import { pressOrder, aimTap, initOrders } from './ordersui.js';
 import { ORDERS } from './orders.js';
 
@@ -82,35 +85,72 @@ function worldTap(px,py){
 }
 
 /* Przewijanie krawędzią — tylko MYSZ (palec przy brzegu to nie zamiar
-   przewijania). Słuchamy na oknie, bo HUD leży nad canvasem. Nad przyciskiem
-   ani nad panelem HUD (pasek budowy, suwak, górny pasek) nie przewijamy. Kursor poza oknem albo
-   utrata fokusu zatrzymuje kamerę. Wyjątek: panel dowodzenia stoi NA prawej
-   krawędzi okna, więc jego ostatnie piksele też przewijają w prawo.          */
-const EDGE_PX = 18, AIM_LIFT = 52;
+   przewijania), na wszystkie cztery strony. Słuchamy na oknie, bo HUD leży nad
+   canvasem. Nad przyciskiem ani nad panelem nie przewijamy, chyba że kursor stoi
+   na samym brzegu okna: kto dojechał do ściany, ten chce jechać dalej. Kursor poza
+   oknem albo utrata fokusu zatrzymuje kamerę.                                  */
+const EDGE_PX = 16, AIM_LIFT = 52;
 function initEdgeScroll(){
-  const stop = () => { edge.dir = 0; edge.k = 0; };
+  const stop = () => { edge.mx = edge.my = 0; };
   addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || e.buttons){ stop(); return; }
-    const w = innerWidth, x = e.clientX, brzeg = x >= w - 9 && e.target.closest && e.target.closest('#side');
-    if (!brzeg && e.target.closest && e.target.closest('button, .hud, #menu:not(.hidden)')){ stop(); return; }
-    if (x <= EDGE_PX){ edge.dir = -1; edge.k = 1 - Math.max(0, x)/EDGE_PX; }
-    else if (x >= w - 1 - EDGE_PX){ edge.dir = 1; edge.k = 1 - Math.max(0, w - 1 - x)/EDGE_PX; }
-    else stop();
+    if (e.pointerType !== 'mouse' || e.buttons || S.state !== 'play'){ stop(); return; }
+    const w = innerWidth, h = innerHeight, x = e.clientX, y = e.clientY, el = e.target.closest ? e.target : null;
+    if (el && el.closest('.overlay:not(.hidden), #kr:not(.hidden)')){ stop(); return; }
+    const brzeg = x <= 3 || y <= 3 || x >= w - 5 || y >= h - 4;
+    if (!brzeg && el && el.closest('button, .hud, #krbot, #krtop')){ stop(); return; }
+    const k = d => d >= EDGE_PX ? 0 : 0.45 + 0.55*(1 - Math.max(0, d)/EDGE_PX);
+    edge.mx = k(w - 1 - x) - k(x); edge.my = k(h - 1 - y) - k(y);
   });
   document.addEventListener('mouseleave', stop);
-  addEventListener('blur', stop);
+  addEventListener('blur', () => { stop(); klaw.clear(); edge.kx = edge.ky = 0; });
+}
+// strzałki przewijają mapę, dopóki są wciśnięte; działają też w bitwie wyprawy
+const klaw = new Set(), STRZ = { ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1] };
+function strzalka(e, w){
+  if (!STRZ[e.code]) return false;
+  if (w) klaw.add(e.code); else klaw.delete(e.code);
+  edge.kx = edge.ky = 0; for (const k of klaw){ edge.kx += STRZ[k][0]; edge.ky += STRZ[k][1]; }
+  return S.state === 'play' && !S.demo && !onRunScreen();
+}
+
+/* KURSOR nad polem mówi, co zrobi kliknięcie: zaznaczy budynek, postawi, rozbierze,
+   naprawi, wskaże cel rozkazu. Nad oddziałami zostaje zwykła strzałka, bo oddziałom
+   się nie rozkazuje. Przewijanie krawędzią zmienia kursor na całym ekranie.     */
+const STRONY = { '1,0':'e', '1,1':'se', '0,1':'s', '-1,1':'sw', '-1,0':'w', '-1,-1':'nw', '0,-1':'n', '1,-1':'ne' };
+let ciagnie = false, kurBylo = '', kurStyl = '', stronaByla = '';
+function kursorPola(){
+  if (S.touch) return;
+  const g = v => v > 0 ? 1 : v < 0 ? -1 : 0, str = S.state === 'play' && STRONY[g(edge.mx) + ',' + g(edge.my)] || '';
+  if (str !== stronaByla){ stronaByla = str; document.documentElement.style.setProperty('--c-brzeg', str ? KURSORY[str] : ''); document.body.classList.toggle('brzeg', !!str); }
+  const c = S.wmouse.over ? cellAt(S.wmouse.x, S.wmouse.y) : null, q = c && S.grid[c.r] && S.grid[c.r][c.c], b = q && q.b;
+  let k = 'strz';
+  if (S.state === 'play'){
+    if (ciagnie) k = 'pan';
+    else if (S.aim) k = 'cel';
+    else if (S.sel === 'SELL') k = (b && b.type !== 'hq') || (q && !b && q.seam) ? 'sprz' : 'sprz0';
+    else if (S.sel === 'REPAIR') k = b && b.hp < b.maxHp && !(b.build > 0) ? 'napr' : 'napr0';
+    else if (S.sel === 'MOVE') k = 'przes';
+    else if (S.sel) k = 'buduj';
+    else if (podKur.b) k = 'wybor';
+  }
+  const st = app.canvas.style;                       // Pixi przy ruchu myszy wpisuje tu swój kursor, więc sprawdzamy, co naprawdę stoi
+  if (k !== kurBylo || st.cursor !== kurStyl){ kurBylo = k; st.cursor = KURSORY[k]; kurStyl = st.cursor; }
 }
 
 // pole: pan / pinch / tap
 function initPointer(){
-  initEdgeScroll();
+  initKursory(); initEdgeScroll(); app.ticker.add(kursorPola);
   const el=app.canvas;
   const pts=new Map();
   let grabX=0, grabY=0, mode='', startX=0, startY=0, moved=false, pinchD=0, pinchZoom=1;
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  /* PRAWY PRZYCISK: kliknięcie odkłada to, co w ręku, albo zamyka panel budynku,
+     a przeciągnięcie przesuwa mapę. Niczego nie rozkazuje: wojskiem rządzi linia. */
+  let prawy=null;
+  const odloz=()=>{ if (S.aim || S.sel || S.moveSel){ S.aim=null; S.sel=null; S.moveSel=null; } else S.upSel=null; };
 
   el.addEventListener('pointerdown', e=>{
-    if (e.button===2) return;                    // prawy tylko odkłada (contextmenu niżej)
+    if (e.button===2){ if (e.pointerType==='mouse' && !pts.size){ prawy={ x:e.offsetX, y:e.offsetY, m:false }; el.setPointerCapture(e.pointerId); } return; }
     resumeAudio();
     el.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, {x:e.offsetX, y:e.offsetY});
@@ -124,6 +164,11 @@ function initPointer(){
     const P=pts.get(e.pointerId); if (P){ P.x=e.offsetX; P.y=e.offsetY; }
     const w=screenToWorld(e.offsetX,e.offsetY);
     S.wmouse.x=w.x; S.wmouse.y=w.y; S.wmouse.over=true;
+    if (prawy){
+      if (!prawy.m && Math.hypot(e.offsetX-prawy.x, e.offsetY-prawy.y)>6){ prawy.m=true; freeCam(); ciagnie=true; }
+      if (prawy.m){ cam.panX+=e.movementX||0; cam.panY+=e.movementY||0; clampCam(); }
+      return;
+    }
     if (mode==='pinch' && pts.size>=2){
       freeCam();                       // gracz chwycił pole — kamera przestaje prowadzić
       const [a,b]=[...pts.values()]; const nd=dist(a,b);
@@ -137,11 +182,13 @@ function initPointer(){
     if (mode==='aim'){ if (Math.hypot(e.offsetX-startX,e.offsetY-startY)>8) moved=true; if (moved){ const q=screenToWorld(e.offsetX,e.offsetY-AIM_LIFT); S.wmouse.x=q.x; S.wmouse.y=q.y; } return; }
     if (mode==='maybe' || mode==='pan'){
       const dx=e.offsetX-startX, dy=e.offsetY-startY;
-      if (!moved && Math.hypot(dx,dy)>8){ moved=true; mode='pan'; freeCam(); }
+      if (!moved && Math.hypot(dx,dy)>8){ moved=true; mode='pan'; freeCam(); ciagnie=true; }
       if (mode==='pan'){ cam.panX+=e.movementX||0; cam.panY+=e.movementY||0; clampCam(); }
     }
   });
   const up=e=>{
+    ciagnie=false;
+    if (prawy){ if (e.button===2 || e.type==='pointercancel'){ if (!prawy.m && e.type==='pointerup' && S.state==='play') odloz(); prawy=null; } return; }
     if (mode==='maybe' && !moved && e.type==='pointerup'){ worldTap(startX,startY); }
     if (mode==='aim' && S.aim && e.type==='pointerup' && pts.size===1) worldTap(moved ? e.offsetX : startX, moved ? e.offsetY-AIM_LIFT : startY);
     pts.delete(e.pointerId);
@@ -151,7 +198,7 @@ function initPointer(){
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
   el.addEventListener('pointerleave', ()=>{ S.wmouse.over=false; });
-  el.addEventListener('contextmenu', e=>{ if (S.aim || S.sel){ e.preventDefault(); if (e.pointerType==='touch' || S.touch) return; S.aim=null; S.sel=null; } });      // prawy przycisk: odłóż to, co w ręku
+  el.addEventListener('contextmenu', e=>e.preventDefault());      // menu przeglądarki nad polem tylko przeszkadza
   el.addEventListener('wheel', e=>{
     e.preventDefault();
     freeCam();
@@ -199,6 +246,8 @@ function initButtons(){
       if (i!==undefined && S.draft && S.draft[i]) takeCard(S.draft[i]);
       return;
     }
+    if (strzalka(e, true)){ e.preventDefault(); return; }
+    if (e.code==='KeyN' && ostatni && S.state==='play' && !S.demo && !onRunScreen()){ panTo(ostatni.x, ostatni.y); return; }      // skok tam, o czym mówił ostatni alarm
     if (runKey(e)) return;
     if (e.code==='Escape'){
       // Esc tylko odznacza. Wyjście do menu stawiało w tle pokaz i kasowało
@@ -213,8 +262,6 @@ function initButtons(){
     if (S.state!=='play') return;
     if (e.code==='Equal'||e.code==='NumpadAdd')  S.speed=Math.min(3,S.speed+1);
     if (e.code==='Minus'||e.code==='NumpadSubtract') S.speed=Math.max(1,S.speed-1);
-    if (e.code==='ArrowRight') setStance(S.si+1);
-    if (e.code==='ArrowLeft')  setStance(S.si-1);
     const n=+({Digit1:1,Digit2:2,Digit3:3,Digit4:4,Digit5:5}[e.code]||0);
     if (n) setStance(n-1);
     // Q/W/E/R to rozkazy generała (orders.js). Drogi: Z/X/C kierują całość na drogę, V rozdziela
@@ -226,8 +273,9 @@ function initButtons(){
     // kamera: F = za frontem, B = na bazę (duża mapa, dwa punkty zainteresowania)
     if (e.code==='KeyF') setFollow(cam.follow==='front'?'':'front');
     if (e.code==='KeyT') setView(viewId==='iso' ? 'skos' : 'iso');          // kąt kamery
-    if (e.code==='KeyB') setFollow(cam.follow==='base' ?'':'base');
+    if (e.code==='KeyB' || e.code==='KeyH') setFollow(cam.follow==='base' ?'':'base');
   });
+  addEventListener('keyup', e=>{ strzalka(e, false); });
 }
 
 export function initInput(){ initPointer(); initButtons(); initOrders(); initPlace(); }

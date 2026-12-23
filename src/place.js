@@ -75,6 +75,7 @@ export function sell(b){
   say((underC?'Budowa anulowana: ':'Rozebrane: ')+B[b.type].name+', +'+back+' kr.','good');
   if (b._view){ b._view.destroy({children:true}); b._view=null; }
   clearCells(b); S.buildings.splice(S.buildings.indexOf(b),1); if (S.upSel===b) S.upSel=null;
+  if (back>0) S.pops.push({ x:b.x, y:b.y, n:back, t:0, ore:1 });          // zwrot widać tam, gdzie stał budynek
   explode(b.x,b.y,16,CO.dim,'puff'); boom(0.14); S.shake=Math.max(S.shake,3); recalcPower();
 }
 

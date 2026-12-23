@@ -15,7 +15,8 @@ import { tr } from './i18n.js';
 import { paintSheet, paintFront, PX } from './staffmap.js';
 import { jestReklama, reklama } from './reklama.js';
 import { maPakiet, cenaPakietu, kupPakiet, przywrocPakiet } from './zakup.js';
-import { ensureIcons, ensureArt, toast, renderCards, setKrHud, setPlainHud } from './hud.js';
+import { ensureIcons, ensureArt, toast, renderCards, setKrHud, setPlainHud, kredyty } from './hud.js';
+import { isLektor, setLektor, mow } from './lektor.js';
 import { cam, setFollow, panTo } from './render.js';
 import { resumeAudio, zRadia, sygnal, klik, isMuted, setMuted, isMusic, setMusic } from './audio.js';
 
@@ -131,7 +132,7 @@ const SCR = {
       <div class="kslots">${e.cards.map(c => `<span class="ks ${CARDS[c.id].kind === 'sup' ? 'sup' : ''}">${CARDS[c.id].kind === 'unit' ? mini(c.id) : ic(CARDS[c.id].ico)}${pips(c.lvl)}<span>${CARDS[c.id].name}</span></span>`).join('')}</div>${e.trof.length ? `<div class="ktr">${e.trof.map(trof1).join('')}</div>` : ''}
       <div class="kfame">${ic('slawa')}<div><b>+${e.fame} sławy</b><span>${e.got.length ? 'Odblokowane: ' + e.got.map(W.torName).join(', ') : e.next ? 'Jeszcze ' + (e.next.p - e.f1) + ' do odblokowania: ' + W.torName(e.next) : 'Wszystko odblokowane'}</span><i><u style="width:${slawa(e.f1, e.next, pv ? pv.p : 0)}%"></u></i></div></div>${jestReklama() && e.fame && !e.x2 ? `<div class="krek">${rek('slawa', '', 'Jeszcze +' + e.fame + ' sławy')}</div>` : ''}
       <div class="kact">${e.daily ? `<button class="kgo" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button><button class="kgo alt" data-k="wyprawa">${W.hasNormal() ? 'Wróć na wyprawę' : 'Nowa wyprawa'}</button>` : `<button class="kgo" data-k="nowa">Nowa wyprawa</button><button class="kgo alt" data-k="wyslij">${ic('kopiuj')}Udostępnij wynik</button>`}<button class="kgo alt" data-k="menu">Menu</button></div></div>`; },
-  pauza(){ return `<div class="kpau"><h2>Pauza</h2><button class="kgo" data-k="wznow">Wracam do walki</button><button class="kgo alt" data-k="cisza">${ic(isMuted() ? 'glosnik' : 'cisza')}${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}</button><button class="kgo alt" data-k="muz">${ic('nuta')}${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}</button><button class="kgo alt" data-k="porzuc">${ic('menu')}Wyjdź do menu</button><p>Wyprawa jest zapisana. Ta bitwa zacznie się od nowa.</p></div>`; },
+  pauza(){ return `<div class="kpau"><h2>Pauza</h2><button class="kgo" data-k="wznow">Wracam do walki</button><button class="kgo alt" data-k="cisza">${ic(isMuted() ? 'glosnik' : 'cisza')}${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}</button><button class="kgo alt" data-k="muz">${ic('nuta')}${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}</button><button class="kgo alt" data-k="lektor">${ic('radio')}${isLektor() ? 'Wyłącz lektora' : 'Włącz lektora'}</button><button class="kgo alt" data-k="porzuc">${ic('menu')}Wyjdź do menu</button><p>Wyprawa jest zapisana. Ta bitwa zacznie się od nowa.</p></div>`; },
 };
 function show(id){
   scr = id; const el = qs('kr'); el.dataset.scr = id; el.classList.toggle('hidden', !id); document.body.classList.toggle('krs', !!id && id !== 'pauza');
@@ -236,7 +237,7 @@ const DO = {
   wez(id){ const L = CARDS[id].kind === 'unit' ? 'u' : 's', n = W.R[L === 'u' ? 'slotU' : 'slotS']; if (W.R[L].length < n){ W.swap(id); swapId = null; } else if (n === 1){ W.swap(id, W.R[L][0]); swapId = null; } else swapId = swapId === id ? null : id; show('sklad'); },
   wymien(out){ W.swap(swapId, out); swapId = null; show('sklad'); },
   wznow(){ show(''); S.state = 'play'; },
-  cisza(){ setMuted(!isMuted()); show('pauza'); }, muz(){ setMusic(!isMusic()); show('pauza'); },
+  cisza(){ setMuted(!isMuted()); show('pauza'); }, lektor(){ setLektor(!isLektor()); show('pauza'); }, muz(){ setMusic(!isMusic()); show('pauza'); },
   porzuc(){ closeWyprawa(); G.menu(); },
   poddaj(){ W.przegrana(W.R.padl); over = W.finish(false); show('koniec'); },
   async kupPak(){ if (await kupPakiet()){ sygnal('awans'); toast('Pakiet dowódcy jest Twój. Dziękujemy!'); } if (scr === 'start') show('start'); },
@@ -260,7 +261,7 @@ function buildHud(){
       <div class="kt-hq e"><small id="kb0"></small><b id="kb1"></b><i><u id="kb2"></u></i></div></div>
     <div id="krdym" class="hidden"><span></span></div>
     <button id="krcam" class="hidden" data-h="cam">${ic('front')}Wróć na front</button>
-    <div id="krbot"><div class="kb-info"><span class="kb-m">${ic('kredyty')}<b id="km"></b><small id="ki"></small></span><span class="kb-c">${ic('wojsko')}<b id="kc"></b><i><u id="kcu"></u></i></span></div><div class="kb-cards">${K.cards.map((c, i) => `<button class="kd" data-h="u${i}" aria-label="${CARDS[c.type].name}">${mini(c.type)}<i class="cd"></i><span class="x">${c.n}×</span>${pips(c.lvl)}<span class="c"></span><span class="oc"></span>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('')}</div>
+    <div id="krbot"><div class="kb-info"><span class="kb-m">${ic('kredyty')}<b id="km"></b><small id="ki"></small></span><span class="kb-c">${ic('wojsko')}<b id="kc"></b><i><u id="kcu"></u></i></span></div><div class="kb-cards">${K.cards.map((c, i) => `<button class="kd" data-h="u${i}" aria-label="${CARDS[c.type].name}">${mini(c.type)}<i class="cd"></i><span class="x">${c.n}×</span><span class="nz">${CARDS[c.type].name}</span>${pips(c.lvl)}<span class="c"></span><span class="oc"></span>${touch ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('')}</div>
       <div class="kb-ord"><div class="kb-st">${STAN.map((s, i) => `<button data-h="s${i}">${ic(s.ico)}<span>${s.n}</span></button>`).join('')}</div><div class="kb-sup">${K.sup.map((c, i) => `<button class="kd sup" data-h="w${i}">${ic(c.ico)}<i class="cd"></i><span class="c"></span>${touch ? '' : `<kbd>${'QWE'[i]}</kbd>`}</button>`).join('')}</div></div></div>`;
   H = { oc:0, u:[...el.querySelectorAll('[data-h^=u]')], w:[...el.querySelectorAll('[data-h^=w]')], s:[...el.querySelectorAll('[data-h^=s]')].filter(b => b.dataset.h !== 'spd') };
 }
@@ -279,7 +280,7 @@ function tickHud(){
   const left = Math.max(0, Math.ceil((K.spec.T || 0) - K.t)), bk = ob ? left/K.spec.T : bo ? (K.boss ? Math.max(0, K.boss.u.hp/K.boss.u.maxHp) : 1) : Math.max(0, b.hp/b.maxHp);
   put(qs('kb1'), 't', ob ? Math.floor(left/60) + ':' + String(left % 60).padStart(2, '0') : bo && !K.boss ? '…' : Math.ceil(bk*100) + '%'); put(qs('kb2'), 'width', (bk*100).toFixed(1) + '%');
   const th = qs('krtop').offsetHeight; if (th !== H.th){ H.th = th; document.documentElement.style.setProperty('--krt', th + 'px'); }
-  if (K.hqHit){ const e = qs('kh1').parentElement; e.dataset.hit = '−' + K.hqHit; e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); K.hqHit = 0; }
+  if (K.hqHit){ const e = qs('kh1').parentElement; e.dataset.hit = '−' + K.hqHit; e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); K.hqHit = 0; mow('Sztab pod ostrzałem', 4, 25); }
   // wywiad: co wyjdzie z ich strony i za ile sekund
   const pw = K.plan && K.plan.out.length && !K.endT ? K.plan : null, we = qs('krwyw');
   if (we._p !== pw){ we._p = pw; we.className = pw ? pw.big ? 'on big' : 'on' : ''; if (pw) we.innerHTML = `<span>${pw.big ? 'Szturm' : 'Nadchodzi'}</span>${pw.n.slice(0, 5).map(([t, n]) => `<b>${ico(t, 'e')}${n}</b>`).join('')}<em></em>`; }
@@ -290,7 +291,7 @@ function tickHud(){
   SECT.forEach((q, i) => put(qs('kq' + i), 'c', q.own === 1 ? 'p' : q.own === -1 ? 'e' : ''));
   const xp = qs('kxp'); const pelne = K.lvl >= awMax(); put(xp.firstElementChild, 'width', (pelne ? 100 : Math.min(100, 100*K.xp/K.need)).toFixed(0) + '%'); put(xp.lastElementChild, 't', pelne ? 'awanse ' + K.lvl + '/' + awMax() : 'awans ' + (K.lvl + 1) + '/' + awMax());
   const T = Math.floor(K.t); put(qs('kt'), 't', Math.floor(T/60) + ':' + String(T % 60).padStart(2, '0')); put(qs('kspd').lastElementChild, 't', S.speed + '×');
-  put(qs('km'), 't', String(Math.floor(S.money))); put(qs('ki'), 't', '+' + incomeK().toFixed(0) + '/s'); const n = Math.round(supplyK('p')), cap = capK(); put(qs('kc'), 't', n + '/' + cap); put(qs('kc'), 'color', n >= cap - 1 ? 'var(--warn)' : ''); put(qs('kcu'), 'width', Math.min(100, 100*n/cap).toFixed(0) + '%');
+  put(qs('km'), 't', kredyty()); put(qs('ki'), 't', '+' + incomeK().toFixed(0) + '/s'); const n = Math.round(supplyK('p')), cap = capK(); put(qs('kc'), 't', n + '/' + cap); put(qs('kc'), 'color', n >= cap - 1 ? 'var(--warn)' : ''); put(qs('kcu'), 'width', Math.min(100, 100*n/cap).toFixed(0) + '%');
   const upd = (el, c) => { const why = cardBlock(c), p = c.cd > 0 ? c.cd/c.cdMax : 0; put(el.querySelector('.cd'), '--p', (p*100).toFixed(0) + '%'); put(el.querySelector('.c'), 't', c.cd > 0 ? Math.ceil(c.cd/cdSpd(c)) + ' s' : c.kind === 'sup' ? c.name : String(costOf(c))); el.classList.toggle('cdn', c.cd > 0);
     const poor = c.kind === 'unit' && S.money < costOf(c); el.classList.toggle('dis', !!why); el.classList.toggle('poor', poor); el.classList.toggle('aim', S.aim === c.id);
     if (el._w && !why){ el.classList.remove('rdy'); void el.offsetWidth; el.classList.add('rdy'); } el._w = why; };

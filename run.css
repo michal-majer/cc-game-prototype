@@ -194,3 +194,18 @@
 .plansza{ position:fixed; inset:0; z-index:99; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#0b0f12; color:#fff; font-size:18px; } .plansza b{ font-size:30px; }
 .kpak{ display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:8px 14px; width:min(720px, 100%); margin:0 auto; padding:12px 16px 13px; border:1px solid transparent; border-image:var(--f-k3, var(--f-k2)) 24 fill / 19px; } .kpak h3{ margin:0; font-size:21px; font-stretch:74%; color:var(--warn); } .kpak p{ margin:3px 0 0; font-size:14.5px; line-height:1.38; color:#dbe5e4; } .kpak .kgo{ gap:5px; white-space:nowrap; } .kpak .kskip{ grid-column:1 / -1; justify-self:center; min-height:44px; font-size:14px; }
 @media (max-width:640px){ .kpak{ grid-template-columns:1fr; } }
+
+/* KONSOLA DOWODZENIA: karty zostają na dole, pod kciukiem, ale leżą na tej samej stali
+   co panel boczny potyczki. Blacha jest tylko tłem: nie łapie dotyku. */
+#krbot{ isolation:isolate; }
+#krbot::before{ content:""; position:absolute; z-index:-1; pointer-events:none; left:0; right:0; top:-6px; bottom:0; background:linear-gradient(180deg, #020303 0 1px, rgba(235,245,240,.5) 1px 2px, rgba(235,245,240,.08) 2px 5px, transparent 5px), var(--stal); clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+.kb-m{ align-items:center; padding:3px 11px 4px 7px; border:2px solid; border-color:#0b0e0e #7e8886 #a4aeaa #141818; background:var(--ekran); } .kb-m b{ font-size:28px; min-width:2.1em; font-variant-numeric:tabular-nums; text-shadow:0 0 9px rgba(255,190,50,.5); } .kb-m .ic{ font-size:23px; }
+.kb-info{ align-items:center; padding:0; } .kb-c{ padding-right:4px; }
+.kd .nz{ display:none; }
+@media (min-width:900px) and (min-height:521px){
+  #krbot::before{ left:50%; right:auto; width:min(1112px, 100%); margin-left:max(-556px, -50vw); clip-path:polygon(0 12px, 12px 0, calc(100% - 452px) 0, calc(100% - 414px) 38px, calc(100% - 12px) 38px, 100% 50px, 100% 100%, 0 100%); }
+  #krbot::after{ content:""; position:absolute; z-index:-1; pointer-events:none; left:50%; width:min(1112px, 100%); margin-left:max(-556px, -50vw); bottom:0; height:5px; background:repeating-linear-gradient(-45deg, #e8a81c 0 9px, #15110a 9px 18px); }
+  .kd .ua{ top:6px; height:56px; } .kd .pips{ bottom:46px; } .kd .c{ bottom:7px; }
+  .kd .nz{ display:block; position:absolute; left:4px; right:4px; bottom:27px; height:17px; line-height:17px; font-size:13px; font-weight:700; font-stretch:70%; text-align:center; white-space:nowrap; overflow:hidden; color:#fff; text-shadow:0 1px 0 #000; background:rgba(6,9,9,.78); } .kd.dis .nz{ color:#a3aeaa; }
+}
+@media (max-height:520px) and (orientation:landscape){ #krbot::before{ top:-4px; clip-path:polygon(0 0, calc(46% - 30px) 0, 46% 29px, 100% 29px, 100% 100%, 0 100%); } .kb-m{ padding:0 9px 1px 6px; } .kb-m b{ font-size:21px; } .kb-m .ic{ font-size:18px; } }

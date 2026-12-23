@@ -22,6 +22,7 @@ import { syncOverlays } from './hud.js';
 import { hasRun, nowyGracz } from './runui.js';
 import { rozkaz, wynikDnia, seria, trwaRozkaz } from './run.js';
 import { resumeAudio, klik, isMuted, setMuted, isMusic, setMusic } from './audio.js';
+import { isLektor, setLektor } from './lektor.js';
 import { LANG, setLang } from './i18n.js';
 import { ic } from './icons.js';
 
@@ -46,6 +47,7 @@ function act(what, arg){
     case 'wyprawa':  API.wyprawa(arg); break;
     case 'jezyk':    setLang(LANG === 'pl' ? 'en' : 'pl'); break;
     case 'dzwiek':   setMuted(!isMuted()); qs('m-set').innerHTML = ustawienia(); break;
+    case 'lektor':   setLektor(!isLektor()); qs('m-set').innerHTML = ustawienia(); break;
     case 'muzyka':   setMusic(!isMusic()); qs('m-set').innerHTML = ustawienia(); break;
     case 'freeplay': API.newRun(arg); break;
     case 'mission':  API.startMission(arg); break;
@@ -86,6 +88,7 @@ const opisWyprawy = () => { const r = hasRun(); return r ? `Wróć na front ${r.
 // przełączniki w rogu: język podpisany tym, na co się przełączy
 const ustawienia = () => `<button data-act="jezyk" title="${LANG === 'pl' ? 'English version' : 'Wersja polska'}" aria-label="${LANG === 'pl' ? 'English version' : 'Wersja polska'}">${LANG === 'pl' ? 'EN' : 'PL'}</button>
   <button data-act="muzyka" class="${isMusic() ? '' : 'off'}" title="${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}" aria-label="${isMusic() ? 'Wyłącz muzykę' : 'Włącz muzykę'}">${ic('nuta')}</button>
+  <button data-act="lektor" class="${isLektor() ? '' : 'off'}" title="${isLektor() ? 'Wyłącz lektora' : 'Włącz lektora'}" aria-label="${isLektor() ? 'Wyłącz lektora' : 'Włącz lektora'}">${ic('radio')}</button>
   <button data-act="dzwiek" class="${isMuted() ? 'off' : ''}" title="${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}" aria-label="${isMuted() ? 'Włącz dźwięk' : 'Wycisz dźwięk'}">${ic(isMuted() ? 'cisza' : 'glosnik')}</button>`;
 /* ------------------------------- main ------------------------------------ */
 function mainScreen(){
@@ -95,15 +98,16 @@ function mainScreen(){
   const nowy = nowyGracz(), z = rozkaz(), w = wynikDnia(), n = seria(), trwa = trwaRozkaz();
   const dnia = trwa ? 'Rozpoczęty, wróć na front' : w ? `Dzisiejszy wynik: ${w.p}` + (n > 1 ? `. Dni z rzędu: ${n}` : '') : `Jeden front, dziś: ${z.k.n}` + (n ? `. Dni z rzędu: ${n}` : '');
   return `
-    <div class="m-set" id="m-set">${ustawienia()}</div>
-    <div class="m-title">FRONT</div>
-    <p class="m-tag">Wysyłasz oddziały, one walczą same. Przesuń linię aż pod ich bastion.</p>
-    <div class="m-btns">
+    <div class="m-kadr"><div class="m-title">FRONT</div>
+    <p class="m-tag">Wysyłasz oddziały, one walczą same. Przesuń linię aż pod ich bastion.</p></div>
+    <div class="m-panel"><div class="m-btns">
+      <div class="m-grupa">Krótkie bitwy</div>
       <button class="m-big m-run" data-act="wyprawa">${ic('mapa')}<span><b>${nowy ? 'Do boju' : hasRun() ? 'Kontynuuj wyprawę' : 'Wyprawa'}</b><span>${nowy ? 'Pierwsza bitwa od razu, trwa około minuty' : opisWyprawy()}</span></span>${ic('dalej', 'strz')}</button>
       <button class="m-big" data-act="wyprawa" data-arg="rozkaz">${ic('radio')}<span><b>Rozkaz dnia</b><span>${dnia}</span></span></button>
+      <div class="m-grupa">Budowa bazy</div>
       <button class="m-big" data-act="freeplay" data-arg="skirmish1">${ic('baza')}<span><b>Jedna droga</b><span>Budujesz bazę, front jest krótki</span></span><kbd>Spacja</kbd></button>
       <button class="m-big" data-act="freeplay" data-arg="skirmish">${ic('kratki')}<span><b>Rozwidlenia</b><span>Budujesz bazę, trzy drogi do obrony</span></span></button>
-    </div>`;
+    </div><div class="m-set" id="m-set">${ustawienia()}</div></div>`;
 }
 
 /* ------------------------------- world ----------------------------------- */

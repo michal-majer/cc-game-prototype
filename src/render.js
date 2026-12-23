@@ -256,7 +256,7 @@ function measureWorld(){
 // Ile świata ma być widać w POZIOMIE na starcie. Na szerokim ekranie zoom
 // ogranicza wysokość korytarza, ale na telefonie samo „wypełnij pasmo w pionie"
 // dawało 10% mapy na ekranie. Wtedy wygrywa szerokość.
-const TAC_W = () => S.kr ? (app.screen.width < 700 ? 520 : 830) : app.screen.width < 700 ? 950 : 1150;      // na wąskim ekranie bliżej: inaczej widać skraj świata
+const TAC_W = () => S.kr ? (app.screen.width < 700 ? 520 : 830) : app.screen.width < 700 ? 950 : 900;      // blisko, jak w C&C: czołg ma być czołgiem, nie pikselem; dalej odjeżdża kółko
 // środek pasma gry (ekran) i punkt świata, który pod nim leży
 function bandMid(){ const {fw, top, bandH}=bandRect(); return { x: fw/2, y: top + bandH/2, sw: fw, bandH }; }
 function centerOn(wx, wy){
@@ -307,18 +307,20 @@ function followPoint(){
   const r = (S.laneOrder != null && S.laneOrder >= 0) ? S.laneOrder : -1;
   return { x: S.frontX, y: r >= 0 ? roadY(r, S.frontX) : LANE_Y };
 }
-/* PRZEWIJANIE KRAWĘDZIĄ (jak w RTS-ach): kursor myszy przy lewej/prawej
-   krawędzi okna przesuwa kamerę WZDŁUŻ POLA (oś x świata, nie ekranu —
-   korytarz biegnie w prawo i lekko w górę, więc czysty ruch ekranowy
-   zjeżdżałby z drogi). Ustawia input.js; -1 lewo · 0 nic · +1 prawo,
-   `k` 0..1 = jak głęboko w pasie krawędzi (bliżej brzegu = szybciej).   */
-export const edge = { dir:0, k:0 };
-const EDGE_SPD = 1100;                       // px ekranu na sekundę przy samym brzegu
+/* PRZEWIJANIE KRAWĘDZIĄ I STRZAŁKAMI (jak w RTS-ach). W poziomie kamera jedzie
+   WZDŁUŻ POLA (oś x świata, nie ekranu — korytarz biegnie w prawo i w górę, więc
+   czysty ruch ekranowy zjeżdżałby z drogi), w pionie prosto w górę i w dół ekranu.
+   Obie pary ustawia input.js, −1…1: `mx, my` mysz przy brzegu (głębiej = szybciej),
+   `kx, ky` klawisze. `v` to rozpęd: krótkie stuknięcie przesuwa o kawałek.       */
+export const edge = { mx:0, my:0, kx:0, ky:0, v:0 };
+const EDGE_SPD = 1250;                       // px ekranu na sekundę przy samym brzegu
 function edgeScroll(dt){
-  if (!edge.dir || S.state==='menu') return;
+  const x = clamp(edge.mx + edge.kx, -1, 1), y = clamp(edge.my + edge.ky, -1, 1);
+  if ((!x && !y) || S.state!=='play'){ edge.v = 0; return; }
   cam.follow = '';                           // gracz przejął kamerę
-  const wx = edge.dir * EDGE_SPD * (0.35 + 0.65*edge.k) * dt / (cam.zoom*AX.xx);
-  cam.panX -= cam.zoom*AX.xx*wx; cam.panY -= cam.zoom*AX.xy*wx;
+  edge.v = Math.min(1, Math.max(0.35, edge.v) + dt*2.2);
+  const px = EDGE_SPD*edge.v*dt, wx = x*px/(cam.zoom*AX.xx);
+  cam.panX -= cam.zoom*AX.xx*wx; cam.panY -= cam.zoom*AX.xy*wx + y*px*0.8;
   clampCam();
 }
 // Prowadzenie kamery — wygładzone, żeby front „niósł" widok, a nie szarpał nim.
@@ -332,7 +334,7 @@ function updateCam(dt){
 }
 /* KAMERA MENU. Pod ekranem tytułowym gra pokaz, a kamera robi z niego kadr:
    wisi blisko nad linią styku i powoli się przesuwa. Punkt, na który patrzy,
-   leży na 62% szerokości ekranu — lewą stronę zajmuje tytuł i przyciski.     */
+   leży po lewej stronie ekranu — prawą zajmuje panel z przyciskami.     */
 let menuT = 0, menuX = null, menuY = 0;
 function menuCam(dt){
   menuT += dt;
@@ -350,7 +352,7 @@ function menuCam(dt){
   const k = Math.min(1, dt*0.45);
   menuX += (tx - menuX)*k; menuY += (ty - menuY)*k;
   cam.zoom = z; cam.follow = ''; cam._init = false;          // po wyjściu z menu misja liczy zoom od nowa
-  cam.panX = sw*(wide ? 0.66 : 0.5) - z*(AX.xx*menuX + AX.zx*menuY);
+  cam.panX = sw*(wide ? 0.36 : 0.5) - z*(AX.xx*menuX + AX.zx*menuY);
   cam.panY = sh*(wide ? 0.54 : 0.5) - z*(AX.xy*menuX + AX.zy*menuY);
 }
 // wywoływane z input.js: chwycenie pola przerywa prowadzenie
@@ -464,6 +466,14 @@ function wt(str,x,y,size,color,o={}){
 function wtEnd(){ for(let i=wtN;i<wtPool.length;i++) wtPool[i].visible=false; }
 // prostokąt PIONOWY na ekranie, zaczepiony w rzucie punktu P; wymiary w pikselach świata
 const sRect = (g, P, dx, dy, w, h) => g.rect(P.x + dx*cam.zoom, P.y + dy*cam.zoom, w*cam.zoom, h*cam.zoom);
+/* PASEK Z SEGMENTÓW: wytrzymałość liczy się kreskami, więc „połowa” widać bez
+   czytania. Wymiary w pikselach ekranu; `x, y` to lewy górny róg.               */
+const stanCol = f => f>0.5 ? CO.ok : f>0.25 ? CO.warn : CO.red;
+function segPasek(g, x, y, w, h, f, col, seg=4){
+  const n=Math.max(3, Math.round(w/seg)), s=w/n, on=f>0 ? Math.max(1, Math.round(n*f)) : 0;
+  g.rect(x-1.5, y-1.5, w+3, h+3).fill({color:'#05080a', alpha:0.92});
+  for (let i=0;i<on;i++) g.rect(x+i*s, y, Math.max(1, s-1), h); if (on) g.fill(col);
+}
 // napis z podkładką: czytelny na betonie, rudzie i dachach
 function tag(str, x, y, size, col, o={}){
   const t=wt(str, x, y, size, col, o), P=project(x,y,o.h||0), w=t.width/uz()+7, h=size*1.75;
@@ -675,8 +685,7 @@ function drawBuildingsUi(){
       if (ks.length) y-=15; }
     if (b.hp<b.maxHp || building){
       const bw=Math.min(d.fp[0]*CELL-12, 64), f=building ? (b.buildMax>0 ? 1-b.build/b.buildMax : 1) : hf;
-      sRect(g,P,-bw/2-1,y-6,bw+2,5).fill('#000000');
-      sRect(g,P,-bw/2,y-5,bw*f,3).fill(building ? CO.warn : hf>0.5?CO.ok : hf>0.25?CO.warn : CO.red);
+      const z=cam.zoom; segPasek(g, P.x-bw/2*z, P.y+(y-5.5)*z, bw*z, Math.max(3, 3.6*z), f, building ? CO.warn : stanCol(hf), Math.max(4, 4.5*z));
     }
     if (b.flash>0) b.flash-=0.06;
   }
@@ -733,6 +742,44 @@ function drawUnitsUi(){
   fill(bg,{color:'#0b0f10', alpha:0.85}); fill(ok,CO.ok); fill(warn,CO.warn); fill(red,CO.red); fill(vet,'#ffd45a');
   for (let i=0;i<blips.length;i+=3){ const x=blips[i], y=blips[i+1], k=blips[i+2];
     g.poly([x,y-k, x+k,y, x,y+k, x-k,y]).fill({color:CO.red, alpha:0.22*blip}).stroke({width:1, color:CO.red, alpha:blip}); }
+}
+/* ZAZNACZENIE. Budynki są gracza, więc dostają narożniki: jasne, gdy kursor jest nad
+   nimi, białe, gdy panel budynku jest otwarty. Oddziałami się tu NIE steruje (rządzi
+   linia frontu), więc najechanie na oddział pokazuje tylko nazwę i pasek, bez ramki,
+   która obiecywałaby zaznaczenie. Wroga widać tyle, ile widać i bez myszy: kontakt
+   radarowy zostaje bezimienny. `podKur` czyta input.js, żeby dobrać kursor.      */
+export const podKur = { u:null, b:null };
+function rogi(g, x, y, w, h, col, L=Math.min(w, h)*0.26, sz=2){
+  for (const [k, c, a] of [[sz+2.4, '#05080a', 0.75], [sz, col, 1]]) brackets(g, x, y, w, h, L, {width:k, color:c, alpha:a});
+}
+function obrysB(b){                                   // budynek na ekranie: obwiednia bryły od ziemi po dach
+  const [w,h]=B[b.type].fp, x0=BASE_X+b.c*CELL+5, y0=BASE_Y+b.r*CELL+5, x1=x0+w*CELL-10, y1=y0+h*CELL-10, md=buildingModel(b.type), H=(md?md.h:30)*0.86;
+  const P=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]], q=[...P.map(([x,y])=>project(x,y,0)), ...P.map(([x,y])=>project(b.x+(x-b.x)*0.4,b.y+(y-b.y)*0.4,H))];   // dach jest węższy niż podstawa
+  const X=q.map(p=>p.x), Y=q.map(p=>p.y), ax=Math.min(...X), ay=Math.min(...Y); return { x:ax, y:ay, w:Math.max(...X)-ax, h:Math.max(...Y)-ay };
+}
+function drawWybor(){
+  podKur.u = podKur.b = null;
+  if (S.state!=='play') return;
+  const g=gBars, z=cam.zoom, wolne = !S.sel && !S.aim && !S.place;
+  if (S.wmouse.over && !S.touch && wolne){
+    const m=project(S.wmouse.x, S.wmouse.y); let bd=1e9;
+    for (const u of S.units){
+      if (u.hp<=0 || !(u.side==='p' || u.seenT>0)) continue;
+      const s=U[u.type].sz*(u.sc||1), P=project(u.x, u.y, (u.air?HELI_H:0)+s*0.55), d=Math.hypot(P.x-m.x, P.y-m.y); if (d < Math.max(11, s*1.25*z) && d < bd){ bd=d; podKur.u=u; }
+    }
+    if (!podKur.u && !S.kr){ const c=cellAt(S.wmouse.x, S.wmouse.y), up=screenToWorld(m.x, m.y+14*z), c2=cellAt(up.x, up.y); podKur.b = (c2 && S.grid[c2.r][c2.c].b) || (c && S.grid[c.r][c.c].b) || null; }
+  }
+  const u=podKur.u;
+  if (u){
+    const s=U[u.type].sz*(u.sc||1), h=uiH(u), P=project(u.x, u.y, h), w=Math.max(22, s*2.4*z), col=u.side==='p' ? '#d6ecff' : '#ff9a83', f=Math.max(0, u.hp/u.maxHp);
+    segPasek(g, P.x-w/2, P.y-8, w, 4, f, stanCol(f), 5); wt(U[u.type].name, u.x, u.y, 8.5, col, {h, dy:-15/uz()-5});
+  }
+  for (const b of new Set([S.upSel, podKur.b])){
+    if (!b || S.kr || S.place || !S.buildings.includes(b)) continue;
+    const r=obrysB(b), on=b===S.upSel, f=Math.max(0, b.hp/b.maxHp); rogi(g, r.x, r.y, r.w, r.h, on ? '#ffffff' : '#a9efc4', Math.min(r.w, r.h)*0.2, on ? 2.4 : 1.8);
+    if (!(b.build>0) && b.hp>=b.maxHp) segPasek(g, r.x+r.w*0.12, r.y+r.h+3, r.w*0.76, 4, f, stanCol(f), 6);
+    if (!on) wt(B[b.type].name, b.x, b.y, 9, '#eaf6ee', {dy:(r.y+r.h+16-project(b.x, b.y).y)/uz()});
+  }
 }
 // ZAPOWIEDŹ OSTRZAŁU — bez niej to podatek losowy, z nią decyzja:
 // ewakuować tor (przerzut rozkazem) czy przyjąć i odbudować. Leży na ziemi.
@@ -933,6 +980,7 @@ export function renderFrame(){
     drawBastionUi();
     drawUnitsUi();
     drawTwistsUi();
+    drawWybor();
     drawOver();
     drawGhost();
     wtEnd();
