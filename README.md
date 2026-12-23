@@ -347,6 +347,9 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 | `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
 
 **Bitwa** trwa zwykle 1–2,5 minuty. Zasady, które robią tempo:
+- **mało kliknięć, każde waży**: karta wysyła duży oddział (8 piechurów, 2 czołgi) i sporo kosztuje, więc
+  wychodzi co 5–6 s. Tempo trzyma cena, nie odnowienie. Laboratorium wypisuje je w wierszu `tempo`;
+  powyżej ok. 15 kart na minutę bitwa robi się klikaniem na wyścigi;
 - posiłki wychodzą spod **przedostatniego** zdobytego punktu, więc od kliknięcia do walki są sekundy,
   a atakujący i tak ma dalej niż obrońca;
 - punkty dają różne rzeczy (posterunek płaci, skład skraca odnowienie, łączność wsparcie, bateria
@@ -390,7 +393,10 @@ już widać, myśli co 1,8 s) wygrywa 5 z 16 wypraw piechotą, a `gracz` (czyta 
 myśli co 0,6 s) 13 z 16. Wywiad sam z siebie ułatwił grę, więc wróg rośnie szybciej (`RB.E.depth`
 0,74 → 0,90, `vk` 0,056 → 0,062). `klikacz`, który nie patrzy na
 nic, przegrywa 4 z 4. Korpus pancerny: `gracz` 3 z 4, `sredni` 0 z 3; desant: `sredni` 1 z 3. Rozkaz dnia
-wygrywa `sredni` w 4 próbach z 11, `gracz` w 4 z 5. Wygrana wyprawa to 15–20 minut
+wygrywa `sredni` w 4 próbach z 11, `gracz` w 4 z 5.
+Po podwojeniu oddziałów, cen i odnowień (tego samego dnia) tempo spadło z 21 do 11 kart na minutę,
+a wyniki zostały blisko: piechota `gracz` 8 z 10, `sredni` 3 z 10; pancerny `sredni` 0 z 4, desant 3 z 4,
+Rozkaz dnia `sredni` 2 z 6. Wygrana wyprawa to 15–20 minut
 samej walki, bitwa 50–130 s. Liczby siedzą w `battle.RB`.
 
 ## Gra dowolna: wojna mas, rozkazy, silos

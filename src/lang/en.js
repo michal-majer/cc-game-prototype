@@ -23,9 +23,9 @@ export default {
 'Miotacze':'Flamers', 'Miotacz':'Flamer', 'Z bliska palą całe grupy piechoty.':'Burn whole groups of infantry at close range.',
 'Snajperzy':'Snipers', 'Snajper':'Sniper', 'Jeden strzał, jeden żołnierz, ogromny zasięg.':'One shot, one soldier, huge range.',
 'Medycy':'Medics', 'Medyk':'Medic', 'Idą za strzelcami i stawiają rannych na nogi.':'Follow the riflemen and put the wounded back on their feet.',
-'Czołg':'Tank', 'Czołgi':'Tanks', 'Przyjmuje ogień, gniecie piechotę.':'Soaks up fire, crushes infantry.',
+'Czołg':'Tank', 'Czołgi':'Tanks', 'Przyjmują ogień, gniotą piechotę.':'Soak up fire, crush infantry.',
 'Haubice':'Howitzers', 'Artyleria':'Artillery', 'Biją przez pół pola, bezbronne z bliska.':'Hit across half the field, helpless up close.',
-'Śmigłowiec':'Gunship', 'Śmigłowce':'Gunships', 'Leci nad frontem, poluje na czołgi i haubice.':'Flies over the front, hunts tanks and howitzers.',
+'Śmigłowiec':'Gunship', 'Śmigłowce':'Gunships', 'Lecą nad frontem, polują na czołgi i haubice.':'Fly over the front, hunt tanks and howitzers.',
 'Kolos':'Colossus', 'Kolosy':'Colossi', 'Żelazna ściana z dwoma działami.':'A wall of iron with two guns.', 'Ciężarówka':'Truck',
 'Zryw':'Rally', 'Leczy wojsko o #% i przyspiesza je na # s.':'Heals the army by #% and speeds it up for # s.',
 'Ostrzał':'Barrage', 'Szesnaście pocisków w okrąg.':'Sixteen shells inside a circle.',
@@ -66,7 +66,7 @@ export default {
 
 /* ---------- korpusy, sława ---------- */
 'Korpus piechoty':'Infantry Corps', 'Dużo ludzi. Dobry na początek.':'Plenty of people. A good place to start.',
-'Korpus pancerny':'Armoured Corps', 'Mniej kart, za to czołg na poziomie II.':'Fewer cards, but a tank at level II.',
+'Korpus pancerny':'Armoured Corps', 'Mniej kart, za to czołgi na poziomie II.':'Fewer cards, but tanks at level II.',
 'Korpus desantowy':'Airborne Corps', 'Szybkie uderzenia i niebo po Twojej stronie.':'Fast strikes, and the sky is on your side.',
 'karta {}':'card {}', 'trofeum {}':'trophy {}', 'piąty oddział w składzie':'fifth squad slot', 'drugie wsparcie w składzie':'second support slot',
 'Przy # odblokujesz: {}':'At # you unlock: {}', 'Przy # odblokujesz: {}. Wyprawy: #, wygrane: #':'At # you unlock: {}. Expeditions: #, won: #', 'Wszystko odblokowane':'Everything unlocked', 'Wszystko odblokowane. Wyprawy: #, wygrane: #':'Everything unlocked. Expeditions: #, won: #',
@@ -107,7 +107,7 @@ export default {
 
 /* ---------- awanse ---------- */
 'Awans #':'Promotion #', 'Awans {}':'Promotion {}', 'Awans':'Promotion', 'Działa do końca tej bitwy':'Lasts until the end of this battle', 'Wojsko':'Army', 'Pancerz':'Armour', 'Pojazdy':'Vehicles', 'Zaplecze':'Logistics', 'Wróg':'Enemy', 'Ruda':'Ore', 'Baza':'Base', 'Rozkazy':'Orders',
-'Celne oko':'Sharp Eye', 'Całe wojsko +#% obrażeń.':'The whole army +#% damage.', 'Kamizelki':'Flak Vests', 'Nawała':'Rapid Fire', 'Żołnierze strzelają o #% szybciej.':'Soldiers fire #% faster.', 'Pełne drużyny':'Full Squads', 'Każdy oddział żołnierzy o jednego większy.':'Every soldier squad gets one more man.', 'Kompozyt':'Composite', 'Czołgi i kolosy +#% wytrzymałości.':'Tanks and colossi +#% health.', 'Pociski rdzeniowe':'Core Rounds', 'Czołgi i kolosy +#% obrażeń.':'Tanks and colossi +#% damage.',
+'Celne oko':'Sharp Eye', 'Całe wojsko +#% obrażeń.':'The whole army +#% damage.', 'Kamizelki':'Flak Vests', 'Nawała':'Rapid Fire', 'Żołnierze strzelają o #% szybciej.':'Soldiers fire #% faster.', 'Pełne drużyny':'Full Squads', 'Każdy oddział żołnierzy o dwóch większy.':'Every soldier squad gets two more soldiers.', 'Kompozyt':'Composite', 'Czołgi i kolosy +#% wytrzymałości.':'Tanks and colossi +#% health.', 'Pociski rdzeniowe':'Core Rounds', 'Czołgi i kolosy +#% obrażeń.':'Tanks and colossi +#% damage.',
 'Tuning':'Tuning', 'Łaziki, haubice i śmigłowce +#% ognia i +#% marszu.':'Buggies, howitzers and gunships +#% fire and +#% speed.', 'Kontrakt':'Contract', 'Dochód +#%.':'Income +#%.', 'Kolej polowa':'Field Railway', 'Pobór':'Draft', 'Kasa wojenna':'War Chest', 'Od razu # kredytów.':'# credits right away.', 'Wszyscy na front':'All Hands', 'Wszystkie karty od razu gotowe.':'All cards ready at once.', 'Saperzy szturmowi':'Assault Sappers', 'Mury bastionu pękają o #% szybciej.':'Bastion walls crack #% faster.', 'Sanitariusze':'Field Medics', 'Całe wojsko leczy się od razu do pełna i +#% wytrzymałości.':'The whole army heals to full at once and gets +#% health.',
 
 /* ---------- nagrody, magazyn, warsztat, skład ---------- */

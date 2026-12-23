@@ -34,7 +34,7 @@ export const SUP = { inf:1, rkt:1, lazik:2, tank:3, arty:3, kolos:7, snip:1.5, o
 
 export const RB = {
   SPD:1.42,                    // marsz szybszy niż w partii: tempo jest tu całą grą
-  START:95, INC:7.5, FLAG:1.7, // kredyty na start · dochód/s · dochód za punkt
+  START:150, INC:7.5, FLAG:1.7, // kredyty na start · dochód/s · dochód za punkt
   CAP:42, E_CAP:58,            // limit wojska po obu stronach
   CAP_RATE:24,                 // przejmowanie: ok. 4 s, nie 17
   XP:70, XP_K:1.42,            // próg pierwszego awansu i jak rosną następne
@@ -145,7 +145,7 @@ export const supplyK = side => { let s = 0; for (const u of S.units) if (u.side 
 export const capK = () => Math.round(RB.CAP*M('cap')) + 8*owned('most');
 export const costOf = c => Math.round(c.cost*MT('cost', c.type));
 export const incomeK = () => (RB.INC + RB.FLAG*SECT.filter(q => q.own === 1).length*M('flag') + 3*owned('sztab'))*M('inc');
-const cdSpd = c => c.kind === 'sup' ? M('cdS')*(1 + 0.6*owned('wieza')) : M('cdU')*(1 + 0.25*owned('sklad'));
+export const cdSpd = c => c.kind === 'sup' ? M('cdS')*(1 + 0.6*owned('wieza')) : M('cdU')*(1 + 0.25*owned('sklad'));
 
 export function cardBlock(c){
   if (S.state !== 'play' || !S.ready || S.kr.endT > 0) return 'Nie teraz';
@@ -170,7 +170,7 @@ export function deploy(i){
   const K = S.kr, c = K.cards[i]; if (!c) return '';
   const why = cardBlock(c); if (why) return why;
   S.money -= costOf(c); c.cd = c.cdMax; c.used++; K.sent++;
-  let n = c.n + (M('n:' + cls(c.type)) > 1 && isSoldier(c.type) ? 1 : 0);
+  let n = c.n + (M('n:' + cls(c.type)) > 1 && isSoldier(c.type) ? 2 : 0);
   if (has('trzeci') && c.used % 3 === 0) n *= 2;
   const p = outAt('p');
   for (let j = 0; j < n; j++) K.q.push({ side:'p', type:c.type, t:j*0.13, vk:c.vk, x:p.x, y:p.y, j, n });
@@ -380,7 +380,7 @@ export const AWANS = [
   { n:'Celne oko',        k:'Wojsko', ico:'rozpoznanie',  d:'Całe wojsko +18% obrażeń.',                     m:{ dmg:1.18 } },
   { n:'Kamizelki',        k:'Wojsko', ico:'helm',  d:'Żołnierze +30% wytrzymałości.',                 m:{ 'hp:foot':1.3 }, c:'foot' },
   { n:'Nawała',           k:'Wojsko', ico:'amunicja',  d:'Żołnierze strzelają o 22% szybciej.',           m:{ 'rate:foot':1.22 }, c:'foot' },
-  { n:'Pełne drużyny',    k:'Wojsko', ico:'wojsko',  d:'Każdy oddział żołnierzy o jednego większy.',    m:{ 'n:foot':2 }, c:'foot', once:true },
+  { n:'Pełne drużyny',    k:'Wojsko', ico:'wojsko',  d:'Każdy oddział żołnierzy o dwóch większy.',    m:{ 'n:foot':2 }, c:'foot', once:true },
   { n:'Kompozyt',         k:'Pancerz', ico:'plyty', d:'Czołgi i kolosy +30% wytrzymałości.',           m:{ 'hp:arm':1.3 }, c:'arm' },
   { n:'Pociski rdzeniowe',k:'Pancerz', ico:'pocisk', d:'Czołgi i kolosy +28% obrażeń.',                 m:{ 'dmg:arm':1.28 }, c:'arm' },
   { n:'Tuning',           k:'Pojazdy', ico:'turbo', d:'Łaziki, haubice i śmigłowce +25% ognia i +15% marszu.', m:{ 'rate:veh':1.25, 'spd:veh':1.15 }, c:'veh' },

@@ -9,7 +9,7 @@
 import { S, SECT } from './state.js';
 import { BASE_R, BAS_X, U, pl } from './config.js';
 import * as W from './run.js';
-import { deploy, useSupport, cardBlock, costOf, incomeK, supplyK, capK, setStanceK, openAwans, ocena, STAN, PUNKT, STYLE, AFFIX, BOSS } from './battle.js';
+import { deploy, useSupport, cardBlock, costOf, cdSpd, incomeK, supplyK, capK, setStanceK, openAwans, ocena, STAN, PUNKT, STYLE, AFFIX, BOSS } from './battle.js';
 import { ic } from './icons.js';
 import { tr } from './i18n.js';
 import { paintSheet, paintFront, PX } from './staffmap.js';
@@ -273,7 +273,7 @@ function tickHud(){
   const xp = qs('kxp'); put(xp.firstElementChild, 'width', Math.min(100, 100*K.xp/K.need).toFixed(0) + '%'); put(xp.lastElementChild, 't', 'awans ' + (K.lvl + 1));
   const T = Math.floor(K.t); put(qs('kt'), 't', Math.floor(T/60) + ':' + String(T % 60).padStart(2, '0')); put(qs('kspd').lastElementChild, 't', S.speed + '×');
   put(qs('km'), 't', String(Math.floor(S.money))); put(qs('ki'), 't', '+' + incomeK().toFixed(0) + '/s'); const n = Math.round(supplyK('p')), cap = capK(); put(qs('kc'), 't', n + '/' + cap); put(qs('kc'), 'color', n >= cap - 1 ? 'var(--warn)' : ''); put(qs('kcu'), 'width', Math.min(100, 100*n/cap).toFixed(0) + '%');
-  const upd = (el, c) => { const why = cardBlock(c), p = c.cd > 0 ? c.cd/c.cdMax : 0; put(el.querySelector('.cd'), '--p', (p*100).toFixed(0) + '%'); put(el.querySelector('.c'), 't', c.kind === 'sup' ? (c.cd > 0 ? Math.ceil(c.cd) + ' s' : c.name) : String(costOf(c)));
+  const upd = (el, c) => { const why = cardBlock(c), p = c.cd > 0 ? c.cd/c.cdMax : 0; put(el.querySelector('.cd'), '--p', (p*100).toFixed(0) + '%'); put(el.querySelector('.c'), 't', c.cd > 0 ? Math.ceil(c.cd/cdSpd(c)) + ' s' : c.kind === 'sup' ? c.name : String(costOf(c))); el.classList.toggle('cdn', c.cd > 0);
     const poor = c.kind === 'unit' && S.money < costOf(c); el.classList.toggle('dis', !!why); el.classList.toggle('poor', poor); el.classList.toggle('aim', S.aim === c.id);
     if (el._w && !why){ el.classList.remove('rdy'); void el.offsetWidth; el.classList.add('rdy'); } el._w = why; };
   K.cards.forEach((c, i) => upd(H.u[i], c)); K.sup.forEach((c, i) => upd(H.w[i], c));

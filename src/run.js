@@ -30,18 +30,21 @@ export const shuffle = L => { const a = [...L]; for (let i = a.length - 1; i > 0
 
 /* --------------------------------- KARTY ----------------------------------
    n — ilu wychodzi (na poziomach I, II, III) · cost, cd — cena i odnowienie.
-   Poziom podnosi też wyszkolenie (+20% wytrzymałości i ognia za stopień).     */
+   Poziom podnosi też wyszkolenie (+20% wytrzymałości i ognia za stopień).
+   Oddziały są DUŻE i drogie celowo: przy dochodzie ok. 11 kr./s karta wychodzi co
+   5–6 s. Mniejsze i tańsze robiły z bitwy klikanie na wyścigi (19 kart na minutę).
+   Hamuje cena, nie zegar: samo dwa razy dłuższe odnowienie dawało dalej 17.      */
 export const CARDS = {
-  inf:   { kind:'unit', n:[4,4,5], cost:30, cd:5,  name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
-  rkt:   { kind:'unit', n:[3,3,4], cost:38, cd:8,  name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
-  lazik: { kind:'unit', n:[2,2,3], cost:42, cd:9,  name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
-  ogn:   { kind:'unit', n:[3,3,4], cost:46, cd:9,  name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
-  snip:  { kind:'unit', n:[2,2,3], cost:44, cd:11, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
-  med:   { kind:'unit', n:[1,2,2], cost:32, cd:12, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
-  tank:  { kind:'unit', n:[1,1,2], cost:44, cd:10, name:'Czołg',        d:'Przyjmuje ogień, gniecie piechotę.', rar:1 },
-  arty:  { kind:'unit', n:[1,1,2], cost:46, cd:14, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
-  heli:  { kind:'unit', n:[1,1,2], cost:62, cd:16, name:'Śmigłowiec',   d:'Leci nad frontem, poluje na czołgi i haubice.', rar:3 },
-  kolos: { kind:'unit', n:[1,1,1], cost:110,cd:26, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
+  inf:   { kind:'unit', n:[8,8,10], cost:60, cd:10, name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
+  rkt:   { kind:'unit', n:[6,6,8], cost:75, cd:16, name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
+  lazik: { kind:'unit', n:[4,4,6], cost:85, cd:18, name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
+  ogn:   { kind:'unit', n:[6,6,8], cost:90, cd:18, name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
+  snip:  { kind:'unit', n:[4,4,6], cost:90, cd:22, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
+  med:   { kind:'unit', n:[2,4,4], cost:65, cd:24, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
+  tank:  { kind:'unit', n:[2,2,4], cost:90, cd:20, name:'Czołgi',       d:'Przyjmują ogień, gniotą piechotę.', rar:1 },
+  arty:  { kind:'unit', n:[2,2,4], cost:90, cd:28, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
+  heli:  { kind:'unit', n:[2,2,4], cost:125, cd:32, name:'Śmigłowce',    d:'Lecą nad frontem, polują na czołgi i haubice.', rar:3 },
+  kolos: { kind:'unit', n:[1,1,1], cost:110, cd:36, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
   zryw:   { kind:'sup', cd:42, name:'Zryw',    ico:'zryw', d:'Leczy wojsko o 30% i przyspiesza je na 9 s.', rar:1 },
   ostrzal:{ kind:'sup', cd:36, name:'Ostrzał', ico:'ostrzal', aim:true, r:92,  d:'Szesnaście pocisków w okrąg.', rar:1 },
   nalot:  { kind:'sup', cd:46, name:'Nalot',   ico:'nalot', aim:true, r:92,  d:'Seria bomb wzdłuż drogi, przebija pancerz.', rar:2 },
@@ -89,7 +92,7 @@ export const TROF = {
 /* ------------------------------- KORPUSY ---------------------------------- */
 export const KORPUS = [
   { id:'piechota', n:'Korpus piechoty',  d:'Dużo ludzi. Dobry na początek.',              u:['inf','rkt','lazik','tank'], s:['ostrzal'], r:null,      need:0 },
-  { id:'pancerny', n:'Korpus pancerny',  d:'Mniej kart, za to czołg na poziomie II.',     u:['inf','tank','rkt','med'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
+  { id:'pancerny', n:'Korpus pancerny',  d:'Mniej kart, za to czołgi na poziomie II.',     u:['inf','tank','rkt','med'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
   { id:'desant',   n:'Korpus desantowy', d:'Szybkie uderzenia i niebo po Twojej stronie.',u:['ogn','lazik','snip','rkt'], s:['desant'],  r:'silniki', need:300, lvl:{ ogn:2 } },
 ];
 /* SŁAWA: każda wyprawa, także przegrana, przybliża następne odblokowanie. */
