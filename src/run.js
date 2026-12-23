@@ -13,7 +13,7 @@
    ========================================================================= */
 
 import { maPakiet } from './zakup.js';
-import { VAL, SUP, STYLE, AFFIX, BOSS } from './battle.js';
+import { VAL, SUP, STYLE, AFFIX, BOSS, CELE, celTxt, celWynik, najlepszy } from './battle.js';
 import { feats } from './missions.js';
 
 const KEY = 'front.wyprawa', KEYD = 'front.rozkaz', META = 'front.wyprawa.meta', V = 1;
@@ -36,22 +36,22 @@ export const shuffle = L => { const a = [...L]; for (let i = a.length - 1; i > 0
    5–6 s. Mniejsze i tańsze robiły z bitwy klikanie na wyścigi (19 kart na minutę).
    Hamuje cena, nie zegar: samo dwa razy dłuższe odnowienie dawało dalej 17.      */
 export const CARDS = {
-  inf:   { kind:'unit', n:[8,8,10], cost:60, cd:10, name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
-  rkt:   { kind:'unit', n:[6,6,8], cost:75, cd:16, name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
-  lazik: { kind:'unit', n:[4,4,6], cost:85, cd:18, name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
-  ogn:   { kind:'unit', n:[6,6,8], cost:90, cd:18, name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
-  snip:  { kind:'unit', n:[4,4,6], cost:90, cd:22, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
-  med:   { kind:'unit', n:[2,4,4], cost:65, cd:24, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
-  tank:  { kind:'unit', n:[2,2,4], cost:90, cd:20, name:'Czołgi',       d:'Przyjmują ogień, gniotą piechotę.', rar:1 },
-  arty:  { kind:'unit', n:[2,2,4], cost:90, cd:28, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
-  heli:  { kind:'unit', n:[2,2,4], cost:125, cd:32, name:'Śmigłowce',    d:'Lecą nad frontem, polują na czołgi i haubice.', rar:3 },
-  kolos: { kind:'unit', n:[1,1,1], cost:110, cd:36, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
-  zryw:   { kind:'sup', cd:42, name:'Zryw',    ico:'zryw', d:'Leczy wojsko o 30% i przyspiesza je na 9 s.', rar:1 },
+  inf:   { kind:'unit', n:[8,8,10], cost:60, cd:8, name:'Piechota',     d:'Tani trzon frontu, zatrzymuje i zajmuje punkty.', rar:1 },
+  rkt:   { kind:'unit', n:[6,6,8], cost:75, cd:10, name:'Rakietowcy',   d:'Z daleka rozbijają pancerz i śmigłowce.', rar:1 },
+  lazik: { kind:'unit', n:[4,4,6], cost:90, cd:12, name:'Łaziki',       d:'Szybkie; kosza piechotę, polują na artylerię.', rar:1 },
+  ogn:   { kind:'unit', n:[6,6,8], cost:100, cd:13, name:'Miotacze',     d:'Z bliska palą całe grupy piechoty.', rar:1 },
+  snip:  { kind:'unit', n:[4,4,6], cost:95, cd:14, name:'Snajperzy',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
+  med:   { kind:'unit', n:[3,4,5], cost:65, cd:16, name:'Medycy',       d:'Idą za strzelcami i stawiają rannych na nogi.', rar:2 },
+  tank:  { kind:'unit', n:[2,3,4], cost:90, cd:13, name:'Czołgi',       d:'Przyjmują ogień, gniotą piechotę.', rar:1 },
+  arty:  { kind:'unit', n:[3,3,4], cost:85, cd:14, name:'Haubice',      d:'Biją przez pół pola, bezbronne z bliska.', rar:2 },
+  heli:  { kind:'unit', n:[2,2,4], cost:115, cd:20, name:'Śmigłowce',    d:'Lecą nad frontem, polują na czołgi i haubice.', rar:3 },
+  kolos: { kind:'unit', n:[1,1,1], cost:100, cd:22, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
+  zryw:   { kind:'sup', cd:32, name:'Zryw',    ico:'zryw', d:'Leczy wojsko o 40% i przyspiesza je na 9 s.', rar:1 },
   ostrzal:{ kind:'sup', cd:36, name:'Ostrzał', ico:'ostrzal', aim:true, r:92,  d:'Szesnaście pocisków w okrąg.', rar:1 },
   nalot:  { kind:'sup', cd:46, name:'Nalot',   ico:'nalot', aim:true, r:92,  d:'Seria bomb wzdłuż drogi, przebija pancerz.', rar:2 },
-  desant: { kind:'sup', cd:44, name:'Desant',  ico:'desant', aim:true, r:46,  d:'Drużyna na spadochronach, także za ich linię.', rar:2 },
+  desant: { kind:'sup', cd:42, name:'Desant',  ico:'desant', aim:true, r:46,  d:'Drużyna na spadochronach, także za ich linię.', rar:2 },
   napalm: { kind:'sup', cd:44, name:'Napalm',  ico:'napalm', aim:true, r:88,  d:'Pas ognia przez 7 s, nic pod nim nie przejdzie.', rar:2 },
-  oslona: { kind:'sup', cd:40, name:'Osłona',  ico:'oslona', d:'Przez 7 s wojsko dostaje o połowę mniej obrażeń.', rar:2 },
+  oslona: { kind:'sup', cd:40, name:'Osłona',  ico:'oslona', d:'Przez 11 s wojsko dostaje o 60% mniej obrażeń.', rar:2 },
 };
 export const cardN = c => CARDS[c.id].kind === 'unit' ? CARDS[c.id].n[c.lvl - 1] : 0;
 export const cardVk = c => 1 + 0.2*(c.lvl - 1);
@@ -63,36 +63,57 @@ export const TROF = {
   busola:   { n:'Busola generała',   ico:'busola', d:'Zaczynasz bitwę z +60% kredytów.',                      m:{ start:1.6 } },
   bank:     { n:'Bank polowy',       ico:'bank', d:'Dochód w bitwie +20%.',                                  m:{ inc:1.2 } },
   chorag:   { n:'Chorągiew',         ico:'choragiew', d:'Punkty płacą dwa razy tyle i zajmujesz je o 40% szybciej.', m:{ flag:2, capt:1.4 } },
-  tryby:    { n:'Nowe tryby',        ico:'tryby', d:'Oddziały wracają o 20% szybciej.',                       m:{ cdU:1.2 } },
+  tryby:    { n:'Nowe tryby',        ico:'tryby', d:'Oddziały wracają o 25% szybciej i są o 8% tańsze.',      m:{ cdU:1.25, cost:0.92 } },
   radio:    { n:'Radiostacja',       ico:'radio', d:'Wsparcie wraca o 35% szybciej.',                         m:{ cdS:1.35 } },
-  koszary:  { n:'Drugie koszary',    ico:'koszary', d:'Limit wojska +30%.',                                     m:{ cap:1.3 } },
+  koszary:  { n:'Drugie koszary',    ico:'koszary', d:'Limit wojska +30%, na start +40 kredytów.',              m:{ cap:1.3, start:1.27 } },
   schron:   { n:'Schron sztabowy',   ico:'schron', d:'Sztab dostaje o 30% mniej obrażeń, także od rakiet.',     m:{ hqdef:0.7 } },
   helmy:    { n:'Stalowe hełmy',     ico:'helm', d:'Żołnierze +25% wytrzymałości.',                          m:{ 'hp:foot':1.25 } },
-  amunicja: { n:'Amunicja smugowa',  ico:'amunicja', d:'Żołnierze +20% obrażeń.',                                m:{ 'dmg:foot':1.2 } },
-  plyty:    { n:'Płyty reaktywne',   ico:'plyty', d:'Czołgi i kolosy dostają o 22% mniej obrażeń.',            m:{ 'take:arm':0.78 } },
-  silniki:  { n:'Silniki turbo',     ico:'turbo', d:'Całe wojsko maszeruje o 20% szybciej.',                  m:{ spd:1.2 } },
+  amunicja: { n:'Amunicja smugowa',  ico:'amunicja', d:'Żołnierze +25% obrażeń.',                                m:{ 'dmg:foot':1.25 } },
+  plyty:    { n:'Płyty reaktywne',   ico:'plyty', d:'Czołgi i kolosy dostają o 32% mniej obrażeń.',            m:{ 'take:arm':0.68 } },
+  silniki:  { n:'Silniki turbo',     ico:'turbo', d:'Całe wojsko idzie o 15% i strzela o 6% szybciej.',        m:{ spd:1.15, rate:1.06 } },
   polityka: { n:'Tania produkcja',   ico:'metka', d:'Oddziały tańsze o 15%.',                                 m:{ cost:0.85 } },
-  kronika:  { n:'Kronika wojenna',   ico:'kronika', d:'Doświadczenie w bitwie +35% i jeden awans więcej.',      m:{ xp:1.35 }, f:1 },
-  lupy:     { n:'Łowcy łupów',       ico:'lup', d:'Zabici zostawiają trzy razy więcej kredytów.',           m:{ loot:3 } },
-  mlot:     { n:'Młot oblężniczy',   ico:'mlot', d:'Bastion dostaje o 50% więcej obrażeń.',                  m:{ siege:1.5 } },
-  mapy:     { n:'Mapy sztabowe',     ico:'mapa', d:'Wsparcie o 30% silniejsze.',                             m:{ sup:1.3 } },
+  kronika:  { n:'Kronika wojenna',   ico:'kronika', d:'Bitwę zaczynasz od awansu, a w całej jest o jeden więcej.', f:1 },
+  lupy:     { n:'Łowcy łupów',       ico:'lup', d:'Zabici zostawiają dwa razy więcej kredytów.',            m:{ loot:2 } },
+  mlot:     { n:'Młot oblężniczy',   ico:'mlot', d:'Bastion dostaje o 70% więcej obrażeń, a jego odwody są o połowę mniejsze.', m:{ siege:1.7, odw:0.5 } },
+  mapy:     { n:'Mapy sztabowe',     ico:'mapa', d:'Wsparcie o 40% silniejsze i wraca o 15% szybciej.',      m:{ sup:1.4, cdS:1.15 } },
   // te zmieniają zasady, więc są rzadsze i to na nich stoi pomysł na talię
   lancuch:  { n:'Łańcuch wybuchów',  ico:'wybuch', d:'Zniszczony pojazd wroga wybucha i rani wszystkich obok.', f:1, rar:2 },
   ostatni:  { n:'Ostatni granat',    ico:'granat', d:'Twój poległy zabiera ze sobą sąsiadów.',                  f:1, rar:2 },
   powrot:   { n:'Szpital polowy',    ico:'krzyz', d:'Co piąty poległy wraca na pole.',                         f:1, rar:2 },
-  trzeci:   { n:'Podwójny rozkaz',   ico:'podwojny', d:'Co trzecie użycie karty wystawia podwójny oddział.',      f:1, rar:2 },
+  trzeci:   { n:'Podwójny rozkaz',   ico:'podwojny', d:'Co czwarte użycie karty wystawia podwójny oddział.',      f:1, rar:2 },
   szarza:   { n:'Trąbka szarży',     ico:'trabka', d:'Na rozkaz „Naprzód” +15% obrażeń i +20% tempa.',           f:1, rar:2 },
   okop:     { n:'Worki z piaskiem',  ico:'worki', d:'Na rozkaz „Trzymaj” wojsko dostaje o 25% mniej obrażeń.',   f:1, rar:2 },
-  gotowe:   { n:'Wczesne rozpoznanie',ico:'rozpoznanie', d:'Wsparcie jest gotowe od pierwszej sekundy.', f:1, rar:2 },
-  lowca:    { n:'Łowca maszyn',      ico:'lowca', d:'Całe wojsko +25% obrażeń przeciw pojazdom.',              f:1, rar:2 },
-  rozpacz:  { n:'Ni kroku wstecz',   ico:'mur', d:'Pod własną bazą wojsko bije o 35% mocniej.',              f:1, rar:2 },
+  gotowe:   { n:'Wczesne rozpoznanie',ico:'rozpoznanie', d:'Wsparcie jest gotowe od pierwszej sekundy i wraca o 20% szybciej.', m:{ cdS:1.2 }, f:1, rar:2 },
+  lowca:    { n:'Łowca maszyn',      ico:'lowca', d:'Całe wojsko +35% obrażeń przeciw pojazdom.',              f:1, rar:2 },
+  rozpacz:  { n:'Ni kroku wstecz',   ico:'mur', d:'Kontratak po odpartym szturmie trwa dwa razy dłużej i daje 60 kredytów.', f:1, rar:2 },
   zdobycz:  { n:'Zdobyczne składy',  ico:'zdobycz', d:'Każdy zdobyty punkt daje od razu 25 kredytów.',           f:1, rar:2 },
   naprawa:  { n:'Ekipa remontowa',   ico:'klucz', d:'Sztab powoli naprawia się w trakcie bitwy.',              f:1, rar:2 },
 };
 
+/* --------------------------------- ZGRANIE --------------------------------
+   Dwie karty, które razem robią coś więcej. Działa, gdy OBIE są w składzie (nie
+   w odwodzie). Każdy oddział ma dokładnie dwóch partnerów, więc nagroda po bitwie
+   to pytanie „co pasuje do tego, co mam”, a nie „co ma większą liczbę”.
+   m — te same mnożniki, co w trofeach (battle.addMods).                        */
+export const ZGRANIE = [
+  { id:'klin',     u:['inf','tank'],   n:'Klin',              d:'Piechota bije o 15% mocniej, czołgi dostają o 15% mniej obrażeń.', m:{ 'dmg:inf':1.15, 'take:tank':0.85 } },
+  { id:'lazaret',  u:['inf','med'],    n:'Punkt opatrunkowy', d:'Piechota i medycy +20% wytrzymałości.',                             m:{ 'hp:inf':1.2, 'hp:med':1.2 } },
+  { id:'straz',    u:['med','ogn'],    n:'Straż ogniowa',     d:'Miotacze dostają o 20% mniej obrażeń, medycy wracają o 25% szybciej.', m:{ 'take:ogn':0.8, 'cdU:med':1.25 } },
+  { id:'zelazo',   u:['ogn','kolos'],  n:'Ogień i żelazo',    d:'Miotacze i kolos biją o 15% mocniej.',                              m:{ 'dmg:ogn':1.15, 'dmg:kolos':1.15 } },
+  { id:'oslona',   u:['kolos','rkt'],  n:'Za pancerzem',      d:'Rakietowcy biją o 15% mocniej, kolos dostaje o 15% mniej obrażeń.', m:{ 'dmg:rkt':1.15, 'take:kolos':0.85 } },
+  { id:'lowcy',    u:['rkt','lazik'],  n:'Łowcy czołgów',     d:'Rakietowcy i łaziki strzelają o 12% szybciej.',                     m:{ 'rate:rkt':1.12, 'rate:lazik':1.12 } },
+  { id:'kawaleria',u:['lazik','heli'], n:'Kawaleria',         d:'Łaziki i śmigłowce są tańsze o 15%.',                               m:{ 'cost:lazik':0.85, 'cost:heli':0.85 } },
+  { id:'oko',      u:['heli','snip'],  n:'Oko w niebie',      d:'Śmigłowce i snajperzy strzelają o 15% szybciej.',                   m:{ 'rate:heli':1.15, 'rate:snip':1.15 } },
+  { id:'obserwator',u:['snip','arty'], n:'Obserwator',        d:'Haubice i snajperzy biją o 15% mocniej.',                           m:{ 'dmg:arty':1.15, 'dmg:snip':1.15 } },
+  { id:'nawala',   u:['arty','tank'],  n:'Przygotowanie ogniowe', d:'Haubice strzelają o 20% szybciej, czołgi jadą o 15% szybciej.', m:{ 'rate:arty':1.2, 'spd:tank':1.15 } },
+];
+export const zgrane = (u = R.u) => ZGRANIE.filter(z => z.u.every(id => u.includes(id)));
+// z czym z obecnego składu zgra się ta karta (do podpowiedzi przy nagrodzie i w magazynie)
+export const zgraSie = id => ZGRANIE.filter(z => z.u.includes(id)).map(z => ({ z, z2:z.u.find(x => x !== id) })).filter(o => R && R.u.includes(o.z2));
+
 /* ------------------------------- KORPUSY ---------------------------------- */
 export const KORPUS = [
-  { id:'piechota', n:'Korpus piechoty',  d:'Dużo ludzi. Dobry na początek.',              u:['inf','rkt','lazik','tank'], s:['ostrzal'], r:null,      need:0 },
+  { id:'piechota', n:'Korpus piechoty',  d:'Dużo ludzi w stalowych hełmach. Dobry na początek.', u:['inf','rkt','lazik','tank'], s:['ostrzal'], r:'helmy',      need:0 },
   { id:'pancerny', n:'Korpus pancerny',  d:'Czołgi od razu na poziomie II i w lepszej blasze.', u:['inf','tank','rkt','ogn'],   s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
   { id:'desant',   n:'Korpus desantowy', d:'Szybkie uderzenia i niebo po Twojej stronie.',u:['ogn','lazik','snip','rkt'], s:['desant'],  r:'silniki', need:300 },
 ];
@@ -148,7 +169,8 @@ const DOCS = [['fala','fala','pancer'], ['fala','pancer','ogien'], ['fala','panc
 function mapAct(act, bi = act, d0 = 0){                                   // bi: który boss · d0: o ile głębiej niż zwykle (rozkaz dnia)
   const cols = [], node = (kind, c, r) => { const depth = act*6 + c + d0, n = { kind, c, r, to:[] };
     if (isFight(kind)){ n.depth = depth; n.doc = pick(DOCS[act]); n.flags = shuffle(KINDS).slice(0, act ? 4 : 3);
-      if (kind === 'elita') n.affix = pick(Object.keys(AFFIX)); if (kind === 'obrona') n.T = 110 + act*15; }
+      if (kind === 'elita') n.affix = pick(Object.keys(AFFIX)); if (kind === 'obrona') n.T = 110 + act*15;
+      if (depth){ const id = pick(Object.keys(CELE).filter(k => (CELE[k].kind || ['walka', 'elita']).includes(kind))); n.cel = { id, p:CELE[id].p(depth) }; } }      // pierwsza bitwa ma tylko jedno zadanie
     return n; };
   PLAN.forEach((L, c) => { const k = shuffle(L); cols.push(k.map((x, r) => node(x, c, r))); });
   if (!act && !d0) cols[0].forEach(n => { n.doc = 'fala'; });                      // pierwsza bitwa wyprawy uczy, nie zaskakuje
@@ -236,15 +258,19 @@ export function mission(n){
     enemy:{ base:[], bastion:Math.round(1700*(1 + n.depth*0.075)), doc:null, assault:true }, waves:null,
     goal:{ kind:n.kind === 'obrona' ? 'hold' : 'bastion', target:99 } };
 }
-export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T });
+export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel, zgrane:zgrane().map(z => z.id) });
 export const deck = () => ({ u:R.u.map(id => battleCard(cardOf(id))), s:R.s.map(id => battleCard(cardOf(id))) });
-export function trofMods(){ const m = {}, f = {}; for (const id of R.trof){ const T = TROF[id]; if (!T) continue; if (T.m) for (const k in T.m) m[k] = (m[k] || 1)*T.m[k]; if (T.f) f[id] = 1; } return { m, f }; }
+export function trofMods(){ const m = {}, f = {}; for (const id of R.trof){ const T = TROF[id]; if (!T) continue; if (T.m) for (const k in T.m) m[k] = (m[k] || 1)*T.m[k]; if (T.f) f[id] = 1; }
+  for (const z of zgrane()) for (const k in z.m) m[k] = (m[k] || 1)*z.m[k];                 // zgranie kart mówi tym samym językiem
+  return { m, f }; }
 
+export const ZOLD_CEL = 16;                                                                // żołd za cel dodatkowy: pół karty w magazynie
 // po wygranej: żołd, propozycje kart i trofeów; zapis od razu, żeby odświeżenie strony niczego nie zgubiło
 export function winFight(n, hp, kr){
-  R.hp = Math.max(1, Math.round(hp)); R.stat.won++; R.stat.kills += kr.kills; R.stat.t += kr.t; R.fight = null; slad(n, kr, true);
+  const cel = celWynik(), zalicz = cel && cel.st > 0;                                       // S.kr jeszcze stoi: pole liczy cel i najlepszy oddział
+  R.hp = Math.max(1, Math.round(hp)); R.stat.won++; R.stat.kills += kr.kills; R.stat.t += kr.t; R.fight = null; if (cel){ R.stat.cel = (R.stat.cel || 0) + (zalicz ? 1 : 0); } slad(n, kr, true, zalicz);
   const g = n.kind === 'boss' ? 70 : n.kind === 'elita' ? 45 : 28; let gold;
-  zZiarna(tu('nagroda'), () => { gold = g + rnd(9); R.reward = { gold, kind:n.kind, cards:offerCards(3), trof:n.kind === 'elita' || n.kind === 'boss' ? offerTrof(3) : null }; }); R.gold += gold;
+  zZiarna(tu('nagroda'), () => { gold = g + rnd(9); R.reward = { gold, kind:n.kind, cards:offerCards(3), trof:n.kind === 'elita' || n.kind === 'boss' ? offerTrof(3) : null, cel:cel ? { id:cel.id, p:cel.p, ok:zalicz ? 1 : 0, g:ZOLD_CEL } : null, naj:najlepszy() }; }); R.gold += gold + (zalicz ? ZOLD_CEL : 0);
   if (n.kind === 'boss'){ R.stat.boss++; R.reward.heal = heal(0.45); if (R.act === 0) { R.slotU = 5; R.reward.slot = 'piąty oddział w składzie'; } if (R.act === 1){ R.slotS = 2; R.reward.slot = 'drugie wsparcie w składzie'; } }
   else R.reward.heal = heal(0.04);
   save(); return R.reward;
@@ -252,7 +278,7 @@ export function winFight(n, hp, kr){
 /* ŚLAD bitwy do podsumowania i do wyniku, który gracz wysyła znajomym:
    3 gładko · 2 z ranami (sztab stracił ponad 12%) · 1 ostatnia linia · 0 przegrana. */
 const PKT = { walka:100, obrona:120, elita:180, boss:400 };
-function slad(n, kr, win){ const str = (kr.hq0 - R.hp)/R.max; R.slad.push(!win ? 0 : kr.last ? 1 : str > 0.12 ? 2 : 3); R.pkt = (R.pkt || 0) + (win ? PKT[n.kind] + Math.max(0, Math.round(90 - kr.t)) : 0); }
+function slad(n, kr, win, cel){ const str = (kr.hq0 - R.hp)/R.max; R.slad.push(!win ? 0 : kr.last ? 1 : str > 0.12 ? 2 : 3); R.pkt = (R.pkt || 0) + (win ? PKT[n.kind] + Math.max(0, Math.round(90 - kr.t)) + (cel ? 40 : 0) : 0); }
 export function przegrana(kr){ R.stat.kills += kr.kills; R.stat.t += kr.t; R.hp = 0; slad(node(), kr, false); }
 /* Koniec wyprawy: sława liczy się z tego, jak daleko zaszła. */
 export function finish(win){
@@ -303,4 +329,4 @@ export const LOS = [
 ];
 export const losFor = n => { if (!n.los) { n.los = zZiarna(tu('los'), () => pick(LOS)).id; save(); } return LOS.find(l => l.id === n.los); };
 export const losuj = (l, i) => zZiarna(tu('wybor' + i), () => l.o[i].f());
-export { VAL, SUP, STYLE, AFFIX, BOSS };
+export { VAL, SUP, STYLE, AFFIX, BOSS, CELE, celTxt };

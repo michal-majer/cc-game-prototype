@@ -63,8 +63,8 @@ await import(path.join(SRC, 'game.js')); await new Promise(r => setTimeout(r, 20
 console.log = log;
 
 const F = globalThis.__front, { S, SECT } = F;
-const B = await import(path.join(SRC, 'battle.js')), W = await import(path.join(SRC, 'run.js')), C = await import(path.join(SRC, 'config.js'));
-const E = process.env, BOT = E.BOT || 'gracz', DT = 0.05, MYSLI = BOT === 'gracz' || BOT === 'sredni';
+export const B = await import(path.join(SRC, 'battle.js')), W = await import(path.join(SRC, 'run.js')), C = await import(path.join(SRC, 'config.js'));
+const E = process.env, BOT = E.BOT || 'gracz', DT = 0.05, MYSLI = BOT === 'gracz' || BOT === 'sredni' || BOT === 'kolej';
 for (const p of (E.POPRAWKI || '').split(';').filter(Boolean)){ const [w, v] = p.split('='), k = w.split('.'); let o = B.RB; while (k.length > 1) o = o[k.shift()]; if (o[k[0]] == null) throw new Error('nie ma pokrętła ' + w); o[k[0]] = JSON.parse(v); }
 
 /* ---------------------------------- BOTY ---------------------------------- */
@@ -79,21 +79,30 @@ function wartosc(t, e, p){
   if ((t === 'arty' || t === 'snip') && (p[t] || 0) > 70) v -= 0.6;
   return v;
 }
+/* Ile kart gracz miał do wyboru w chwili, gdy wysyłał oddział: poniżej dwóch nie ma decyzji, jest klikanie w to, co się zaświeci. */
+const wyb2 = { s:0, n:0 }, wyslij = i => { const w = S.kr.cards.filter(c => !B.cardBlock(c)).length, r = B.deploy(i); if (r === ''){ wyb2.s += w; wyb2.n++; } return r; };
+const r0 = () => { const c = B.celWynik(); return c ? +(c.st > 0) : 0; };
 let kol = 0;
 function mysl(){
   const K = S.kr, u = K.cards;
   if (!MYSLI){
     if (K.stance !== 2) B.setStanceK(2);
     const tylko = u.findIndex(c => c.type === BOT);
-    if (tylko >= 0) B.deploy(tylko); else for (let i = 0; i < u.length; i++) if (B.deploy((kol + i) % u.length) === ''){ kol = (kol + i + 1) % u.length; break; }
+    if (tylko >= 0) wyslij(tylko); else for (let i = 0; i < u.length; i++) if (wyslij((kol + i) % u.length) === ''){ kol = (kol + i + 1) % u.length; break; }
     K.sup.forEach((c, i) => { if (!B.cardBlock(c)) B.useSupport(i, c.aim ? Math.min(S.frontX + 60, C.BAS_X) : undefined, c.aim ? C.LANE_Y : undefined); });
     return;
   }
   const e = ile('e'), p = ile('p'); if (K.plan && BOT === 'gracz') for (const t of K.plan.out) e[t] = (e[t] || 0) + (B.VAL[t] || 0)*0.8;      // gracz czyta zapowiedź rzutu, tak jak człowiek z paska
   const se = sila('e'), sp = sila('p'), L = u.map((c, i) => ({ i, c, v:wartosc(c.type, e, p) })).sort((a, b) => b.v - a.v);
-  for (const q of L){ const why = B.cardBlock(q.c); if (!why){ B.deploy(q.i); break; } if (q.v > 1.45 && q.c.cd <= 1.5 && S.money < B.costOf(q.c)) break; }      // na dobrą kontrę warto odłożyć
+  /* REZERWA: gracz nie schodzi poniżej progu odsetek bez powodu (SKNERA=0/50/100/150 — do porównania strategii). Schodzi, gdy go naciskają, gdy ma świetną kontrę albo okno na kontratak. */
+  const trzyma = BOT === 'gracz' ? +(E.SKNERA || 100) : BOT === 'kolej' ? 50 : 0, nacisk = se > sp*1.15 || S.frontX < C.BASE_R + 300 || K.odwet > 0 || B.supplyK('p') < 8;
+  if (BOT === 'kolej'){ for (let k = 0; k < u.length; k++){ const c = u[kol % u.length]; if (c.cd > 4){ kol++; continue; } if (wyslij(kol % u.length) === '') kol++; break; } }      // każda karta tyle samo razy: mierzy karty, nie gust bota
+  else for (const q of L){ const why = B.cardBlock(q.c); if (!why && S.money - B.costOf(q.c) < trzyma && !nacisk && q.v < 1.7) break; if (!why){ wyslij(q.i); break; } if (q.v > 1.45 && q.c.cd <= 1.5 && S.money < B.costOf(q.c)) break; }      // na dobrą kontrę warto odłożyć
   // rozkaz: masz przewagę albo idzie na mury — naprzód; słabszy — trzymaj; rozbity — cofnij
-  const r = sp/Math.max(1, se); B.setStanceK(BOT === 'sredni' ? (r > 0.5 ? 2 : 1) : se < 30 || r > 0.95 ? 2 : r > 0.45 ? 1 : 0);
+  const r = sp/Math.max(1, se), szt = K.szt || (K.plan && K.plan.big && K.ePulse < 4);
+  if (K.cios) B.setStanceK(K.cios.rada);                                             // cios bossa: baner mówi, co zrobić, więc robi to każdy, kto zdąży (średni bywa spóźniony)
+  else if (BOT === 'sredni') B.setStanceK(r > 0.5 ? 2 : 1);
+  else B.setStanceK(K.odwet > 0 || (K.boss && K.boss.open > 0) ? 2 : S.strikes.some(q => q.side === 'e' && q.kind === 'nalot' && q.t > 1) ? 0 : szt && r < 1.6 && E.ROZKAZY !== '0' ? 1 : se < 30 || r > 0.95 ? 2 : r > 0.4 || E.ROZKAZY === '0' ? 1 : 0);
   // wsparcie: tam, gdzie wróg stoi najgęściej
   let best = null, bn = 0; for (const a of S.units) if (a.side === 'e' && a.hp > 0){ let n = 0; for (const o of S.units) if (o.side === 'e' && o.hp > 0 && Math.hypot(o.x - a.x, o.y - a.y) < 80) n += B.VAL[o.type] || 0; if (n > bn){ bn = n; best = a; } }
   K.sup.forEach((c, i) => { if (B.cardBlock(c)) return;
@@ -109,19 +118,19 @@ function awans(){
 }
 
 /* --------------------------------- BITWA ---------------------------------- */
-function bitwa(n){
+export function bitwa(n){
   const f = W.trofMods(), sp = W.spec(n); if (W.R.curse){ sp.depth += 2.5; W.R.curse = 0; }
   const K = F.startRunBattle(W.mission(n), sp, W.deck(), f.m, f.f, W.R.hp, W.R.max), h0 = W.R.hp;
-  let t = 0, m = 0, rozk = 0, st = K.stance, szczyt = 0, wyb = 0, pel = 0, ile = 0;
+  let t = 0, m = 0, rozk = 0, st = K.stance, szczyt = 0, wyb = 0, pel = 0, ile = 0, rez = 0;
   while (S.state === 'play' || S.state === 'draft'){
     if (S.state === 'draft') awans();
     if (K.picks > 0 && !K.endT){ B.openAwans(); awans(); }
     if ((m -= DT) <= 0){ m = BOT === 'gracz' ? 0.6 : BOT === 'sredni' ? 1.8 : 0.8; if (!K.endT) mysl(); if (K.stance !== st){ st = K.stance; rozk++; } szczyt = Math.max(szczyt, B.supplyK('p')); }
-    if (S.state === 'play'){ const w = K.cards.filter(c => !B.cardBlock(c)).length; ile++; wyb += w > 1; pel += B.supplyK('p') > B.capK() - 3; }
+    if (S.state === 'play'){ const w = K.cards.filter(c => !B.cardBlock(c)).length; ile++; wyb += w > 1; rez += B.rezK()/B.RB.REZ.max; pel += B.supplyK('p') > B.capK() - 3; }
     F.update(DT); t += DT; if (t > 900) break;
   }
   const uz = {}; for (const c of K.cards) uz[c.type] = c.used;
-  return { win:S.state === 'win', t:K.t, hp:Math.max(0, S.hq.hp), dhp:h0 - Math.max(0, S.hq.hp), K, aw:K.lvl, rozk, szczyt, uz, last:!!K.last, sent:K.sent, wyb:wyb/ile, pel:pel/ile };
+  return { win:S.state === 'win', t:K.t, hp:Math.max(0, S.hq.hp), dhp:h0 - Math.max(0, S.hq.hp), K, aw:K.lvl, rozk, szczyt, uz, last:!!K.last, sent:K.sent, wyb:wyb/ile, pel:pel/ile, rez:rez/ile };
 }
 
 /* --------------------------------- WYPRAWA -------------------------------- */
@@ -133,7 +142,7 @@ function sklad(){                              // bot-gracz bierze do składu na
   R.s = R.cards.filter(c => W.CARDS[c.id].kind === 'sup').sort((a, b) => b.lvl - a.lvl).slice(0, R.slotS).map(c => c.id);
 }
 function karta(L){ if (!L.length) return null; if (!MYSLI) return RNG(L);
-  const v = id => { const c = W.cardOf(id), w = W.R.u.includes(id) || W.R.s.includes(id); return (c ? (w ? 3 : 1) : W.CARDS[id].kind === 'sup' && W.R.s.length < W.R.slotS ? 4 : W.R.u.length < W.R.slotU ? 3.5 : 1.4) + W.CARDS[id].rar*0.3; };
+  const v = id => { const c = W.cardOf(id), w = W.R.u.includes(id) || W.R.s.includes(id); return W.zgraSie(id).length*(BOT === 'gracz' && !c ? 0.5 : 0) + (c ? (w ? 3 : 1) : W.CARDS[id].kind === 'sup' && W.R.s.length < W.R.slotS ? 4 : W.R.u.length < W.R.slotU ? 3.5 : 1.4) + W.CARDS[id].rar*0.3; };
   return [...L].sort((a, b) => v(b) - v(a))[0]; }
 let dni = 0; const D0 = Date; if (E.ROZKAZ) globalThis.Date = class extends D0 { constructor(...a){ if (a.length) super(...a); else super(D0.now() + dni*864e5); } };
 export function wyprawa(seed, o = {}){
@@ -146,7 +155,7 @@ export function wyprawa(seed, o = {}){
     const n = W.go(...q), act = R.act;
     if (W.isFight(n.kind)){
       sklad(); const b = bitwa(n);
-      out.bitwy.push({ act, c:n.c, kind:n.kind, doc:n.doc, affix:n.affix, win:b.win, t:b.t, hp:b.hp, dhp:b.dhp, aw:b.aw, rozk:b.rozk, szczyt:b.szczyt, uz:b.uz, kills:b.K.kills, last:b.last, sent:b.sent, wyb:b.wyb, pel:b.pel });
+      out.bitwy.push({ act, c:n.c, kind:n.kind, doc:n.doc, affix:n.affix, win:b.win, t:b.t, hp:b.hp, dhp:b.dhp, aw:b.aw, rozk:b.rozk, szczyt:b.szczyt, uz:b.uz, kills:b.K.kills, last:b.last, sent:b.sent, wyb:b.wyb, pel:b.pel, cel:n.cel && n.cel.id, celOk:b.win && r0(b), odp:b.K.odparte, ods:b.K.boss ? b.K.boss.ile || 0 : 0, rez:b.rez, zgr:b.K.zgrane.length });
       if (!b.win) break;
       n.done = true; const r = W.winFight(n, b.hp, b.K);
       if (o.jedna || E.JEDNA) { out.win = true; break; }
@@ -171,10 +180,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const bs = all.flatMap(r => r.bitwy), wyg = all.filter(r => r.win).length;
   log(`BOT ${BOT} · ${E.ROZKAZ ? 'ROZKAZ DNIA' : 'korpus ' + (E.KORPUS || 'piechota')} · sława ${E.SLAWA || 0} · ${N} wypraw · ${((Date.now() - T0)/1000).toFixed(0)} s liczenia`);
   log(`wygrane wyprawy ${wyg}/${N} (${pr(wyg/N)}) · bitew na wyprawę ${sr(all.map(r => r.bitwy.length)).toFixed(1)} · walki na wyprawę ${mm(sr(all.map(r => sr(r.bitwy.map(b => b.t))*r.bitwy.length)))}`);
-  const mn = bs.reduce((a, b) => a + b.t, 0)/60; log(`tempo: ${(bs.reduce((a, b) => a + b.sent, 0)/mn).toFixed(1)} kart na minutę · wybór z co najmniej dwóch kart ${pr(sr(bs.map(b => b.wyb)))} czasu · pełny limit wojska ${pr(sr(bs.map(b => b.pel)))} czasu`);
+  const mn = bs.reduce((a, b) => a + b.t, 0)/60; log(`tempo: ${(bs.reduce((a, b) => a + b.sent, 0)/mn).toFixed(1)} kart na minutę · do wyboru przy wysyłaniu śr. ${(wyb2.s/Math.max(1, wyb2.n)).toFixed(1)} karty · wybór z co najmniej dwóch kart ${pr(sr(bs.map(b => b.wyb)))} czasu · pełny limit wojska ${pr(sr(bs.map(b => b.pel)))} czasu`);
   log(' akt/kolumna    bitew  wygrane  czas   sztab−  awanse  rozkazy');
   for (let a = 0; a < 3; a++) for (let c = 0; c < 6; c++){ const L = bs.filter(b => b.act === a && b.c === c); if (!L.length) continue;
     log(`  ${a + 1}.${c === 5 ? 'BOSS' : c + 1 + '   '}         ${String(L.length).padStart(3)}    ${pr(sr(L.map(b => +b.win))).padStart(4)}   ${mm(sr(L.map(b => b.t)))}   ${String(Math.round(sr(L.map(b => b.dhp)))).padStart(4)}    ${sr(L.map(b => b.aw)).toFixed(1)}     ${sr(L.map(b => b.rozk)).toFixed(1)}`); }
+  log(`rezerwa pełna średnio w ${pr(sr(bs.map(b => b.rez)))} · odparte szturmy ${sr(bs.map(b => b.odp)).toFixed(2)} na bitwę · boss odsłonięty ${sr(bs.filter(b => b.kind === 'boss').map(b => b.ods)).toFixed(1)}× · zgrane pary ${sr(bs.map(b => b.zgr)).toFixed(1)}`);
+  { const G = {}; for (const b of bs) if (b.cel) (G[b.cel] ||= []).push(b.celOk); log('cele dodatkowe: ' + Object.entries(G).map(([k, L]) => `${k} ${pr(sr(L))} z ${L.length}`).join(' · ')); }
   const gr = (tyt, k) => { const G = {}; for (const b of bs){ const x = k(b); (G[x] ||= []).push(b); } log(tyt + ': ' + Object.entries(G).map(([x, L]) => `${x} ${pr(sr(L.map(b => +b.win)))} z ${L.length} (−${Math.round(sr(L.map(b => b.dhp)))})`).join(' · ')); };
   gr('rodzaj', b => b.kind); gr('styl', b => b.doc);
   const uz = {}; for (const b of bs) for (const t in b.uz) uz[t] = (uz[t] || 0) + b.uz[t]; const s = Object.values(uz).reduce((a, b) => a + b, 0); log('użycie kart: ' + Object.entries(uz).sort((a, b) => b[1] - a[1]).map(([t, n]) => t + ' ' + pr(n/s)).join(' · '));
