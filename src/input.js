@@ -16,6 +16,8 @@ import { showMenu } from './menu.js';
 import { takeCard } from './cards.js';
 import { toast, syncOverlays } from './hud.js';
 import { newRun } from './game.js';
+import { aimK } from './battle.js';
+import { runKey } from './runui.js';
 import { pressOrder, aimTap, initOrders } from './ordersui.js';
 import { ORDERS } from './orders.js';
 
@@ -24,6 +26,7 @@ const qs = id => document.getElementById(id);
 function worldTap(px,py){
   if (S.state!=='play') return;
   const w=screenToWorld(px,py);
+  if (S.kr){ if (S.aim){ const why=aimK(w.x,w.y); if (why) toast(why); } return; }      // wyprawa: na polu tylko się celuje
   if (aimTap(w.x,w.y)) return;                 // rozkaz w ręku: tapnięcie wskazuje cel, nie kratkę
   // duch w ręku: stuknięcie przenosi go w to miejsce (stuknięcie w samego ducha nic nie robi)
   if (S.place){ if (!onGhost(px,py)) placeTo(w.x,w.y); return; }
@@ -41,8 +44,8 @@ function worldTap(px,py){
     if (!S.moveSel){
       const b=hit;
       if (!b) return;
-      if (!canMove(b)){ toast(b.type==='hq' ? 'SZTABU NIE PRZESUNIESZ' : 'W BUDOWIE'); return; }
-      S.moveSel=b; say('CHWYTASZ — '+B[b.type].name+' · wskaż kratkę · '+moveCost(b)+' kr.','warn');
+      if (!canMove(b)){ toast(b.type==='hq' ? 'Sztabu nie przesuniesz' : 'Jeszcze się buduje'); return; }
+      S.moveSel=b; say('Przenosisz: '+B[b.type].name+' za '+moveCost(b)+' kr. Wskaż kratkę.','warn');
       return;
     }
     const b=S.moveSel;
@@ -56,7 +59,7 @@ function worldTap(px,py){
     if (!g.b && g.seam){
       const salv=Math.floor(Math.min(g.ore, SALV_CAP)*BAL.CLEAR_SALV);   // zaoranie płaci max z SALV_CAP — bez farmy z odrośniętych żył
       S.money+=salv; if (S.stat) S.stat.inc.zlom+=salv; g.ore=0; g.seam=false;
-      say(salv>0?'ŻYŁA ZAORANA — ODZYSK '+salv+' kr.':'ŻYŁA ZAORANA — NIE ODROŚNIE','warn');
+      say(salv>0?'Żyła zaorana, +'+salv+' kr.':'Żyła zaorana, już nie odrośnie','warn');
       explode(BASE_X+(c+0.5)*CELL, BASE_Y+(r+0.5)*CELL, 18, CO.ore,'puff'); boom(0.2); S.shake=Math.max(S.shake,4);
       return;
     }
@@ -74,7 +77,7 @@ function worldTap(px,py){
   // budowa myszą; na dotyku stawia przycisk POSTAW (place.js)
   if (!buildAt(S.sel,c,r)){
     let kill=0; for (const [cc,rr] of cellsOf(S.sel,c,r)) if (rr>=0&&rr<ROWS&&cc>=0&&cc<COLS&&S.grid[rr][cc].seam) kill++;
-    if (kill && !fits(S.sel,c,r)) toast('KRATKA ZAJĘTA PRZEZ ŻYŁĘ');
+    if (kill && !fits(S.sel,c,r)) toast('Tu jest żyła rudy');
   }
 }
 
@@ -177,15 +180,15 @@ function initButtons(){
   qs('ready').addEventListener('click', ()=>{ resumeAudio(); S.ready=true; syncOverlays(); });
   qs('end-btn').addEventListener('click', ()=>newRun());
   qs('end-copy').addEventListener('click', ()=>{
-    const t=S.reportJSON||''; if (!t){ toast('BRAK RAPORTU'); return; }
+    const t=S.reportJSON||''; if (!t){ toast('Nie ma jeszcze raportu'); return; }
     if (navigator.clipboard && navigator.clipboard.writeText)
-      navigator.clipboard.writeText(t).then(()=>toast('RAPORT SKOPIOWANY'), ()=>toast('NIE SKOPIOWANO'));
-    else toast('BRAK SCHOWKA — RAPORT W KONSOLI');
+      navigator.clipboard.writeText(t).then(()=>toast('Raport skopiowany'), ()=>toast('Nie udało się skopiować'));
+    else toast('Nie ma dostępu do schowka');
   });
   qs('log-toggle').addEventListener('click', ()=>qs('log').classList.toggle('show'));
   qs('up-btn').addEventListener('click', ()=>{ resumeAudio(); upgrade(S.upSel); });
   // reszta tego, co można zrobić z budynkiem, w tym samym panelu: narzędzia z paska wymagały przewinięcia go do końca i trafienia drugi raz
-  qs('up-move').addEventListener('click', ()=>{ const b=S.upSel; if (!canMove(b)){ toast('W BUDOWIE'); return; } S.upSel=null; S.sel='MOVE'; S.moveSel=b; });
+  qs('up-move').addEventListener('click', ()=>{ const b=S.upSel; if (!canMove(b)){ toast('Jeszcze się buduje'); return; } S.upSel=null; S.sel='MOVE'; S.moveSel=b; });
   qs('up-fix').addEventListener('click', ()=>{ resumeAudio(); if (S.upSel) repair(S.upSel); });
   qs('up-sell').addEventListener('click', e=>{ const el=e.currentTarget, t=performance.now(); resumeAudio(); if (el._b===S.upSel && el._t>t){ el._b=null; if (S.upSel) sell(S.upSel); } else { el._b=S.upSel; el._t=t+4000; } });      // drugi klik w ciągu 4 s potwierdza
   qs('up-close').addEventListener('click', ()=>{ S.upSel=null; });
@@ -196,6 +199,7 @@ function initButtons(){
       if (i!==undefined && S.draft && S.draft[i]) takeCard(S.draft[i]);
       return;
     }
+    if (runKey(e)) return;
     if (e.code==='Escape'){
       // Esc tylko odznacza. Wyjście do menu stawiało w tle pokaz i kasowało
       // partię bez pytania — w grze bez kampanii nie ma do czego wracać.

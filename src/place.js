@@ -29,50 +29,50 @@ import { isWar } from './campaign.js';
 import { toast } from './hud.js';
 
 const qs = id => document.getElementById(id);
-const noMoney = cost => { say('BRAK ŚRODKÓW — '+cost+' kr.','warn'); toast('BRAK ŚRODKÓW — '+cost+' kr.'); return false; };
+const noMoney = cost => { toast('Za mało kredytów, potrzeba '+cost); return false; };
 
 /* ------------------------------- AKCJE ----------------------------------- */
 export function buildAt(t, c, r){
   if (!fits(t, c, r)) return false;
-  if (!unlocked(t)){ S.sel=null; toast('WYMAGA: '+reqText(t)); return false; }
+  if (!unlocked(t)){ S.sel=null; toast('Najpierw postaw: '+reqText(t)); return false; }
   if (S.money < B[t].cost) return noMoney(B[t].cost);
   S.money -= B[t].cost; mkBuilding(t, c, r);
-  say('ROZPOCZĘTO BUDOWĘ — '+B[t].name,'good'); boom(0.15); recalcPower();
+  say('Budujemy: '+B[t].name,'good'); boom(0.15); recalcPower();
   return true;
 }
 export function moveTo(b, c, r){
   const cost = moveCost(b);
   if (S.money < cost) return noMoney(cost);
-  if (!fitsMoved(b, c, r)){ toast('TU SIĘ NIE ZMIEŚCI'); return false; }
+  if (!fitsMoved(b, c, r)){ toast('Tu się nie zmieści'); return false; }
   S.money -= cost; moveBuilding(b, c, r); S.moveSel = null;
-  say('PRZENIESIONO — '+B[b.type].name+' · −'+cost+' kr.','good'); boom(0.18); S.shake = Math.max(S.shake, 2);
+  say('Przeniesione: '+B[b.type].name+', −'+cost+' kr.','good'); boom(0.18); S.shake = Math.max(S.shake, 2);
   return true;
 }
 export function upgrade(b){
-  if (b && (b.build||0)>0){ toast('W BUDOWIE'); return; }
-  if (!b || !canUp(b)){ toast((b && lvlGate(b)) || 'MAKS. POZIOM'); return; }
+  if (b && (b.build||0)>0){ toast('Jeszcze się buduje'); return; }
+  if (!b || !canUp(b)){ toast((b && lvlGate(b)) || 'To najwyższy poziom'); return; }
   const cost = upCost(b);
   if (S.money < cost) return noMoney(cost);
   S.money -= cost; b.lvl++;
-  say('ULEPSZONO — '+B[b.type].name+' '+'I'.repeat(b.lvl).replace('IIII','IV'),'good');
+  say('Ulepszone: '+B[b.type].name+' '+'I'.repeat(b.lvl).replace('IIII','IV'),'good');
   b.flash=1; explode(b.x,b.y,10,B[b.type].col,'puff'); boom(0.1); recalcPower();
 }
 export const repairCost = b => Math.ceil(investedIn(b)*(1 - clamp(b.hp/b.maxHp, 0, 1))*REPAIR_FRAC);      // im bardziej uszkodzony, tym drożej
 export function repair(b){
-  if ((b.build||0)>0){ toast('W BUDOWIE'); return; }
-  if (b.hp>=b.maxHp){ toast('PEŁNE HP'); return; }
+  if ((b.build||0)>0){ toast('Jeszcze się buduje'); return; }
+  if (b.hp>=b.maxHp){ toast('Budynek jest cały'); return; }
   const cost = repairCost(b);
   if (S.money < cost) return noMoney(cost);
   S.money -= cost; b.hp = b.maxHp; b.flash = 1;
-  say('NAPRAWIONO — '+B[b.type].name+' · −'+cost+' kr.','good');
+  say('Naprawione: '+B[b.type].name+', −'+cost+' kr.','good');
   explode(b.x,b.y,12,CO.ok,'puff'); boom(0.12);
 }
 // uszkodzony budynek wart mniej przy rozbiórce: 50% z WARTOŚCI, nie z pełnego kosztu
 export const sellBack = b => Math.floor(investedIn(b)*SELL_BACK*clamp(b.hp/b.maxHp, 0, 1));
 export function sell(b){
-  if (b.type==='hq'){ say('SZTABU NIE SPRZEDASZ','warn'); toast('SZTABU NIE SPRZEDASZ'); return; }
+  if (b.type==='hq'){ toast('Sztabu nie rozbierzesz'); return; }
   const back = sellBack(b), underC = (b.build||0)>0; S.money += back; if (S.stat) S.stat.inc.zlom += back;
-  say((underC?'ANULOWANO BUDOWĘ — ':'ROZEBRANO — ')+B[b.type].name+' · +'+back+' kr.','good');
+  say((underC?'Budowa anulowana: ':'Rozebrane: ')+B[b.type].name+', +'+back+' kr.','good');
   if (b._view){ b._view.destroy({children:true}); b._view=null; }
   clearCells(b); S.buildings.splice(S.buildings.indexOf(b),1); if (S.upSel===b) S.upSel=null;
   explode(b.x,b.y,16,CO.dim,'puff'); boom(0.14); S.shake=Math.max(S.shake,3); recalcPower();
@@ -127,7 +127,7 @@ export function onGhost(px, py){
 }
 export function confirmPlace(){
   const p = S.place; if (!p) return;
-  if (!can(p, p.c, p.r)){ toast('TU SIĘ NIE ZMIEŚCI'); return; }
+  if (!can(p, p.c, p.r)){ toast('Tu się nie zmieści'); return; }
   if (p.b){ if (p.b.c===p.c && p.b.r===p.r){ endPlace(); return; } if (!moveTo(p.b, p.c, p.r)) return; }
   else if (!buildAt(p.t, p.c, p.r)) return;
   try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
@@ -156,7 +156,7 @@ export function initPlace(){
     const dx = e.clientX - d.x, dy = e.clientY - d.y, side = document.body.classList.contains('cc');
     if (!d.on){ const out = side ? -dx : -dy, along = side ? Math.abs(dy) : Math.abs(dx);
       if (out < 16 || out < along) return;
-      if (!unlocked(d.t)){ toast('WYMAGA: '+reqText(d.t)); d = null; return; }
+      if (!unlocked(d.t)){ toast('Najpierw postaw: '+reqText(d.t)); d = null; return; }
       d.on = true; S.sel = d.t; S.moveSel = null; syncPlace(); }
     const cv = document.querySelector('#stage canvas').getBoundingClientRect(), w = screenToWorld(e.clientX - cv.left, e.clientY - cv.top - 58);      // nad opuszką, żeby było widać
     placeTo(w.x, w.y);
@@ -172,7 +172,7 @@ export function syncPlace(){
   if (p && (S.state!=='play' || p.t!==t || p.b!==mv || (mv && !S.buildings.includes(mv)))){ const keep = S.sel, k2 = S.moveSel; endPlace(); if (S.state==='play'){ S.sel = keep; S.moveSel = k2; } }
   if (!S.place && S.touch && t && S.state==='play'){
     const q = mv ? [mv.c, mv.r] : spotFor(t);
-    if (!q){ toast('BRAK MIEJSCA NA PLACU'); S.sel = null; } else start({ t, c:q[0], r:q[1], b:mv, hint:!mv });
+    if (!q){ toast('Nie ma już miejsca na placu'); S.sel = null; } else start({ t, c:q[0], r:q[1], b:mv, hint:!mv });
   }
   if (S.place) S.place.ok = can(S.place, S.place.c, S.place.r);
 }
@@ -181,13 +181,13 @@ export function updatePlace(){
   const p = S.place; if (!p) return;
   const d = B[p.t], cost = p.b ? moveCost(p.b) : d.cost, same = p.b && p.b.c===p.c && p.b.r===p.r, poor = S.money < cost;
   const put = (id, s) => { const n = qs(id); if (n._t!==s){ n._t = s; n.textContent = s; } };
-  put('pl-n', (p.b ? 'PRZESUŃ · ' : '')+d.name);
+  put('pl-n', (p.b ? 'Przesuń: ' : '')+d.name);
   const link = isWar() ? linkText(linkAt(p.t, p.c, p.r, p.b, true)) : '', n = isWar() ? linkTo(p.t, p.c, p.r, p.b).length : 0;
-  let where = !p.ok ? 'zajęte — przeciągnij dalej' : p.t==='refinery' ? '+'+siteRate(p.c, p.r).toFixed(1)+' kr./s w tym miejscu'
-            : [isWar() && d.unit ? placeText(p.t, p.c, p.r) : '', link, n ? 'wspiera '+n : ''].filter(Boolean).join(' · ');
+  let where = !p.ok ? 'Tu się nie zmieści, przeciągnij dalej' : p.t==='refinery' ? '+'+siteRate(p.c, p.r).toFixed(1)+' kr./s w tym miejscu'
+            : [isWar() && d.unit ? placeText(p.t, p.c, p.r) : '', link, n ? 'wspiera '+n : ''].filter(Boolean).join(', ');
   if (p.t==='refinery'){ const k = p.c+','+p.r+','+S.harv.length+','+Math.floor(performance.now()/500); if (p._k===k) where = p._w; else { p._k = k; p._w = where; } }
-  put('pl-w', where || (p.hint ? 'przeciągnij albo stuknij kratkę' : 'nikogo tu nie wspiera')); qs('pl-w').style.color = p.ok ? CO.ok : CO.bad;
-  put('pl-d', p.b ? 'na czas przeprowadzki budynek nie działa' : qs('buildbar').querySelector('[data-type="'+p.t+'"] .desc')?.textContent || '');
-  const ok = qs('pl-ok'); ok.classList.toggle('no', !p.ok || poor); put('pl-ok-t', same ? 'ZOSTAW' : p.b ? 'PRZENIEŚ' : 'POSTAW');
-  put('pl-ok-c', same ? '' : poor ? 'brakuje '+Math.ceil(cost - S.money) : cost+' kr');
+  put('pl-w', where || (p.hint ? 'Przeciągnij albo stuknij kratkę' : 'Nikogo tu nie wspiera')); qs('pl-w').style.color = p.ok ? CO.ok : CO.bad;
+  put('pl-d', p.b ? 'W czasie przeprowadzki nie działa' : qs('buildbar').querySelector('[data-type="'+p.t+'"] .desc')?.textContent || '');
+  const ok = qs('pl-ok'); ok.classList.toggle('no', !p.ok || poor); put('pl-ok-t', same ? 'Zostaw' : p.b ? 'Przenieś' : 'Postaw');
+  put('pl-ok-c', same ? '' : poor ? 'brakuje '+Math.ceil(cost - S.money) : cost+' kr.');
 }

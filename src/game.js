@@ -29,12 +29,15 @@ import { mkBuilding, recalcPower, resetIds, fits } from './buildings.js';
 import { openDraft, OPEN, DECK } from './cards.js';
 import { rollRun, finishRun, newStat, getMeta, resetMeta } from './meta.js';
 import { update, waveInterval, setStance, spawn } from './sim.js';
-import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, outroStep } from './render.js';
+import { initSkin } from './skin.js';
+import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, setFollow, outroStep } from './render.js';
 import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap, layoutSide } from './hud.js';
 import { initInput, worldTap } from './input.js';
 import { MISSIONS, WORLDS, SKIRMISH, SKIRMISHES, worldOf } from './missions.js';
 import { applyMission, applyRoadObjectives, snapshot, restoreBase, replayCards,
          finishMission, isCampaign, MIS, loadProgress } from './campaign.js';
+import { initBattle, deploy, useSupport, setStanceK } from './battle.js';
+import { initWyprawa, openWyprawa, runEnded, onRunScreen, debugRun } from './runui.js';
 import { initMenu, showMenu, showBrief, showMissionEnd, hideMenu } from './menu.js';
 
 /* ------------------------- BUDOWA POLA POD MISJĘ -------------------------
@@ -42,6 +45,7 @@ import { initMenu, showMenu, showBrief, showMissionEnd, hideMenu } from './menu.
    bierzemy z rekordu. `carry` to migawka z poprzedniej misji (patrz §4.4:
    baza przechodzi MIĘDZY MISJAMI W ŚWIECIE, nie między światami).           */
 function buildField(m, carry){
+  S.kr = null; S.slow = 1;        // bitwę wyprawy zakłada dopiero startRunBattle
   resetTables();
   if (m.war && !S.demo) tuneWar();
   resetIds();
@@ -142,17 +146,17 @@ function buildField(m, carry){
   // Dziennik prowadzi POJEDYNCZYMI linijkami w reakcji na to, co się dzieje —
   // nie wysypuje czternastu naraz na starcie (FRONT.md, misja 1). Na wejściu
   // tylko zdanie generała i cel; reszta przychodzi z gry.
-  if (isCampaign()){
-    say('MISJA '+m.n+' — '+m.code, 'good');
+  if (m.wyprawa) say(m.code, 'good');
+  else if (isCampaign()){
+    say('Misja '+m.n+': '+m.code, 'good');
     say(m.gen, 'intel');
   } else {
-    say('KANAŁ 7 OTWARTY','good');
-    say('PRZECIWNIK: '+S.doc.name,'intel');
+    say('Przeciwnik: '+S.doc.name,'intel');
     say(S.doc.tag,'intel');
     say(S.doc.hint,'warn');
-    if (m.war) say('ROZKAZY PRZYCHODZĄ Z TECHNOLOGIĄ — barak: zryw · radar: desant · laboratorium: nalot','good');
-    for (const mod of S.run.mods) say('WARIANT · '+mod.name+' — '+mod.desc, mod.tag==='boon'?'good':'warn');
-    openDraft(OPEN, 'WYBIERZ OTWARCIE', 'przeciwnik ma doktryne — Ty masz to');
+    if (m.war) say('Rozkazy dają budynki: barak zryw, radar desant, laboratorium nalot','good');
+    for (const mod of S.run.mods) say(mod.name+'. '+mod.desc, mod.tag==='boon'?'good':'warn');
+    openDraft(OPEN, 'Wybierz otwarcie', 'Przeciwnik: '+S.doc.name+'. '+S.doc.tag);
   }
 }
 
@@ -263,7 +267,22 @@ export function nextMission(){
 let lastMap = 'skirmish1';
 export function newRun(map){ if (SKIRMISHES[map]) lastMap = map; startMission(lastMap); }
 
+/* BITWA WYPRAWY: to samo pole i ten sam silnik, tylko misję układa run.js,
+   a gospodarkę i dowódcę wroga prowadzi battle.js.                            */
+function startRunBattle(m, spec, deck, mods, flags, hp, max){
+  S.demo = false; setQuiet(false);
+  applyMission(m); buildField(m, null);
+  S.hq.maxHp = max; S.hq.hp = hp;
+  S.sky = m.niebo || 0;                                    // pora dnia krainy; skrajne wartości to noc i niski świt
+  const K = initBattle(spec, deck, mods, flags);
+  if (spec.kind !== 'boss' && spec.kind !== 'obrona') S.bastion.target = true;
+  else S.bastion.target = false;
+  hideMenu(); S.ready = true; fitCam(false); syncOverlays();
+  return K;
+}
+
 async function main(){
+  await initSkin();                                         // ramy, ikony i kroje: napisy na polu biorą z nich tekstury
   await initPixi();
   // ?hud=0 — sama scena, bez interfejsu (zrzuty, zwiastun)
   if (new URLSearchParams(location.search).get('hud') === '0') document.body.classList.add('nohud');
@@ -272,7 +291,8 @@ async function main(){
   buildStanceSlider();
   initMinimap();
   initInput();
-  initMenu({ startMission, restartMission, nextMission, newRun, demo: buildDemo });
+  initWyprawa({ startRunBattle, menu: showMenu });
+  initMenu({ wyprawa: openWyprawa, startMission, restartMission, nextMission, newRun, demo: buildDemo });
 
   // pole musi istnieć, zanim menu cokolwiek narysuje — showMenu stawia pod nim pokaz
   showMenu();
@@ -285,25 +305,28 @@ async function main(){
       get money(){return S.money;}, set money(v){S.money=v;},
       buildings:()=>S.buildings.length, units:()=>S.units.length,
       meta:getMeta, resetMeta, report:()=>S.report,
-      state:()=>S.state };
+      state:()=>S.state, run:debugRun, startRunBattle, update, setFollow };
+    window.__dep = i => deploy(i); window.__sup = useSupport; window.__stance = setStanceK;
     window.__demoStep = demoStep;
   }
 
   let last=performance.now(), prevState=S.state;
   app.ticker.add(()=>{
     const nowT=performance.now();
-    const raw=Math.min(0.05,(nowT-last)/1000); last=nowT;
+    if (onRunScreen()){ last=nowT; prevState=S.state; return; }            // mapa wyprawy zasłania pole w całości: scena stoi
+    const raw=Math.min(0.05,(nowT-last)/1000)*(S.slow||1); last=nowT;
     if (S.state==='menu' && S.demo) demoStep(raw);
     else for (let i=0;i<S.speed;i++) update(raw);
     // przejście play → koniec misji: raport i OCENA SZTABU zbierane RAZ
     const ended = S.state==='win' || S.state==='over';
-    if (ended && prevState!=='win' && prevState!=='over'){
+    if (ended && S.kr && prevState!=='win' && prevState!=='over') runEnded(S.state==='win');
+    else if (ended && prevState!=='win' && prevState!=='over'){
       // ODJAZD NA FRONT — misja z `outro` nie kończy się okienkiem, tylko
       // ruchem kamery: „masz 600, bang, widzisz front, jedziemy dalej".
       if (S.state==='win' && MIS().outro){
         S.outro = { t:0, dur:3.0 };
-        say('▬ PIERWSZY DZIEŃ ZA NAMI ▬','good');
-        say('Tam jest front. Jutro stoisz na nim Ty.','warn');
+        say('Pierwszy dzień za nami','good');
+        say('Tam jest front. Jutro staniesz na nim Ty.','warn');
         siren(); S.shake=Math.max(S.shake,16);
       } else {
         const res = finishMission(S.state==='win');

@@ -159,11 +159,11 @@ export const STANCES = [
   // 40 → 16: „pod działami bazy" ma znaczyć PRZY DRUCIE. Czterdzieści pikseli
   // za krawędzią siatki czytało się jako wyjście w pole — żołnierz stał sam,
   // krok przed własnym gniazdem, zamiast na jego wysokości.
-  {n:'OBRONA',    fromBase:16, x:0, d:'przy drucie, pod gniazdami'},
-  {n:'PRZEDPOLE', f:0.25, x:0, d:'1/4 — poza osłoną'},
-  {n:'ŚRODEK',    mid:true, x:0, d:'neutralny grunt'},
-  {n:'NACISK',    fromEnd:true, x:0, d:'artyleria dosięga BASTIONU'},
-  {n:'NATARCIE',  fromEnd:0, x:0, d:'wszystko na bastion'},
+  {n:'Obrona',    fromBase:16, x:0, d:'pod własnymi gniazdami'},
+  {n:'Przedpole', f:0.25, x:0, d:'przed bazą, poza osłoną'},
+  {n:'Środek',    mid:true, x:0, d:'ziemia niczyja'},
+  {n:'Nacisk',    fromEnd:true, x:0, d:'artyleria dosięga bastionu'},
+  {n:'Natarcie',  fromEnd:0, x:0, d:'wszystko na bastion'},
 ];
 
 /* ============================ DROGI (tory) ===============================
@@ -215,16 +215,16 @@ export function setShape(id){ SHAPE = SHAPES[id] ? id : '1'; }
      y    — przesuniecie od osi w jednostkach ROAD_GAP (-1 / 0 / +1)
      bow  — luk na zewnatrz w ulamku ROAD_GAP (0 = prosto, 0.4 = spory objazd)
      sect — cele NA TEJ DRODZE: {kind, f} gdzie f to ulamek DLUGOSCI DROGI     */
-export let ROADS = [{ n:'KORYTARZ', y:0, bow:0, sect:[] }];
+export let ROADS = [{ n:'Korytarz', y:0, bow:0, sect:[] }];
 export let ROAD_GAP = 300;      // odstep miedzy osiami drog (px)
 export let ROAD_W   = 150;      // szerokosc jednej drogi (px)
 export function setRoads(list, gap, w){
-  ROADS = (list && list.length) ? list : [{ n:'KORYTARZ', y:0, bow:0, sect:[] }];
+  ROADS = (list && list.length) ? list : [{ n:'Korytarz', y:0, bow:0, sect:[] }];
   ROAD_GAP = clamp(gap|0 || 300, 120, 900);
   ROAD_W   = clamp(w|0   || 150, 60,  500);
 }
 export const roadCount = () => ROADS.length;
-export const roadName  = i => (ROADS[i] ? ROADS[i].n : 'KORYTARZ');
+export const roadName  = i => (ROADS[i] ? ROADS[i].n : 'Korytarz');
 
 // strefa ksztaltu obejmujaca x (pierwszy prog wiekszy od x wygrywa)
 export function zoneAt(x){
@@ -349,12 +349,12 @@ export const laneHalf = (n, x) => roadHalf(x);
    roznymi planami: dwie drogi po kredyty to inna partia niz jedna po radar
    i oslabienie. Nowy rodzaj celu to wpis tutaj + jedna gałąź w sectors.js.  */
 export const SECT_KINDS = {
-  sztab:   { name:'MINI-SZTAB', ico:'★', col:'#e8b23a', give:'kredyty', val:5,    desc:'+5 kr./s' },
-  most:    { name:'MOST',       ico:'╬', col:'#4dd0d0', give:'moc',     val:10,   desc:'+10 mocy' },
-  zloze:   { name:'ZŁOŻE',      ico:'◆', col:'#ffc04a', give:'ruda',    val:0,    desc:'bogata ruda' },
-  sklad:   { name:'SKŁAD',      ico:'▣', col:'#5fd18a', give:'kratki',  val:1,    desc:'+2 kolumny kratek' },
-  wieza:   { name:'WIEŻA',      ico:'◉', col:'#c9a2e8', give:'radar',   val:1,    desc:'+1 poziom radaru' },
-  bateria: { name:'BATERIA',    ico:'A', col:'#d98a4d', give:'oslabia', val:0.25, desc:'ich fale −25%' },
+  sztab:   { name:'Mini-sztab', ico:'gwiazda', col:'#e8b23a', give:'kredyty', val:5,    desc:'+5 kr./s' },
+  most:    { name:'Most',       ico:'most', col:'#4dd0d0', give:'moc',     val:10,   desc:'+10 mocy' },
+  zloze:   { name:'Złoże',      ico:'ruda', col:'#ffc04a', give:'ruda',    val:0,    desc:'bogata żyła rudy' },
+  sklad:   { name:'Skład',      ico:'sklad', col:'#5fd18a', give:'kratki',  val:1,    desc:'+2 kolumny kratek' },
+  wieza:   { name:'Wieża',      ico:'radar', col:'#c9a2e8', give:'radar',   val:1,    desc:'+1 poziom radaru' },
+  bateria: { name:'Bateria',    ico:'bateria', col:'#d98a4d', give:'oslabia', val:0.25, desc:'ich fale słabsze o 25%' },
 };
 export const sectKind = k => SECT_KINDS[k] || SECT_KINDS.sztab;
 
@@ -624,20 +624,20 @@ export const tierOf = t => TECH.TIER[t] || 1;
 
 // --- budynki ---
 export const B = {
-  hq:      {name:'SZTAB',        short:'SZTAB', fp:[2,2], cost:0,   hp:1500, col:'#7fb3d9', ico:'★', sup:4, req:[],
-            atk:{dmg:30, range:330, rate:0.65}, desc:'broni całej bazy · 330 px'},
-  power:   {name:'ELEKTROWNIA',  short:'PRĄD',  fp:[1,1], cost:100, hp:200,  col:'#e8b23a', ico:'⚡', sup:6, req:[],
-            desc:'+6 mocy · dotyka koszar albo fabryki: +15% wojska'},
-  refinery:{name:'RAFINERIA',    short:'RAF.',  fp:[2,2], cost:250, hp:250,  col:'#5fd18a', ico:'$', drn:2, req:[],
-            desc:'2 harvestery wożą rudę · im bliżej żyły, tym szybciej · ulepsz = kolejny wóz'},
-  barracks:{name:'BARAK',        short:'BARAK', fp:[1,1], cost:150, hp:200,  col:'#6fa8dc', ico:'i', drn:2, req:[],
-            unit:'inf', count:1, desc:'co falę: 1× Piechota · 1×1'},
+  hq:      {name:'Sztab',        short:'Sztab', fp:[2,2], cost:0,   hp:1500, col:'#7fb3d9', sup:4, req:[],
+            atk:{dmg:30, range:330, rate:0.65}, desc:'Jego działa bronią całej bazy.'},
+  power:   {name:'Elektrownia',  short:'Prąd',  fp:[1,1], cost:100, hp:200,  col:'#e8b23a', sup:6, req:[],
+            desc:'Daje 6 mocy. Postawiona przy baraku albo fabryce dokłada 15% wojska.'},
+  refinery:{name:'Rafineria',    short:'Raf.',  fp:[2,2], cost:250, hp:250,  col:'#5fd18a', drn:2, req:[],
+            desc:'Dwa harvestery wożą rudę. Im bliżej żyły, tym szybciej. Każde ulepszenie to kolejny wóz.'},
+  barracks:{name:'Barak',        short:'Barak', fp:[1,1], cost:150, hp:200,  col:'#6fa8dc', drn:2, req:[],
+            unit:'inf', count:1, desc:'Wystawia piechotę.'},
   // cost 300→340: „łatwo wielu mieć" — każda rura pluje elitarną rakietą co falę,
   // więc 3–4 wyrzutnie robiły blob, który sam wygrywał każde starcie z pancerką.
   // Rakieta zostaje odpowiedzią na pancerz, ale stawianie ich ŚCIANY ma boleć budżet,
   // a nie być domyślnym otwarciem na wszystko.
-  rocket:  {name:'WYRZUTNIA',    short:'WYRZ.', fp:[1,2], cost:340, hp:180,  col:'#9b7fd4', ico:'r', drn:2, req:[],
-            unit:'rkt', count:1, desc:'rakiety przebijają pancerz · ×2 do czołgów'},
+  rocket:  {name:'Wyrzutnia',    short:'Wyrz.', fp:[1,2], cost:340, hp:180,  col:'#9b7fd4', drn:2, req:[],
+            unit:'rkt', count:1, desc:'Rakiety przebijają pancerz i biją czołgi dwa razy mocniej.'},
   // DZIAŁKO jest CZĘŚCIĄ BAZY — stoi na kratce i konkuruje o miejsce z rafinerią
   // i barakiem. To jest cała jego cena: nie kredyty, a plan. Osobne stanowiska
   // przed bazą (próbowane 15.09) zdejmowały tę decyzję i zostawiały samo
@@ -655,29 +655,29 @@ export const B = {
   // najmocniej broń bijącą często i słabo: 7 → 4 na łaziku (pancerz 3), 7 → 2
   // na czołgu (5). Na piechotę KM jest najlepszym, co masz, na pancerz —
   // najgorszym. Dlatego pierwszy łazik w misji 2 naprawdę coś znaczy.
-  bunker:  {name:'GNIAZDO KM',    short:'GNIAZ.',fp:[1,1], cost:180, hp:350,  col:'#8fa3a8', ico:'▲', drn:1, req:[],
-            desc:'seria 200 px · kosi piechotę · osłania sąsiadów: −35% obrażeń',
+  bunker:  {name:'Gniazdo KM',    short:'Gniazdo',fp:[1,1], cost:180, hp:350,  col:'#8fa3a8', drn:1, req:[],
+            desc:'Kosi piechotę, na pancerz za słabe. Sąsiednie budynki dostają o 35% mniej obrażeń.',
             atk:{dmg:7, range:200, rate:0.28}},
-  rnest:   {name:'GNIAZDO RAK.',  short:'G.RAK.',fp:[1,1], cost:260, hp:300,  col:'#9b7fd4', ico:'▲', drn:2, req:['rocket'],
-            desc:'rakiety 250 px · przebija pancerz · osłania sąsiadów: −35% obrażeń · strąca bomby nad bazą',
+  rnest:   {name:'Gniazdo rakiet',  short:'Gn. rakiet',fp:[1,1], cost:260, hp:300,  col:'#9b7fd4', drn:2, req:['rocket'],
+            desc:'Przebija pancerz i strąca bomby nad bazą. Sąsiednie budynki dostają o 35% mniej obrażeń.',
             atk:{dmg:26, range:250, rate:1.6, ap:true}},
-  workshop:{name:'WARSZTAT',     short:'WARSZ.',fp:[2,1], cost:200, hp:220,  col:'#d9a04d', ico:'w', drn:2, req:[],
+  workshop:{name:'Warsztat',     short:'Warsz.',fp:[2,1], cost:200, hp:220,  col:'#d9a04d', drn:2, req:[],
             unit:'lazik', count:1},
-  factory: {name:'FABRYKA',      short:'FABR.', fp:[2,2], cost:400, hp:300,  col:'#4d9de0', ico:'T', drn:3, req:['radar'],
+  factory: {name:'Fabryka',      short:'Fabr.', fp:[2,2], cost:400, hp:300,  col:'#4d9de0', drn:3, req:['radar'],
             unit:'tank', count:1},
-  radar:   {name:'RADAR',        short:'RADAR', fp:[1,2], cost:350, hp:220,  col:'#4dd0d0', ico:'◉', drn:3, req:['refinery'],
-            desc:'I: rozpoznasz ich w zwarciu · II: skład fali zawczasu · gniazda obok: +30% zasięgu'},
-  reactor: {name:'REAKTOR',      short:'REAKT.',fp:[2,2], cost:500, hp:260,  col:'#f2d24b', ico:'☢', sup:36, boom:120,
-            req:['radar'], desc:'+36 mocy · dotyka koszar albo fabryki: +30% wojska · zniszczony wybucha'},
-  lab:     {name:'LABORATORIUM', short:'LAB.',  fp:[1,2], cost:500, hp:260,  col:'#b0d04d', ico:'L', drn:3, req:['radar','factory'],
-            desc:'artyleria i kolosy · +1 POZIOM wszystkim · koszary i fabryki obok: weterani'},
-  arty:    {name:'BATERIA ART.', short:'ART.',  fp:[2,2], cost:500, hp:250,  col:'#d98a4d', ico:'A', drn:4, req:['lab'],
-            unit:'arty', count:1, desc:'odłamki ×3 · 60–175 px'},
-  heavy:   {name:'CIĘŻKA FABR.', short:'C.FAB.',fp:[2,2], cost:700, hp:420,  col:'#3a7fc0', ico:'K', drn:5, req:['lab'],
+  radar:   {name:'Radar',        short:'Radar', fp:[1,2], cost:350, hp:220,  col:'#4dd0d0', drn:3, req:['refinery'],
+            desc:'Pokazuje, kto stoi za ich linią. Na poziomie II zdradza skład następnej fali. Gniazdom obok daje 30% zasięgu.'},
+  reactor: {name:'Reaktor',      short:'Reakt.',fp:[2,2], cost:500, hp:260,  col:'#f2d24b', sup:36, boom:120,
+            req:['radar'], desc:'Daje 36 mocy, a barakowi albo fabryce obok 30% wojska. Zniszczony wybucha.'},
+  lab:     {name:'Laboratorium', short:'Lab.',  fp:[1,2], cost:500, hp:260,  col:'#b0d04d', drn:3, req:['radar','factory'],
+            desc:'Otwiera artylerię i kolosy oraz podnosi najwyższy poziom budynków. Barak i fabryka obok szkolą weteranów.'},
+  arty:    {name:'Bateria dział', short:'Art.',  fp:[2,2], cost:500, hp:250,  col:'#d98a4d', drn:4, req:['lab'],
+            unit:'arty', count:1, desc:'Haubice biją z daleka, odłamki ranią trzy cele naraz. Z bliska są bezbronne.'},
+  heavy:   {name:'Ciężka fabryka', short:'C. fabr.',fp:[2,2], cost:700, hp:420,  col:'#3a7fc0', drn:5, req:['lab'],
             unit:'kolos', count:1},
   // SUPERBROŃ: nie strzela sama — ładuje głowicę, którą odpalasz rozkazem [R] (orders.js)
-  silo:    {name:'SILOS',        short:'SILOS', fp:[2,2], cost:1200,hp:500,  col:'#e0604a', ico:'☢', drn:6, req:['lab'],
-            desc:'głowica co 160 s · odpalasz rozkazem [R]'},
+  silo:    {name:'Silos',        short:'Silos', fp:[2,2], cost:1200,hp:500,  col:'#e0604a', drn:6, req:['lab'],
+            desc:'Co 160 s ładuje głowicę. Odpalasz ją rozkazem R.'},
 };
 // KOLEJNOŚĆ NA PASKU = KOLEJNOŚĆ, W JAKIEJ SIĘ TO POZNAJE. Prąd, ruda, ludzie,
 // działko — dopiero potem rzeczy z wymaganiami. Rakiety (wyrzutnia i gniazdo
@@ -697,7 +697,7 @@ export const U = {
   // tłum zbijał się w kupę. Proporcje (kontry, outrange rakiet) bez zmian; arty
   // (175, minR 60) dalej osobna liga. ENGAGE_BAND i CONTACT poszły razem z nimi.
   // UWAGA: komentarze niżej podają liczby SPRZED tej zmiany.
-  inf:  {name:'Piechota',    hp:60,  dmg:9,  range:55,  spd:26, rate:0.75, sz:4,  strong:['rkt'], ab:{id:'granat', name:'GRANAT', cd:11, tell:0.5, desc:'co 11 s rzuca granat — odłamki ranią do trzech celów'}},
+  inf:  {name:'Piechota',    hp:60,  dmg:9,  range:55,  spd:26, rate:0.75, sz:4,  strong:['rkt'], ab:{id:'granat', name:'Granat', cd:11, tell:0.5, desc:'Co 11 s odłamki ranią do trzech celów.'}},
   // dmg 15→12: DPS był za wysoki. Rakietowiec i tak przebija pancerz (ap) oraz
   // dostaje ×2 do pancernych (strong+COUNTER), więc bazowe 15 czyniło go zbyt
   // uniwersalnym młotem. 12 = ~10 DPS bazowo, ~21 vs pancerni — dalej specjalista.
@@ -716,8 +716,8 @@ export const U = {
   //   oddać cios. 84 (baza 56 × 1.5, w konwencji zasięgów) wciąż PRZEBIJA pancerny
   //   zasięg — rola kontry nietknięta — ale ścina okno podejścia do ~0,7 strzału:
   //   pancerni realnie wymieniają ciosy, a blob rakiet płaci stratami za rozjazd.
-  rkt:  {name:'Rakietowiec', hp:50,  dmg:12, range:118, spd:22, rate:1.2,  sz:4,  strong:['tank','kolos','lazik'], ap:true, proj:200, ab:{id:'salwa', name:'SALWA', cd:13, tell:0.6, desc:'co 13 s odpala trzy rakiety naraz'}},
-  tank: {name:'Czołg',       hp:190, dmg:19, range:76,  spd:34, rate:0.95, sz:8,  strong:['inf'], arm:5, ab:{id:'burzacy', name:'POCISK BURZĄCY', cd:12, tell:0.6, desc:'co 12 s strzał z rozpryskiem na sąsiadów celu'}},
+  rkt:  {name:'Rakietowiec', hp:50,  dmg:12, range:118, spd:22, rate:1.2,  sz:4,  strong:['tank','kolos','lazik'], ap:true, proj:200, ab:{id:'salwa', name:'Salwa', cd:13, tell:0.6, desc:'Co 13 s trzy rakiety naraz.'}},
+  tank: {name:'Czołg',       hp:190, dmg:19, range:76,  spd:34, rate:0.95, sz:8,  strong:['inf'], arm:5, ab:{id:'burzacy', name:'Pocisk burzący', cd:12, tell:0.6, desc:'Co 12 s strzał rani też sąsiadów celu.'}},
   // hp 90→110→125, +arm 3: łazik MA tępić piechotę (strong+COUNTER ×2), ale ginął
   // w zwarciu z gromadą, zanim ją przetrzebił. 1v1/2v1/3v1 miażdżył — problemem był
   // OSTRY KLIF: 3 żołnierzy sprzątał, przy 4 padał bez szans (pomiar: 100% → 0%).
@@ -727,9 +727,18 @@ export const U = {
   // ignoruje pancerz. +15 HP odbudowuje margines, by „4" było pewne, a „5" wciąż ponad
   // siły (pomiar po zmianie: 3/4 = 100%, 5 = 0%). `light`: mimo pancerza łazik NIE jest
   // „ciężki" — zachowuje pełną prędkość odwrotu (kit łowcy), patrz isHeavy.
-  lazik:{name:'Łazik',       hp:125, dmg:11, range:63,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true, ab:{id:'seria', name:'SERIA', cd:10, tell:0.35, desc:'co 10 s przez dwie sekundy strzela trzy razy szybciej'}},
-  arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150, ab:{id:'zapora', name:'ZAPORA OGNIOWA', cd:18, tell:0.8, desc:'co 18 s kładzie trzy pociski wokół celu'}},
-  kolos:{name:'Kolos',       hp:430, dmg:32, range:92,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6, ab:{id:'wstrzas', name:'WSTRZĄS', cd:15, tell:0.8, desc:'co 15 s podwójna salwa ogłusza wszystko wokół celu'}},
+  lazik:{name:'Łazik',       hp:125, dmg:11, range:63,  spd:55, rate:0.5,  sz:6,  strong:['arty','inf'], hunt:'arty', arm:3, light:true, ab:{id:'seria', name:'Seria', cd:10, tell:0.35, desc:'Co 10 s przez dwie sekundy strzela trzy razy szybciej.'}},
+  arty: {name:'Artyleria',   hp:70,  dmg:24, range:175, spd:15, rate:3.0,  sz:7,  strong:[], spl:3, splR:34, minR:60, proj:150, ab:{id:'zapora', name:'Zapora ogniowa', cd:18, tell:0.8, desc:'Co 18 s trzy pociski wokół celu.'}},
+  kolos:{name:'Kolos',       hp:430, dmg:32, range:92,  spd:21, rate:1.1,  sz:11, strong:['inf'], arm:6, ab:{id:'wstrzas', name:'Wstrząs', cd:15, tell:0.8, desc:'Co 15 s podwójna salwa ogłusza wszystko wokół celu.'}},
+  /* JEDNOSTKI WYPRAWY (`run`): występują tylko w trybie WYPRAWA (battle.js).
+     Partia i kampania ich nie znają, więc nie wchodzą do ikon kontr ani planów fal.
+       heal   — medyk: leczy najbliższego rannego zamiast strzelać
+       flame  — miotacz: pali wszystkich wokół celu, bez pocisku
+       air    — śmigłowiec: leci nad wszystkim; trafi go tylko ten, kto ma `aa`    */
+  snip: {name:'Snajper',     hp:44,  dmg:44, range:205, spd:23, rate:2.3,  sz:4,  strong:['inf','rkt','ogn','med'], ap:true, run:true},
+  ogn:  {name:'Miotacz',     hp:125, dmg:7,  range:44,  spd:29, rate:0.30, sz:4,  strong:['inf','rkt','snip','med'], ap:true, flame:{ r:24, max:4 }, arm:1, run:true},
+  med:  {name:'Medyk',       hp:80,  dmg:0,  range:120, spd:27, rate:9,    sz:4,  strong:[], heal:{ r:88, v:12 }, run:true},
+  heli: {name:'Śmigłowiec',  hp:170, dmg:15, range:125, spd:50, rate:0.55, sz:9,  strong:['tank','arty','kolos'], air:true, light:true, run:true},
   // ciężarówka konwoju (twists.js): bez broni, jedzie do celu; przechwycona płaci
   ciez: {name:'Ciężarówka',  hp:150, dmg:0,  range:0,   spd:19, rate:9,    sz:7,  strong:[], cargo:true},
 };
@@ -753,7 +762,7 @@ export const AB = {
    dało się jej policzyć wzrokiem. Ślad jest PODŁUŻNY (pojazd stoi lufą do wroga),
    więc szyk robi się szeroki, a nie głęboki. Zasięgi broni są większe od sumy
    śladów każdej pary, więc nikt przez to nie traci możliwości strzału.        */
-export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,12], arty:[15,10], kolos:[25,16], ciez:[14,8] };
+export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,12], arty:[15,10], kolos:[25,16], ciez:[14,8], snip:[7.2,7.2], ogn:[7.2,7.2], med:[7.2,7.2], heli:[17,12] };
 /* LUŹNY SZYK. Odstęp z FOOT mówi, jak blisko WOLNO stanąć; to mówi, gdzie każdy CHCE
    stać. Bez tego cały oddział celował w jeden punkt drogi (wróg dosłownie w jej oś)
    i rozpychanie robiło z niego zbitą kulę, w której strzelał co piąty.
@@ -761,8 +770,9 @@ export const FOOT = { inf:[7.2,7.2], rkt:[7.2,7.2], lazik:[12.5,8.5], tank:[17,1
      D     — nasi: rozrzut w głąb (px)
      E     — wróg: ułamek połowy drogi, na którym się rozkłada
      HALF  — jak blisko pobocza wolno zejść (ułamek połowy drogi)
-     SIDE  — jak długo (s) zablokowany obchodzi kolegę, który już strzela          */
-export const LOOSE = { P:0.70, D:34, E:0.78, HALF:0.82, SIDE:0.7 };
+     SIDE  — jak długo (s) zablokowany obchodzi kolegę, który już strzela
+     GAP   — odstęp od swoich (× ślad z FOOT); od wroga zostaje mniejszy, żeby broń sięgała */
+export const LOOSE = { P:0.86, D:80, E:0.90, HALF:0.92, SIDE:0.7, GAP:1.7 };
 // Pasmo walki: jak daleko ZA LINIĄ trzymana jednostka podejdzie, by dosięgnąć
 // wroga strzałem, zamiast stać jak słup pod ostrzałem dłuższego zasięgu. Kryje
 // zwarcie z pancernymi (czołg 54, kolos 66 px), ale NIE pozwala gonić kitera
@@ -779,8 +789,8 @@ export const NOUP = ['lab','silo'];
 /* KONTRY — jedno źródło prawdy dla walki i dla interfejsu. `strong` w tabeli U
    daje ×COUNTER; to samo pole karmi ikony na kaflach i w planie szturmu, więc
    interfejs nie może obiecać kontry, której walka nie liczy.                  */
-export const fighters = () => Object.keys(U).filter(k => !U[k].cargo);
-export const beats = t => (U[t] && U[t].strong) || [];
+export const fighters = () => Object.keys(U).filter(k => !U[k].cargo && !U[k].run);
+export const beats = t => ((U[t] && U[t].strong) || []).filter(k => !U[k].run);
 export const fears = t => fighters().filter(k => beats(k).includes(t));
 // budynek: produkcyjny dziedziczy kontry swojej jednostki; obrona stała z `ap`
 // bije pancerz, a bez `ap` tylko to, co pancerza nie ma (pancerz zjada jej serie)
@@ -788,38 +798,40 @@ export const bBeats = b => { const d = B[b]; if (!d) return [];
   if (d.unit) return beats(d.unit);
   if (!d.atk || b === 'hq') return [];
   return fighters().filter(k => d.atk.ap ? !!U[k].arm : !U[k].arm); };
-export const isSoldier = t => t==='inf' || t==='rkt';
+export const isSoldier = t => t==='inf' || t==='rkt' || t==='snip' || t==='ogn' || t==='med';
+// czym da się trafić w śmigłowiec: broń ręczna, rakiety i lekkie działka; armaty czołgów i haubice nie sięgają
+export const hitsAir = t => t==='inf' || t==='rkt' || t==='snip' || t==='lazik' || t==='heli';
 export const isArmored = t => t==='tank' || t==='kolos';
 
 // --- budynki wroga (skład fali) ---
 export const EB = {
-  barracks:{name:'BARAK',        unit:'inf',  count:1},
-  rocket:  {name:'WYRZUTNIA',    unit:'rkt',  count:1},
-  workshop:{name:'WARSZTAT',     unit:'lazik',count:1},
-  factory: {name:'FABRYKA',      unit:'tank', count:1},
-  arty:    {name:'BATERIA ART.', unit:'arty', count:1, desc:'odłamki ×3 · 60–175 px'},
-  heavy:   {name:'CIĘŻKA FABR.', unit:'kolos',count:1},
+  barracks:{name:'Barak',        unit:'inf',  count:1},
+  rocket:  {name:'Wyrzutnia',    unit:'rkt',  count:1},
+  workshop:{name:'Warsztat',     unit:'lazik',count:1},
+  factory: {name:'Fabryka',      unit:'tank', count:1},
+  arty:    {name:'Bateria dział', unit:'arty', count:1, desc:'Odłamki ranią trzy cele. Strzela z daleka, z bliska jest bezbronna.'},
+  heavy:   {name:'Ciężka fabryka', unit:'kolos',count:1},
 };
 // Pierwsze TRZY budynki każdej doktryny to baraki: początek partii ma być walką piechoty
 // o mini-sztaby. Pojazdy i artyleria wchodzą od 4. budynku (~fala 5), gdy gracz ma już
 // ekonomię i czym odpowiedzieć. Charakter doktryny zostaje — zmienia się tylko moment.
 export const DOCTRINES = [
-  { name:'CZERWONA FALA', tag:'Masa piechoty. Zaleją cię liczbą.',
-    hint:'Pancerz kosi piechotę. Czołgi i bunkry.',
+  { name:'Czerwona fala', tag:'Masa piechoty. Zaleją Cię liczbą.',
+    hint:'Czołgi i gniazda KM koszą piechotę.',
     start:['barracks','barracks'],
     order:[['barracks'],['barracks'],['barracks'],['rocket'],['barracks'],
            ['barracks'],['factory'],['barracks'],['barracks'],['rocket'],
            ['barracks'],['factory'],['barracks'],['barracks'],['heavy']],
     late:['barracks','barracks','rocket','factory'] },
-  { name:'STALOWA PIĘŚĆ', tag:'Doktryna pancerna. Czołgi od ~5. fali.',
-    hint:'Bez rakiet nie masz czym tego przebić.',
+  { name:'Stalowa pięść', tag:'Doktryna pancerna. Czołgi od piątej fali.',
+    hint:'Bez rakiet nie przebijesz pancerza.',
     start:['barracks'],
     order:[['barracks'],['barracks'],['barracks'],['factory'],['factory'],
            ['barracks'],['factory'],['factory'],['heavy'],['factory'],
            ['barracks'],['heavy'],['factory'],['factory'],['heavy']],
     late:['factory','heavy','workshop','barracks'] },
-  { name:'GRAD', tag:'Artyleria. Rozbiorą cię z dystansu.',
-    hint:'Odłamki koszą zbitą masę. Łaziki dopadną baterie.',
+  { name:'Grad', tag:'Artyleria. Rozbiorą Cię z daleka.',
+    hint:'Odłamki koszą zbite grupy. Łaziki dopadną baterie.',
     start:['barracks'],
     order:[['barracks'],['barracks'],['barracks'],['rocket'],['arty'],
            ['arty'],['workshop'],['barracks'],['arty'],['rocket'],
@@ -858,13 +870,13 @@ export function ringOf(t,c,r){
 export const isHeavy = d => !d.light && !!(d.arm || d.minR);
 /* Polska liczba mnoga: 1 → forma pojedyncza, 2–4 → „few", reszta → „many",
    z wyjątkiem 12–14, które idą jak „many". Bez tego panel celu pisał
-   „UTRZYMAJ 2 DRÓG PRZEZ 4 FAL", co czyta się jak tłumaczenie maszynowe.     */
+   „utrzymaj 2 dróg przez 4 fal", co czyta się jak tłumaczenie maszynowe.     */
 export function pl(n, one, few, many){
   if (n === 1) return one;
   const d = n % 10, s = n % 100;
   return (d >= 2 && d <= 4 && !(s >= 12 && s <= 14)) ? few : many;
 }
-export const plObj = n => pl(n, 'OBIEKT', 'OBIEKTY', 'OBIEKTÓW');
+export const plObj = n => pl(n, 'budynek', 'budynki', 'budynków');
 export function cellAt(px,py){
   const c=Math.floor((px-BASE_X)/CELL), r=Math.floor((py-BASE_Y)/CELL);
   return (c>=0&&c<COLS&&r>=0&&r<ROWS)?{c,r}:null;

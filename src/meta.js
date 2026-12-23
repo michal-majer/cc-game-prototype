@@ -55,34 +55,34 @@ function eStartPick(){ return 'barracks'; }
    Tagi: 'hard' = trudniej · 'twist' = zmienia charakter · 'boon' = sprzyja.  */
 export const MODIFIERS = [
   // — trudniej —
-  { id:'okopy', name:'OKOPANY BASTION', tag:'hard', w:3,
-    desc:'Bastion +40% HP — dłuższe oblężenie.',
+  { id:'okopy', name:'Okopany bastion', tag:'hard', w:3,
+    desc:'Bastion wytrzymuje o 40% więcej.',
     apply:()=>{ S.run.basHpMul *= 1.4; } },
-  { id:'blitz', name:'BŁYSKAWICZNY FRONT', tag:'hard', w:3,
+  { id:'blitz', name:'Błyskawiczny front', tag:'hard', w:3,
     desc:'Fale nadchodzą o 20% szybciej.',
     apply:()=>{ S.run.waveMul *= 0.8; } },
-  { id:'rozbudowa', name:'PRZYSPIESZONA ROZBUDOWA', tag:'hard', w:3,
+  { id:'rozbudowa', name:'Przyspieszona rozbudowa', tag:'hard', w:3,
     desc:'Wróg rozbudowuje się o 30% częściej.',
     apply:()=>{ BAL.EBUILD_EVERY *= 0.7; } },
-  { id:'przyczolek', name:'PRZYCZÓŁEK WROGA', tag:'hard', w:2,
+  { id:'przyczolek', name:'Przyczółek wroga', tag:'hard', w:2,
     desc:'Wróg zaczyna z dwoma budynkami więcej.',
     apply:()=>{ for (let i=0;i<2;i++) S.eBase.push(eStartPick()); } },
 
   // — twisty (zmieniają charakter walki, zwykle też trudniej) —
-  { id:'pancerze', name:'CIĘŻKIE PANCERZE', tag:'twist', w:2,
-    desc:'Czołgi i kolosy +2 pancerz — bez broni ppanc. nie przebijesz.',
+  { id:'pancerze', name:'Ciężkie pancerze', tag:'twist', w:2,
+    desc:'Czołgi i kolosy mają o 2 pancerza więcej. Bez rakiet ich nie przebijesz.',
     apply:()=>{ U.tank.arm += 2; U.kolos.arm += 2; } },
-  { id:'grad', name:'GRAD OGNIA', tag:'twist', w:2,
-    desc:'Artyleria rażąca +12 px szerzej — zbita masa ginie.',
+  { id:'grad', name:'Grad ognia', tag:'twist', w:2,
+    desc:'Pociski artylerii rażą szerzej. Nie stój w kupie.',
     apply:()=>{ U.arty.splR += 12; } },
-  { id:'szturm', name:'SZYBKI FRONT', tag:'twist', w:2,
-    desc:'Wszystkie jednostki +12% prędkości — starcia rozstrzygają się szybciej.',
+  { id:'szturm', name:'Szybki front', tag:'twist', w:2,
+    desc:'Wszystkie jednostki są o 12% szybsze.',
     apply:()=>{ for (const k in U) U[k].spd = Math.round(U[k].spd * 1.12); } },
-  { id:'mgla', name:'MGŁA WOJNY', tag:'twist', w:2,
-    desc:'Radar II niedostępny — skład fali poznasz tylko w zwarciu.',
+  { id:'mgla', name:'Mgła wojny', tag:'twist', w:2,
+    desc:'Radar nie zdradzi składu fali. Poznasz ją dopiero w zwarciu.',
     apply:()=>{ S.run.fogged = true; } },
-  { id:'zyzne', name:'ŻYZNE ZŁOŻA', tag:'twist', w:2,
-    desc:'Żyły +40% rudy, ale wróg startuje z +1 budynkiem.',
+  { id:'zyzne', name:'Żyzne złoża', tag:'twist', w:2,
+    desc:'W żyłach jest o 40% więcej rudy, ale wróg zaczyna z dodatkowym budynkiem.',
     apply:()=>{
       BAL.ORE_MAX = Math.round(BAL.ORE_MAX * 1.4);
       for (let r=0;r<S.grid.length;r++) for (let c=0;c<S.grid[r].length;c++){
@@ -92,14 +92,14 @@ export const MODIFIERS = [
     } },
 
   // — sprzyjające (rzadsze; ich waga maleje z eskalacją) —
-  { id:'zaopatrzenie', name:'ZAOPATRZENIE', tag:'boon', w:1,
-    desc:'Zaczynasz z +200 kredytów.',
+  { id:'zaopatrzenie', name:'Zaopatrzenie', tag:'boon', w:1,
+    desc:'Zaczynasz z dodatkowymi 200 kredytami.',
     apply:()=>{ S.run.moneyBonus += 200; } },
-  { id:'gornicy', name:'BRYGADY GÓRNICZE', tag:'boon', w:1,
-    desc:'Każda rafineria +1 harvester za darmo.',
+  { id:'gornicy', name:'Brygady górnicze', tag:'boon', w:1,
+    desc:'Każda rafineria dostaje dodatkowy harvester.',
     apply:()=>{ S.harvBonus = (S.harvBonus||0) + 1; } },
-  { id:'weterani', name:'ZAPRAWIENI W BOJU', tag:'boon', w:1,
-    desc:'Twoi żołnierze zaczynają z +2 do ataku.',
+  { id:'weterani', name:'Zaprawieni w boju', tag:'boon', w:1,
+    desc:'Twoi żołnierze od początku biją o 2 mocniej.',
     apply:()=>{ S.pBonus.atkS += 2; } },
 ];
 
@@ -237,18 +237,18 @@ export function finishRun(){
   } catch(e){ console.log('FRONT · RAPORT RUNU', report); }
 
   // dla HUD (ekran końca)
-  S.report = [
-    'CZAS '+mm+':'+ss+' · FALA '+report.wave+' · REKORD '+report.best,
-    'BASTION '+basPct+'% zniszczony ('+hp+'/'+maxHp+')',
-    'ZABICI: wróg '+report.enemyKilled+' · Twoi '+report.playerKilled+' · szczyt wroga '+report.peakEnemyOnField,
-    'BUDYNKI: postawione '+report.buildingsBuiltTotal+' · stracone '+report.buildingsLost+' · ich baza '+report.enemyBuildings+' ob.',
-    'ARMIA: żoł. ⚔+'+report.army.atkS+' ⛊+'+report.army.armS+' · panc. ⚔+'+report.army.atkA+' ⛊+'+report.army.armA,
-    'KARTY: '+(report.cards.join(', ') || '—'),
-    'ROZKAZY: '+(Object.entries(report.orders).map(([k,v])=>k+' ×'+v).join(' · ') || '—'),
-    'DOCHÓD '+incomeTotal+': ruda '+income.ruda+' ('+pct('ruda')+'%) · sektory '+income.sektory+' ('+pct('sektory')+'%) · baza '+income.baza
-      +' · łupy '+income.lupy+' · zabici '+income.zabici+' · złom '+income.zlom+' · karty '+income.karty+' · WYDANE '+spent+' · W KASIE '+report.money,
-    'ESKALACJA '+report.esc+' · runów '+meta.runs+' · zwycięstw '+meta.wins,
-    'Pełny raport w konsoli (F12) · historia: localStorage „front.meta"',
+  S.report = [                                     // para [liczba, podpis] to kafel, zwykły tekst to przypis pod kaflami
+    [mm+':'+ss, 'czas walki'],
+    [report.wave, 'fala, rekord '+report.best],
+    [basPct+'%', 'zniszczonego bastionu'],
+    [report.enemyKilled, 'zabitych wrogów'],
+    [report.playerKilled, 'poległych naszych'],
+    [report.buildingsBuiltTotal, 'postawionych budynków, stracone '+report.buildingsLost],
+    [incomeTotal, 'kredytów dochodu, z rudy '+pct('ruda')+'%, z terenu '+pct('sektory')+'%'],
+    [spent, 'kredytów wydanych, w kasie zostało '+report.money],
+    ...(report.cards.length ? ['Karty: '+report.cards.join(', ')] : []),
+    ...(Object.keys(report.orders).length ? ['Rozkazy: '+Object.entries(report.orders).map(([k,v])=>({ zryw:'zryw', desant:'desant', nalot:'nalot', glowica:'głowica' }[k])+' '+v+'×').join(', ')] : []),
+    'Partie: '+meta.runs+', wygrane: '+meta.wins+'. Poziom trudności rośnie z każdą wygraną, teraz '+report.esc+'.',
   ];
   S.reportJSON = JSON.stringify(report, null, 2);
   return report;

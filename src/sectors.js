@@ -35,9 +35,9 @@ export function updSect(dt){
     const o = q.cap>=100 ? 1 : q.cap<=-100 ? -1 : 0;
     if (o!==q.own){
       const K = sectKind(q.kind);
-      const where = q.road>=0 ? ' · '+roadName(q.road) : '';
+      const where = q.road>=0 ? ', droga '+roadName(q.road) : '', nz = K.name===q.n ? q.n : K.name+' '+q.n;
       if (o===1){
-        say('▶ '+(K.name===q.n ? q.n : K.name+' '+q.n)+' ZAJĘTY'+where+' — '+sectDesc(q)+(q.oreMax ? truckField(q) ? ' · HARVESTERY RUSZAJĄ' : ' · SZYB: +'+Math.round(q.rate*ORE.SHAFT)+' kr./s' : ''),'good'); boom(0.35);
+        say('Zajęte: '+nz+where+' ('+sectDesc(q)+(q.oreMax ? truckField(q) ? ', harvestery ruszają' : ', szyb daje '+Math.round(q.rate*ORE.SHAFT)+' kr./s' : '')+')','good'); boom(0.35);
         /* KAZDY zajety cel daje NOWE KRATKI, raz (FRONT.md §4.3: „zdobyty sektor
            daje nowe kratki, nie tylko kredyty"). To jest ta sama zasada dla
            wszystkich rodzajow — rodzaj decyduje o zysku CIAGLYM (kredyty, moc,
@@ -52,17 +52,17 @@ export function updSect(dt){
       }
       if (o===-1){
         const eBuff = (secE() - (q.own===-1?1:0) + 1) * ETERR_ATK;
-        say('◄ STRACILIŚCIE '+(K.name===q.n ? q.n : K.name+' '+q.n)+where+' · ICH ARMIA ⚔+'+eBuff,'bad');
+        say('Straciliśmy: '+nz+where+'. Ich armia bije o '+eBuff+' mocniej.','bad');
         siren(); S.shake=Math.max(S.shake,8);
       }
-      if (o===0 && q.own===1) say('◄ ODDANY '+K.name+' '+q.n+where,'warn');
+      if (o===0 && q.own===1) say('Oddajemy: '+nz+where,'warn');
       q.own=o;
     }
   }
 }
 
 // co daje cel: zysk rodzaju i, jeśli leży przy nim złoże, ile w nim zostało
-export const sectDesc = q => { const K=sectKind(q.kind), z=q.oreMax ? '◆ '+Math.round(q.ore/50)*50 : ''; return K.give==='ruda' ? z : K.desc+(z ? ' · '+z : ''); };
+export const sectDesc = q => { const K=sectKind(q.kind), z=q.oreMax ? 'ruda '+Math.round(q.ore/50)*50 : ''; return K.give==='ruda' ? z : K.desc+(z ? ', '+z : ''); };
 export const secP = () => SECT.filter(q=>q.own===1).length;
 export const secE = () => SECT.filter(q=>q.own===-1).length;
 // ile ROZNYCH drog ma choc jeden Twoj cel — z tego liczy sie cel „n z 3 drog"

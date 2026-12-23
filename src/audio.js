@@ -83,6 +83,14 @@ export function boom(vol) {
   } catch (e) {}
 }
 
+// krótki stuk przełącznika: potwierdza dotknięcie przycisku, nie zagłusza bitwy
+export function klik() {
+  if (muted || !actx || actx.state !== 'running') return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(420, t + 0.035);
+  g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.07);
+}
 export function siren() {
   if (muted || quiet) return;
   if (playSample('siren', 1)) return;

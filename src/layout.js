@@ -42,10 +42,10 @@ export const linkTo = (t, c, r, skip) => !isWar() || !LINK[t] ? [] : [...around(
 export function relink(){ for (const b of S.buildings) b.link = linkAt(b.type, b.c, b.r, b); }
 export const linkOf = b => (b && b.link) || NONE;
 export const linkVal = (k, v) => k==='vet' ? 'weterani' : '+'+Math.round(v*100)+'%';
-export const LINK_ICO = { prod:'⚡', vet:'★', range:'◎', cover:'▣' };
+export const LINK_ICO = { prod:'moc', vet:'gwiazda', range:'rozpoznanie', cover:'oslona' };
 export const LINK_COL = { prod:'#ffd257', vet:'#c8f06a', range:'#7fe0e0', cover:'#b8c8d0' };
 const LINK_WORD = { prod:'wojska', vet:'', range:'zasięgu', cover:'osłony' };
-export const linkText = e => Object.keys(LINK_ICO).filter(k => e[k]>0).map(k => (LINK_ICO[k]+' '+linkVal(k, e[k])+' '+LINK_WORD[k]).trim()).join(' · ');
+export const linkText = e => Object.keys(LINK_ICO).filter(k => e[k]>0).map(k => (linkVal(k, e[k])+' '+LINK_WORD[k]).trim()).join(', ');
 
 /* WIERSZ → DROGA. Plac dzieli się na tyle pasów, ile jest dróg; budynek należy do
    tego, w którym leży jego środek. Osiem wierszy i trzy drogi: 3 + 2 + 3.       */
@@ -56,9 +56,9 @@ export function roadAt(t, r){
 }
 // granice pasów w wierszach siatki
 export const roadBands = () => { const n = roadCount(); return n===3 ? [0, 0.375*ROWS, 0.625*ROWS, ROWS] : Array.from({ length:n+1 }, (_, i) => i*ROWS/n); };
-export const rankAt = (t, c) => { const f = COLS>1 ? (c + (B[t].fp[0]-1)/2)/(COLS-1) : 1; return f>0.72 ? 'PIERWSZA LINIA' : f>0.38 ? 'DRUGI RZĄD' : 'TYŁY'; };
-export function flankAt(t, r){ const f = (r + B[t].fp[1]/2)/ROWS; return f<0.36 ? 'LEWA FLANKA' : f>0.64 ? 'PRAWA FLANKA' : 'ŚRODEK'; }
-export const placeText = (t, c, r) => rankAt(t, c)+' · '+(roadCount()>1 ? roadName(roadAt(t, r)) : flankAt(t, r));
+export const rankAt = (t, c) => { const f = COLS>1 ? (c + (B[t].fp[0]-1)/2)/(COLS-1) : 1; return f>0.72 ? 'pierwsza linia' : f>0.38 ? 'drugi rząd' : 'tyły'; };
+export function flankAt(t, r){ const f = (r + B[t].fp[1]/2)/ROWS; return f<0.36 ? 'lewa flanka' : f>0.64 ? 'prawa flanka' : 'środek'; }
+export const placeText = (t, c, r) => rankAt(t, c)+', '+(roadCount()>1 ? 'droga '+roadName(roadAt(t, r)) : flankAt(t, r));
 
 /* Szyk z układu bazy. `d` — o ile px za linią stoi (0 = pierwsza linia), `s` —
    miejsce w poprzek drogi (−1..1, w obrębie pasa swojej drogi), `home` — droga.

@@ -52,21 +52,21 @@ const banner = (title, sub) => { S.waveFlash = { title, sub }; };
 const CRATE_FIRST = 36, CRATE_EVERY = 48, CRATE_LIFE = 45, CRATE_R = 30;
 export const CRATE_FALL = 2.4;                    // tyle sekund skrzynia spada (render rysuje spadochron)
 const LOOT = [
-  { id:'kredyty', n:'KREDYTY',         txt:'+140 kr.' },
-  { id:'posilki', n:'POSIŁKI',         txt:'drużyna z rezerwy' },
-  { id:'naprawa', n:'POLOWY WARSZTAT', txt:'armia odzyskuje połowę sił' },
+  { id:'kredyty', n:'Kredyty',         txt:'+140 kr.' },
+  { id:'posilki', n:'Posiłki',         txt:'drużyna z rezerwy' },
+  { id:'naprawa', n:'Polowy warsztat', txt:'armia odzyskuje połowę sił' },
 ];
 function takeCrate(c, side){
   if (side === 'p'){
     if (c.loot.id === 'kredyty'){ S.money += 140; if (S.stat) S.stat.inc.lupy += 140; }
     if (c.loot.id === 'posilki') for (const t of ['inf', 'inf', 'inf', 'rkt', 'tank']) spawn(t, 'p', c.x - R(6, 30), c.y + R(-16, 16), c.road);
     if (c.loot.id === 'naprawa') for (const u of S.units) if (u.side === 'p') u.hp = Math.min(u.maxHp, u.hp + u.maxHp*0.5);
-    say('ZRZUT PRZEJĘTY — ' + c.loot.n + ' · ' + c.loot.txt, 'good');
+    say('Zrzut jest nasz. ' + c.loot.n + ': ' + c.loot.txt, 'good');
     if (S.stat) S.stat.crates = (S.stat.crates || 0) + 1;
   } else {
     // wróg kredytów nie liczy — z każdej skrzyni ma drużynę na tej drodze
     for (const t of ['inf', 'inf', 'inf', 'lazik']) spawn(t, 'e', c.x + R(6, 30), c.y + R(-16, 16), c.road);
-    say('◄ ZRZUT WZIĘLI ONI — DRUŻYNA WROGA · DROGA ' + roadName(c.road), 'bad');
+    say('Zrzut wzięli oni. Drużyna wroga na drodze ' + roadName(c.road), 'bad');
   }
   explode(c.x, c.y, 8, side === 'p' ? CO.ok : CO.red, 'puff');
 }
@@ -78,7 +78,7 @@ function tickCrates(dt){
     let who = null;
     for (const u of S.units){ if (U[u.type].cargo || u.hp <= 0) continue; if (Math.hypot(u.x - c.x, u.y - c.y) < CRATE_R){ who = u; break; } }
     if (who){ takeCrate(c, who.side); S.crates.splice(i, 1); }
-    else if (c.t > CRATE_LIFE){ S.crates.splice(i, 1); say('ZRZUT PRZEPADŁ — ' + roadName(c.road), 'info'); }
+    else if (c.t > CRATE_LIFE){ S.crates.splice(i, 1); say('Zrzut przepadł, droga ' + roadName(c.road), 'info'); }
   }
   S.crateT -= dt;
   if (S.crateT > 0 || S.crates.length || S.bastion.dead) return;
@@ -91,7 +91,7 @@ function tickCrates(dt){
   const x = clamp(S.frontX + R(50, 190), splitX() + 150, mergeX() - 260);
   S.crates.push({ x, y: roadY(road, x), road, t: 0, loot: LOOT[(Math.random()*LOOT.length) | 0] });
   S.crateRoad = road;
-  say('ZRZUT — DROGA ' + roadName(road) + ' · KTO PIERWSZY, TEN BIERZE', 'warn');
+  say('Zrzut na drodze ' + roadName(road) + '. Kto pierwszy, ten bierze.', 'warn');
 }
 
 /* ------------------------------- KONWÓJ --------------------------------- */
@@ -112,9 +112,9 @@ function startConvoy(tw){
     spawn('ciez', 'e', sx + i*36, roadY(road, sx) + (i % 2 ? 7 : -7), road);
     const u = S.units[S.units.length - 1]; u.dest = dest; u.pay = tw.pay || 80;
   }
-  S.convoy = { road, dest, name: q ? q.n : 'LINIĘ' };
-  say('◄ KONWÓJ NA DRODZE — PRZECHWYĆ, ZANIM DOJEDZIE DO: ' + S.convoy.name, 'warn');
-  banner('KONWÓJ', 'przechwyć, zanim dojedzie · ' + (tw.pay || 80) + ' kr. za ciężarówkę'); siren();
+  S.convoy = { road, dest, name: q ? q.n : 'linia frontu' };
+  say('Konwój na drodze. Przechwyć, zanim dojedzie. Cel: ' + S.convoy.name, 'warn');
+  banner('Konwój', 'Przechwyć, zanim dojedzie. ' + (tw.pay || 80) + ' kr. za ciężarówkę'); siren();
 }
 /* Ciężarówka nie walczy: jedzie swoją drogą do celu. Wołane z pętli jednostek
    zamiast całej logiki celowania. Dojechała — znika i zostawia posiłki.       */
@@ -128,7 +128,7 @@ export function cargoStep(u, d, dt){
   if (u.x > u.dest) return;
   u.gone = true;
   for (const t of ['inf', 'inf', 'rkt']) spawn(t, 'e', u.x + R(-14, 14), u.y + R(-18, 18), u.lane | 0);
-  say('◄ CIĘŻARÓWKA DOJECHAŁA — POSIŁKI PRZY: ' + (S.convoy ? S.convoy.name : 'CELU'), 'bad');
+  say('Ciężarówka dojechała. Wróg ma posiłki.', 'bad');
 }
 
 /* ------------------------- DROGA, KTÓRA SIĘ OTWIERA --------------------- */
@@ -137,8 +137,8 @@ function openRoad(tw){
   const b = barrPos(tw.road), fl = tw.flank || { inf: 6, lazik: 2 };
   explode(b.x, b.y, 80, CO.red); boom(0.5); S.shake = Math.max(S.shake, 14);
   for (const k in fl) for (let i = 0; i < fl[k]; i++) spawn(k, 'e', b.x - R(10, 70), b.y + R(-24, 24), tw.road);
-  say('◄ PRZEBILI ZAWAŁ — DROGA ' + roadName(tw.road) + ' OTWARTA', 'bad');
-  banner('ZAWAŁ PRZEBITY', 'droga ' + roadName(tw.road).toLowerCase() + ' otwarta — idą z flanki'); siren();
+  say('Przebili zawał. Droga ' + roadName(tw.road) + ' jest otwarta.', 'bad');
+  banner('Zawał przebity', 'Droga ' + roadName(tw.road) + ' otwarta, idą z flanki'); siren();
 }
 
 /* ------------------------------ NOC I ŚWIT ------------------------------ */
@@ -164,8 +164,8 @@ export function twistWave(){
   if (tw.kind === 'droga' && S.wave === tw.wave && S.quiet.includes(tw.road)) openRoad(tw);
   if (tw.kind === 'noc'){
     if (S.wave === tw.from){ S.night = 1; S.dawn = 0; S.flareT = 2;
-      say('▬ ZAPADA NOC — RADAR ŚLEPNIE, ONI RUSZAJĄ ▬', 'bad'); banner('NOC', 'radar ślepnie · flary co kilkanaście sekund'); }
-    if (S.wave === tw.to){ S.night = 0; S.dawn = 1; say('▬ ŚWITA — WIDAĆ ICH JAK NA DŁONI ▬', 'good'); banner('ŚWIT', 'ich rezerwy się kończą'); }
+      say('Zapada noc. Radar ślepnie, oni ruszają.', 'bad'); banner('Noc', 'Radar ślepnie, flary co kilkanaście sekund'); }
+    if (S.wave === tw.to){ S.night = 0; S.dawn = 1; say('Świta. Widać ich jak na dłoni.', 'good'); banner('Świt', 'Ich rezerwy się kończą'); }
   }
 }
 export function tickTwists(dt){
