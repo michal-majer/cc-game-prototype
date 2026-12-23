@@ -406,7 +406,11 @@ const U_COL = `
   // uszkodzenia: sadza rozchodzi się łatami; wrak jest spalony i przez chwilę się żarzy
   float dm = smoothstep(.0, .14, nz*.75 + dt.g*.25 - 1.02 + vI.z*.66); c *= 1. - .82*dm; gR = mix(gR, .92, dm); gM *= 1. - .8*dm;
   float bd = min(1., vI.w*9.); c = mix(c, vec3(.030, .026, .024)*(.55 + dt.a) + vec3(.11, .040, .014)*smoothstep(.5, .7, dt.b)*.8, bd); gR = mix(gR, .9, bd); gM *= 1. - .7*bd;
-  gEm = diffuseColor.rgb*max(-vS.z, 0.)*uGlow*(1. - bd) + c*max(0., vI.y - 1.)*.7;
+  /* RANGA (część całkowita losu): 1 — jasna, polerowana stal, 2 — złoto. Barwi się tylko pancerz, który nie
+     nosi koloru strony, więc nasi dalej są niebiescy, a wróg czerwony.                                       */
+  float rg = floor(vI.x)*(1. - bd); if (rg > .5){ float mx = max(c.r, max(c.g, c.b)), sat = (mx - min(c.r, min(c.g, c.b)))/(mx + .01), pl = (1. - smoothstep(.42, .62, sat))*smoothstep(.02, .10, mx)*(1. - gl)*(1. - dec);
+    vec3 st = rg > 1.5 ? vec3(1.05, .66, .17)*(.30 + mx*1.7) : vec3(.86, .94, 1.04)*(.26 + mx*1.5); c = mix(c, st, pl*(rg > 1.5 ? .78 : .62)); gM = mix(gM, .72, pl*.7); gR = mix(gR, .34, pl*.6); }
+  gEm = diffuseColor.rgb*max(-vS.z, 0.)*uGlow*(1. + .8*rg)*(1. - bd) + c*max(0., vI.y - 1.)*.7;
 #ifndef FOOT
   // żar: świeci w szczelinach płyt i w kilku przepalonych miejscach, stygnie od żółtego do ciemnej czerwieni
   float ht = max(0., 1. - vI.w*2.1), em = (smoothstep(.56, .80, nz)*smoothstep(.70, .25, dt.r) + smoothstep(.68, .98, nz)*.32)*bd*ht; gEm += vec3(2.6, .62*ht, .05*ht)*em;
@@ -423,7 +427,7 @@ const U_AO = `
 `;
 // obrys w świetle nieba: odkleja sylwetkę od gruntu, mocniej od góry
 const U_OUT = `
-{ vec3 vn = normalize(normal); float up = clamp(dot(vn, normalize((viewMatrix*vec4(0., 1., 0., 0.)).xyz))*.5 + .5, 0., 1.), fr = pow(1. - clamp(vn.z, 0., 1.), 2.6); outgoingLight += uRim*fr*(.25 + .75*up)*vS.w*(1. - min(1., vI.w*9.)*.8); }
+{ vec3 vn = normalize(normal); float up = clamp(dot(vn, normalize((viewMatrix*vec4(0., 1., 0., 0.)).xyz))*.5 + .5, 0., 1.), fr = pow(1. - clamp(vn.z, 0., 1.), 2.6); outgoingLight += (uRim + (vI.x > 2. ? vec3(.62, .38, .06) : vI.x > 1. ? vec3(.10, .20, .30) : vec3(0.)))*fr*(.25 + .75*up)*vS.w*(1. - min(1., vI.w*9.)*.8); }
 if (zly(outgoingLight)) outgoingLight = diffuseColor.rgb*.25; outgoingLight = min(outgoingLight, vec3(12.));
 #include <opaque_fragment>
 `;
