@@ -71,7 +71,7 @@ export function resumeAudio(){
     const a = actxOf(); if (!a) return;
     if (a.state !== 'running'){ const w = a.resume(); if (w && w.then) w.then(() => { nieGra = 0; }, () => {}); }
     if (cisza && cisza.paused && !muted){ const w = cisza.play(); if (w && w.catch) w.catch(() => {}); }
-    startMuzyki();
+    startMuzyki(); grzej(a);
   } catch (e) {}
 }
 if (typeof document !== 'undefined' && document.addEventListener) for (const z of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(z, () => { if (!muted && !gra()) resumeAudio(); }, { capture:true, passive:true });
@@ -117,11 +117,17 @@ const PRZEPIS = {
   kowadlo:[0.5, 1, n => t => (Math.sin(TAU*812*t) + Math.sin(TAU*1337*t)*0.8 + Math.sin(TAU*2093*t)*0.6 + Math.sin(TAU*3171*t)*0.4)*exp(-11*t)*0.3 + n(0.9)*exp(-90*t)*0.4],
 };
 const BANK = new WeakMap();      // kontekst → { nazwa: [bufory] }; nagranie poza grą ma własny kontekst
-function probka(a, name){
-  let B = BANK.get(a); if (!B) BANK.set(a, B = {});
-  if (!B[name]){ const [dl, ile, f] = PRZEPIS[name], sr = a.sampleRate, N = (dl*sr) | 0; B[name] = [];
-    for (let v = 0; v < ile; v++){ const b = a.createBuffer(1, N, sr), d = b.getChannelData(0), g = f(szum()); for (let i = 0; i < N; i++) d[i] = g(i/sr)*Math.min(1, (N - i)/220); B[name].push(b); } }
-  return B[name][(Math.random()*B[name].length) | 0];
+function wariant(a, name, v){
+  let B = BANK.get(a); if (!B) BANK.set(a, B = {}); const L = B[name] ||= []; if (L[v]) return L[v];
+  const [dl, , f] = PRZEPIS[name], sr = a.sampleRate, N = (dl*sr) | 0, b = a.createBuffer(1, N, sr), d = b.getChannelData(0), g = f(szum()); for (let i = 0; i < N; i++) d[i] = g(i/sr)*Math.min(1, (N - i)/220);
+  return L[v] = b;
+}
+const probka = (a, name) => wariant(a, name, (Math.random()*PRZEPIS[name][1]) | 0);
+/* Próbki liczą się zawczasu, po jednej, zaraz po pierwszym dotknięciu. Liczone przy pierwszym strzale zacinały obraz w środku walki. */
+let grzany = null;
+function grzej(a){
+  if (grzany === a) return; grzany = a; const L = []; for (const k in PRZEPIS) for (let v = 0; v < PRZEPIS[k][1]; v++) L.push([k, v]);
+  const krok = () => { if (actx !== a || !L.length) return; wariant(a, ...L.shift()); setTimeout(krok, 45); }; setTimeout(krok, 400);
 }
 let glosy = [];      // kiedy skończy każdy głos: licznik na zdarzeniach zacinał się po przerwanym dźwięku i ucinał strzały na dobre
 function pusc(name, vol, pan = 0, rate = 1){

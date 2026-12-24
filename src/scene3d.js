@@ -1076,12 +1076,13 @@ export function setQuality(q){
   if (rtScene.samples !== L.ms){ rtScene.dispose(); rtScene.samples = L.ms; }
   matFinal.uniforms.uPost.value = L.post; iw = 0;
 }
-/* REGULACJA. Mierzy środkową klatkę z okna półtorej sekundy, więc pojedyncze zacięcia (model,
-   nowa fala, powrót z innej karty) się nie liczą. Trzy zasady:
+/* REGULACJA. Mierzy średnią klatkę z okna półtorej sekundy bez czterech najgorszych na sto, więc pojedyncze zacięcia (model,
+   nowa fala, powrót z innej karty) się nie liczą. Do 23.12.2026 patrzyła na środkową, a ta nie widzi gubienia klatek: telefon,
+   który opuszczał co trzecią, miał środkową 16,7 ms i dostawał jeszcze wyższą jakość („trochę muli”). Trzy zasady:
      · zejście musi POMÓC. Gdy po nim klatka trwa tyle samo, winny jest procesor albo telefon
        trzyma 30 klatek dla oszczędności baterii: obraz wraca i przez jakiś czas zostaje w spokoju,
      · gdy jest zapas, obraz po ośmiu sekundach próbuje stopień wyżej,
-     · stopień, który się nie sprawdził, jest zamknięty na dwie minuty.                          */
+     · stopień, który się nie sprawdził, jest zamknięty na dziesięć minut.                          */
 const REG = { okno: [], sum: 0, cisza: 4, przed: 0, blok: 0, kara: 40, sufit: 4, sufitT: 0, lekko: 0, last: 0 };
 const zapiszQ = () => { try { localStorage.setItem('front.q', quality + '|' + Date.now() + '|' + DRAB); } catch (e){} };
 function reguluj(){
@@ -1090,10 +1091,10 @@ function reguluj(){
   G.blok -= s; if (G.sufitT > 0 && (G.sufitT -= s) <= 0) G.sufit = 4;
   if (G.cisza > 0){ G.cisza -= s; return; }
   G.okno.push(ms); G.sum += ms; if (G.sum < 1600 || G.okno.length < 20) return;
-  const m = G.okno.sort((a, b) => a - b)[G.okno.length >> 1]; G.okno.length = 0; G.sum = 0; G.ms = m;
-  if (G.przed){ const b = G.przed; G.przed = 0; if (m > b*0.93){ setQuality(quality + 1); G.cisza = 1; G.blok = G.kara; G.kara = Math.min(400, G.kara*2.5); return; } G.sufit = quality; G.sufitT = 120; zapiszQ(); }
-  if (m > 29 && G.blok <= 0 && quality > (m > 55 ? 0 : 1)){ G.przed = m; G.lekko = 0; setQuality(quality - 1); G.cisza = 1; }
-  else if (m < 19 && quality < G.sufit){ if (++G.lekko >= 5){ G.lekko = 0; setQuality(quality + 1); G.cisza = 1; zapiszQ(); } }
+  const K = G.okno.sort((a, b) => a - b), n = Math.floor(K.length*0.96); let m = 0; for (let i = 0; i < n; i++) m += K[i]/n; G.okno.length = 0; G.sum = 0; G.ms = m;
+  if (G.przed){ const b = G.przed; G.przed = 0; if (m > b*0.93){ setQuality(quality + 1); G.cisza = 1; G.blok = G.kara; G.kara = Math.min(400, G.kara*2.5); return; } G.sufit = quality; G.sufitT = 600; zapiszQ(); }
+  if (m > 20.5 && G.blok <= 0 && quality > (m > 45 ? 0 : 1)){ G.przed = m; G.lekko = 0; setQuality(quality - 1); G.cisza = 1; }
+  else if (m < 17.5 && quality < G.sufit){ if (++G.lekko >= 5){ G.lekko = 0; setQuality(quality + 1); G.cisza = 1; zapiszQ(); } }
   else G.lekko = 0;
 }
 let lastInfo = {}, cw = 0, ch = 0;
