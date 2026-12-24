@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const SRC = path.resolve(process.env.KATALOG || path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), 'src');
-const ATRAPY = ['render.js', 'hud.js', 'skin.js', 'input.js', 'menu.js', 'runui.js', 'place.js', 'ordersui.js', 'scene3d.js', 'staffmap.js'];
+const ATRAPY = ['render.js', 'hud.js', 'skin.js', 'input.js', 'menu.js', 'runui.js', 'place.js', 'ordersui.js', 'scene3d.js', 'staffmap.js', 'audio.js'];   // audio.js losuje ton zależnie od zegara i psuł powtarzalność
 
 /* Atrapa ma te same eksporty, co prawdziwy moduł; każdy jest funkcją, obiektem i niczym naraz. */
 const PUSTE = `const P = new Proxy(function(){}, { get:(t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : P, apply:() => P, construct:() => P, set:() => true });\n`;
