@@ -275,20 +275,37 @@ if (zly(outgoingLight)) outgoingLight = diffuseColor.rgb*.25; outgoingLight = mi
 const SPIN = `
 vec2 spin(vec2 p, vec2 c){ float a = -uTime*aS.z*7. + aE.x, s = sin(a), k = cos(a); p -= c; return c + vec2(p.x*k + p.y*s, p.y*k - p.x*s); }
 `;
+/* OSŁONA BASTIONU (ex.osl): ściany świecą lodowym błękitem (granat to barwa naszych), po murze idzie w górę fala i widać siatkę
+   sześciokątów, a w miejscu trafienia rozchodzi się krąg. uOsl — moc 0–1, uTraf — sześć ostatnich trafień:
+   punkt w świecie i wiek 0–1. Jasność trzyma się pod progiem poświaty, bo inaczej błękit wypala się do bieli. */
+const OSL_N = 6;
+const FOSL_H = `uniform float uOsl; uniform vec4 uTraf[${OSL_N}];
+float plaster(vec2 p){ const vec2 r = vec2(1., 1.7320508); vec2 a = mod(p, r) - r*.5, b = mod(p - r*.5, r) - r*.5, g = abs(dot(a, a) < dot(b, b) ? a : b); return .5 - max(g.x, dot(g, r*.5)); }
+`;
+const FOSL = `#include <emissivemap_fragment>
+if (uOsl > .001){ vec3 on = normalize(normal); float ou = dot(on, (viewMatrix*vec4(0., 1., 0., 0.)).xyz), of = pow(1. - clamp(on.z, 0., 1.), 1.5), sc = (1. - .35*smoothstep(30., 90., vWp.y))*(1. - .62*smoothstep(.55, .85, ou));
+  float he = plaster(mix(vec2(vWp.x + vWp.z, vWp.y), vWp.xz, step(.6, ou))/9.), lw = max(.035, uPx*.11), li = 1. - smoothstep(lw, lw*2.2, he);
+  float f = fract(vWp.y*.014 - uTime*.6), wa = smoothstep(0., .12, f)*(1. - smoothstep(.12, .75, f));
+  diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(.3, .5, .2))*vec3(.50, .98, 1.30), .72*uOsl*sc);
+  totalEmissiveRadiance += vec3(.035, .40, .70)*uOsl*sc*(.24 + .55*of + .34*wa + li*(.26 + .75*wa));
+  for (int i = 0; i < ${OSL_N}; i++){ float w = uTraf[i].w; if (w >= 1.) continue; float d = distance(vWp, uTraf[i].xyz), g = (1. - w)*(1. - w), kr = (d - 6. - 34.*w)/4.5;
+    totalEmissiveRadiance += vec3(.16, .72, 1.)*g*(exp(-kr*kr)*(.55 + 1.1*li) + 1.3*exp(-d*d*.012)*g); } }`;
 export function surfMat(o = {}, ex = {}){
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   m.defines = { ...m.defines, ...(ex.build ? { BUILDING: 1 } : {}) };
   m.userData.uBuild = { value: 1e4 };
+  if (ex.osl){ m.userData.uOsl = { value: 0 }; m.userData.uTraf = { value: Array.from({ length: OSL_N }, () => new THREE.Vector4(0, 0, 0, 1)) }; }
   m.onBeforeCompile = s => {
     s.uniforms.uTime = ex.still ? { value: 0 } : U3.uTime; s.uniforms.uRim = U3.uRim; s.uniforms.uDet = U3.uDet; s.uniforms.tSurf = { value: TEX.surf }; s.uniforms.uPx = U3.uPx; s.uniforms.uDust = U3.uDust; s.uniforms.uBuild = m.userData.uBuild; s.uniforms.uBio = U3.uBio;
+    if (ex.osl){ s.uniforms.uOsl = m.userData.uOsl; s.uniforms.uTraf = m.userData.uTraf; }
     s.vertexShader = VHEAD + 'uniform float uTime;' + SPIN + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal; if (aS.z < -.01) objectNormal.xz = spin(objectNormal.xz, vec2(0.));').replace('#include <begin_vertex>', 'vec3 transformed = position; if (aS.z < -.01) transformed.xz = spin(transformed.xz, aE.xy);')
       .replace('#include <project_vertex>', VBODY + '#include <project_vertex>');
-    s.fragmentShader = (ex.snow ? 'uniform float uBio;' : '') + FHEAD + GUARD + s.fragmentShader.replace('#include <color_fragment>', FCOL + (ex.snow ? FSNOW : '')).replace('#include <opaque_fragment>', FOUT)
+    s.fragmentShader = (ex.snow ? 'uniform float uBio;' : '') + (ex.osl ? FOSL_H : '') + FHEAD + GUARD + s.fragmentShader.replace('#include <color_fragment>', FCOL + (ex.snow ? FSNOW : '')).replace('#include <opaque_fragment>', FOUT)
       .replace('#include <aomap_fragment>', FAO)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vS.x + (gGr - .5)*.30 - gEd*.14 - gBolt*.12 + (1. - vS.w)*.15, .05, 1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vS.y;')
       .replace('#include <normal_fragment_maps>', FNORM)
-      .replace('#include <emissivemap_fragment>', ex.build ? '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(3.2, 1.5, .35)*(1. - smoothstep(0., 2.2, uBuild - vWp.y)); if (!gl_FrontFacing) diffuseColor.rgb *= .25;' : ex.ore ? FORE : '#include <emissivemap_fragment>');
+      .replace('#include <emissivemap_fragment>', ex.build ? '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(3.2, 1.5, .35)*(1. - smoothstep(0., 2.2, uBuild - vWp.y)); if (!gl_FrontFacing) diffuseColor.rgb *= .25;' : ex.ore ? FORE : ex.osl ? FOSL : '#include <emissivemap_fragment>');
   };
   m.customProgramCacheKey = () => 'surf' + JSON.stringify(ex);
   return m;
