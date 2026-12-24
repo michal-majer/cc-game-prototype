@@ -114,7 +114,7 @@ function mysl(){
   if (BOT === 'kolej'){ for (let k = 0; k < u.length; k++){ const c = u[kol % u.length]; if (c.cd > 4){ kol++; continue; } if (wyslij(kol % u.length) === '') kol++; break; } }      // każda karta tyle samo razy: mierzy karty, nie gust bota
   else for (const q of L){ const wk = B.weksel(q.c), why = B.cardBlock(q.c) || (wk && !(nacisk && wk <= 30) ? 'weksel' : ''); if (!why && S.money - B.costOf(q.c) < trzyma && !nacisk && q.v < 1.7) break; if (!why){ wyslij(q.i); break; } if (q.v > 1.45 && q.c.cd <= 1.5 && S.money < B.costOf(q.c)) break; }      // na dobrą kontrę warto odłożyć
   // rozkaz: masz przewagę albo idzie na mury — naprzód; słabszy — trzymaj; rozbity — cofnij
-  const r = sp/Math.max(1, se), szt = K.szt || (K.plan && K.plan.big && K.ePulse < 4);
+  const r = sp/Math.max(1, se), szt = K.szt || (!B.RB.ZBIOR && K.plan && K.plan.big && K.ePulse < 4);      // od zbiórki (24.12.2026) szturm jest zapowiadany dopiero, gdy grupa rusza
   if (K.cios) B.setStanceK(K.cios.rada);                                             // cios bossa: baner mówi, co zrobić, więc robi to każdy, kto zdąży (średni bywa spóźniony)
   else if (PL === PLANY.okop && !K.boss && !(K.odwet > 0) && se > 30) B.setStanceK(r > 1.25 ? 2 : 1);          // talia okopana stoi, dopóki nie ma wyraźnej przewagi
   else if (BOT === 'sredni') B.setStanceK(r > 0.5 ? 2 : 1);

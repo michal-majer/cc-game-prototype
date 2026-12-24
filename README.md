@@ -189,6 +189,9 @@ Wiersz `tłok` pilnuje, ile jednostek stoi na polu: powyżej 25 po pół minuty 
 To sposób na pomiar, czy z mechanik da się złożyć różne talie. Gra tych nazw nie zna i graczowi ich nie pokazuje.
 `NOWY=1` to pierwsza gra w życiu: dwa oddziały, bez doboru.
 
+`KATALOG=ścieżka` ładuje `src/` z innego katalogu, na przykład
+z `git worktree` starszej wersji, i pozwala porównać dwie wersje gry tym samym botem.
+
 Boty pokazują różnice między wersjami, nie trudność dla człowieka. Małe próby mocno się wahają:
 o balansie mów dopiero od kilkunastu wypraw, licząc je równolegle z różnym `ZIARNO`.
 
@@ -396,15 +399,17 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   i wsparcia skaluje `razy`). Laboratorium wypisuje tempo w wierszu `tempo`;
 - **trzy grupy celów, trzy kontry** (`battle.GRUPA`, `BIJE`): ludzie, pojazdy, lotnictwo. Każda karta jedne bije mocno, inne słabo,
   i mówi to wprost („Bije”, „Słabo”). Pasek pod mapą frontu liczy wroga w tych samych trzech grupach, karta zapala zielony znak,
-  gdy bije to, co stoi na polu, a iskry pokazują trafienie mocne i odbite. Wróg też kontruje: czasem dobiera skład przeciw
-  temu, czego wysyłasz najwięcej (`RB.E.odp`), więc jedna karta w kółko się nie opłaca;
+  gdy bije to, co stoi na polu, a iskry pokazują trafienie mocne i odbite. Wróg też kontruje: w co trzecim wyborze, a w głębi
+  wyprawy częściej, bierze jednostkę, która najlepiej radzi sobie z całym Twoim wojskiem na polu (`RB.E.odp`, `odpD`),
+  więc jedna karta w kółko się nie opłaca;
 - **papier, kamień, nożyce jeden na jednego** (`battle.KLADZIE`, prośba gracza z 24.12.2026): ludzie z bronią > rakietowiec >
   wszystko, co jeździ i lata > ludzie. Pełna tabela niżej. Pilnuje jej `tools/pojedynki-test.mjs`;
 - **rezerwa pracuje** (`RB.REZ`): każde 50 kredytów w kasie, do trzech razy, przyspiesza dochód. Czekanie na
   lepszą kartę jest ruchem, a nie przerwą;
 - **rozkazy ważą**: „Trzymaj” zatrzymuje wojsko tam, gdzie jest, i po chwili je okopuje (−26% obrażeń),
   „Cofnij” schodzi z ognia do najbliższego punktu z tyłu, najwyżej o 260 px, i leczy za linią;
-- **kontratak**: co trzeci rzut wroga to szturm. Gdy padnie 70% jego składu, przez 10 s „Naprzód” bije o 35% mocniej;
+- **kontratak**: szturm to co najmniej cztery jednostki wroga, które ruszyły razem (patrz „Zbiórka” niżej). Gdy padnie 70% jego
+  składu, przez 10 s „Naprzód” bije o 35% mocniej;
 - **ciosy bossa** (`battle.CIOS`): zapowiedź na ziemi i jedna dobra odpowiedź, szarża każe się cofnąć, a rakiety
   przeczekać na „Trzymaj”. Dobra odpowiedź odsłania bossa: przez 7 s bierze o 70% więcej obrażeń;
 - **wszyscy wychodzą ze swojej bazy** (uwaga gracza: „zawsze z bazy jednostki powinny wychodzić”). Drogę do frontu pokonują
@@ -429,7 +434,7 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   w jej środek i pod bastionem się przepychali (strzelało 78% wojska pod murami, teraz 93%). Zasięg bastionu to 150 px od ściany, rysuje
   go czerwona linia, a haubica i snajper biją dalej. Wojsko staje pod ścianą i nie wchodzi w środek;
 - bastion pada w trzech odcinkach: przy 66% i 33% zamyka bramy (6 s osłony) i rzuca odwody, a jedna salwa nie przebije dwóch
-  progów (`RB.MUR`, `wMur`). Oblężenie trwa zwykle 30–60 s, wcześniej 4–14 s (gracz: „bastion pęka za szybko”). Mury kruszeją z czasem; po 210 s wróg się wykrwawia,
+  progów (`RB.MUR`, `wMur`). Oblężenie trwa zwykle 30–60 s, wcześniej 4–14 s (gracz: „bastion pęka za szybko”). Mury kruszeją z czasem; po 150 s wróg się wykrwawia (`RB.E.tired`),
   więc żadna bitwa nie stoi w miejscu;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
 - **awans to decyzja, nie odruch**: najwyżej trzy w bitwie (`RB.AW`), każdy mocny, z trzech różnych grup,
@@ -437,7 +442,7 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   Przez pierwsze 0,45 s karta nie przyjmuje dotyku, bo wyskakuje pod palcem;
 - **wywiad**: skład rzutu zapada do 7 s przed wejściem (`battle.planuj`, `RB.E.wywiad`) i stoi na pasku
   pod mapą frontu, a karty dostają znak, czy to biją, czy od tego giną (`battle.ocena`). Kontra jest
-  dzięki temu planem, a nie odpowiedzią po fakcie.
+  dzięki temu planem, a nie odpowiedzią po fakcie. Gdy nic nie wychodzi, ten sam pasek pokazuje grupę, która zbiera się do ataku.
 
 **Pierwsza gra** pomija wybór korpusu, dobór i mapę: z menu prosto do bitwy z dwoma oddziałami, która czeka, aż gracz wyśle
 pierwszy oddział. Dymki `NAUKA` (`runui.js`) stoją przy tym, o czym mówią, pojawiają się, gdy to ma
@@ -501,9 +506,20 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
 **Rozkazy wroga** (`battle.dowodca`, `RB.WROG`; gracz: „przeciwnik też może trzymać pozycję i powinien”). Dowódca okopuje się
-przy swoim wysuniętym punkcie i rusza na szturm, po stracony punkt albo gdy ma 1,8 raza więcej siły. Trzyma ok. 17 s, atakuje ok. 14 s.
-Okopany bierze o 26% mniej, ale haubica, miotacz i wsparcie biją go bez osłony.
-Jego limit (`E_CAP`) liczy tylko tych w polu. Gdy liczył też załogi punktów, rozbicie załogi ostrzałem odblokowywało mu wojsko
+przy swoim wysuniętym punkcie. Okopany bierze o 26% mniej, ale haubica, miotacz i wsparcie biją go bez osłony.
+
+**Zbiórka** (`RB.ZBIOR`, 24.12.2026; gracz: „idę jak walec, fale przeciwników chyba są za małe albo za słabo kontrują. Albo SI powinna
+zbierać fale jednostek w grupy”). Pomiar przyznał mu rację: na pierwszym froncie w miejscu starcia mieliśmy trzy razy więcej siły,
+a wróg ginął w grupkach po dwóch, bo każdy rzut szedł prosto pod lufy. Teraz:
+
+- gdy linia wroga jest w ogniu, posiłki stają 300 px za nią i czekają na resztę. Grupa rusza, gdy ma 90% naszej siły, gdy dojdzie do niej
+  duży (co trzeci) rzut, gdy straci punkt, gdy skończy się limit albo po 50 s. Za słaba czeka dalej;
+- cztery jednostki naraz to **szturm**: baner mówi, ile ich idzie, i podpowiada „Trzymaj”. Szturm idzie do końca, a odparty otwiera kontratak;
+- gdy stoimy pod bastionem, rzuty czekają **za murem** i robią wypad razem, najpóźniej po 26 s;
+- gracz widzi to z wyprzedzeniem: pasek pod mapą frontu ma skład grupy i postęp do rozkazu, na mapie stoi znacznik z liczbą, a na polu
+  krąg w miejscu zbiórki. W stojącą grupę można uderzyć wsparciem albo wejść na nią, zanim urośnie. Wtedy bije się od razu, bez szturmu.
+
+Limit wroga (`E_CAP`) to 8 jednostek na początku i do 11 w głębi wyprawy (było 6). Liczy tylko tych w polu. Gdy liczył też załogi punktów, rozbicie załogi ostrzałem odblokowywało mu wojsko
 i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 
 **„Trzymaj” odpowiada ogniem:** trafiony i jego sąsiedzi robią wypad do 170 px przed linię i wracają (`RB.TRZYMAJ`).
@@ -513,7 +529,22 @@ kawałku, gdy na wierzchu jest mapa wyprawy (`mesh3d.grzejTwierdze`, wołane z `
 Teren liczy się kolumnami i pamięta oś drogi oraz oczko szumu (`render.kolumna`, `ground.szum`), z wynikiem co do bajtu jak przedtem.
 Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
 
-**Balans (24.12.2026, boty z `tools/wyprawa-test.mjs`, po 64 wyprawy na korpus, losowe po 32):**
+**Trudność po zbiórkach** (24.12.2026, `BOT=gracz SLAWA=120`, ziarna 1–711, po 96 wypraw na korpus, błąd ±5 punktów procentowych):
+
+| | piechota | pancerny | desant | ogniowy | razem |
+|---|---|---|---|---|---|
+| przed (#71) | 57% | 47% | 52% | 51% | 52% |
+| po | 41% | 24% | 27% | 34% | 32% |
+
+- Pierwszy front wygrywa się dalej prawie zawsze (99%), ale nie za darmo: straty 5,2 → 9,6 jednostki na bitwę, bitew, w których wróg
+  odpycha front o ponad 20% mapy, 23% → 37%, a wróg ginie w grupach po 3,2 zamiast 2,2. Na drugim froncie wygrane 95% → 87%.
+- Bitwa trwa o 11 s dłużej (mediana 146 → 157 s), a ponad 5 minut zajmuje 5,5% bitew zamiast 4%.
+- Pierwsza bitwa nowego gracza (`NOWY=1 JEDNA=1 BOT=klikacz`): 40/40, ok. 2 minuty, bez zmian.
+- Zmierzone przed połączeniem z #71: `SLAWA=700` (piechota, pancerny i desant, 144 wyprawy) 31% → 16%, bot `sredni` z piechotą 56% → 35%,
+  rozkaz dnia 9/16 → 3/16 (próba mała). `klikacz` nie wygrywa wyprawy ani przed, ani po.
+- Do zrobienia: pancerny i desant straciły więcej niż piechota.
+
+**Balans sprzed zbiórek (24.12.2026, boty z `tools/wyprawa-test.mjs`, po 64 wyprawy na korpus, losowe po 32):**
 
 | bot | piechota | pancerny | desant | ogniowy | karna | co robi |
 |---|---|---|---|---|---|---|
@@ -546,7 +577,8 @@ a trzeci akt trudniejszy od drugiego. Wcześniej trzeci akt był łatwiejszy ni�
 
 **Zapas wroga ma sufit** (`RB.E.zapas`). Premia szturmu mnożyła kiedyś cały zapas dowódcy, więc po 200 s miał 114 tysięcy kredytów,
 stał zawsze pod limitem i zabijanie go niczego nie zmieniało: silna talia nie wygrywała częściej niż przypadkowa. Teraz dochód wroga
-rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
+rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`) i większa grupa (`E_CAP`). `E.moc` to stała premia od drugiej bitwy;
+pierwsza bitwa nowego gracza jej nie ma (`battle.wprawa`), a kto już grał, zaczyna od przeciwnika z drugiej.
 
 **Zgranie talii** mierzy `tools/zgranie-test.mjs`: te same karty i poziomy, raz z pasującymi drogami i trofeami, raz z wylosowanymi.
 Trofea ogólne (koszary, podwójny rozkaz, tryby, produkcja, bank, zwiad, worki, radiostacja, remont) były lepsze od dopasowanych, więc są słabsze.

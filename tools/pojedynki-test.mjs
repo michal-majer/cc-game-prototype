@@ -28,13 +28,13 @@ function arena(){
   const K = F.startRunBattle(mis, spec, { u:[], s:[] }, {}, {}, 1000, 1000);
   if (WOJNA) C.resetTables();                                                      // battle.uzbroj zmienia zasięgi; tu mają być zwykłe
   S.units.length = 0; S.projs.length = 0; for (const q of SECT){ q.spal = 1; q.own = 0; }
-  S.bastion.target = false; K.eSt = 2; K.eHp = K.eDmg = 1; K.nauka = true;         // nauka bez wysłanej karty: dowódca, działa i punkty śpią
+  S.bastion.target = false; K.eHp = K.eDmg = 1; K.nauka = true;         // nauka bez wysłanej karty: dowódca, działa i punkty śpią
   if (WOJNA) S.kr = null, S.ready = true;
 }
 /* nasi, ich — listy typów; zwraca { p, e, t }: ile zdrowia (0..1 na jednostkę) zostało każdej stronie */
 export function starcie(nasi, ich, ziarno, moc = 1){                               // moc: o ile silniejszy (zdrowie, a ogień trochę mniej) jest wróg
   zasiej(ziarno); arena(); if (S.kr){ S.kr.eHp = moc; S.kr.eDmg = moc**0.62; } const x0 = C.BASE_R + (WOJNA ? 700 : 900), y = x => C.roadY(0, x);
-  const kol = (L, side) => L.map((t, i) => { const x = x0 + (side === 'p' ? -1 : 1)*(START/2 + ((i/3) | 0)*30), u = F.spawn(t, side, x, y(x) + ((i % 3) - (Math.min(L.length, 3) - 1)/2)*34, 0, null, 1); u.slot = 0; u.formD = 0; return u; });
+  const kol = (L, side) => L.map((t, i) => { const x = x0 + (side === 'p' ? -1 : 1)*(START/2 + ((i/3) | 0)*30), u = F.spawn(t, side, x, y(x) + ((i % 3) - (Math.min(L.length, 3) - 1)/2)*34, 0, null, 1); u.slot = 0; u.formD = 0; if (side === 'e') u.nat = 1; return u; });      // nat: wróg dostał rozkaz ataku, inaczej stałby na zbiórce (battle.dowodca)
   const P = kol(nasi, 'p'), Q = kol(ich, 'e'); if (Math.random() < 0.5) S.units.reverse();      // kto pierwszy na liście, ten ma o jeden krok więcej; w grze kolejność jest przypadkowa
   const z = L => L.reduce((s, u) => s + Math.max(0, u.hp)/u.maxHp, 0); let t = 0;
   while (t < MAX && z(P) > 0 && z(Q) > 0){ F.update(DT); t += DT; if (S.state !== 'play') S.state = 'play'; }

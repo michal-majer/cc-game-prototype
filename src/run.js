@@ -94,7 +94,7 @@ export const SLOWA = [
   { re:/okop/i,                       n:'Okopany', d:'dostaje o 26% mniej obrażeń. Trzeba na to sekundy bez ruchu na rozkazie „Trzymaj”.' },
   { re:/weteran|belk/i,               n:'Weteran', d:'zdobywa belki za zabitych: więcej zdrowia i obrażeń za każdą.' },
   { re:/rezerw/i,                     n:'Rezerwa', d:'niewydane kredyty, próg co 50. Każdy pełny próg przyspiesza dochód.' },
-  { re:/szturm/i,                     n:'Szturm', d:'co trzeci, wzmocniony atak wroga.' },
+  { re:/szturm/i,                     n:'Szturm', d:'atak co najmniej czterech jednostek wroga naraz.' },
 ];
 export const slowa = L => SLOWA.filter(w => L.some(t => w.re.test(t)));
 export const droga = c => c.sp && SPEC[c.id] ? SPEC[c.id][c.sp - 1] : null;                  // wybrana specjalizacja karty
@@ -143,7 +143,7 @@ export const TROF = {
   krew:     { n:'Żołd wdów',         ico:'slawa', d:'Za każdego Twojego poległego dostajesz 15 kredytów.',     f:1, rar:2 },
   kapital:  { n:'Kasa pancerna',     ico:'bank', d:'Każdy pełny próg rezerwy to +20% obrażeń całego wojska.',  f:1, rar:2 },
   musztra:  { n:'Musztra',           ico:'trabka', d:'Po 8 s na jednym rozkazie zmiana rozkazu daje wojsku 6 s ognia szybszego o 70%.', f:1, rar:2 },
-  zwiad:    { n:'Zwiad',             ico:'radar', d:'Atak wroga widzisz o 5 s wcześniej, a jego szturmy są o 15% mniejsze.', f:1 },
+  zwiad:    { n:'Zwiad',             ico:'radar', d:'Atak wroga widzisz o 5 s wcześniej, a co trzeci, duży rzut jest o 15% mniejszy.', f:1 },
   miny:     { n:'Pole minowe',       ico:'granat', d:'Szturm wchodzi na miny: jest ogłuszony na 2,5 s i ranny o 35%.', f:1, rar:2 },
   garstka:  { n:'Garstka',           ico:'gwiazda', d:'Gdy masz na polu najwyżej 4 jednostki, biją o 80% mocniej.', f:1, rar:2 },
   tasma:    { n:'Taśma produkcyjna', ico:'tryby', d:'Ta sama karta drugi raz z rzędu jest o 15% tańsza, trzeci o 30%, aż do 60%.', f:1, rar:2 },
@@ -283,7 +283,7 @@ export let R = null;
 export function newWyprawa(kid, bezDoboru){                              // bezDoboru: pierwsza gra w życiu idzie prosto do bitwy, trzeci oddział jest jej pierwszą nagrodą
   const k = KORPUS.find(x => x.id === kid) || KORPUS[0], card = id => ({ id, lvl:(k.lvl && k.lvl[id]) || 1 }), seed = Math.random().toString(36).slice(2, 10);
   R = { v:V, seed, slad:[], korpus:k.id, act:0, at:null, hp:1000, max:1000, gold:30, cards:[...k.u, ...k.s].map(card), u:[...k.u], s:[...k.s], slotU:4, slotS:1, dob:bezDoboru ? 0 : 1, spec:[],
-        trof:k.r ? [k.r] : [], map:zZiarna(seed + ':mapa0', () => mapAct(0)), path:[], stat:{ won:0, kills:0, t:0, boss:0 }, fight:null, reward:null, shop:null, tip:0, proba:korpusOpen(k) ? 0 : 1 };
+        trof:k.r ? [k.r] : [], map:zZiarna(seed + ':mapa0', () => mapAct(0)), path:[], stat:{ won:0, kills:0, t:0, boss:0 }, fight:null, reward:null, shop:null, tip:0, proba:korpusOpen(k) ? 0 : 1, nowy:bezDoboru ? 1 : 0 };
   doWyboru(); rozpisz(); save(); return R;
 }
 export function save(){ if (R) try { localStorage.setItem(R.daily ? KEYD : KEY, JSON.stringify(R)); } catch (e) {} }
@@ -380,7 +380,7 @@ export function mission(n){
     enemy:{ base:[], bastion:Math.round(1800*(1 + n.depth*0.15)), doc:null, assault:true }, waves:null,
     goal:{ kind:n.kind === 'obrona' ? 'hold' : 'bastion', target:99 } };
 }
-export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel });
+export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel, nowy:R.nowy && !R.stat.won ? 1 : 0 });
 export const deck = () => ({ u:R.u.map(id => battleCard(cardOf(id))), s:R.s.map(id => battleCard(cardOf(id))) });
 export function trofMods(){ const m = {}, f = {}; for (const id of R.trof){ const T = TROF[id]; if (!T) continue; if (T.m) for (const k in T.m) m[k] = (m[k] || 1)*T.m[k]; if (T.f) f[id] = 1; }
   for (const c of R.cards){ const D = droga(c); if (!D) continue; f['s_' + c.id] = c.sp; if (c.lvl >= 3) f['m_' + c.id] = 1; if (D.m) for (const k in D.m) m[k] = (m[k] || 1)*D.m[k]; if (D.m3 && c.lvl >= 3) for (const k in D.m3) m[k] = (m[k] || 1)*D.m3[k]; }      // specjalizacje mówią tym samym językiem
