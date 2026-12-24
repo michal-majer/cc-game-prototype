@@ -398,6 +398,8 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   i mówi to wprost („Bije”, „Słabo”). Pasek pod mapą frontu liczy wroga w tych samych trzech grupach, karta zapala zielony znak,
   gdy bije to, co stoi na polu, a iskry pokazują trafienie mocne i odbite. Wróg też kontruje: czasem dobiera skład przeciw
   temu, czego wysyłasz najwięcej (`RB.E.odp`), więc jedna karta w kółko się nie opłaca;
+- **papier, kamień, nożyce jeden na jednego** (`battle.KLADZIE`, prośba gracza z 24.12.2026): ludzie z bronią > rakietowiec >
+  wszystko, co jeździ i lata > ludzie. Pełna tabela niżej. Pilnuje jej `tools/pojedynki-test.mjs`;
 - **rezerwa pracuje** (`RB.REZ`): każde 50 kredytów w kasie, do trzech razy, przyspiesza dochód. Czekanie na
   lepszą kartę jest ruchem, a nie przerwą;
 - **rozkazy ważą**: „Trzymaj” zatrzymuje wojsko tam, gdzie jest, i po chwili je okopuje (−26% obrażeń),
@@ -410,11 +412,14 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   jak ślizganie: nogi nie nadążały przez 23% czasu, teraz przez 2%. Kamera trzyma się naszej czołówki (`render.krWidok`);
 - **budynki przy drodze** (`battle.PUNKT`, uwaga gracza: „nie bardzo wiadomo, co dają, muszą być bardziej strategiczne, a walka
   o nie bardziej zażarta”). Każdy robi jedną rzecz dla tego, kto go trzyma, i napis przy nim mówi jaką: kasa polowa płaci,
-  skład przyspiesza karty, łączność wsparcie, bateria strzela, przeprawa daje miejsca. Dopóki trzyma go wróg, to samo działa
+  skład obniża ceny kart, łączność przyspiesza wsparcie, bateria strzela, przeprawa daje miejsca. Dopóki trzyma go wróg, to samo działa
   przeciw Tobie. Punktów broni okopana załoga (`RB.ZAL`), a samo przejęcie trwa 24 s w pojedynkę i 15 s w trzech (`RB.CAP_N`). Po zdobyciu masz 11 s na decyzję (`RB.WYBOR`): działo za 45,
   które trzyma punkt, albo ogień, 80 kredytów od ręki i budynek stracony dla obu stron. Wróg wraca: odsieczą w trakcie
   zdobywania (`RB.ODSIECZ`), kontratakiem (`RB.KONTRA`) i desantem na zdobyte tyły, zapowiedzianym 4 s wcześniej (`RB.DYW`).
-  Bez działa i bez reakcji odbija co trzeci–czwarty punkt, przy dziale co dziesiąty;
+  Bez działa i bez reakcji odbija co trzeci–czwarty punkt, przy dziale co dziesiąty.
+  Skład obniża ceny o 15% (`RB.SKLAD`). Do 24.12.2026 skracał powrót kart, co nic nie dawało: sam cooldown blokuje kartę przez
+  ok. 5% czasu, resztę robią kredyty i limit wojska. Cooldown pilnuje różnorodności: bez niego ta sama karta szła drugi raz
+  z rzędu w 55% przypadków zamiast 19%;
 - **sztab ostrzeliwują działa przy punktach wroga** (`RB.DZIALA`, `battle.dziala`): przy każdym punkcie, który trzyma wróg,
   stoi czerwone działo z licznikiem „w sztab za N s”. Milknie, gdy tylko wejdziesz w strefę punktu, a wybucha, gdy go odbijesz.
   Wcześniej rakiety leciały w sztab znikąd i gracz pytał, „dlaczego bastion strzela do bazy”. Bastion strzela tylko do wojska
@@ -460,7 +465,7 @@ Sąsiednie węzły na mapie dostają różne tereny, a opis węzła mówi, jaki 
 
 **Zasięgi i rytm strzału** (`RB.BRON`). Uwaga gracza: „czołgi czy rakietowcy praktycznie 0 zasięgu, musi być fajna animacja
 ataku, odpowiedni czas dla każdej jednostki”. Każda broń ma w wyprawie własny zasięg, takt i czas po strzale: rakietowiec
-klęka, strzela raz na 3 s i przeładowuje, czołg bije co 2,4 s, piechota seriami. Ruch rozpisuje `ataki3d.RYTM`.
+klęka, strzela raz na 2,4 s i przeładowuje, czołg bije co 2,4 s, piechota seriami. Ruch rozpisuje `ataki3d.RYTM`.
 
 **Reset wyprawy**: „Zacznij wyprawę od nowa” stoi pod mapą i w pauzie. Karty i trofea przepadają, sława za wygrane bitwy zostaje.
 
@@ -543,8 +548,42 @@ Talia „cel” zabijała dość szybko i więcej obrażeń nic jej nie dawało 
 12 kredytów za zabitego namierzonego, a „Amunicja smugowa” skraca czekanie na karty. Wychodzi teraz ok. zera (było ok. −57). Do zrobienia:
 w tym pomiarze zgranie nadal pewnie nagradza tylko „ogien”, a reszta waha się między ziarnami od ok. −160 do +100.
 
-**Siła kart** (`tools/sila-test.mjs`, 440 bitew na głębokości 9): od −71 (haubica) do +90 (czołg) przy błędzie ±20. Po tym pomiarze
-czołg osłabiono, haubicę, śmigłowiec i „Zryw” wzmocniono, a „Desant” wraca wolniej; powtórki całej tabeli jeszcze nie było.
+**Pojedynki** (`tools/pojedynki-test.mjs`, 24.12.2026, 80 starć na parę, połowa z każdej strony pola). Gracz: „sprawdź każdą jednostkę
+ze sobą 1v1 i upewniaj się, że jest uczciwy papier, kamień, nożyce”. Wiersz ✅ wygrywa albo ❌ przegrywa z kolumną, liczba to
+procent zdrowia, który średnio zostaje zwycięzcy:
+
+| | Piechur | Rakietowiec | Miotacz | Snajper | Łazik | Czołg | Haubica | Kolos | Śmigłowiec |
+|---|---|---|---|---|---|---|---|---|---|
+| **Piechur** | – | ✅ 40 | ❌ 82 | ❌ 100 | ❌ 84 | ❌ 89 | ✅ 95 | ❌ 93 | ❌ 69 |
+| **Rakietowiec** | ❌ 40 | – | ❌ 84 | ❌ 100 | ✅ 28 | ✅ 47 | ✅ 63 | ✅ 21 | ✅ 39 |
+| **Miotacz** | ✅ 82 | ✅ 84 | – | ❌ 51 | ❌ 56 | ❌ 62 | ✅ 98 | ❌ 66 | ❌ 100 |
+| **Snajper** | ✅ 100 | ✅ 100 | ✅ 51 | – | ❌ 74 | ❌ 78 | ❌ 65 | ❌ 85 | ✅ 48 |
+| **Łazik** | ✅ 84 | ❌ 28 | ✅ 56 | ✅ 74 | – | ❌ 41 | ✅ 93 | ❌ 69 | ❌ 82 |
+| **Czołg** | ✅ 89 | ❌ 47 | ✅ 62 | ✅ 78 | ✅ 41 | – | ❌ 38 | ❌ 42 | ❌ 100 |
+| **Haubica** | ❌ 95 | ❌ 63 | ❌ 98 | ✅ 65 | ❌ 93 | ✅ 38 | – | ✅ 23 | ❌ 100 |
+| **Kolos** | ✅ 93 | ❌ 21 | ✅ 66 | ✅ 85 | ✅ 69 | ✅ 42 | ❌ 23 | – | ❌ 100 |
+| **Śmigłowiec** | ✅ 69 | ❌ 39 | ✅ 100 | ❌ 48 | ✅ 82 | ✅ 100 | ✅ 100 | ✅ 100 | – |
+
+Najsłabsza kontra to rakietowiec na kolosa (86% wygranych), haubica na kolosa 93%, rakietowiec na łazik 94%, reszta 96–100%. Medyk
+nie strzela, więc nie ma go w tabeli. Co było wcześniej i czego nie cofać:
+
+- rakietowiec („Bije pojazdy”) przegrywał z łazikiem w 99% i z czołgiem w 82% starć, a śmigłowca nie bił nikt;
+- poprawki `RB.BAZA` dostawał tylko gracz, więc nasz czołg zawsze bił taki sam czołg wroga. Teraz liczą się po obu stronach,
+  a ceny kart (`run.CARDS`) i wartości u dowódcy wroga (`battle.VAL`) to te same liczby;
+- haubica cofała się przed piechurem i co chwilę wychodziła mu o piksel z zasięgu, a to kasowało jego strzał (`sim.js`);
+- dowódca wroga i zielony znak na karcie patrzą na typ jednostki, nie na grupę: na rakietowców nie wysyła się już czołgu.
+
+W grupie kontry są mniej pewne i tak ma być: trzy haubice osłaniają się nawzajem i trzech rakietowców wygrywa z nimi tylko w 30%
+starć, trzech piechurów w 50%, a trzech snajperów z trzema miotaczami w 20%. Zmieniasz `BIJE`, `BAZA`, `BRON`, `KREPA` albo ceny:
+`SCISLE=1 node tools/pojedynki-test.mjs` kończy się kodem 1, gdy któraś para się odwróci.
+
+Gra dowolna ma własny układ i ta zmiana go nie rusza. Tam jednostki zajmują różnie dużo miejsca w armii,
+więc jeden na jednego wygrywa po prostu większa: `TRYB=wojna node tools/pojedynki-test.mjs`.
+
+**Siła kart** (`tools/sila-test.mjs`, 340 bitew na głębokości 9, 24.12.2026, razem z #65–#67): od −41 (medyk) do +34 (snajper) przy
+błędzie ±32, czyli w granicach szumu. Odstaje tylko śmigłowiec (−73) i jest pierwszy do poprawki. Kampania (`BOT=gracz SLAWA=700`,
+48 wypraw): wygrane 16, bez zmiany pojedynków 13 (błąd ±7 punktów procentowych), więc trudność została ta sama.
+Korpusy: ogniowy 6/12, piechota 4/12, desant 4/12, pancerny 2/12; przy 12 wyprawach taka komórka waha się o kilka.
 
 **Paski życia** (`render.pasekKr`). Uwaga gracza z 23.12.2026: „o co chodzi z tym kółkiem pod jednostkami podczas ataku? jakieś
 fajne paski życia?”. Kółka ładowania, okopania i leczenia zniknęły. Każda jednostka ma stale pasek: niebieski nasz, czerwony wroga.

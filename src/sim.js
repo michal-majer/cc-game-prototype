@@ -291,7 +291,8 @@ export function spawn(type,side,x,y,lane,form,vk=1){                // vk — wy
            : (er => er[(Math.random()*er.length)|0])(eRoads());
   // własne miejsce w luźnym szyku: ciąg o złotym podziale rozkłada kolejnych równo, bez losowych skupisk
   const war = mass() && !d.cargo, sn = war ? (S.slotN = (S.slotN||0) + 1) : 0, g1 = (sn*0.618034)%1*2 - 1, g2 = (sn*0.754878)%1;
-  const u = {type,side,x,y,vk,air:!!d.air,slot:war ? g1 : 0,lane:ln,shift:0,hp,maxHp:hp,cd:Math.random()*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
+  // cd: pierwszy strzał w wyprawie pada po 0,2–0,6 odstępu. Przy pełnym losie rakietowiec raz strzelał od razu, raz po 3 s, i to los, a nie kontra, rozstrzygał pojedynek
+  const u = {type,side,x,y,vk,air:!!d.air,slot:war ? g1 : 0,lane:ln,shift:0,hp,maxHp:hp,cd:(S.kr ? 0.2 + 0.4*Math.random() : Math.random())*d.rate*TTK_MUL,flash:0,fireT:0,moveT:0,muzT:0,
                 ab: d.ab ? d.ab.cd*(0.35+Math.random()*0.65) : 0, abT:0, stunT:0, rapidT:0,
                 formD:((form&&form.d)||0) + (war && side==='p' ? g2*LOOSE.D : 0), formS:(form&&form.s)||0, home:form && form.home!=null ? form.home : null};
   S.units.push(u); return u;
@@ -627,6 +628,9 @@ export function update(dt){
         const dx=t.x-u.x, dy=celY(t,u.y)-u.y, L=Math.hypot(dx,dy)||1;
         const away = (d.minR && bd < d.minR) ? -1 : 1;
         vx=dx/L*away; vy=dy/L*away;
+        /* W wyprawie haubica odjeżdża tylko temu, kto jeszcze jej nie sięga. Cofając się przed piechurem, co chwilę wychodziła
+           mu o piksel z zasięgu, a to kasuje ładowanie strzału: gonił ją 40 s bez jednego wystrzału (pomiar 24.12.2026). */
+        if (S.kr && away < 0 && U[t.type] && bd <= U[t.type].range){ vx=0; vy=0; }
         /* NIE ZBIEGAJ SIĘ W PUNKT. Wektor „prosto na cel" ściągał cały oddział
            do JEDNEGO celu (najbliższego) — każdy z innej strony, ale wszyscy
            w to samo miejsce, i przy ataku robiła się kupa. Gdy cel jest w pasie
