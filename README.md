@@ -398,6 +398,8 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   i mówi to wprost („Bije”, „Słabo”). Pasek pod mapą frontu liczy wroga w tych samych trzech grupach, karta zapala zielony znak,
   gdy bije to, co stoi na polu, a iskry pokazują trafienie mocne i odbite. Wróg też kontruje: czasem dobiera skład przeciw
   temu, czego wysyłasz najwięcej (`RB.E.odp`), więc jedna karta w kółko się nie opłaca;
+- **papier, kamień, nożyce jeden na jednego** (`battle.KLADZIE`, prośba gracza z 24.12.2026): ludzie z bronią > rakietowiec >
+  wszystko, co jeździ i lata > ludzie. Pełna tabela niżej. Pilnuje jej `tools/pojedynki-test.mjs`;
 - **rezerwa pracuje** (`RB.REZ`): każde 50 kredytów w kasie, do trzech razy, przyspiesza dochód. Czekanie na
   lepszą kartę jest ruchem, a nie przerwą;
 - **rozkazy ważą**: „Trzymaj” zatrzymuje wojsko tam, gdzie jest, i po chwili je okopuje (−26% obrażeń),
@@ -460,7 +462,7 @@ Sąsiednie węzły na mapie dostają różne tereny, a opis węzła mówi, jaki 
 
 **Zasięgi i rytm strzału** (`RB.BRON`). Uwaga gracza: „czołgi czy rakietowcy praktycznie 0 zasięgu, musi być fajna animacja
 ataku, odpowiedni czas dla każdej jednostki”. Każda broń ma w wyprawie własny zasięg, takt i czas po strzale: rakietowiec
-klęka, strzela raz na 3 s i przeładowuje, czołg bije co 2,4 s, piechota seriami. Ruch rozpisuje `ataki3d.RYTM`.
+klęka, strzela raz na 2,4 s i przeładowuje, czołg bije co 2,4 s, piechota seriami. Ruch rozpisuje `ataki3d.RYTM`.
 
 **Reset wyprawy**: „Zacznij wyprawę od nowa” stoi pod mapą i w pauzie. Karty i trofea przepadają, sława za wygrane bitwy zostaje.
 
@@ -511,7 +513,7 @@ i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 | `gracz` z `WYBORY=los` | 0/6 | 0/6 | 0/6 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
 Razem: przemyślany wybór 7 z 18, losowy 0 z 18. Pojedyncza komórka mocno się waha, więc porównuj sumy. Pierwsza bitwa nowego
-gracza jest łatwa (16/16) i trwa ok. 2 minut. Korpus pancerny odstaje i czeka na poprawkę.
+gracza jest łatwa (16/16) i trwa ok. 2 minut. Nowszy pomiar, po wyrównaniu pojedynków, stoi niżej przy sile kart.
 
 **Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
 w namierzonych 9/16, wsparcie 12/16, kasa 11/16, polegli 9/16, jedna karta w kółko 9/12, okopywanie 8/12 z korpusem
@@ -532,8 +534,41 @@ rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
 **Zgranie talii** mierzy `tools/zgranie-test.mjs`: te same karty i poziomy, raz z pasującymi drogami i trofeami, raz z wylosowanymi.
 Do zrobienia: talia „cel” wypada w nim gorzej niż przypadkowy zestaw trofeów (−163 ± 99), „stany”, „wsparcie”, „ogien”, „polegli” i „okop” lepiej.
 
-**Siła kart** (`tools/sila-test.mjs`, 440 bitew na głębokości 9): od −71 (haubica) do +90 (czołg) przy błędzie ±20. Po tym pomiarze
-czołg osłabiono, haubicę, śmigłowiec i „Zryw” wzmocniono, a „Desant” wraca wolniej; powtórki całej tabeli jeszcze nie było.
+**Pojedynki** (`tools/pojedynki-test.mjs`, 24.12.2026, 80 starć na parę, połowa z każdej strony pola). Gracz: „sprawdź każdą jednostkę
+ze sobą 1v1 i upewniaj się, że jest uczciwy papier, kamień, nożyce”. Wiersz ✅ wygrywa albo ❌ przegrywa z kolumną, liczba to
+procent zdrowia, który średnio zostaje zwycięzcy:
+
+| | Piechur | Rakietowiec | Miotacz | Snajper | Łazik | Czołg | Haubica | Kolos | Śmigłowiec |
+|---|---|---|---|---|---|---|---|---|---|
+| **Piechur** | – | ✅ 40 | ❌ 82 | ❌ 100 | ❌ 84 | ❌ 89 | ✅ 95 | ❌ 93 | ❌ 69 |
+| **Rakietowiec** | ❌ 40 | – | ❌ 84 | ❌ 100 | ✅ 28 | ✅ 47 | ✅ 63 | ✅ 21 | ✅ 39 |
+| **Miotacz** | ✅ 82 | ✅ 84 | – | ❌ 51 | ❌ 56 | ❌ 62 | ✅ 98 | ❌ 66 | ❌ 100 |
+| **Snajper** | ✅ 100 | ✅ 100 | ✅ 51 | – | ❌ 74 | ❌ 78 | ❌ 65 | ❌ 85 | ✅ 48 |
+| **Łazik** | ✅ 84 | ❌ 28 | ✅ 56 | ✅ 74 | – | ❌ 41 | ✅ 93 | ❌ 69 | ❌ 82 |
+| **Czołg** | ✅ 89 | ❌ 47 | ✅ 62 | ✅ 78 | ✅ 41 | – | ❌ 38 | ❌ 42 | ❌ 100 |
+| **Haubica** | ❌ 95 | ❌ 63 | ❌ 98 | ✅ 65 | ❌ 93 | ✅ 38 | – | ✅ 23 | ❌ 100 |
+| **Kolos** | ✅ 93 | ❌ 21 | ✅ 66 | ✅ 85 | ✅ 69 | ✅ 42 | ❌ 23 | – | ❌ 100 |
+| **Śmigłowiec** | ✅ 69 | ❌ 39 | ✅ 100 | ❌ 48 | ✅ 82 | ✅ 100 | ✅ 100 | ✅ 100 | – |
+
+Najsłabsza kontra to rakietowiec na kolosa (86% wygranych), haubica na kolosa 93%, rakietowiec na łazik 94%, reszta 96–100%. Medyk
+nie strzela, więc nie ma go w tabeli. Co było wcześniej i czego nie cofać:
+
+- rakietowiec („Bije pojazdy”) przegrywał z łazikiem w 99% i z czołgiem w 82% starć, a śmigłowca nie bił nikt;
+- poprawki `RB.BAZA` dostawał tylko gracz, więc nasz czołg zawsze bił taki sam czołg wroga. Teraz liczą się po obu stronach,
+  a ceny kart (`run.CARDS`) i wartości u dowódcy wroga (`battle.VAL`) to te same liczby;
+- haubica cofała się przed piechurem i co chwilę wychodziła mu o piksel z zasięgu, a to kasowało jego strzał (`sim.js`);
+- dowódca wroga i zielony znak na karcie patrzą na typ jednostki, nie na grupę: na rakietowców nie wysyła się już czołgu.
+
+W grupie kontry są mniej pewne i tak ma być: trzy haubice osłaniają się nawzajem i trzech rakietowców wygrywa z nimi tylko w 30%
+starć, trzech piechurów w 50%, a trzech snajperów z trzema miotaczami w 20%. Zmieniasz `BIJE`, `BAZA`, `BRON`, `KREPA` albo ceny:
+`SCISLE=1 node tools/pojedynki-test.mjs` kończy się kodem 1, gdy któraś para się odwróci.
+
+Gra dowolna ma własny układ i ta zmiana go nie rusza. Tam jednostki zajmują różnie dużo miejsca w armii,
+więc jeden na jednego wygrywa po prostu większa: `TRYB=wojna node tools/pojedynki-test.mjs`.
+
+**Siła kart** (`tools/sila-test.mjs`, 340 bitew na głębokości 9, 24.12.2026): od −48 (śmigłowiec) do +44 (snajper) przy błędzie ±29,
+czyli żadna karta nie odstaje. Kampania (`BOT=gracz SLAWA=700`, 48 wypraw): wygrane 19, przed zmianą 16 (błąd ±7 punktów procentowych).
+Korpusy: piechota 8/12, ogniowy 5/12, pancerny 3/12, desant 3/12.
 
 **Paski życia** (`render.pasekKr`). Uwaga gracza z 23.12.2026: „o co chodzi z tym kółkiem pod jednostkami podczas ataku? jakieś
 fajne paski życia?”. Kółka ładowania, okopania i leczenia zniknęły. Każda jednostka ma stale pasek: niebieski nasz, czerwony wroga.

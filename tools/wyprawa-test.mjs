@@ -81,7 +81,7 @@ const ile = side => { const n = {}; for (const u of S.units) if (u.side === side
 /* ile warta jest karta przeciw temu, co wróg ma na polu (te same tabele, co w walce) */
 function wartosc(t, e, p){
   const U = C.U, all = Object.values(e).reduce((a, b) => a + b, 0) || 1; let v = 1;
-  for (const k in e){ const w = e[k]/all; v += 1.2*w*((B.BIJE[t][B.grupa(k)] || 0) - 1); v -= 0.5*w*((B.BIJE[k][B.grupa(t)] || 0) - 1); }
+  for (const k in e){ const w = e[k]/all; v += 1.2*w*(Math.min(2.2, B.BIJE[t][B.grupa(k)] || 0) - 1); v -= 0.5*w*(Math.min(2.2, B.BIJE[k][B.grupa(t)] || 0) - 1); if (B.KLADZIE) v += 0.6*w*(B.KLADZIE[t].includes(k) ? 1 : B.KLADZIE[k].includes(t) ? -1 : 0); }      // KLADZIE: wynik pojedynku, ten sam, który gracz widzi jako znak na karcie
   if (t === 'med') v = (p.inf || 0) + (p.rkt || 0) + (p.ogn || 0) > 40 && !(p.med > 20) ? 1.4 : 0.2;
   if (t === 'inf' && !(p.inf > 20)) v += 0.35;                                      // ktoś musi stać z przodu
   if ((t === 'arty' || t === 'snip') && (p[t] || 0) > 70) v -= 0.6;
