@@ -644,7 +644,10 @@ function drawKr(g, m){
   }
   if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-MUR_X-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
     const Y0=AXIS(x); for (let y=Y0-h; y<Y0+h; y+=22) g.moveTo(x,y).lineTo(x,Math.min(Y0+h,y+11));
-    g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, Y0+h, 8, '#ff9a83', {dy:8}); }
+    g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, Y0+h, 8, '#ff9a83', {dy:8});
+    const K=S.kr; if (K.dzM!=null && !K.endT){ const s=Math.ceil(K.dzM), c=K.murN>0;      // działo bastionu (battle.dzialoMuru): bije w sztab, gdy pod murem nie ma naszych
+      wt(c?'działo milczy':'w sztab za '+s+' s', BAS_X-MUR_X, Y0, 11, c?'#a8e6b4':s<=4&&(t/200|0)%2?'#ffffff':'#ff9a83', {h:96});
+      if (!c){ const x2=BAS_X-RB.OBL.hq.r, h2=corridorHalf(x2), Y2=AXIS(x2); for (let y=Y2-h2; y<Y2+h2; y+=22) g.moveTo(x2,y).lineTo(x2,Math.min(Y2+h2,y+11)); g.stroke({width:2.5, color:'#a8e6b4', alpha:0.7}); wt('Dojdź tu, a działo zamilknie', x2, Y2+h2, 9, '#a8e6b4', {dy:8}); } } }
   if (S.kr.eQ && !S.kr.endT && S.units.some(u => u.lin && u.hp>0)){ const x=S.kr.eLine-14, h=corridorHalf(x), Y0=AXIS(x);      // tu stoją okopani
     for (let y=Y0-h; y<Y0+h; y+=12) g.moveTo(x,y).lineTo(x,Math.min(Y0+h,y+6)); g.stroke({width:3, color:CO.red, alpha:0.75}); wt('Wróg trzyma linię', x, Y0+h, 9, '#ff9a83', {dy:8}); }
   /* ZBIÓRKA (battle.dowodca): wróg zbiera się za linią albo za murem. Łuk dookoła znaku mówi, jak blisko do ataku. */

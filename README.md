@@ -427,15 +427,15 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   z rzędu w 55% przypadków zamiast 19%;
 - **sztab ostrzeliwują działa przy punktach wroga** (`RB.DZIALA`, `battle.dziala`): przy każdym punkcie, który trzyma wróg,
   stoi czerwone działo z licznikiem „w sztab za N s”. Milknie, gdy tylko wejdziesz w strefę punktu, a wybucha, gdy go odbijesz.
-  Wcześniej rakiety leciały w sztab znikąd i gracz pytał, „dlaczego bastion strzela do bazy”. Bastion strzela tylko do wojska
-  pod murami. Sztab ma jedną wytrzymałość na całą wyprawę, więc przeciąganie bitwy kosztuje;
+  Wcześniej rakiety leciały w sztab znikąd i gracz pytał, „dlaczego bastion strzela do bazy”. Bastion strzela do wojska
+  pod murami, a w sztab dopiero podczas oblężenia i też z licznikiem (niżej). Sztab ma jedną wytrzymałość na całą wyprawę, więc przeciąganie bitwy kosztuje;
 - **„Naprzód” idzie od punktu do punktu** (`battle.krLinia`): oddział najpierw zajmuje punkt po drodze, dopiero potem rusza na mury;
 - **mury są odcinkiem, nie kropką** (`sim.mur`, `sim.celY`): każdy strzela w kawałek ściany przed sobą. Wcześniej wszyscy celowali
   w jej środek i pod bastionem się przepychali (strzelało 78% wojska pod murami, teraz 93%). Zasięg bastionu to 150 px od ściany, rysuje
   go czerwona linia, a haubica i snajper biją dalej. Wojsko staje pod ścianą i nie wchodzi w środek;
 - bastion pada w trzech odcinkach: przy 66% i 33% zamyka bramy (6 s osłony) i rzuca odwody, a jedna salwa nie przebije dwóch
-  progów (`RB.MUR`, `wMur`). Oblężenie trwa zwykle 30–60 s, wcześniej 4–14 s (gracz: „bastion pęka za szybko”). Mury kruszeją z czasem; po 150 s wróg się wykrwawia (`RB.E.tired`),
-  więc żadna bitwa nie stoi w miejscu;
+  progów (`RB.MUR`, `wMur`). Od dojścia pod mury do końca bitwy mija zwykle 70–100 s, z tego 40–50 s od pierwszego trafienia w mur (kiedyś całe oblężenie trwało 4–14 s, gracz: „bastion pęka za szybko”).
+  Mury kruszeją z czasem (`RB.CRACK`), a po 150 s wróg się wykrwawia (`RB.E.tired`), więc żadna bitwa nie stoi w miejscu;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
 - **awans to decyzja, nie odruch**: najwyżej trzy w bitwie (`RB.AW`), każdy mocny, z trzech różnych grup,
   z ikonami oddziałów, których dotyczy. Dwa z nich działają tylko przy rozkazie „Naprzód” albo „Trzymaj”.
@@ -522,6 +522,25 @@ a wróg ginął w grupkach po dwóch, bo każdy rzut szedł prosto pod lufy. Ter
 Limit wroga (`E_CAP`) to 8 jednostek na początku i do 11 w głębi wyprawy (było 6). Liczy tylko tych w polu. Gdy liczył też załogi punktów, rozbicie załogi ostrzałem odblokowywało mu wojsko
 i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 
+**Oblężenie** (`RB.OBL`, `RB.ODW`, `RB.KOF`, `battle.oblezenie`; gracz, 24.12.2026: „nadal za łatwo, jak dojdę do bastionu to już gg”).
+Pomiar: kto doszedł pod mury, wygrywał 98% bitew, miał tam 11 razy więcej siły i nie tracił już nic ze sztabu, bo wróg bez punktów nie miał
+ani kredytów, ani dział. Teraz, gdy padnie ostatni punkt i stoimy pod murami:
+
+- wychodzi **garnizon** i okopuje się przed bramą. Jest dobrany przeciw naszemu wojsku i rośnie razem z nim (`cz`), więc większa armia
+  spotyka większą obronę. Ma miejsca ponad limit pola;
+- **działo bastionu** bije w sztab co 13 s, ale milczy, gdy ktokolwiek z naszych (poza śmigłowcem) stoi pod murem (330 px). To ta sama reguła, co przy punktach.
+  Zegar jest na polu i na pasku bastionu, a zielona linia pokazuje, dokąd dojść. Gdy wróg odbije punkt, strzela działo przy punkcie, a to milknie;
+- co 20 s **salwa** w największe skupisko wojska: krąg na ziemi, 3,2 s na „Trzymaj” (te same kręgi i ta sama rada, co przy ciosach bossa);
+- odwody z progów 66% i 33% też rosną z naszą armią;
+- **kontrofensywa**, raz na bitwę: gdy pod murem nie został nikt z naszych, szturm idzie odbić punkty, a garnizon uzupełnia straty.
+
+W bitwach z bossem i w obronie tego nie ma. W pierwszej bitwie nowego gracza garnizon jest o ponad trzy czwarte mniejszy, a działo, salwy i kontrofensywa się nie włączają.
+
+**Doświadczenie konta** (`run.weteran`, `RB.WET`). Pierwszy front wygrywał każdy bot, także słaby, a mocniejszy wróg od razu odcinał
+nowych graczy. Siła wroga na początku wyprawy i siła oblężenia rosną więc z liczbą **wygranych wypraw**: 0,2 po kilku próbach, 0,55 po jednej
+wygranej, 0,9 po dwóch, najwyżej 1,5. Celowo nie ze sławą, bo sława rośnie też od przegranych: przy pierwszej wersji (pełna siła od 300 sławy)
+przeciętny bot z 700 sławy kończył 1 wyprawę z 48. Rozkaz dnia ma dla wszystkich stałe 0,2.
+
 **„Trzymaj” odpowiada ogniem:** trafiony i jego sąsiedzi robią wypad do 170 px przed linię i wracają (`RB.TRZYMAJ`).
 
 **Start bitwy** był najdłuższym zacięciem w grze (2,35 s przy procesorze zwolnionym 4×, teraz 1,13 s). Model twierdzy powstaje po
@@ -529,7 +548,22 @@ kawałku, gdy na wierzchu jest mapa wyprawy (`mesh3d.grzejTwierdze`, wołane z `
 Teren liczy się kolumnami i pamięta oś drogi oraz oczko szumu (`render.kolumna`, `ground.szum`), z wynikiem co do bajtu jak przedtem.
 Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
 
-**Trudność po zbiórkach** (24.12.2026, `BOT=gracz SLAWA=120`, ziarna 1–711, po 96 wypraw na korpus, błąd ±5 punktów procentowych):
+**Trudność po zmianie oblężenia** (24.12.2026, `BOT=gracz`, 36–96 wypraw na komórkę, błąd ok. ±6 punktów procentowych). `SILNY=1.45` daje botowi
+o 45% więcej obrażeń i życia i udaje wprawnego człowieka:
+
+| konto | przed | po |
+|---|---|---|
+| zwykły bot, `SLAWA=120`, bez wygranych (piechota, pancerny, desant) | 31% | 30% |
+| zwykły bot, `SLAWA=700`, bez wygranych (te same) | 17% | 12% |
+| `SILNY=1.45 SLAWA=700 WYGRANE=2` (cztery korpusy) | 66% | 44% |
+| `SILNY=1.45 SLAWA=700 WYGRANE=4` (trzy korpusy) | jak wyżej | 27% |
+
+- Silny bot z dwiema wygranymi po dojściu pod mury: przewaga 13:1 → 5:1, odrzucony choć raz w 23% → 49% bitew, sztab traci średnio 24 → 89 punktów (z 1000), a od dojścia
+  do końca mija 40 → 76 s. Samą bitwę dalej wygrywa zwykle (99% → 96%): przegrywa się wyprawę, bo oblężenia kosztują sztab.
+- Koszt: bitew dłuższych niż 5 minut jest 8% zamiast 2% (u zwykłego bota ok. 15%, na drugim froncie 26%). Do obserwacji.
+- Pierwsza bitwa nowego gracza: 40/40, 2:09, bez zmian.
+
+**Trudność po zbiórkach** (24.12.2026, przed zmianą oblężenia, `BOT=gracz SLAWA=120`, ziarna 1–711, po 96 wypraw na korpus, błąd ±5 punktów procentowych):
 
 | | piechota | pancerny | desant | ogniowy | razem |
 |---|---|---|---|---|---|

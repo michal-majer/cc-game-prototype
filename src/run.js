@@ -380,7 +380,10 @@ export function mission(n){
     enemy:{ base:[], bastion:Math.round(1800*(1 + n.depth*0.15)), doc:null, assault:true }, waves:null,
     goal:{ kind:n.kind === 'obrona' ? 'hold' : 'bastion', target:99 } };
 }
-export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel, nowy:R.nowy && !R.stat.won ? 1 : 0 });
+/* DOŚWIADCZENIE KONTA (battle RB.WET). Do 0,2 dochodzi się samym graniem, resztę dają wyłącznie WYGRANE wyprawy: sława rośnie też
+   od przegranych, a trudniej ma mieć ten, kto wygrywa, nie ten, kto długo próbuje. Po jednej 0,55, po dwóch 0,9, od czterech 1,5. */
+export const weteran = () => { const m = loadMeta(); return Math.min(1.5, Math.min(0.2, m.fame/500) + (m.wins || 0)*0.35); };
+export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel, nowy:R.nowy && !R.stat.won ? 1 : 0, wet:R.daily ? 0.2 : weteran() });      // rozkaz dnia jest dla wszystkich ten sam
 export const deck = () => ({ u:R.u.map(id => battleCard(cardOf(id))), s:R.s.map(id => battleCard(cardOf(id))) });
 export function trofMods(){ const m = {}, f = {}; for (const id of R.trof){ const T = TROF[id]; if (!T) continue; if (T.m) for (const k in T.m) m[k] = (m[k] || 1)*T.m[k]; if (T.f) f[id] = 1; }
   for (const c of R.cards){ const D = droga(c); if (!D) continue; f['s_' + c.id] = c.sp; if (c.lvl >= 3) f['m_' + c.id] = 1; if (D.m) for (const k in D.m) m[k] = (m[k] || 1)*D.m[k]; if (D.m3 && c.lvl >= 3) for (const k in D.m3) m[k] = (m[k] || 1)*D.m3[k]; }      // specjalizacje mówią tym samym językiem
