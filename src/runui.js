@@ -342,7 +342,7 @@ function tickHud(){
   if (K.picks > 0 && S.state === 'play' && !K.endT && S.ready && !K.cios && K.odwet < RB.ODWET.t - 2.5){ openAwans(); renderCards(); }
   const hq = S.hq, b = S.bastion, hk = Math.max(0, hq.hp/hq.maxHp), ob = K.spec.kind === 'obrona', bo = K.spec.kind === 'boss';
   put(qs('kh1'), 't', String(Math.max(0, Math.ceil(hq.hp)))); put(qs('kh2'), 'width', (hk*100).toFixed(1) + '%');
-  const ods = bo && K.boss && K.boss.open > 0; put(qs('kb0'), 't', ods ? 'Odsłonięty' : ob ? 'Wytrzymaj' : bo ? BOSS[K.spec.bi].n : 'Bastion'); qs('kb0').parentElement.classList.toggle('ods', !!ods);
+  const ods = bo && K.boss && K.boss.open > 0; const bije = !ob && !bo && !K.endT && K.dzM != null && !K.murN; put(qs('kb0'), 't', ods ? 'Odsłonięty' : ob ? 'Wytrzymaj' : bo ? BOSS[K.spec.bi].n : bije ? 'W sztab za ' + Math.ceil(K.dzM) + ' s' : 'Bastion'); qs('kb0').parentElement.classList.toggle('bije', bije); qs('kb0').parentElement.classList.toggle('ods', !!ods);
   const left = Math.max(0, Math.ceil((K.spec.T || 0) - K.t)), bk = ob ? left/K.spec.T : bo ? (K.boss ? Math.max(0, K.boss.u.hp/K.boss.u.maxHp) : 1) : Math.max(0, b.hp/b.maxHp);
   put(qs('kb1'), 't', ob ? Math.floor(left/60) + ':' + String(left % 60).padStart(2, '0') : bo && !K.boss ? '…' : Math.ceil(bk*100) + '%'); put(qs('kb2'), 'width', (bk*100).toFixed(1) + '%');
   const th = qs('krtop').offsetHeight; if (th !== H.th){ H.th = th; document.documentElement.style.setProperty('--krt', th + 'px'); }

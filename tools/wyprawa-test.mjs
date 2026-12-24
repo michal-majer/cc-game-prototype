@@ -26,6 +26,8 @@
               ogien | cel | polegli | okop | kasa | wsparcie | jedna | roj. To NIE są nazwy z gry, gra takich
               nie ma; tak laboratorium sprawdza, czy z mechanik da się złożyć kilka różnych, działających talii.
      SLAWA    ile sławy ma konto (0 = nowy gracz, 700 = wszystko odblokowane)
+     WYGRANE  ile wypraw konto już wygrało (0); im więcej, tym mocniejszy wróg: run.weteran()
+     SILNY    mnożnik obrażeń i życia naszych (np. 1.45): bot gra gorzej od wprawnego człowieka i tak nadrabia różnicę
      POPRAWKI pokrętła battle.RB w locie: POPRAWKI="E.rate=6;DZIALA.dmg=20"
      ZIARNO   początek ciągu losowego (1); ten sam numer daje te same wyprawy
      JEDNA    1 — tylko pierwsza bitwa każdej wyprawy
@@ -137,6 +139,7 @@ function awans(){
 export function bitwa(n){
   const f = W.trofMods(), sp = W.spec(n); if (W.R.curse){ sp.depth += 2.5; W.R.curse = 0; }
   const K = F.startRunBattle(W.mission(n), sp, W.deck(), f.m, f.f, W.R.hp, W.R.max), h0 = W.R.hp;
+  if (+E.SILNY) B.addMods({ dmg:+E.SILNY, hp:+E.SILNY });
   let t = 0, m = 0, rozk = 0, st = K.stance, szczyt = 0, wyb = 0, pel = 0, ile = 0, rez = 0, ludzi = 0, na30 = null;
   while (S.state === 'play' || S.state === 'draft'){
     if (S.state === 'draft') awans();
@@ -184,7 +187,7 @@ function karta(L){ if (!L.length) return null; if (!MYSLI || BYLE) return RNG(L)
   return [...L].sort((a, b) => v(b) - v(a))[0]; }
 let dni = 0; const D0 = Date; if (E.ROZKAZ) globalThis.Date = class extends D0 { constructor(...a){ if (a.length) super(...a); else super(D0.now() + dni*864e5); } };
 export function wyprawa(seed, o = {}){
-  zasiej(seed*7919); pamiec.clear(); if (+E.SLAWA) pamiec.set('front.wyprawa.meta', JSON.stringify({ fame:+E.SLAWA, runs:3, wins:0, best:0 }));
+  zasiej(seed*7919); pamiec.clear(); if (+E.SLAWA) pamiec.set('front.wyprawa.meta', JSON.stringify({ fame:+E.SLAWA, runs:3, wins:+E.WYGRANE || 0, best:0 }));
   // konto bez sławy to nowy gracz: jego pierwsza wyprawa zaczyna się bez doboru, tak jak w grze
   if (E.ROZKAZ){ dni = seed; W.newRozkaz(); } else W.newWyprawa(E.KORPUS || 'piechota', E.NOWY === '1'); const out = { seed, bitwy:[], win:false };
   while (W.dobor()) W.wezDobor(karta(W.dobor())); drogi();

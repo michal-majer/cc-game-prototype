@@ -219,7 +219,7 @@
 #krcel{ display:flex; align-items:center; gap:6px; margin:0 auto; padding:2px 11px 3px; font-size:17px; line-height:1.1; border:1px solid transparent; border-image:var(--f-glass) 24 fill / 10px; } #krcel .ic{ font-size:17px; color:var(--warn); } #krcel.ok, #krcel.ok .ic{ color:#9df59f; } #krcel.nie{ opacity:.55; }
 /* rozkaz, o który właśnie prosi walka */
 .kb-st button.rada{ border-image-source:var(--f-gold); color:#fff; animation:rada .5s ease-in-out infinite alternate; } .kb-st button.okno{ border-image-source:var(--f-gold); color:#fff; } @keyframes rada{ to{ filter:brightness(1.55); transform:translateY(-3px); } }
-.kt-hq.ods{ animation:rada .5s ease-in-out infinite alternate; } .kt-hq.ods small{ color:var(--warn); }
+.kt-hq.ods{ animation:rada .5s ease-in-out infinite alternate; } .kt-hq.ods small{ color:var(--warn); } .kt-hq.bije small{ color:#ff9a83; }
 #wavebanner.zly .wb-n{ color:#ff8a72; } #wavebanner.zly .wb-s{ font-size:22px; font-weight:700; color:#fff; } #wavebanner.zly::before, #wavebanner.zly::after{ background:linear-gradient(90deg, transparent, #ff6a55 30%, #ff6a55 70%, transparent); }
 /* cel na mapie i na ekranie nagrody, najlepszy oddział */
 .kcel{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 7px; } .kcel .ic{ font-size:16px; color:var(--warn); } .kcel b{ display:inline-flex; align-items:center; gap:3px; color:var(--warn); }
