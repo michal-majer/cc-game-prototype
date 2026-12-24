@@ -39,7 +39,7 @@ import { boom, siren, strzal, sygnal, zRadia } from './audio.js';
 /* WARTOŚĆ jednostki w kredytach: tyle płaci za nią dowódca wroga i z tego liczy
    się doświadczenie oraz łup. To te same liczby, co ceny kart gracza (run.CARDS):
    ta sama jednostka kosztuje i umie tyle samo po obu stronach.                 */
-export const VAL = { inf:47, rkt:78, lazik:66, ogn:70, snip:92, med:60, tank:76, arty:90, heli:100, kolos:98 };
+export const VAL = { inf:47, rkt:78, lazik:66, ogn:70, snip:92, med:60, tank:72, arty:90, heli:95, kolos:94 };
 const BELKA = { inf:5.5, rkt:5, lazik:6, tank:6, arty:7, kolos:6.5, snip:5, ogn:8, med:5, heli:6 };      // ile trzeba nabić na belkę weterana: tym więcej, im mocniejsza jednostka
 /* MNIEJ, ALE MOCNIEJSZYCH. W wyprawie jeden żołnierz jest wart kilku z gry dowolnej (zdrowie, ogień,
    leczenie, po obu stronach), a oddziały są o tyle mniejsze. Drugi raz ścięte o połowę 23.12.2026

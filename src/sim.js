@@ -582,6 +582,9 @@ export function update(dt){
       else if (prey){ t=prey; bd=hb; }                // droga wolna → trop arty
       else { t=near; bd=nb; }
     } else { t=near; bd=nb; }
+    /* ŚMIGŁOWIEC POLUJE. Strzelał do najbliższego, czyli prawie zawsze do piechoty w pierwszym rzędzie, którą bije słabo, choć na
+       karcie ma „poluje na czołgi i haubice”. Teraz z tych, których już sięga, wybiera maszynę (pomiar 24.12.2026). Boss bije najbliższego jak dotąd. */
+    if (S.kr && u.type==='heli' && !u.boss && t && U[t.type] && grupa(t.type)!=='p'){ let hb=d.range, c=null; for (const o of list) if (o.hp>0 && U[o.type] && grupa(o.type)==='p'){ const q=distTo(u,o); if (q<=hb){ hb=q; c=o; } } if (c){ t=c; bd=hb; } }
     if (S.kr && u.type==='arty' && u.side==='p'){ const c = krWspol(u, d.range); if (c){ t=c; bd=d.range; } }      // „Według współrzędnych”: namierzony ma pierwszeństwo i większy zasięg
     if (u.ab>0) u.ab-=dt;
     if (u.rapidT>0) u.rapidT-=dt;

@@ -517,7 +517,7 @@ Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
 
 | bot | piechota | pancerny | desant | co robi |
 |---|---|---|---|---|
-| `gracz` | 17/32 | 3/32 | 13/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` (stary bot, patrz „Korpusy”) | 17/32 | 3/32 | 13/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
 | `gracz` z `WYBORY=los` | 6/32 | 0/16 | 2/16 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
 Razem z #67 i #68 przemyślany wybór 33 z 96 (34%), losowy 8 z 64 (13%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
@@ -546,8 +546,8 @@ rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
 Trofea ogólne (koszary, podwójny rozkaz, tryby, produkcja, bank, zwiad, worki, radiostacja, remont) były lepsze od dopasowanych, więc są słabsze.
 Talia „cel” zabijała dość szybko i więcej obrażeń nic jej nie dawało (nawet ×2,2 w namierzonych). Pomogła inna nagroda: „Łowca maszyn” płaci
 12 kredytów za zabitego namierzonego, a „Amunicja smugowa” skraca czekanie na karty. Po połączeniu z #67 i #68: „cel” od −15 do +116
-zależnie od ziarna (było ok. −57), „ogien” i „stany” wyraźnie na plusie, reszta ok. zera lub trochę powyżej. Do zrobienia: korpus pancerny
-znów odstaje (3/32), bo w nowym układzie rakietowiec bije wszystko, co jeździ.
+zależnie od ziarna (było ok. −57), „ogien” i „stany” wyraźnie na plusie, reszta ok. zera lub trochę powyżej. Korpus pancerny (3/32)
+zmierzony dokładniej niżej, w „Korpusy”.
 
 **Pojedynki** (`tools/pojedynki-test.mjs`, 24.12.2026, 80 starć na parę, połowa z każdej strony pola). Gracz: „sprawdź każdą jednostkę
 ze sobą 1v1 i upewniaj się, że jest uczciwy papier, kamień, nożyce”. Wiersz ✅ wygrywa albo ❌ przegrywa z kolumną, liczba to
@@ -581,10 +581,27 @@ starć, trzech piechurów w 50%, a trzech snajperów z trzema miotaczami w 20%. 
 Gra dowolna ma własny układ i ta zmiana go nie rusza. Tam jednostki zajmują różnie dużo miejsca w armii,
 więc jeden na jednego wygrywa po prostu większa: `TRYB=wojna node tools/pojedynki-test.mjs`.
 
-**Siła kart** (`tools/sila-test.mjs`, 340 bitew na głębokości 9, 24.12.2026, razem z #65–#67): od −41 (medyk) do +34 (snajper) przy
-błędzie ±32, czyli w granicach szumu. Odstaje tylko śmigłowiec (−73) i jest pierwszy do poprawki. Kampania (`BOT=gracz SLAWA=700`,
-48 wypraw): wygrane 16, bez zmiany pojedynków 13 (błąd ±7 punktów procentowych), więc trudność została ta sama.
-Korpusy: ogniowy 6/12, piechota 4/12, desant 4/12, pancerny 2/12; przy 12 wyprawach taka komórka waha się o kilka.
+**Siła kart** (`tools/sila-test.mjs`, 680 bitew na głębokości 9, 24.12.2026): rakietowiec +83, haubica +54, snajper +29, kolos −14,
+śmigłowiec −16, medyk −21, łazik −22, miotacz −26, piechur −29, czołg −37, błąd ±20. Do zrobienia: rakietowiec jest
+w czołówce każdego z czterech ostatnich pomiarów (od +36 do +83).
+
+**Śmigłowiec poluje** (`sim.js`). Był najsłabszą kartą (−73 i −40 w dwóch pomiarach), bo strzelał do najbliższego: połowa strzałów szła
+w piechotę, którą bije słabo, a co piąty w pojazdy. Teraz z celów w zasięgu wybiera maszynę, po obu stronach. Wrogie śmigłowce uderzyły
+przez to w czołgi i kolosy, więc te potaniały (czołg 76 → 72, kolos 98 → 94), tak samo jak śmigłowiec (100 → 95). Boss Szerszeń
+strzela jak dawniej, żeby nie zrobił się trudniejszy.
+
+**Korpusy** (`BOT=gracz`, ziarna 1–701, po 48 wypraw na korpus, błąd ±7 punktów procentowych):
+
+| | piechota | pancerny | desant | ogniowy |
+|---|---|---|---|---|
+| `SLAWA=700` | 38% | 42% | 31% | 15% |
+| `SLAWA=120`, gdy pancerny się odblokowuje | 69% | 48% | – | – |
+
+- Wcześniejsze niskie wyniki pancernego to w dużej części błąd bota: miał czołg na liście „coś na pancerz”, więc rakietowca brał w 5
+  wyprawach na 47. Teraz czyta tabelę `BIJE`. Wyników sprzed tej poprawki nie porównuj z nowymi.
+- Prawdziwa słabość tego korpusu to lotnictwo: czołg nie strzela w śmigłowce, więc na początku gry drugi boss (Szerszeń) zatrzymuje
+  9 z 40 wypraw, a korpus piechoty 2 z 41.
+- Do zrobienia: korpus ogniowy wygrywa najrzadziej w każdym pomiarze (43 z 240 wypraw, 18%).
 
 **Paski życia** (`render.pasekKr`). Uwaga gracza z 23.12.2026: „o co chodzi z tym kółkiem pod jednostkami podczas ataku? jakieś
 fajne paski życia?”. Kółka ładowania, okopania i leczenia zniknęły. Każda jednostka ma stale pasek: niebieski nasz, czerwony wroga.
