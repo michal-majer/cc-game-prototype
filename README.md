@@ -503,6 +503,11 @@ i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 
 **„Trzymaj” odpowiada ogniem:** trafiony i jego sąsiedzi robią wypad do 170 px przed linię i wracają (`RB.TRZYMAJ`).
 
+**Start bitwy** był najdłuższym zacięciem w grze (2,35 s przy procesorze zwolnionym 4×, teraz 1,13 s). Model twierdzy powstaje po
+kawałku, gdy na wierzchu jest mapa wyprawy (`mesh3d.grzejTwierdze`, wołane z `game.js`; we wszystkich terenach to ta sama twierdza).
+Teren liczy się kolumnami i pamięta oś drogi oraz oczko szumu (`render.kolumna`, `ground.szum`), z wynikiem co do bajtu jak przedtem.
+Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
+
 **Balans (24.12.2026, boty z `tools/wyprawa-test.mjs`, po 32 wyprawy na korpus):**
 
 | bot | piechota | pancerny | desant | co robi |

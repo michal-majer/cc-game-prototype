@@ -165,9 +165,10 @@ export class MB {
   }
   get empty(){ return !this.p.length; }
   // podział dużych ścian, żeby wypieczony cień miał gdzie usiąść; najdłuższy bok na pół, więc szwy się schodzą
-  tess(T){
+  tess(T){ for (const _ of this.tessG(T)); return this; }
+  *tessG(T){
     const src = [this.p, this.n, this.c, this.e, this.s], K = [3, 3, 3, 4, 4], out = [[], [], [], [], []], N = this.p.length/3, st = [];
-    for (let t = 0; t < N; t += 3){ st.push([0, 1, 2].map(i => src.map((a, q) => a.slice((t+i)*K[q], (t+i+1)*K[q]))));
+    for (let t = 0; t < N; t += 3){ if (t % 1200 === 1197) yield; st.push([0, 1, 2].map(i => src.map((a, q) => a.slice((t+i)*K[q], (t+i+1)*K[q]))));
       while (st.length){ const [a, b, c] = st.pop(), l = (p, q) => Math.hypot(p[0][0]-q[0][0], p[0][1]-q[0][1], p[0][2]-q[0][2]), ab = l(a, b), bc = l(b, c), ca = l(c, a), M = Math.max(ab, bc, ca), mid = (p, q) => p.map((v, k) => v.map((x, i) => (x + q[k][i])/2));
         if (M <= T || Math.min(ab, bc, ca) < 0.7){ for (const v of [a, b, c]) for (let k = 0; k < 5; k++) out[k].push(...v[k]); continue; }
         if (M === ab){ const q = mid(a, b); st.push([a, q, c], [q, b, c]); } else if (M === bc){ const q = mid(b, c); st.push([a, b, q], [a, q, c]); } else { const q = mid(c, a); st.push([a, b, q], [q, b, c]); } } }
@@ -176,15 +177,17 @@ export class MB {
   /* CIEŃ OTOCZENIA wypieczony w wierzchołkach: bryłę wpisujemy w siatkę
      sześcianów, a z każdego wierzchołka idą promienie. Dzięki temu wnęki, styki
      ze ścianą i to, co stoi pod okapem, są ciemne także na telefonie.          */
-  ao(T, reach){
-    if (T) this.tess(T*TK);
+  ao(T, reach){ for (const _ of this.aoG(T, reach)); return this; }
+  // to samo po kawałku: oddaje sterowanie co kilkaset wierzchołków, żeby duży model dało się liczyć w tle (grzejTwierdze)
+  *aoG(T, reach){
+    if (T) yield* this.tessG(T*TK); yield;
     const P = this.p, N = this.n, S = this.s, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++){ const k = i % 3; if (P[i] < lo[k]) lo[k] = P[i]; if (P[i] > hi[k]) hi[k] = P[i]; }
     const dim = Math.max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2]), vx = Math.max(0.3, dim/72), R = reach || Math.min(20, Math.max(4, dim*0.2)), iv = 1/vx, ox = lo[0]-vx, oy = lo[1]-vx, oz = lo[2]-vx, nx = Math.ceil((hi[0]-lo[0])*iv)+3, ny = Math.ceil((hi[1]-lo[1])*iv)+3, nz = Math.ceil((hi[2]-lo[2])*iv)+3, g = new Uint8Array(nx*ny*nz);
-    for (let t = 0; t < P.length; t += 9){ const ux = P[t+3]-P[t], uy = P[t+4]-P[t+1], uz = P[t+5]-P[t+2], wx = P[t+6]-P[t], wy = P[t+7]-P[t+1], wz = P[t+8]-P[t+2], n = Math.min(90, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(wx, wy, wz))*iv*1.2)) || 1;
+    yield; for (let t = 0; t < P.length; t += 9){ if (t % 18000 === 17991) yield; const ux = P[t+3]-P[t], uy = P[t+4]-P[t+1], uz = P[t+5]-P[t+2], wx = P[t+6]-P[t], wy = P[t+7]-P[t+1], wz = P[t+8]-P[t+2], n = Math.min(90, Math.ceil(Math.max(Math.hypot(ux, uy, uz), Math.hypot(wx, wy, wz))*iv*1.2)) || 1;
       for (let i = 0; i <= n; i++) for (let j = 0; j <= n-i; j++) g[(((P[t+2] + (uz*i + wz*j)/n - oz)*iv | 0)*ny + ((P[t+1] + (uy*i + wy*j)/n - oy)*iv | 0))*nx + ((P[t] + (ux*i + wx*j)/n - ox)*iv | 0)] = 1; }
     const D = 26, dir = []; for (let i = 0; i < D; i++){ const y = 1 - (i+0.5)*2/D, r = Math.sqrt(1-y*y), a = i*2.39996; dir.push([Math.cos(a)*r, y, Math.sin(a)*r]); }
-    const seen = new Map();
-    for (let v = 0; v < P.length/3; v++){ if (S[v*4+2] < 0) continue; const x = P[v*3], y = P[v*3+1], z = P[v*3+2], a = N[v*3], b = N[v*3+1], c = N[v*3+2], key = Math.round(x*4)*73856093 ^ Math.round(y*4)*19349663 ^ Math.round(z*4)*83492791 ^ Math.round(a*5)*2971 ^ Math.round(b*5)*6101 ^ Math.round(c*5)*9929; let ao = seen.get(key);
+    const seen = new Map(); yield;
+    for (let v = 0; v < P.length/3; v++){ if (v % 400 === 399) yield; if (S[v*4+2] < 0) continue; const x = P[v*3], y = P[v*3+1], z = P[v*3+2], a = N[v*3], b = N[v*3+1], c = N[v*3+2], key = Math.round(x*4)*73856093 ^ Math.round(y*4)*19349663 ^ Math.round(z*4)*83492791 ^ Math.round(a*5)*2971 ^ Math.round(b*5)*6101 ^ Math.round(c*5)*9929; let ao = seen.get(key);
       if (ao == null){ let oc = 0, sw = 0; const x0 = x + a*vx*1.1, y0 = y + b*vx*1.1, z0 = z + c*vx*1.1;
         for (let i = 0; i < D; i++){ const d = dir[i], w = a*d[0] + b*d[1] + c*d[2]; if (w < 0.18) continue; sw += w;
           for (let t = vx*0.9; t < R; t += vx*1.15){ const py = y0 + d[1]*t; if (py < 0){ oc += w*0.55*(1 - t/R); break; } const q = (x0 + d[0]*t - ox)*iv, r = (py - oy)*iv, s = (z0 + d[2]*t - oz)*iv; if (q < 0 || r < 0 || s < 0 || q >= nx || r >= ny || s >= nz){ if (d[1] >= 0) break; continue; } if (g[((s | 0)*ny + (r | 0))*nx + (q | 0)]){ oc += w*(1 - 0.8*t/R); break; } } }
@@ -690,8 +693,14 @@ function wall(m, e, ox, oz, a, len, d, k0 = 0){
   m.end(); e.end(); m.mat('plate');
 }
 const fcache = {};
-export function fortressModel(half){
-  const Hh = Math.max(130, Math.round(half/8)*8); if (fcache[Hh]) return fcache[Hh];
+/* Twierdza to najdroższy model w grze (na telefonie ponad pół sekundy), a potrzebna jest w pierwszej klatce bitwy.
+   Dlatego powstaje po kawałku, zanim gracz zacznie: game.js woła grzejTwierdze, gdy na wierzchu jest mapa wyprawy.
+   Kto zacznie bitwę wcześniej, ten dolicza od razu tylko resztę.                                                 */
+const fHh = half => Math.max(130, Math.round(half/8)*8), wToku = {};
+const krokT = Hh => { const g = wToku[Hh] || (wToku[Hh] = twierdza(Hh)), r = g.next(); if (r.done){ fcache[Hh] = r.value; delete wToku[Hh]; } return r.done; };
+export function fortressModel(half){ const Hh = fHh(half); while (!fcache[Hh]) krokT(Hh); return fcache[Hh]; }
+export function grzejTwierdze(half, ms){ const Hh = fHh(half), t = performance.now() + ms; while (!fcache[Hh] && performance.now() < t) krokT(Hh); return !!fcache[Hh]; }
+function* twierdza(Hh){
   const m = new MB(), e = new MB(2.8), L = Hh*2, z0 = -Hh, x1 = 196, W90 = -1.5708, lights = [], smoke = [], fires = [], guns = []; m.lum = e; m.sd = 97; m.mat('plate');
   const oct = (cx, cz, r) => { const k = r*0.4142; return [[cx-k, cz-r], [cx+k, cz-r], [cx+r, cz-k], [cx+r, cz+k], [cx+k, cz+r], [cx-k, cz+r], [cx-r, cz+k], [cx-r, cz-k]]; };
   /* BASZTA: skarpa, trzon z pilastrami, galeria strzelnicza na wspornikach, korona zębów */
@@ -710,13 +719,15 @@ export function fortressModel(half){
   m.mat('dark').box(2, 0.4, -12.5, 52, 0.9, 25, 0x2c2a29, 0x343130); m.mat('paint'); for (const z of [-11.4, 10.4]) m.box(4, 1.25, z, 48, 0.12, 1, 0xb08a20); for (let x = 8; x < 50; x += 9) m.box(x, 1.25, -0.5, 5, 0.12, 1, 0x8c857c); m.keep.push([-10, -15, 58, 15]);
   // mury: lico patrzy na zachód (front i mur wschodni od środka) albo na południe
   wall(m, e, 0, z0+24, W90, Hh-50, 18); wall(m, e, 0, 26, W90, Hh-50, 18, 1); wall(m, e, x1-16, z0+20, W90, L-40, 15, 2); wall(m, e, 20, z0+15, 0, x1-30, 15, 1); wall(m, e, 20, Hh, 0, x1-30, 15);
-  tower(8, z0+10, true); tower(x1-9, z0+10, false, 19, 40); tower(8, Hh-10, true); tower(x1-9, Hh-10, false, 19, 40);
+  yield; tower(8, z0+10, true); yield; tower(x1-9, z0+10, false, 19, 40); tower(8, Hh-10, true); tower(x1-9, Hh-10, false, 19, 40);
+  yield;
   // BRAMA: dwie wieżyce, wrota z zastrzałami, nad nimi blok z godłem i rząd lamp
   for (const s of [-1, 1]) tower(6, s*25, false, 13.5, 50, false);
   m.mat('plate').box(-5, 29, -16, 26, 6, 32, F3, F2, 0.6).box(-3, 35, -15, 22, 15, 30, F2, F3, 1.4).box(-4, 49, -14, 24, 2.6, 28, F4, F2, 0.4); m.mat('dark').box(-2, 0, -13.6, 5, 30, 27.2, F0);
   m.at(-2, 0, 0, W90); for (const s of [-1, 1]){ m.mat('plate').box(s < 0 ? -13 : 0.4, 0.6, 0.2, 12.6, 28, 1.6, F2, F3, 0.3); m.mat('metal'); const a = s*1.4, b = s*12; for (const y of [2.4, 14.4, 26.4]) m.beam([a, y, 2.2], [b, y, 2.2], 1.5, F3); for (const y of [2.4, 14.4]){ m.beam([a, y, 2.2], [b, y+12, 2.2], 1.1, F3); m.beam([b, y, 2.2], [a, y+12, 2.2], 1.1, F3); } m.beam([a, 1.4, 2.2], [a, 27.6, 2.2], 1.5, F3).beam([b, 1.4, 2.2], [b, 27.6, 2.2], 1.5, F3); }
   m.mat('dark'); for (let y = 1; y < 28; y += 3) m.box(-0.7, y, 2.4, 1.4, 1.6, 1.4, HZ); hazS(m, -14, 28.6, 3.2, 28, 2.2); m.end(); m.at(-3.4, 0, 0, W90); e.at(-3.4, 0, 0, W90); { const o = m.o, q = e.o; crest(m, { at: (x, y, z) => { e.at(q[0] - z, q[1] + y, q[2] + x, W90); return e; } }, 0, 42, 0.4, 6.6); m.o = o; } m.end(); e.end(); for (const z of [-11, -4, 3, 10]) e.box(-5.6, 30.4, z, 0.8, 1.6, 3, 0xff8a48);
   for (const s of [-1, 1]){ m.mat('conc').at(-14, 0, s*18, 0).prism([[-3, 0], [3, 0], [1.4, 3], [1, 8], [-1, 8], [-1.4, 3]], -6, 6, FD, FC).end(); m.mat('dark').cyl(-21, 0, s*12, 0.8, 7, F1, 10); e.mat('blink').ball(-21, 8, s*12, 1.2, 0xff4030, 8, 6); e.mat('paint'); }
+  yield;
   // kuźnia: hala z kominami i żarem w gardzielach
   { const t = hall(m, 112, -98, 62, 44, 22, FR, { c: F2, cl: F4, cd: F1, rf: F1 }); winS(m, e, 118, 10, -53, 7, 4, 6, 4, ERED); winW(m, e, 110.4, 10, -90, 3, 4, 6, 6, ERED); for (const [x, z, r, h] of [[158, -84, 7, 44], [140, -86, 6, 34], [124, -84, 5, 26]]){ m.mat('metal').cyl(x, t, z, r, h, F2, 20, r*0.8, false).throat(x, t+h, z, r*0.8, r*0.66, 4, F3, 20, e, 0xff6a20); m.mat('metal'); for (const q of [0.25, 0.5]) m.cyl(x, t+h*q, z, r*(1-q*0.2)+0.25, 1, F4, 20); m.mat('paint').cyl(x, t+h-9, z, r*0.87, 3.4, FR, 20); smoke.push([x, t + h + 2, z]); } m.mat('plate'); fan(m, 122, t, -64, 5.4); fan(m, 138, t, -64, 5.4); fan(m, 154, t, -64, 5.4); }
   if (Hh > 150){ const t = hall(m, 118, Hh-74, 52, 38, 18, FR, { c: F2, cl: F4, cd: F1, rf: F1 }); gate(m, e, 132, Hh-35, 22, 12); ac(m, 124, t, Hh-66, 12, 10); ac(m, 148, t, Hh-66, 12, 10); for (const [x, z] of [[98, Hh-60], [98, Hh-44]]){ m.mat('paint').cyl(x, 0.8, z, 6.4, 16, 0x8a8480, 22, 6.4, F2).cyl(x, 12, z, 6.6, 2.4, FR, 22); m.mat('metal').cyl(x, 5, z, 6.6, 0.8, F3, 22).cyl(x, 16.8, z, 2, 1.4, F3, 12); } m.mat('plate'); }
@@ -724,6 +735,7 @@ export function fortressModel(half){
   { const x = 62, z = z0 + 48, r = 22; m.mat('conc').cyl(x, 0, z, r+2, 1.6, FD, 32, r+1.4, 0x3a3634); m.mat('paint').cyl(x, 1.6, z, r-1, 0.2, 0xb08a20, 32).cyl(x, 1.7, z, r-3, 0.2, 0x3a3634, 32); m.box(x-9, 1.9, z-9, 4, 0.2, 18, BONE).box(x+5, 1.9, z-9, 4, 0.2, 18, BONE).box(x-5, 1.9, z-2, 10, 0.2, 4, BONE); for (let i = 0; i < 10; i++){ const a = i*0.6283; m.mat('dark').cyl(x + Math.cos(a)*r, 1.6, z + Math.sin(a)*r, 0.9, 0.8, F0, 8); e.mat('blink').cyl(x + Math.cos(a)*r, 2.4, z + Math.sin(a)*r, 0.65, 0.6, 0xff5a3a, 8); } e.mat('paint'); m.keep.push([x-r-3, z-r-3, x+r+3, z+r+3]); }
   // wyrzutnia rakiet na dziedzińcu: trzy pociski na pochylniach
   { const x = 46, z = Hh - 58; m.mat('conc').box(x-20, 0, z-14, 40, 1.8, 28, FD, FC, 0.6); m.mat('plate').box(x-14, 1.8, z-11, 26, 4, 22, F1, F2, 0.8); for (const q of [-7, 0, 7]){ m.mat('metal').beam([x-14, 7, z+q], [x+12, 18, z+q], 2.2, F3).beam([x+8, 5, z+q], [x+8, 16, z+q], 1.6, F2); m.mat('paint').tube([x-12, 9.8, z+q], [x+10, 19.1, z+q], 2, 0xb7afa6, 14).tube([x+10, 19.1, z+q], [x+17, 22.1, z+q], 2, FR, 14, 0.15); m.mat('dark').tube([x-13, 9.4, z+q], [x-12, 9.8, z+q], 1.4, F0, 12, 2); } m.mat('plate'); }
+  yield;
   // DONŻON: cokół, dwie kondygnacje ze skarpami, balkon, wieżyczki narożne, mostek z anteną
   m.mat('conc').box(48, 0, -40, 90, 3.4, 82, FD, FC, 0.6).box(52, 3.4, -36, 82, 5, 74, FD, FC, 0.8); m.mat('plate').box(56, 8, -32, 74, 36, 66, F2, F1, 3.4); m.mat('paint').box(56.4, 36.4, -31.4, 73, 1.8, 65, FR, FR, 0.4); m.mat('plate').box(55, 43, -33, 76, 5.4, 68, F3, F2, 0.8); m.box(65, 48, -23, 56, 20, 48, F2, F1, 2.6); m.mat('dark').box(66, 56, -22.2, 54, 6, 46.4, F0); m.mat('plate').box(63.6, 66, -24.4, 58.8, 4.6, 50.8, F4, F2, 0.6);
   for (let i = 0; i < 6; i++){ const x = 58 + i*13.4, c = [x+2.4, 20, 0]; m.mat('plate').quad([x, 8, 38], [x+4.8, 8, 38], [x+4.4, 43, 31.6], [x+0.4, 43, 31.6], F1, c).quad([x, 8, 32], [x, 8, 38], [x+0.4, 43, 31.6], [x+0.4, 43, 28], F1, c); m.box(x-0.4, 41, 28, 5.6, 2.4, 5, F3, F4, 0.4); }
@@ -731,6 +743,7 @@ export function fortressModel(half){
   // wąskie, wysokie okna w ościeżach; na ścianie zachodniej i południowej
   for (const y of [13, 25]) for (let i = 0; i < 5; i++){ const x = 67.2 + i*13.4, z = -23.8 + i*12, q = (y-8)/36*3.4; if (i !== 2){ m.mat('dark').box(x-2.6, y-1, 33.4-q, 5.2, 9.4, 1.2, F0); e.quad([x-1.3, y, 34.75-q], [x+1.3, y, 34.75-q], [x+1.3, y+7.4, 34.75-q], [x-1.3, y+7.4, 34.75-q], ERED, [x, y, 0]); } m.mat('dark').box(55.5+q, y-1, z-2.6, 1.2, 9.4, 5.2, F0); e.quad([55.3+q, y, z-1.3], [55.3+q, y, z+1.3], [55.3+q, y+7.4, z+1.3], [55.3+q, y+7.4, z-1.3], ERED, [90, y, z]); }
   m.mat('dark').box(87.4, 8, 33.6, 13.4, 16, 3.4, F0); m.mat('plate').box(86, 24, 33.6, 16, 2.4, 6, F3, F4, 0.4); e.mat('door').box(89, 8.6, 36.6, 10.2, 13.4, 0.6, 0xff7a40); e.mat('paint'); m.mat('conc').box(84, 0, 40, 20, 5, 8, FD, FC).box(84, 0, 48, 20, 2.4, 5, FD, FC); m.at(0, 0, 38, 0); banner(m, 73.8, 42, 0, 9, 25); banner(m, 114, 42, 0, 9, 25); m.end();
+  yield;
   // mostek: przeszklone pasmo i godło na obu widocznych ścianach
   for (let i = 0; i < 9; i++) e.quad([69.5 + i*5.4, 57, 24.5], [73.5 + i*5.4, 57, 24.5], [73.5 + i*5.4, 61, 24.5], [69.5 + i*5.4, 61, 24.5], ERED, [90, 57, 0]); for (let i = 0; i < 7; i++) e.quad([65.7, 57, -18 + i*5.8], [65.7, 57, -13.6 + i*5.8], [65.7, 61, -13.6 + i*5.8], [65.7, 61, -18 + i*5.8], ERED, [90, 57, 0]);
   { const T = (ox, oz, a) => ({ at: (x, y, z) => { const c = Math.cos(a), s = Math.sin(a); e.at(ox + x*c + z*s, y, oz - x*s + z*c, a); return e; } }); m.at(54.6, 0, 1, W90); crest(m, T(54.6, 1, W90), 0, 47, 0.8, 10); m.end(); m.at(93, 0, 35.6, 0); crest(m, T(93, 35.6, 0), 0, 47, 0.8, 10); m.end(); }
@@ -738,8 +751,8 @@ export function fortressModel(half){
   m.mat('plate').loft(oct(93, 1, 16), 70, 80, 0.8, F3, F2, 93, 1).loft(oct(93, 1, 14), 80, 82.6, 0.94, F4, F1, 93, 1); m.mat('metal').cyl(93, 82, 1, 3, 9, F4, 14, 1.6).spin(93, 1, 0.12); m.mat('plate').box(82, 90, 0, 22, 7, 1.6, F3, F4, 0.4); m.mat('paint').box(82.4, 92.4, 1.4, 21.2, 1.4, 0.6, FR); m.spin(); m.mat('metal').cyl(93, 97, 1, 0.6, 14, F4, 8, 0.2); e.mat('blink').box(92, 111, 0, 2, 2, 2, 0xff4030); e.mat('paint'); ac(m, 104, 70.6, 8, 12, 10); fan(m, 76, 70.6, 14, 4.6); fan(m, 76, 70.6, -12, 4.6);
   m.roofs.push([68, -20, 50, 42, 70.7]); m.keep.push([46, -42, 140, 56]);
   lights.push([94, 18, 60, 170, 0xff5a40, 1.2], [40, 30, 0, 220, 0xd9281c, 0.7]); fires.push([94, 70, 0], [130, 28, -76]);
-  dress(m, e); clutter(m, e, YARD, 24, z0+22, x1-46, L-44, 1, 620); m.ao(15);
-  return fcache[Hh] = { lit: m.geometry(), glow: e.geometry(), lights, smoke, fires, guns, h: 118, half: Hh };
+  yield; dress(m, e); clutter(m, e, YARD, 24, z0+22, x1-46, L-44, 1, 620); yield; yield* m.aoG(15); yield;
+  return { lit: m.geometry(), glow: e.geometry(), lights, smoke, fires, guns, h: 118, half: Hh };
 }
 // działo baszty (obrotowe): lufy do +x, scena obraca je za celem
 let _fg;

@@ -130,13 +130,21 @@ export async function initPixi(){
 /* Jak daleko od NAJBLIŻSZEGO traktu, w jego własnych połówkach szerokości:
    0 = oś, 1 = krawędź przejezdnego pola, dalej pobocze. Liczone po drogach,
    więc przy rozwidleniu każda ma własne otoczenie, a nie jedno wspólne.      */
+/* Przy jednej drodze wszystkie trzy miary potrzebują od x tylko osi, szerokości i nachylenia. Teren pyta o nie setki tysięcy razy,
+   kolumna po kolumnie, więc pamiętamy ostatni x. buildGround zeruje pamięć, bo na innej mapie ten sam x ma inną drogę.          */
+const kolX = { x:NaN, jedna:false, a:0, h:1, a0:0, o:1, s:1, za:0 };
+function kolumna(x){
+  if (kolX.x === x) return kolX; const END=fieldEnd(), x0=splitX(), x1=Math.min(mergeX(), END), xc=Math.max(BASE_R, Math.min(END, x));
+  kolX.x = x; kolX.jedna = !isFinite(x0) || roadCount()<2 || xc<x0 || xc>x1; kolX.a0 = AXIS(x); kolX.o = Math.max(1, S.kr ? (LANE_HALF + 20)*zwezenie(x) : fieldHalf());
+  if (kolX.jedna){ const s=(AXIS(xc+6)-AXIS(xc-6))/12; kolX.a = AXIS(xc); kolX.h = Math.max(1, corridorHalf(xc)); kolX.s = Math.sqrt(1+s*s); kolX.za = x > END ? (x-END)/300 : 0; }
+  return kolX;
+}
 function trackT(x, y){
-  const END=fieldEnd(), x0=splitX(), x1=Math.min(mergeX(), END);
-  const xc = Math.max(BASE_R, Math.min(END, x));
+  const K = kolumna(x); if (K.jedna) return Math.abs(y-K.a)/K.h + K.za;
+  const END=fieldEnd(), xc = Math.max(BASE_R, Math.min(END, x));
   let best = Infinity;
   const one = (cy, half) => { const d = Math.abs(y-cy)/Math.max(1, half); if (d<best) best=d; };
-  if (!isFinite(x0) || roadCount()<2 || xc<x0 || xc>x1) one(AXIS(xc), corridorHalf(xc));
-  else for (let i=0;i<roadCount();i++) one(roadY(i,xc), roadHalf(xc));
+  for (let i=0;i<roadCount();i++) one(roadY(i,xc), roadHalf(xc));
   if (x > END) best += (x-END)/300;            // za bastionem teren zarasta
   return best;
 }
@@ -146,12 +154,12 @@ function trackT(x, y){
    w połówkach szerokości traktu — przy brzegu pola dochodzi do 4 i wszystko
    powyżej korytarza wychodziło lasem, w równych poziomych pasach. outerT skaluje
    się do CAŁEGO pola, więc trawa i las mają gdzie się rozłożyć.               */
-function outerT(x, y){ return Math.abs(y - AXIS(x)) / Math.max(1, S.kr ? (LANE_HALF + 20)*zwezenie(x) : fieldHalf()); }      // na krętej drodze wzgórza idą za jej osią, a w przełęczy podchodzą bliżej
+function outerT(x, y){ const K = kolumna(x); return Math.abs(y - K.a0)/K.o; }      // na krętej drodze wzgórza idą za jej osią, a w przełęczy podchodzą bliżej
 
 /* Ta sama odległość w JEDNOSTKACH świata: po niej shader kładzie asfalt i koleiny. */
 function roadD(x, y){
+  const K = kolumna(x); if (K.jedna) return Math.abs(y - K.a)/K.s;
   const END=fieldEnd(), x0=splitX(), x1=Math.min(mergeX(), END), xc=Math.max(BASE_R, Math.min(END, x));
-  if (!isFinite(x0) || roadCount()<2 || xc<x0 || xc>x1){ const s=(AXIS(xc+6)-AXIS(xc-6))/12; return Math.abs(y - AXIS(xc))/Math.sqrt(1+s*s); }
   let best=Infinity;
   for (let i=0;i<roadCount();i++){ const s=(roadY(i,Math.min(x1,xc+6))-roadY(i,Math.max(x0,xc-6)))/12; best=Math.min(best, Math.abs(y-roadY(i,xc))/Math.sqrt(1+s*s)); }
   return best;
@@ -182,7 +190,7 @@ function buildGround(){
   const key = biome+'|'+(S.mission?S.mission.id+(S.mission.ziarno||''):'-')+'|'+shapeId()+'|'+fieldEnd()
             + '|' + Math.round(WV.x)+','+Math.round(WV.y)+','+Math.round(WV.w)+','+Math.round(WV.h);
   if (key !== procKey){
-    procKey = key;
+    procKey = key; kolX.x = NaN;
     const t0 = now();
     // plac liczony na NAJWIĘKSZĄ siatkę: okolica bazy zostaje czysta, zanim baza urośnie
     const yard = { x: BASE_R - GRID_MAX_COLS*CELL, y: LANE_Y - GRID_MAX_ROWS*CELL/2, w: GRID_MAX_COLS*CELL, h: GRID_MAX_ROWS*CELL };
