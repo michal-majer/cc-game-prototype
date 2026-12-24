@@ -91,7 +91,7 @@ export const SLOWA = [
   { re:/namierz/i,                    n:'Namierzony', d:'przez 8 s dostaje o 60% więcej obrażeń od wszystkiego.' },
   { re:/ogłusz/i,                     n:'Ogłuszony', d:'stoi i nie strzela.' },
   { re:/podpal|pło(nie|ną)|płomieni|namierz|ogłusz/i, n:'Dwa stany naraz', d:'obrażenia ×2,2, a przy trzech ×3,5.' },
-  { re:/okop/i,                       n:'Okopany', d:'od sekundy stoi na rozkazie „Trzymaj”.' },
+  { re:/okop/i,                       n:'Okopany', d:'dostaje o 26% mniej obrażeń. Trzeba na to sekundy bez ruchu na rozkazie „Trzymaj”.' },
   { re:/weteran|belk/i,               n:'Weteran', d:'zdobywa belki za zabitych: więcej zdrowia i obrażeń za każdą.' },
   { re:/rezerw/i,                     n:'Rezerwa', d:'niewydane kredyty, próg co 50. Każdy pełny próg przyspiesza dochód.' },
   { re:/szturm/i,                     n:'Szturm', d:'co trzeci, wzmocniony atak wroga.' },
@@ -169,7 +169,7 @@ const GDY = {
    budujesz z nagród. Korpus daje więc tylko zalążek talii i jedno trofeum, a nie gotowca. */
 export const KORPUS = [
   { id:'piechota', n:'Korpus piechoty',  d:'Piechurzy od razu na poziomie II i w stalowych hełmach. Dobry na początek.', u:['inf','ogn'],   s:['ostrzal'], r:'helmy',   need:0, lvl:{ inf:2 } },
-  { id:'pancerny', n:'Korpus pancerny',  d:'Czołgi od razu na poziomie II i w lepszej blasze.',      u:['tank','lazik'], s:['zryw'],    r:'plyty',   need:120, lvl:{ tank:2 } },
+  { id:'pancerny', n:'Korpus pancerny',  d:'Czołgi i łaziki od razu na poziomie II, a czołgi także w lepszej blasze.', u:['tank','lazik'], s:['zryw'], r:'plyty', need:120, lvl:{ tank:2, lazik:2 } },
   { id:'desant',   n:'Korpus desantowy', d:'Snajperzy od razu na poziomie II i niebo po Twojej stronie.', u:['lazik','snip'], s:['desant'], r:'silniki', need:300, lvl:{ snip:2 } },
   { id:'ogniowy',  n:'Korpus ogniowy',   d:'Bije z daleka i dużo wzywa z góry. Z bliska jest bezbronny.', u:['rkt','arty'], s:['nalot'], r:'mapy',    need:520 },
   { id:'karny',    n:'Kompania karna',   d:'Nikt nie płaci im żołdu. Gdy brakuje kredytów, płaci sztab.', u:['inf','lazik'], s:['zryw'], r:'weksel', need:1000 },

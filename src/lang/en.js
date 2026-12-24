@@ -66,7 +66,7 @@ export default {
 
 /* ---------- korpusy, sława ---------- */
 'Korpus piechoty':'Infantry Corps', 
-'Korpus pancerny':'Armoured Corps', 'Czołgi od razu na poziomie II i w lepszej blasze.':'Tanks at level II from the start, in better armour.',
+'Korpus pancerny':'Armoured Corps', 'Czołgi i łaziki od razu na poziomie II, a czołgi także w lepszej blasze.':'Tanks and buggies at level II from the start, tanks in better armour too.',
 'Korpus desantowy':'Airborne Corps', 'Snajperzy od razu na poziomie II i niebo po Twojej stronie.':'Snipers at level II from the start, and the sky on your side.',
 'karta {}':'card {}', 'trofeum {}':'trophy {}', 'piąty oddział w składzie':'fifth squad slot', 'drugie wsparcie w składzie':'second support slot',
 'Przy # odblokujesz: {}':'At # you unlock: {}', 'Przy # odblokujesz: {}. Wyprawy: #, wygrane: #':'At # you unlock: {}. Expeditions: #, won: #', 'Wszystko odblokowane':'Everything unlocked', 'Wszystko odblokowane. Wyprawy: #, wygrane: #':'Everything unlocked. Expeditions: #, won: #',
@@ -111,7 +111,7 @@ export default {
 'Haubice biją dwa razy mocniej w namierzonych.':'Howitzers hit marked targets twice as hard.', 'Reflektor':'Searchlight', 'Trafiony ze śmigłowca jest namierzony.':'Anything hit by a gunship is marked.', 'Wolna droga':'Clear Road',
 'Każdy zabity przez śmigłowiec skraca czekanie na oddziały o # s.':'Each gunship kill cuts the wait for squads by # s.', 'Ruchoma osłona':'Moving Cover', 'Wojsko obok kolosa dostaje o #% mniej obrażeń.':'Troops next to the colossus take #% less damage.', 'Części zamienne':'Spare Parts',
 'Każda śmierć w pobliżu, także wroga, naprawia kolosa o #%.':'Every death nearby, enemy or not, repairs the colossus by #%.', 'Płonie:':'Burning:', 'traci zdrowie przez # s.':'loses health for # s.', 'Namierzony:':'Marked:', 'przez # s dostaje o #% więcej obrażeń od wszystkiego.':'for # s takes #% more damage from everything.',
-'Ogłuszony:':'Stunned:', 'stoi i nie strzela.':'stands still and does not fire.', 'Okopany:':'Dug in:', 'od sekundy stoi na rozkazie „Trzymaj”.':'has stood on the “Hold” order for a second.', 'Weteran:':'Veteran:',
+'Ogłuszony:':'Stunned:', 'stoi i nie strzela.':'stands still and does not fire.', 'Okopany:':'Dug in:', 'dostaje o #% mniej obrażeń. Trzeba na to sekundy bez ruchu na rozkazie „Trzymaj”.':'takes #% less damage. It needs a second without moving on the “Hold” order.', 'Weteran:':'Veteran:',
 'zdobywa belki za zabitych: więcej zdrowia i obrażeń za każdą.':'earns stripes for kills: more health and damage for each.', 'Rezerwa:':'Reserve:', 'niewydane kredyty, próg co #. Każdy pełny próg przyspiesza dochód.':'unspent credits, a step every #. Each full step speeds up income.', 'Szturm:':'Assault:',
 'co trzeci, wzmocniony atak wroga.':'every third enemy attack, reinforced.',
 
