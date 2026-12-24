@@ -13,7 +13,7 @@ const POMIN = new Set(['missions.js', 'campaign.js', 'i18n.js', 'icons.js', 'ski
 const PL = /[ąćęłńóśźż]/i;
 const WZORY = klucze.filter(k => k.includes('{}') && /\p{L}{4}/u.test(k)).map(k => new RegExp('^' + k.split('{}').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.+') + '$', 'u'));
 // raport w konsoli, nazwy klawiszy i kroju, ekrany kampanii, ostrzał torów z kampanii: gracz tego nie zobaczy
-const BEZ = /^(·|\[|\]|zabici —|dochód:|pełny obiekt|jeden budynek #|obiektów,|Szablon|Escape|Space|Equal|Minus|Key|Misja|Pierwszy (dzień|świat)|Cel\. Zostało|Cel misji|Zaliczy się|Skasować postęp|Zablokowana|Najpierw ukończ|Powtórz misję|Ostrzał na torze|Namierzają tor|, zostało)/;
+const BEZ = /^(\(hover|tile |menu-inner|#stage|Saira|Front Ikony|%cFRONT|FRONT ·|bastion zniszczony:|budynki postawione:|Dalej: misja|Tam jest front|·|\[|\]|zabici —|dochód:|pełny obiekt|jeden budynek #|obiektów,|Szablon|Escape|Space|Equal|Minus|Key|Misja|Pierwszy (dzień|świat)|Cel\. Zostało|Cel misji|Zaliczy się|Skasować postęp|Zablokowana|Najpierw ukończ|Powtórz misję|Ostrzał na torze|Namierzają tor|, zostało)/;
 
 function literaly(src){                                                         // mały lekser: pomija komentarze i wyrażenia regularne, wchodzi w ${}
   const out = []; let i = 0, prev = '';
@@ -34,7 +34,8 @@ for (const k of klucze) if (miary(k) !== miary(D[k]) && (k.match(/#/g) || []).le
 function sprawdz(plik, src, s, od){
   const kaw = /</.test(s) ? [...s.matchAll(/(?:title|aria-label)="([^"]*)"/g)].map(m => m[1]).concat(s.replace(/<[^>]*(>|$)/g, '\u0002').split('\u0002')) : [s];
   for (const k of kaw) for (const x of k.split('\u0001')){ const n = norm(x), m = n.toLowerCase(); if (!/\p{L}{3}/u.test(n) || byly.has(n)) continue;
-    if (!PL.test(n) && !/^[A-Z][a-z]+( [a-z]+)*[.!?]?$/.test(n)) continue;       // bez polskich znaków: tylko to, co wygląda na słowo z wielkiej litery
+    // bez polskich znaków: słowo z wielkiej litery albo co najmniej dwa słowa, które nie wyglądają na kod („Prosta droga przez pola, trzy punkty.” tu uciekało)
+    if (!PL.test(n) && !/^[A-Z][a-z]+( [a-z]+)*[.!?]?$/.test(n) && (!/\p{L}{3,}[,.:;]? \p{L}+/u.test(n) || /[{}=;<>$_]|=>|px|rgba|#[0-9a-f]{3}/.test(n))) continue;
     byly.add(n); if (BEZ.test(n) || n in D || WZORY.some(w => w.test(n)) || maly.some(q => q.includes(m))) continue;
     braki++; console.log(plik + ':' + src.slice(0, od).split('\n').length + '  ' + n); }
 }

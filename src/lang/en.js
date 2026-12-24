@@ -66,8 +66,8 @@ export default {
 
 /* ---------- korpusy, sława ---------- */
 'Korpus piechoty':'Infantry Corps', 
-'Korpus pancerny':'Armoured Corps', 'Czołgi od razu na poziomie II i w lepszej blasze.':'Tanks at level II from the start, in better armour.',
-'Korpus desantowy':'Airborne Corps', 'Snajperzy od razu na poziomie II i niebo po Twojej stronie.':'Snipers at level II from the start, and the sky on your side.',
+'Korpus pancerny':'Armoured Corps', 'Czołgi i łaziki od razu na poziomie II, a czołgi także w lepszej blasze.':'Tanks and buggies at level II from the start, tanks in better armour too.',
+'Korpus desantowy':'Airborne Corps', 'Snajperzy i łaziki od razu na poziomie II i niebo po Twojej stronie.':'Snipers and buggies at level II from the start, and the sky on your side.',
 'karta {}':'card {}', 'trofeum {}':'trophy {}', 'piąty oddział w składzie':'fifth squad slot', 'drugie wsparcie w składzie':'second support slot',
 'Przy # odblokujesz: {}':'At # you unlock: {}', 'Przy # odblokujesz: {}. Wyprawy: #, wygrane: #':'At # you unlock: {}. Expeditions: #, won: #', 'Wszystko odblokowane':'Everything unlocked', 'Wszystko odblokowane. Wyprawy: #, wygrane: #':'Everything unlocked. Expeditions: #, won: #',
 '# sławy':'# renown', '+# sławy':'+# renown', '# sławy, masz #':'# renown, you have #', 'Odblokowane: {}':'Unlocked: {}', 'Jeszcze # do odblokowania: {}':'# more to unlock: {}',
@@ -111,7 +111,7 @@ export default {
 'Haubice biją dwa razy mocniej w namierzonych.':'Howitzers hit marked targets twice as hard.', 'Reflektor':'Searchlight', 'Trafiony ze śmigłowca jest namierzony.':'Anything hit by a gunship is marked.', 'Wolna droga':'Clear Road',
 'Każdy zabity przez śmigłowiec skraca czekanie na oddziały o # s.':'Each gunship kill cuts the wait for squads by # s.', 'Ruchoma osłona':'Moving Cover', 'Wojsko obok kolosa dostaje o #% mniej obrażeń.':'Troops next to the colossus take #% less damage.', 'Części zamienne':'Spare Parts',
 'Każda śmierć w pobliżu, także wroga, naprawia kolosa o #%.':'Every death nearby, enemy or not, repairs the colossus by #%.', 'Płonie:':'Burning:', 'traci zdrowie przez # s.':'loses health for # s.', 'Namierzony:':'Marked:', 'przez # s dostaje o #% więcej obrażeń od wszystkiego.':'for # s takes #% more damage from everything.',
-'Ogłuszony:':'Stunned:', 'stoi i nie strzela.':'stands still and does not fire.', 'Okopany:':'Dug in:', 'od sekundy stoi na rozkazie „Trzymaj”.':'has stood on the “Hold” order for a second.', 'Weteran:':'Veteran:',
+'Ogłuszony:':'Stunned:', 'stoi i nie strzela.':'stands still and does not fire.', 'Okopany:':'Dug in:', 'dostaje o #% mniej obrażeń. Trzeba na to sekundy bez ruchu na rozkazie „Trzymaj”.':'takes #% less damage. It needs a second without moving on the “Hold” order.', 'Weteran:':'Veteran:',
 'zdobywa belki za zabitych: więcej zdrowia i obrażeń za każdą.':'earns stripes for kills: more health and damage for each.', 'Rezerwa:':'Reserve:', 'niewydane kredyty, próg co #. Każdy pełny próg przyspiesza dochód.':'unspent credits, a step every #. Each full step speeds up income.', 'Szturm:':'Assault:',
 'co trzeci, wzmocniony atak wroga.':'every third enemy attack, reinforced.',
 
@@ -129,7 +129,7 @@ export default {
 'Poległy weteran oddaje belki najbliższemu.':'A fallen veteran hands their stripes to the nearest comrade.', 'Skarbiec':'Vault', 'Rezerwa ma pięć progów zamiast trzech, a każdy wymaga tylko # kredytów.':'The reserve has five steps instead of three, and each needs only # credits.', 'Miejscowi':'Locals',
 'Każdy zdobyty punkt wystawia od razu dwóch piechurów.':'Every point you take fields two infantrymen at once.', 'Nóż na gardle':'Knife at the Throat', 'Im słabszy sztab, tym mocniej bije wojsko: do +#% obrażeń.':'The weaker your HQ, the harder your army hits: up to +#% damage.', 'Weksel':'Promissory Note',
 'Gdy brakuje kredytów, resztę ceny oddziału płaci sztab swoją wytrzymałością.':'When you are short of credits, the HQ pays the rest of the squad with its own health.', 'Ludzie i ogień w stalowych hełmach. Dobry na początek.':'Men and fire in steel helmets. A good place to start.', 'Korpus ogniowy':'Fire Support Corps',
-'Bije z daleka i dużo wzywa z góry. Z bliska jest bezbronny.':'Hits from afar and calls in plenty from above. Helpless up close.', 'Kompania karna':'Penal Company', 'Nikt nie płaci im żołdu. Gdy brakuje kredytów, płaci sztab.':'Nobody pays them. When credits run short, the HQ does.',
+'Rakietowcy i haubice od razu na poziomie II. Biją z daleka, z bliska są bezbronni.':'Rocket troopers and howitzers at level II from the start. Strong at range, helpless up close.', 'Kompania karna':'Penal Company', 'Nikt nie płaci im żołdu. Gdy brakuje kredytów, płaci sztab.':'Nobody pays them. When credits run short, the HQ does.',
 
 /* ---------- dobór, mapa, nagroda i koniec ---------- */
 'Trzeci oddział':'Third squad', 'Czwarty oddział':'Fourth squad', 'Kogo zabieracie na front?':'Who are you taking to the front?', 'Do zdobycia':'Up for grabs', 'Losuj od nowa':'Reroll', 'Gładkie zwycięstwo':'Clean victory', 'Zwycięstwo z ranami':'Costly victory', 'Obronieni ostatkiem sił':'Held by a thread',
@@ -239,7 +239,7 @@ export default {
 'Co piąte użycie karty wystawia dwa razy więcej jednostek.':'Every fifth card use fields twice as many units.',
 'Gdy masz na polu najwyżej # jednostki, biją o #% mocniej.':'With at most # units on the field, they hit #% harder.', 'Każdy zdobyty punkt wystawia od razu piechura.':'Every captured point fields a rifleman at once.',
 'Wyślij najwyżej # jednostek':'Send at most # units', 'Piechur':'Rifleman', 'Teren':'Terrain', 'Zakole':'River bend', 'Przełęcz':'Mountain pass',
-'W środku droga jest dwa razy węższa i mało kto zmieści się obok siebie. Trzy punkty.':'Halfway along, the road is half as wide and few can fit side by side. Three points.', 'Miasteczko':'Small town',
+'Prosta droga przez pola, trzy punkty.':'A straight road through the fields, three points.', 'tyle jednostek wystawia':'units it deploys', 'linia frontu':'front line', 'W środku droga jest dwa razy węższa i mało kto zmieści się obok siebie. Trzy punkty.':'Halfway along, the road is half as wide and few can fit side by side. Three points.', 'Miasteczko':'Small town',
 'Krótka droga między ruinami. Tylko dwa punkty, za to mocno obsadzone.':'A short road between ruins. Only two points, but heavily manned.', 'Równina':'Plain',
 'Najdłuższa droga i aż cztery punkty.':'The longest road, with four points.', 'Wielki łuk':'Great curve', 'Zryta pociskami ziemia przed kwaterą bossa.':'Shell-torn ground in front of the boss headquarters.', 'Twierdza':'Fortress',
 'Słabo':'Weak vs', 'Zacznij wyprawę od nowa':'Restart the expedition', 'OD NOWA?':'START OVER?', 'Bije ich':'Beats them',
