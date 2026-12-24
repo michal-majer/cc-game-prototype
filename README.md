@@ -436,6 +436,10 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 - bastion pada w trzech odcinkach: przy 66% i 33% zamyka bramy (6 s osłony) i rzuca odwody, a jedna salwa nie przebije dwóch
   progów (`RB.MUR`, `wMur`). Oblężenie trwa zwykle 30–60 s, wcześniej 4–14 s (gracz: „bastion pęka za szybko”). Mury kruszeją z czasem; po 150 s wróg się wykrwawia (`RB.E.tired`),
   więc żadna bitwa nie stoi w miejscu;
+- osłonę widać **na murach**: ściany świecą lodowym błękitem i gasną razem z licznikiem, a pociski odbijają się od nich iskrami
+  (`scene3d.oslonaMuru`, `surface3d` FOSL). Dawny pierścień na ziemi wyglądał jak efekt wokół naszych żołnierzy. Do 24.12.2026
+  licznik w wyprawie stał w miejscu i osłona z pierwszego progu trwała do końca bitwy; po naprawie mediana oblężenia spadła
+  z 66 do 38 s zegara (bot `sredni`, 18 wypraw), a straty sztabu z 201 do 171;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
 - **awans to decyzja, nie odruch**: najwyżej trzy w bitwie (`RB.AW`), każdy mocny, z trzech różnych grup,
   z ikonami oddziałów, których dotyczy. Dwa z nich działają tylko przy rozkazie „Naprzód” albo „Trzymaj”.

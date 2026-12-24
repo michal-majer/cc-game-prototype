@@ -25,8 +25,8 @@
 
 import * as THREE from '../vendor/three.module.min.js';
 import { S, SECT } from './state.js';
-import { dzialoXY } from './battle.js';
-import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, corridorHalf, roadHalf, roadY, roadCount, cellAt } from './config.js';
+import { dzialoXY, RB } from './battle.js';
+import { B, U, CELL, BASE_X, BASE_Y, COLS, ROWS, LANE_Y, BAL, WAR, corridorHalf, roadHalf, roadY, roadCount, cellAt } from './config.js';
 import { fieldPos } from './harvesters.js';
 import { MB, setDetail, buildingModel, propModels, fortressModel, fortGun, outpostModel, objectiveModel, dishModel, beamModel, crateModel, chuteModel, missileModel, barricadeModel } from './mesh3d.js';
 import { UNIT_DIM, isFoot, askModel, readyModel } from './units3d.js';
@@ -53,7 +53,7 @@ const NL = 6, MAXU = 320, MAXPOOL = 420, MAXP = 900, MAXS = 700, MAXT = 400, MAX
 const R = (a, b) => a + Math.random()*(b - a);
 
 let renderer, scene, camera, hemi, sun, rtScene, rtA, rtB, rtC, rtD, rtAO, rtAO2, postScene, postCam, quad, matBright, matBlur, matFinal, matAO, matAOb;
-let matLit, matOff, matHurt, matBuild, matFoot, matVeh, depFoot, depVeh, matLeaf, matProp, matGlow, matGlowRed, matOre, matRich;
+let matLit, matFort, matOff, matHurt, matBuild, matFoot, matVeh, depFoot, depVeh, matLeaf, matProp, matGlow, matGlowRed, matOre, matRich;
 let groundGroup, propGroup, plazaMesh, pools, addPts, smokePts, tracers, frontWall, flags, oreMesh, richMesh, bastion = null;
 /* Na jakim stopniu zacząć: telefon o jeden niżej, a sprzęt, który był już zmierzony, tam, gdzie
    skończył (pamięć na trzy dni). Trzecie pole to numer drabiny: zapis sprzed zmiany stopni znaczył
@@ -191,7 +191,7 @@ export function init3d(host){
   for (let i = 0; i < NL; i++){ const l = new THREE.PointLight(0xffffff, 0, 200, 1.2); scene.add(l); plights.push(l); }
 
   U3.uDet.value = quality > 1 ? 1 : 0; setDetail(MOB || quality < 4); renderer.info.autoReset = false;
-  matLit   = surfMat(); matFoot = unitMat(true); matVeh = unitMat(false); depFoot = unitDepth(true); depVeh = unitDepth(false);
+  matLit   = surfMat(); matFort = surfMat({}, { osl: true }); matFoot = unitMat(true); matVeh = unitMat(false); depFoot = unitDepth(true); depVeh = unitDepth(false);
   matOff   = surfMat({ color: 0x77706e }, { still: true }); matHurt = surfMat({ color: 0xa3978e });
   matBuild = surfMat({ side: THREE.DoubleSide }, { build: true });
   matGlow  = glowMat();
@@ -420,6 +420,7 @@ function burst(x, z, n, c, kind){
     flashes.push({ x, h: 14, z, range: 70 + s, color: typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16), k: 0.6, t: 0, dur: 0.25 });
     return;
   }
+  if (podOslona(x, z)){ odbicie(z, 1, 0, Math.min(1, s/22)); if (s < 34) return; }      // wielkie wybuchy (nalot, głowica) widać i tak
   const rad = 6 + s*0.6, dym = s < 34 && S.kr ? 0.62 : 1;      // w wyprawie dym ma nie zasłaniać żołnierzy: mniejszy, rzadszy i krótszy
   flashes.push({ x, h: 12, z, range: rad*7, color: 0xffa048, k: 1.5, t: 0, dur: 0.18 + s*0.003 });
   spark(x, 6 + rad*0.4, z, { life: 0.15 + s*0.0012, s: rad*5.6, c: 0xffffff, k: 1.5, f: 2 });                // jądro: jeden oślepiający błysk z językami ognia
@@ -785,6 +786,25 @@ function syncKr(dt){ if (!S.kr) return;
   for (const f of S.kr.fires){ if (f.wait > 0) continue; for (let i = 0; i < 3; i++) fireAt(f.x + R(-0.8, 0.8)*f.r, 2, f.y + R(-0.6, 0.6)*f.r, 9*Math.min(1, f.t), dt*1.4); glow(f.x, f.y, f.r*2, 0xff7a30, 0.5*Math.min(1, f.t)); }
   if (S.kr.boss && !S.kr.boss.dead){ const u = S.kr.boss.u, k = u.hp/u.maxHp; if (k < 0.55) fireAt(u.x, u.air ? HELI_H + 10 : 22, u.y, 5 + 6*(1 - k), dt); }
 }
+/* OSŁONA BASTIONU: na progu zamyka bramy i przez kilka sekund mur prawie nic nie czuje. Był tu pierścień na ziemi
+   wokół twierdzy, ale wypalał się na piasku do bieli i leżał na naszych żołnierzach, więc wyglądał jak efekt wokół
+   nich (gracz 24.12.2026: „co to za biały ring”). Teraz świecą same mury (surface3d FOSL): najmocniej na starcie,
+   potem coraz słabiej, a przez ostatnią sekundę mrugają. Co w nie trafi, odbija się błękitną iskrą zamiast ognia. */
+let trafN = 0;
+const podOslona = (x, z) => { const b = S.bastion; return b.shield > 0 && !b.dead && bastion && bastion.g && x > b.x - 16 && x < b.x + 30 && Math.abs(z - b.y) < bastion.md.half + 12; };
+function oslonaMuru(b, md, dt){
+  const u = matFort.userData, on = b.shield > 0 && !b.dead, f = on ? Math.min(1, b.shield/(S.kr ? RB.MUR.oslona : WAR.SHIELD)) : 0;
+  const cel = on ? (0.42 + 0.58*f)*(b.shield < 1 ? 0.72 + 0.28*Math.cos(b.shield*18.85) : 1) : 0; u.uOsl.value += (cel - u.uOsl.value)*Math.min(1, dt*10); if (!on && u.uOsl.value < 0.01) u.uOsl.value = 0;
+  for (const q of u.uTraf.value) if (q.w < 1) q.w = Math.min(1, q.w + dt/0.55);
+  const k = u.uOsl.value; if (k > 0) for (let i = -2; i <= 2; i++) glow(b.x - 16, b.y + i*md.half*0.42, 54, 0x2fb0ff, 0.16*k);      // chłodny odblask tuż pod murem
+}
+// pocisk w osłonę: błysk na murze, krąg w shaderze i iskry lecące tam, skąd przyszedł strzał; m 0–1 — siła trafienia
+function odbicie(z, ux, uz, m){
+  const x = S.bastion.x - 5, h = R(9, 21); matFort.userData.uTraf.value[trafN++ % 6].set(x + 4, h, z, 0);
+  spark(x, h, z, { life: 0.10, s: 15 + 17*m, c: 0x4ac4ff, k: 1.7, f: 1 });
+  for (let i = 0, n = 3 + Math.round(4*m); i < n; i++) spark(x, h, z, { vx: -ux*R(70, 170), vz: -uz*R(70, 170) + R(-55, 55), vy: R(5, 75), g: 130, life: R(0.22, 0.45), s: 2.2 + m, c: i % 3 ? 0x58ccff : 0xd6f4ff, k: 3 });
+  if (m > 0.4) lreq.push({ x: x - 8, h, z, range: 90, color: 0x58ccff, k: 1.1*m, prio: 1.35 });
+}
 function syncBastion(dt){
   syncKr(dt);
   const b = S.bastion, plan = wavePlan();
@@ -795,14 +815,15 @@ function syncBastion(dt){
     bastion = { key, g: null };
     if (kind){
       const md = kind === 'f' ? fortressModel(half) : outpostModel();
-      bastion.md = md; bastion.g = new THREE.Group(); bastion.lit = mesh(md.lit, matLit); bastion.glow = new THREE.Mesh(md.glow, matGlow);
-      bastion.g.add(bastion.lit, bastion.glow); bastion.guns = md.guns.map(q => { const m = mesh(fortGun(), matLit); m.position.set(...q); m.rotation.y = Math.PI; bastion.g.add(m); return m; }); scene.add(bastion.g);
+      bastion.md = md; bastion.g = new THREE.Group(); bastion.lit = mesh(md.lit, matFort); bastion.glow = new THREE.Mesh(md.glow, matGlow);
+      bastion.g.add(bastion.lit, bastion.glow); bastion.guns = md.guns.map(q => { const m = mesh(fortGun(), matFort); m.position.set(...q); m.rotation.y = Math.PI; bastion.g.add(m); return m; }); scene.add(bastion.g);
     }
   }
   if (!bastion.g) return;
   const md = bastion.md, X = b.x, Z = b.y;
   bastion.g.position.set(X, 0, Z);
-  bastion.lit.material = b.dead ? matOff : matLit; bastion.glow.visible = !b.dead;
+  bastion.lit.material = b.dead ? matOff : matFort; bastion.glow.visible = !b.dead;
+  oslonaMuru(b, md, dt);
   if (b.dead){ for (const [fx, fh, fz] of md.fires) fireAt(X + fx, fh, Z + fz, 11, dt); return; }
   for (const m of bastion.guns) m.rotation.y = turn(m.rotation.y, b.ax != null && b.cd > 0 ? Math.atan2(-(b.ay - Z - m.position.z), b.ax - X - m.position.x) : Math.PI + Math.sin(time*0.3 + m.position.z)*0.5, dt*2.2);
   for (const [lx, lh, lz, lr, lc, lk] of md.lights) lamp(X + lx, lh, Z + lz, lr, lc, lk*(0.9 + 0.1*Math.sin(time*4 + lx))*0.8, 1.0);
@@ -842,8 +863,6 @@ function syncAir(dt){
   }
   for (const k of air.m){ k.count = nm; k.instanceMatrix.needsUpdate = true; }
   paras.count = np; paras.instanceMatrix.needsUpdate = true; if (paras.instanceColor) paras.instanceColor.needsUpdate = true;
-  // osłona bastionu na progu fazy: zimny pierścień wokół murów
-  if (S.bastion && S.bastion.shield > 0) ring(S.bastion.x, S.bastion.y, 150 + 10*Math.sin(time*6), 0.5, 1.3, 2.2);
   if (S.hqShield > 0 && S.hq) ring(S.hq.x, S.hq.y, 100 + 8*Math.sin(time*6), 0.5, 1.3, 2.2);
   if (S.rally > 0) for (const u of S.units) if (u.side === 'p' && Math.random() < dt*3) spark(u.x + R(-4, 4), 3, u.y + R(-4, 4), { vy: R(16, 34), life: 0.5, s: 3.4, c: 0xffe08a, k: 3.4 });
 }
@@ -981,7 +1000,7 @@ function syncShots(dt){
      prędkością, a w celu zostawia iskry i kurz. Pod spodem zostaje blady ślad całej
      linii, żeby dało się przeczytać, kto do kogo strzela.                        */
   for (const t of S.tracers){
-    if (t._s) continue; t._s = 1; if (smugaBroni(t)) continue;
+    if (t._s) continue; t._s = 1; if (t.flame && podOslona(t.x2, t.y2)) odbicie(t.y2 + R(-9, 9), 1, 0, 0.5); if (smugaBroni(t)) continue;
     if (t.flame){                                                            // miotacz: strumień ognia, nie smuga
       const m = t.by && t.by._mz, ax = m ? m[0] : t.x1, ay = m ? m[1] : 11, az = m ? m[2] : t.y1, L = Math.hypot(t.x2 - ax, t.y2 - az) || 1, fx = (t.x2 - ax)/L, fz = (t.y2 - az)/L;
       for (let i = 0; i < 4; i++){ const f = i/4; puff(ax + fx*L*0.55*f, ay, az + fz*L*0.55*f, { s0: 5 + 5*f, s1: 20 + 12*f, life: R(0.26, 0.42), a: 0.8, heat: 1.3, hl: 0.95, tone: 0.05, vx: fx*L*1.5 + R(-8, 8), vz: fz*L*1.5 + R(-8, 8), vy: R(-6, 8), drag: 1.5 }); }
@@ -1017,6 +1036,7 @@ function syncShots(dt){
       seg(q, tail, head, q.w*1.5, 1.2); seg(q, tail + (head - tail)*0.35, head, q.w*0.75, 7); }      // otoczka i rozżarzony rdzeń pocisku
     if (!q.hit && raw >= q.d){ q.hit = true;
       if (q.wyb) burst(q.x2, q.z2, q.wyb); if (q.fala) shocks.push({ x: q.x2, z: q.z2, r: q.fala*1.6, t: 0, dur: 0.34, c: [1.3, 0.95, 0.6] });
+      if (podOslona(q.x2, q.z2)){ if (!q.wyb) odbicie(q.z2, (q.x2 - q.x1)/q.d, (q.z2 - q.z1)/q.d, Math.min(1, q.w*0.22)); continue; }
       for (let k = 0; k < q.isk; k++) spark(q.x2 + R(-2, 2), R(3, 8), q.z2 + R(-2, 2), { vx: R(-40, 40), vz: R(-26, 26), vy: R(16, 52), life: R(0.16, 0.32), s: 2 + q.w, c: 0xffe090, k: 4, g: 150 });
       spark(q.x2, 6, q.z2, { life: 0.05, s: 9 + q.w*6, c: 0xffd8a0, k: 2.6, f: 1 });
       if (Math.random() < q.kurz) puff(q.x2 + R(-3, 3), 4, q.z2 + R(-3, 3), { s0: 5, s1: 15 + q.w*3, life: R(0.5, 0.9), a: 0.34, tone: DUST, vy: R(8, 16) });
