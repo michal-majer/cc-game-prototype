@@ -410,7 +410,7 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   jak ślizganie: nogi nie nadążały przez 23% czasu, teraz przez 2%. Kamera trzyma się naszej czołówki (`render.krWidok`);
 - **budynki przy drodze** (`battle.PUNKT`, uwaga gracza: „nie bardzo wiadomo, co dają, muszą być bardziej strategiczne, a walka
   o nie bardziej zażarta”). Każdy robi jedną rzecz dla tego, kto go trzyma, i napis przy nim mówi jaką: kasa polowa płaci,
-  skład przyspiesza karty, łączność wsparcie, bateria strzela, przeprawa daje miejsca. Dopóki trzyma go wróg, to samo działa
+  skład obniża ceny kart, łączność przyspiesza wsparcie, bateria strzela, przeprawa daje miejsca. Dopóki trzyma go wróg, to samo działa
   przeciw Tobie. Punktów broni okopana załoga (`RB.ZAL`), a samo przejęcie trwa 24 s w pojedynkę i 15 s w trzech (`RB.CAP_N`). Po zdobyciu masz 11 s na decyzję (`RB.WYBOR`): działo za 45,
   które trzyma punkt, albo ogień, 80 kredytów od ręki i budynek stracony dla obu stron. Wróg wraca: odsieczą w trakcie
   zdobywania (`RB.ODSIECZ`), kontratakiem (`RB.KONTRA`) i desantem na zdobyte tyły, zapowiedzianym 4 s wcześniej (`RB.DYW`).

@@ -97,6 +97,7 @@ export const RB = {
   AW:3,                        // tyle awansów w bitwie i koniec: decyzja ma ważyć
   LOOT:0.10,                   // ułamek wartości zabitego, który wraca w kredytach
   CRACK:{ from:120, per:1/110, low:0.45, max:2 },          // mury: do 120 s twarde, potem coraz kruchsze
+  SKLAD:0.15,                  // o ile tańsze są karty, gdy trzymamy Skład
   REZ:{ co:50, max:3, inc:0.9 }, // rezerwa: każde pełne 50 kredytów w kasie (do trzech) dokłada tyle do dochodu na sekundę
   /* „Trzymaj”: po `po` sekundach w miejscu wojsko dostaje tylko k obrażeń. Trafiony i ci obok (r) robią wypad najwyżej o `wypad`
      przed linię, żeby odpowiedzieć ogniem, i wracają. Gracz 23.12.2026: „atakowane jednostki nie zawsze reagują” — miotacz
@@ -146,7 +147,7 @@ export const RB = {
    nim działo i trzymać, czy go spalić za gotówkę i nie dać go już nikomu. Wróg śle odsiecz, gdy traci punkt, i wraca po niego. */
 export const PUNKT = {
   sztab:   { n:'Kasa polowa', ico:'kredyty',  k:'+3 kredyty na sekundę',         ks:'+3 kr./s',          w:'wystawiają więcej wojska',    ws:'więcej ich wojska' },
-  sklad:   { n:'Skład',       ico:'sklad',    k:'karty wracają o 40% szybciej',  ks:'szybsze karty',     w:'atakują częściej',            ws:'częstsze ataki' },
+  sklad:   { n:'Skład',       ico:'sklad',    k:'karty tańsze o 15%',           ks:'tańsze karty',      w:'atakują częściej',            ws:'częstsze ataki' },
   wieza:   { n:'Łączność',    ico:'lacznosc', k:'wsparcie wraca o 80% szybciej', ks:'szybsze wsparcie',  w:'wzywają naloty',              ws:'wzywa naloty' },
   bateria: { n:'Bateria',     ico:'bateria',  k:'strzela do wroga',              ks:'strzela do nich',   w:'strzela do Twoich',           ws:'strzela do Twoich' },
   most:    { n:'Przeprawa',   ico:'most',     k:'dwie jednostki więcej na polu', ks:'+2 miejsca na polu', w:'mieszczą więcej wojska',     ws:'więcej ich na polu' },
@@ -344,14 +345,14 @@ export const supplyK = side => { let s = 0; for (const u of S.units) if (u.side 
 export const capK = () => RB.CAP + (S.kr.m.cap || 0) + 2*owned('most');
 /* CENA zależy też od tego, co poszło przed chwilą: „Taśma” nagradza powtarzanie, „Trójka” różnorodność. */
 const trojka = c => { const h = S.kr.hist, n = h.length; return has('mieszanka') && n >= 2 && h[n-1] !== h[n-2] && h[n-1] !== c.type && h[n-2] !== c.type; };
-export const costOf = c => Math.round(c.cost*MT('cost', c.type)*(has('tasma') && S.kr.hist[S.kr.hist.length - 1] === c.type ? 1 - RB.TASMA.k*Math.min(RB.TASMA.max, S.kr.pod) : 1)*(trojka(c) ? 0.5 : 1));
+export const costOf = c => Math.round(c.cost*MT('cost', c.type)*(has('tasma') && S.kr.hist[S.kr.hist.length - 1] === c.type ? 1 - RB.TASMA.k*Math.min(RB.TASMA.max, S.kr.pod) : 1)*(trojka(c) ? 0.5 : 1)*(owned('sklad') ? 1 - RB.SKLAD : 1));
 /* WEKSEL: czego brakuje w kasie, dopłaca sztab swoją wytrzymałością (ale nie do zera). Zwraca, ile jej zejdzie. */
 export const weksel = c => { const br = costOf(c) - S.money; return br > 0 && has('weksel') && c.kind !== 'sup' ? Math.ceil(br*RB.WEKSEL.k) : 0; };
 const stacNaWeksel = c => { const w = weksel(c); return w > 0 && S.hq.hp - w > S.hq.maxHp*RB.WEKSEL.min; };
 export const rezMax = () => RB.REZ.max + (has('skarbiec') ? 2 : 0);
 export const rezK = () => Math.min(rezMax(), Math.floor(S.money/RB.REZ.co));      // ile progów rezerwy jest teraz pełnych
 export const incomeK = () => (RB.INC + RB.REZ.inc*rezK() + RB.FLAG*SECT.filter(q => q.own === 1).length*M('flag') + 3*owned('sztab'))*M('inc');
-export const cdSpd = c => c.kind === 'sup' ? M('cdS')*(1 + 0.8*owned('wieza')) : M('cdU')*M('cdU:' + c.type)*(1 + 0.4*owned('sklad'));
+export const cdSpd = c => c.kind === 'sup' ? M('cdS')*(1 + 0.8*owned('wieza')) : M('cdU')*M('cdU:' + c.type);
 
 export function cardBlock(c){
   if (S.state !== 'play' || !S.ready || S.kr.endT > 0) return 'Nie teraz';
