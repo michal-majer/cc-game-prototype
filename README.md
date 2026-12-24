@@ -438,6 +438,10 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   Mury kruszeją z czasem (`RB.CRACK`), a po 150 s wróg się wykrwawia (`RB.E.tired`), więc żadna bitwa nie stoi w miejscu;
 - osłonę widać **na murach**: ściany świecą lodowym błękitem i gasną razem z licznikiem, a pociski odbijają się od nich iskrami
   (`scene3d.oslonaMuru`, `surface3d` FOSL). Dawny pierścień na ziemi wyglądał jak efekt wokół naszych żołnierzy;
+- do 24.12.2026 licznik osłony w wyprawie stał w miejscu: osłona z pierwszego progu trwała do końca bitwy (średnio 50 s zamiast 12),
+  a salwy bastionu, które na nią czekają, po tym progu już nie padały. Po naprawie salw jest 2,0 zamiast 1,2 na oblężenie, a mur ma
+  o 40% więcej życia (`run.mission`). Trudność została ta sama (`BOT=gracz`, 48 wypraw na komórkę, błąd ok. ±7 punktów):
+  `SLAWA=120` 29% → 29% wygranych, `SILNY=1.45 SLAWA=700 WYGRANE=2` 42% → 44%;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
 - **awans to decyzja, nie odruch**: najwyżej trzy w bitwie (`RB.AW`), każdy mocny, z trzech różnych grup,
   z ikonami oddziałów, których dotyczy. Dwa z nich działają tylko przy rozkazie „Naprzód” albo „Trzymaj”.

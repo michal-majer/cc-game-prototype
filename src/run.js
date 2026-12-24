@@ -377,7 +377,7 @@ export function mission(n){
   return { id:'wyprawa-' + R.act + '-' + n.c + '-' + n.r, wyprawa:true, n:'', code:boss ? BOSS[bossNr()].n : miejsce(n), gen:'', biom:A.biom, niebo:n.kind === 'elita' ? -0.85 : A.niebo + pora, ziarno:1 + (zi()*9000 | 0), char:T.char, teren:{ id:terenId(n), n:T.n, d:T.d }, zaloga:T.zal || 1, strefa:176, tempo:1650,
     grid:[3, 6], shape:'1', len, halfH:142, feats:feats({ ore:false, stance:5 }), money:0,
     roads:[{ n:'Trakt', y:0, bow:0, os:T.os, zw:T.zw, sect:L.map((kind, i) => ({ kind, n:'', f:p0 + (p1 - p0)*(k > 1 ? i/(k - 1) : 0.5) })) }],
-    enemy:{ base:[], bastion:Math.round(1800*(1 + n.depth*0.15)), doc:null, assault:true }, waves:null,
+    enemy:{ base:[], bastion:Math.round(2520*(1 + n.depth*0.15)), doc:null, assault:true }, waves:null,
     goal:{ kind:n.kind === 'obrona' ? 'hold' : 'bastion', target:99 } };
 }
 /* DOŚWIADCZENIE KONTA (battle RB.WET). Do 0,2 dochodzi się samym graniem, resztę dają wyłącznie WYGRANE wyprawy: sława rośnie też
