@@ -517,10 +517,10 @@ Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
 
 | bot | piechota | pancerny | desant | co robi |
 |---|---|---|---|---|
-| `gracz` | 12/32 | 7/32 | 7/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
-| `gracz` z `WYBORY=los` | 5/32 | 2/32 | 1/16 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
+| `gracz` | 17/32 | 3/32 | 13/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 6/32 | 0/16 | 2/16 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
-Razem: przemyślany wybór 26 z 96 (27%), losowy 8 z 80 (10%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
+Razem z #67 i #68 przemyślany wybór 33 z 96 (34%), losowy 8 z 64 (13%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
 porównuj sumy z co najmniej dwóch ziaren (`ZIARNO`). Pierwsza bitwa nowego gracza jest łatwa (16/16) i trwa ok. 2 minut.
 
 Co wyrównało korpusy: pancerny przegrywał przez wsparcie startowe, nie przez czołgi (z ostrzałem 20/60, z dawnym „Zrywem” 13/84),
@@ -545,8 +545,9 @@ rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
 **Zgranie talii** mierzy `tools/zgranie-test.mjs`: te same karty i poziomy, raz z pasującymi drogami i trofeami, raz z wylosowanymi.
 Trofea ogólne (koszary, podwójny rozkaz, tryby, produkcja, bank, zwiad, worki, radiostacja, remont) były lepsze od dopasowanych, więc są słabsze.
 Talia „cel” zabijała dość szybko i więcej obrażeń nic jej nie dawało (nawet ×2,2 w namierzonych). Pomogła inna nagroda: „Łowca maszyn” płaci
-12 kredytów za zabitego namierzonego, a „Amunicja smugowa” skraca czekanie na karty. Wychodzi teraz ok. zera (było ok. −57). Do zrobienia:
-w tym pomiarze zgranie nadal pewnie nagradza tylko „ogien”, a reszta waha się między ziarnami od ok. −160 do +100.
+12 kredytów za zabitego namierzonego, a „Amunicja smugowa” skraca czekanie na karty. Po połączeniu z #67 i #68: „cel” od −15 do +116
+zależnie od ziarna (było ok. −57), „ogien” i „stany” wyraźnie na plusie, reszta ok. zera lub trochę powyżej. Do zrobienia: korpus pancerny
+znów odstaje (3/32), bo w nowym układzie rakietowiec bije wszystko, co jeździ.
 
 **Pojedynki** (`tools/pojedynki-test.mjs`, 24.12.2026, 80 starć na parę, połowa z każdej strony pola). Gracz: „sprawdź każdą jednostkę
 ze sobą 1v1 i upewniaj się, że jest uczciwy papier, kamień, nożyce”. Wiersz ✅ wygrywa albo ❌ przegrywa z kolumną, liczba to
