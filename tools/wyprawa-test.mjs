@@ -177,7 +177,9 @@ function sklad(){                              // bot-gracz bierze do składu na
   R.s = R.cards.filter(c => W.CARDS[c.id].kind === 'sup').sort((a, b) => b.lvl - a.lvl).slice(0, R.slotS).map(c => c.id);
 }
 function karta(L){ if (!L.length) return null; if (!MYSLI || BYLE) return RNG(L);
-  const PANC = ['rkt', 'heli', 'tank', 'kolos'], goly = !W.R.u.some(id => PANC.includes(id));                // bez niczego na pancerz bierze najpierw to: mapa mówi, że jadą czołgi
+  // bez niczego, co „Bije pojazdy”, bierze najpierw to: mapa mówi, że jadą czołgi. Czyta z tabeli gry, tak jak gracz z karty; dawna lista
+  // miała tu czołg i kolosa, więc korpus pancerny brał rakietowca w 5 wyprawach na 47 i ginął na bossie, w którego czołg nie strzela
+  const PANC = Object.keys(B.BIJE).filter(t => B.BIJE[t].p >= 1.5), goly = !W.R.u.some(id => PANC.includes(id));
   const v = id => { const c = W.cardOf(id), w = W.R.u.includes(id) || W.R.s.includes(id); return (goly && PANC.includes(id) ? id === 'rkt' ? 4 : 3 : 0) + 2.5*wPlanie(PL ? PL.k : [], id) + (c ? (w ? 3 : 1) : W.CARDS[id].kind === 'sup' && W.R.s.length < W.R.slotS ? 4 : W.R.u.length < W.R.slotU ? 3.5 : 1.4) + W.CARDS[id].rar*0.3; };
   return [...L].sort((a, b) => v(b) - v(a))[0]; }
 let dni = 0; const D0 = Date; if (E.ROZKAZ) globalThis.Date = class extends D0 { constructor(...a){ if (a.length) super(...a); else super(D0.now() + dni*864e5); } };

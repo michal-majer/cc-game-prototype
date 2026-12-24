@@ -515,19 +515,19 @@ Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
 
 **Balans (24.12.2026, boty z `tools/wyprawa-test.mjs`, po 64 wyprawy na korpus, losowe po 32):**
 
-| bot | piechota | ogniowy | desant | pancerny | karna | co robi |
+| bot | piechota | pancerny | desant | ogniowy | karna | co robi |
 |---|---|---|---|---|---|---|
-| `gracz` | 29/64 | 24/64 | 24/64 | 19/64 | 6/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
-| `gracz` z `WYBORY=los` | 5/32 | 3/32 | 3/32 | 4/32 | – | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
+| `gracz` | 26/64 | 29/64 | 27/64 | 22/64 | 6/32 (przed #70) | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 2/32 | 3/32 | 4/32 | 7/32 | – | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
-Bez karnej przemyślany wybór wygrywa 96 z 256 (38%), losowy 15 z 128 (12%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
+Bez karnej przemyślany wybór wygrywa 104 z 256 (41%), losowy 16 z 128 (13%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
 porównuj sumy z co najmniej dwóch ziaren (`ZIARNO`). Pierwsza bitwa nowego gracza jest łatwa (16/16) i trwa ok. 2 minut.
 
 **Powtarzalność.** Do 24.12.2026 to samo `ZIARNO` dawało różne wyprawy: `audio.js` losował ton wybuchu zależnie od prawdziwego zegara
 i zjadał liczby losowe. Dźwięk jest teraz atrapą i trzy przebiegi dają identyczny wynik. Starsze liczby w tym pliku mają ten dodatkowy szum.
 
-Co wyrównało korpusy: ogniowy, desant i pancerny zaczynają z oboma oddziałami na poziomie II (`KORPUS.lvl`). Na tych samych ziarnach
-dało to 24/64 zamiast 11, 24/64 zamiast 14 i 19/64 zamiast 8. Zamiana łazika na piechura, miotacza albo snajpera w korpusie pancernym nic
+Co wyrównało korpusy: ogniowy, desant i pancerny zaczynają z oboma oddziałami na poziomie II (`KORPUS.lvl`). Przed #70 dało to na tych
+samych ziarnach 24/64 zamiast 11, 24/64 zamiast 14 i 19/64 zamiast 8, a razem z #70 pancerny ma 29/64 (bez łazika na II: 15/64). Zamiana łazika na piechura, miotacza albo snajpera w korpusie pancernym nic
 nie dawała. Kompania karna ma zostać najtrudniejsza; bot płaci tam sztabem tylko pod naciskiem i najwyżej 30 punktów za kartę.
 Wcześniej pancerny przegrywał przez wsparcie startowe, nie przez czołgi (z ostrzałem 20/60, z dawnym „Zrywem” 13/84),
 więc „Zryw” na 12 s zdejmuje teraz 30% obrażeń (`RB.ZRYW`), a ostrzał bije słabiej (40 zamiast 46).
@@ -586,11 +586,19 @@ starć, trzech piechurów w 50%, a trzech snajperów z trzema miotaczami w 20%. 
 Gra dowolna ma własny układ i ta zmiana go nie rusza. Tam jednostki zajmują różnie dużo miejsca w armii,
 więc jeden na jednego wygrywa po prostu większa: `TRYB=wojna node tools/pojedynki-test.mjs`.
 
-**Siła kart** (`tools/sila-test.mjs`, 340 bitew na głębokości 9, 24.12.2026, razem z #65–#67): od −41 (medyk) do +34 (snajper) przy
-błędzie ±32, czyli w granicach szumu. Śmigłowiec (−73) nie jest słaby, tylko do kontr: w tych samych
-bitwach z nim i z losową kartą w jego miejscu daje −50 ±27 rzucany na ślepo i +42 ±25, gdy gracz dobiera kontry. Zostaje bez zmian. Kampania (`BOT=gracz SLAWA=700`,
-48 wypraw): wygrane 16, bez zmiany pojedynków 13 (błąd ±7 punktów procentowych), więc trudność została ta sama.
-Korpusy: ogniowy 6/12, piechota 4/12, desant 4/12, pancerny 2/12; przy 12 wyprawach taka komórka waha się o kilka.
+**Siła kart** (`tools/sila-test.mjs`, 680 bitew na głębokości 9, 24.12.2026): rakietowiec +83, haubica +54, snajper +29, kolos −14,
+śmigłowiec −16, medyk −21, łazik −22, miotacz −26, piechur −29, czołg −37, błąd ±20. Do zrobienia: rakietowiec jest
+w czołówce każdego z czterech ostatnich pomiarów (od +36 do +83).
+
+**Śmigłowiec poluje** (`sim.js`). Był najsłabszą kartą (−73 i −40 w dwóch pomiarach), bo strzelał do najbliższego: połowa strzałów szła
+w piechotę, którą bije słabo, a co piąty w pojazdy. Teraz z celów w zasięgu wybiera maszynę, po obu stronach. Wrogie śmigłowce uderzyły
+przez to w czołgi i kolosy, więc te potaniały (czołg 76 → 72, kolos 98 → 94), tak samo jak śmigłowiec (100 → 95). Boss Szerszeń
+strzela jak dawniej, żeby nie zrobił się trudniejszy.
+
+**Korpusy.** Dawne niskie wyniki pancernego to w dużej części błąd bota: miał czołg na liście „coś na pancerz”, więc rakietowca brał w 5
+wyprawach na 47. Teraz czyta tabelę `BIJE`. Wyników sprzed tej poprawki nie porównuj z nowymi. Prawdziwa słabość tego korpusu
+to lotnictwo: czołg nie strzela w śmigłowce, więc na początku gry (`SLAWA=120`) drugi boss (Szerszeń) zatrzymywał 9 z 40 wypraw,
+a korpus piechoty 2 z 41. To pomiar sprzed łazika na poziomie II.
 
 **Paski życia** (`render.pasekKr`). Uwaga gracza z 23.12.2026: „o co chodzi z tym kółkiem pod jednostkami podczas ataku? jakieś
 fajne paski życia?”. Kółka ładowania, okopania i leczenia zniknęły. Każda jednostka ma stale pasek: niebieski nasz, czerwony wroga.
