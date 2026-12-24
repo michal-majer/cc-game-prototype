@@ -513,17 +513,23 @@ kawałku, gdy na wierzchu jest mapa wyprawy (`mesh3d.grzejTwierdze`, wołane z `
 Teren liczy się kolumnami i pamięta oś drogi oraz oczko szumu (`render.kolumna`, `ground.szum`), z wynikiem co do bajtu jak przedtem.
 Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
 
-**Balans (24.12.2026, boty z `tools/wyprawa-test.mjs`, po 32 wyprawy na korpus):**
+**Balans (24.12.2026, boty z `tools/wyprawa-test.mjs`, po 64 wyprawy na korpus, losowe po 32):**
 
-| bot | piechota | pancerny | desant | co robi |
-|---|---|---|---|---|
-| `gracz` | 17/32 | 3/32 | 13/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
-| `gracz` z `WYBORY=los` | 6/32 | 0/16 | 2/16 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
+| bot | piechota | ogniowy | desant | pancerny | karna | co robi |
+|---|---|---|---|---|---|---|
+| `gracz` | 29/64 | 24/64 | 24/64 | 19/64 | 6/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 5/32 | 3/32 | 3/32 | 4/32 | – | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
-Razem z #67 i #68 przemyślany wybór 33 z 96 (34%), losowy 8 z 64 (13%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
+Bez karnej przemyślany wybór wygrywa 96 z 256 (38%), losowy 15 z 128 (12%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
 porównuj sumy z co najmniej dwóch ziaren (`ZIARNO`). Pierwsza bitwa nowego gracza jest łatwa (16/16) i trwa ok. 2 minut.
 
-Co wyrównało korpusy: pancerny przegrywał przez wsparcie startowe, nie przez czołgi (z ostrzałem 20/60, z dawnym „Zrywem” 13/84),
+**Powtarzalność.** Do 24.12.2026 to samo `ZIARNO` dawało różne wyprawy: `audio.js` losował ton wybuchu zależnie od prawdziwego zegara
+i zjadał liczby losowe. Dźwięk jest teraz atrapą i trzy przebiegi dają identyczny wynik. Starsze liczby w tym pliku mają ten dodatkowy szum.
+
+Co wyrównało korpusy: ogniowy, desant i pancerny zaczynają z oboma oddziałami na poziomie II (`KORPUS.lvl`). Na tych samych ziarnach
+dało to 24/64 zamiast 11, 24/64 zamiast 14 i 19/64 zamiast 8. Zamiana łazika na piechura, miotacza albo snajpera w korpusie pancernym nic
+nie dawała. Kompania karna ma zostać najtrudniejsza; bot płaci tam sztabem tylko pod naciskiem i najwyżej 30 punktów za kartę.
+Wcześniej pancerny przegrywał przez wsparcie startowe, nie przez czołgi (z ostrzałem 20/60, z dawnym „Zrywem” 13/84),
 więc „Zryw” na 12 s zdejmuje teraz 30% obrażeń (`RB.ZRYW`), a ostrzał bije słabiej (40 zamiast 46).
 
 **Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
@@ -546,8 +552,7 @@ rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
 Trofea ogólne (koszary, podwójny rozkaz, tryby, produkcja, bank, zwiad, worki, radiostacja, remont) były lepsze od dopasowanych, więc są słabsze.
 Talia „cel” zabijała dość szybko i więcej obrażeń nic jej nie dawało (nawet ×2,2 w namierzonych). Pomogła inna nagroda: „Łowca maszyn” płaci
 12 kredytów za zabitego namierzonego, a „Amunicja smugowa” skraca czekanie na karty. Po połączeniu z #67 i #68: „cel” od −15 do +116
-zależnie od ziarna (było ok. −57), „ogien” i „stany” wyraźnie na plusie, reszta ok. zera lub trochę powyżej. Do zrobienia: korpus pancerny
-znów odstaje (3/32), bo w nowym układzie rakietowiec bije wszystko, co jeździ.
+zależnie od ziarna (było ok. −57), „ogien” i „stany” wyraźnie na plusie, reszta ok. zera lub trochę powyżej.
 
 **Pojedynki** (`tools/pojedynki-test.mjs`, 24.12.2026, 80 starć na parę, połowa z każdej strony pola). Gracz: „sprawdź każdą jednostkę
 ze sobą 1v1 i upewniaj się, że jest uczciwy papier, kamień, nożyce”. Wiersz ✅ wygrywa albo ❌ przegrywa z kolumną, liczba to
@@ -582,7 +587,8 @@ Gra dowolna ma własny układ i ta zmiana go nie rusza. Tam jednostki zajmują r
 więc jeden na jednego wygrywa po prostu większa: `TRYB=wojna node tools/pojedynki-test.mjs`.
 
 **Siła kart** (`tools/sila-test.mjs`, 340 bitew na głębokości 9, 24.12.2026, razem z #65–#67): od −41 (medyk) do +34 (snajper) przy
-błędzie ±32, czyli w granicach szumu. Odstaje tylko śmigłowiec (−73) i jest pierwszy do poprawki. Kampania (`BOT=gracz SLAWA=700`,
+błędzie ±32, czyli w granicach szumu. Śmigłowiec (−73) nie jest słaby, tylko do kontr: w tych samych
+bitwach z nim i z losową kartą w jego miejscu daje −50 ±27 rzucany na ślepo i +42 ±25, gdy gracz dobiera kontry. Zostaje bez zmian. Kampania (`BOT=gracz SLAWA=700`,
 48 wypraw): wygrane 16, bez zmiany pojedynków 13 (błąd ±7 punktów procentowych), więc trudność została ta sama.
 Korpusy: ogniowy 6/12, piechota 4/12, desant 4/12, pancerny 2/12; przy 12 wyprawach taka komórka waha się o kilka.
 

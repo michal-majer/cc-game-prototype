@@ -112,7 +112,7 @@ function mysl(){
   /* REZERWA: gracz nie schodzi poniżej progu odsetek bez powodu (SKNERA=0/50/100/150 — do porównania strategii). Schodzi, gdy go naciskają, gdy ma świetną kontrę albo okno na kontratak. */
   const trzyma = PL === PLANY.kasa ? B.rezMax()*50 : BOT === 'gracz' ? +(E.SKNERA || 100) : BOT === 'kolej' ? 50 : 0, nacisk = se > sp*1.15 || S.frontX < C.BASE_R + 300 || K.odwet > 0 || B.supplyK('p') < 3;
   if (BOT === 'kolej'){ for (let k = 0; k < u.length; k++){ const c = u[kol % u.length]; if (c.cd > 4){ kol++; continue; } if (wyslij(kol % u.length) === '') kol++; break; } }      // każda karta tyle samo razy: mierzy karty, nie gust bota
-  else for (const q of L){ const why = B.cardBlock(q.c); if (!why && S.money - B.costOf(q.c) < trzyma && !nacisk && q.v < 1.7) break; if (!why){ wyslij(q.i); break; } if (q.v > 1.45 && q.c.cd <= 1.5 && S.money < B.costOf(q.c)) break; }      // na dobrą kontrę warto odłożyć
+  else for (const q of L){ const wk = B.weksel(q.c), why = B.cardBlock(q.c) || (wk && !(nacisk && wk <= 30) ? 'weksel' : ''); if (!why && S.money - B.costOf(q.c) < trzyma && !nacisk && q.v < 1.7) break; if (!why){ wyslij(q.i); break; } if (q.v > 1.45 && q.c.cd <= 1.5 && S.money < B.costOf(q.c)) break; }      // na dobrą kontrę warto odłożyć
   // rozkaz: masz przewagę albo idzie na mury — naprzód; słabszy — trzymaj; rozbity — cofnij
   const r = sp/Math.max(1, se), szt = K.szt || (K.plan && K.plan.big && K.ePulse < 4);
   if (K.cios) B.setStanceK(K.cios.rada);                                             // cios bossa: baner mówi, co zrobić, więc robi to każdy, kto zdąży (średni bywa spóźniony)

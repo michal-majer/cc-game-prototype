@@ -67,7 +67,7 @@ export default {
 /* ---------- korpusy, sława ---------- */
 'Korpus piechoty':'Infantry Corps', 
 'Korpus pancerny':'Armoured Corps', 'Czołgi i łaziki od razu na poziomie II, a czołgi także w lepszej blasze.':'Tanks and buggies at level II from the start, tanks in better armour too.',
-'Korpus desantowy':'Airborne Corps', 'Snajperzy od razu na poziomie II i niebo po Twojej stronie.':'Snipers at level II from the start, and the sky on your side.',
+'Korpus desantowy':'Airborne Corps', 'Snajperzy i łaziki od razu na poziomie II i niebo po Twojej stronie.':'Snipers and buggies at level II from the start, and the sky on your side.',
 'karta {}':'card {}', 'trofeum {}':'trophy {}', 'piąty oddział w składzie':'fifth squad slot', 'drugie wsparcie w składzie':'second support slot',
 'Przy # odblokujesz: {}':'At # you unlock: {}', 'Przy # odblokujesz: {}. Wyprawy: #, wygrane: #':'At # you unlock: {}. Expeditions: #, won: #', 'Wszystko odblokowane':'Everything unlocked', 'Wszystko odblokowane. Wyprawy: #, wygrane: #':'Everything unlocked. Expeditions: #, won: #',
 '# sławy':'# renown', '+# sławy':'+# renown', '# sławy, masz #':'# renown, you have #', 'Odblokowane: {}':'Unlocked: {}', 'Jeszcze # do odblokowania: {}':'# more to unlock: {}',
@@ -239,7 +239,7 @@ export default {
 'Co piąte użycie karty wystawia dwa razy więcej jednostek.':'Every fifth card use fields twice as many units.',
 'Gdy masz na polu najwyżej # jednostki, biją o #% mocniej.':'With at most # units on the field, they hit #% harder.', 'Każdy zdobyty punkt wystawia od razu piechura.':'Every captured point fields a rifleman at once.',
 'Wyślij najwyżej # jednostek':'Send at most # units', 'Piechur':'Rifleman', 'Teren':'Terrain', 'Zakole':'River bend', 'Przełęcz':'Mountain pass',
-'W środku droga jest dwa razy węższa i mało kto zmieści się obok siebie. Trzy punkty.':'Halfway along, the road is half as wide and few can fit side by side. Three points.', 'Miasteczko':'Small town',
+'Prosta droga przez pola, trzy punkty.':'A straight road through the fields, three points.', 'tyle jednostek wystawia':'units it deploys', 'linia frontu':'front line', 'W środku droga jest dwa razy węższa i mało kto zmieści się obok siebie. Trzy punkty.':'Halfway along, the road is half as wide and few can fit side by side. Three points.', 'Miasteczko':'Small town',
 'Krótka droga między ruinami. Tylko dwa punkty, za to mocno obsadzone.':'A short road between ruins. Only two points, but heavily manned.', 'Równina':'Plain',
 'Najdłuższa droga i aż cztery punkty.':'The longest road, with four points.', 'Wielki łuk':'Great curve', 'Zryta pociskami ziemia przed kwaterą bossa.':'Shell-torn ground in front of the boss headquarters.', 'Twierdza':'Fortress',
 'Słabo':'Weak vs', 'Zacznij wyprawę od nowa':'Restart the expedition', 'OD NOWA?':'START OVER?', 'Bije ich':'Beats them',
