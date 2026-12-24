@@ -264,4 +264,9 @@ export default {
 'Każde wsparcie działa drugi raz po # s, z #% siły.':'Every support strikes again after # s at #% strength.',
 '{} odsłonięty':'{} exposed', '{}: szarża':'{}: charge', '{}: rakiety':'{}: rockets',
 'Kto ginie w płomieniach, wybucha: rani i podpala sąsiadów.':'Whoever dies in flames explodes, hurting and igniting those nearby.', 'Zabity namierzony przekazuje namierzenie trzem najbliższym.':'A killed marked enemy passes the mark to the three nearest.',
+'Wróg okopuje się: {}':'Enemy digs in: {}', 'Wróg okopuje się pod bastionem':'Enemy digs in below the bastion', 'Wróg rusza do ataku':'Enemy is attacking', 'Wróg trzyma linię':'Enemy holds this line',
+'Wróg się okopał i dostaje mniej obrażeń. Haubica, miotacz i wsparcie biją go bez osłony':'The enemy dug in and takes less damage. Howitzers, flamers and support ignore their cover',
+'Namierzeni dostają o #% więcej obrażeń, a zabity przekazuje namierzenie trzem najbliższym.':'Marked enemies take #% more damage, and a killed one passes the mark to the three nearest.', 'Każde wsparcie działa drugi raz po # s, z pełną siłą.':'Every support strikes again after # s at full strength.',
+'Rakieta namierza cel i dwóch obok.':'Rockets mark the target and two nearby.', 'Snajper namierza cel i dwóch obok.':'Snipers mark the target and two nearby.', 'Śmigłowiec namierza cel i dwóch obok.':'Helicopters mark the target and two nearby.', 'cel i czterech obok':'the target and four nearby',
+'Haubice biją # razy mocniej w namierzonych.':'Howitzers hit marked targets # times harder.',
 };

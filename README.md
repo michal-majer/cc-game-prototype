@@ -423,7 +423,8 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 - **mury są odcinkiem, nie kropką** (`sim.mur`, `sim.celY`): każdy strzela w kawałek ściany przed sobą. Wcześniej wszyscy celowali
   w jej środek i pod bastionem się przepychali (strzelało 78% wojska pod murami, teraz 93%). Zasięg bastionu to 150 px od ściany, rysuje
   go czerwona linia, a haubica i snajper biją dalej. Wojsko staje pod ścianą i nie wchodzi w środek;
-- mury pękają z czasem, a bastion przy 66% i 33% wypuszcza odwody; po 210 s wróg się wykrwawia,
+- bastion pada w trzech odcinkach: przy 66% i 33% zamyka bramy (6 s osłony) i rzuca odwody, a jedna salwa nie przebije dwóch
+  progów (`RB.MUR`, `wMur`). Oblężenie trwa zwykle 30–60 s, wcześniej 4–14 s (gracz: „bastion pęka za szybko”). Mury kruszeją z czasem; po 210 s wróg się wykrwawia,
   więc żadna bitwa nie stoi w miejscu;
 - gdy sztab straci trzecią część siebie w jednej bitwie, raz odrzuca atak (OSTATNIA LINIA);
 - **awans to decyzja, nie odruch**: najwyżej trzy w bitwie (`RB.AW`), każdy mocny, z trzech różnych grup,
@@ -494,16 +495,23 @@ naprzód, `F` kamera na front, `Tab` prędkość, `Esc` pauza. Na telefonie wszy
 **Krainy** (`mission.biom`): barwę gruntu miesza shader (`surface3d.groundMat`, `uBio`), resztę
 (liście, kurz, tonacja, pogoda) opisuje `BIOM` w `scene3d.js`.
 
-**Balans (23.12.2026, po wydłużeniu planszy, boty z `tools/wyprawa-test.mjs`, po 8 wypraw na korpus):**
+**Rozkazy wroga** (`battle.dowodca`, `RB.WROG`; gracz: „przeciwnik też może trzymać pozycję i powinien”). Dowódca okopuje się
+przy swoim wysuniętym punkcie i rusza na szturm, po stracony punkt albo gdy ma 1,8 raza więcej siły. Trzyma ok. 17 s, atakuje ok. 14 s.
+Okopany bierze o 26% mniej, ale haubica, miotacz i wsparcie biją go bez osłony.
+Jego limit (`E_CAP`) liczy tylko tych w polu. Gdy liczył też załogi punktów, rozbicie załogi ostrzałem odblokowywało mu wojsko
+i gracz z ostrzałem wygrywał rzadziej niż bez niego.
+
+**„Trzymaj” odpowiada ogniem:** trafiony i jego sąsiedzi robią wypad do 170 px przed linię i wracają (`RB.TRZYMAJ`).
+
+**Balans (23.12.2026, wróg z rozkazami, boty z `tools/wyprawa-test.mjs`, po 6 wypraw na korpus):**
 
 | bot | piechota | pancerny | desant | co robi |
 |---|---|---|---|---|
-| `gracz` | 2/8 | 2/8 | 4/8 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
-| `gracz` z `WYBORY=los` | 0/8 | 0/8 | 3/8 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
-| `klikacz` | – | – | 0/8 | karty po kolei, zawsze „Naprzód” (zmierzony przy słabszym wrogu) |
+| `gracz` | 4/6 | 1/6 | 2/6 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 0/6 | 0/6 | 0/6 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
-Razem: przemyślany wybór 8 z 24, losowy 3 z 24. Pojedyncza komórka mocno się waha, więc porównuj sumy. Pierwsza bitwa nowego
-gracza jest łatwa (28/28) i trwa półtorej minuty.
+Razem: przemyślany wybór 7 z 18, losowy 0 z 18. Pojedyncza komórka mocno się waha, więc porównuj sumy. Pierwsza bitwa nowego
+gracza jest łatwa (16/16) i trwa ok. 2 minut. Korpus pancerny odstaje i czeka na poprawkę.
 
 **Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
 w namierzonych 9/16, wsparcie 12/16, kasa 11/16, polegli 9/16, jedna karta w kółko 9/12, okopywanie 8/12 z korpusem
@@ -522,7 +530,7 @@ stał zawsze pod limitem i zabijanie go niczego nie zmieniało: silna talia nie 
 rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
 
 **Zgranie talii** mierzy `tools/zgranie-test.mjs`: te same karty i poziomy, raz z pasującymi drogami i trofeami, raz z wylosowanymi.
-Do zrobienia: talie „cel” i „wsparcie” wypadają w nim gorzej niż przypadkowy zestaw trofeów.
+Do zrobienia: talia „cel” wypada w nim gorzej niż przypadkowy zestaw trofeów (−163 ± 99), „stany”, „wsparcie”, „ogien”, „polegli” i „okop” lepiej.
 
 **Siła kart** (`tools/sila-test.mjs`, 440 bitew na głębokości 9): od −71 (haubica) do +90 (czołg) przy błędzie ±20. Po tym pomiarze
 czołg osłabiono, haubicę, śmigłowiec i „Zryw” wzmocniono, a „Desant” wraca wolniej; powtórki całej tabeli jeszcze nie było.

@@ -11,7 +11,7 @@ import { BASE_R, BAS_X, U, pl } from './config.js';
 import * as W from './run.js';
 import * as Kar from './kariera.js';
 import { drgnij, umieDrgac, czyDrga, setDrga } from './drgania.js';
-import { RB, deploy, useSupport, cardBlock, GRUPA, BIJE, bije, sklad, costOf, weksel, rezMax, cdSpd, awMax, incomeK, supplyK, capK, setStanceK, umocnij, spal, openAwans, ocena, okopany, rezK, STAN, PUNKT, STYLE, AFFIX, BOSS, CELE, celTxt } from './battle.js';
+import { RB, deploy, useSupport, cardBlock, GRUPA, BIJE, bije, sklad, costOf, weksel, rezMax, cdSpd, awMax, incomeK, supplyK, capK, setStanceK, umocnij, spal, openAwans, ocena, okopany, krStoi, rezK, STAN, PUNKT, STYLE, AFFIX, BOSS, CELE, celTxt } from './battle.js';
 import { ic, I } from './icons.js';
 import { tr } from './i18n.js';
 import { paintSheet, paintFront, PX } from './staffmap.js';
@@ -223,6 +223,7 @@ const NAUKA = [
   { el:() => H.u.find(b => b.classList.contains('dobra')), gdy:() => H.u.some(b => b.classList.contains('dobra')), po:(K, s) => K.kontra || s > 8, t:'Zielona karta bije tych, których wróg ma teraz najwięcej' },
   { el:() => H.w[0], gdy:K => K.sup[0] && K.sup[0].cd <= 0 && S.units.filter(u => u.side === 'e').length > 3, po:(K, s) => K.sup[0].used > 0 || s > 12, t:'Wsparcie gotowe. Wybierz je i wskaż wroga na polu' },
   { el:() => qs('krbar'), gdy:() => SECT.filter(q => q.own === 1).length > 1, po:(K, s) => s > 6, t:'Dotknij znaku punktu, a zobaczysz, co daje i komu' },
+  { el:() => qs('krgr'), gdy:K => K.eSt === 1 && S.units.filter(u => krStoi(u) && okopany(u)).length > 1, po:(K, s) => K.eSt !== 1 || s > 8, t:'Wróg się okopał i dostaje mniej obrażeń. Haubica, miotacz i wsparcie biją go bez osłony' },
   { el:() => H.s[1], gdy:K => K.warned, po:(K, s) => K.stance !== 2 || s > 6, t:'Idzie szturm. „Trzymaj” okopie wojsko i dostanie mniej obrażeń' },
   { el:() => H.s[2], gdy:K => K.odwet > 0 && K.stance !== 2, po:(K, s) => K.stance === 2 || s > 8, t:'Szturm odparty. „Naprzód” bije teraz dużo mocniej' },
   { el:() => qs('kh1').parentElement, gdy:() => S.hq.hp < S.hq.maxHp, po:(K, s) => s > 6, t:'Sztab obrywa od dział przy punktach wroga. Zajmij punkt, a działo zamilknie' },
