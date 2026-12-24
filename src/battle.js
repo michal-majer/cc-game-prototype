@@ -108,7 +108,7 @@ export const RB = {
   WROG:{ min:14, atak:1.8, sila:0.75, start:45, smycz:70, mur:170, przebija:{ arty:1, ogn:1 } },
   COFNIJ:{ spd:1.45, heal:0.045 }, // odwrót: tempo marszu · jaką część zdrowia na sekundę odzyskuje ten, kto już zszedł za linię
   ODWET:{ t:10, dmg:1.35, spd:1.3, ile:0.7 },     // odparty szturm (tyle z niego padło): przez t sekund „Naprzód” bije i idzie mocniej
-  E:{ boss:0.47, rate:4, depth:0.45, ramp:1.05, t:190, tired:225, drop:1/110, flag:0.65, vk:0.215, luk:0.17, luk0:11, pulse:19, elite:3, szturm:1.6, wywiad:7, odp:0.2, odpD:0.025, zapas:[150, 9] },      // wywiad: ile sekund przed rzutem widać jego skład
+  E:{ boss:0.47, rate:4, depth:0.45, ramp:1.05, t:190, tired:225, drop:1/110, flag:0.65, vk:0.205, luk:0.17, luk0:11, pulse:19, elite:3, szturm:1.6, wywiad:7, odp:0.2, odpD:0.025, zapas:[150, 9] },      // wywiad: ile sekund przed rzutem widać jego skład
   /* ZAŁOGI PUNKTÓW (uwaga gracza z 23.12.2026: „zdobycie punktów kontrolnych powinno być jakimś wyzwaniem, bardzo szybko
      można dojść do 3”; pomiar: pierwszy padał w 6. sekundzie, drugi w 12.–18.). bank + głębokość·vk: ile warta jest załoga,
      waga: pierwszy, środkowe i ostatni punkt, tarcza: tyle obrażeń bierze okopana, czuj/smycz: skąd widzi i jak daleko wychodzi. */
@@ -135,7 +135,7 @@ export const RB = {
      jej obrażeń trafiało w taki cel: stąd dłuższe stany i namierzanie także sąsiadów. Cel, na którym leżą dwa stany naraz, bierze tyle razy więcej od wszystkiego, a przy trzech
      jeszcze więcej (indeks — ile stanów). Żadna karta nie robi tego sama. LVK: o ile mocniejszy jest każdy poziom karty. */
   KOMBO:[1, 1, 2.2, 3.5], LVK:0.5, TERMIT:2, ZARZ:{ r:130, k:0.5 }, ODL:{ r:240, n:3, k:1.7 }, LANC:{ r:120, d:130 }, PRZEWOD:10, OKOP:{ rate:1.3, take:0.65 },
-  MUSZTRA:{ po:8, t:6, k:1.7 }, KAPITAL:0.2, GARSTKA:{ n:4, k:1.8 }, NOZ:1.1, TASMA:{ k:0.15, max:4 }, WEKSEL:{ k:1, min:0.15 }, KREW:15, KADLUB:[2, 3], WSPOL:1.5, BUTELKI:[1, 3], ZRYW:{ take:0.7 }, ECHO:{ t:3, k:1 },
+  MUSZTRA:{ po:8, t:6, k:1.7 }, KAPITAL:0.2, GARSTKA:{ n:4, k:1.8 }, NOZ:1.1, TASMA:{ k:0.15, max:4 }, WEKSEL:{ k:1, min:0.15 }, KREW:15, SMUGA:3, LOWCA:{ k:1.4, kr:12 }, KADLUB:[2, 3], WSPOL:1.5, BUTELKI:[1, 3], ZRYW:{ take:0.7 }, ECHO:{ t:3, k:1 },
   HQ_TAKE:0.42,                // sztab przechodzi z bitwy do bitwy, więc nie może znikać w sekundę
 };
 
@@ -231,7 +231,7 @@ export function krTake(t, d, src){
     if (okopany(t)) d *= RB.TRZYMAJ.k;
     if (K.oparcie && K.oparcie.some(k => k !== t && Math.hypot(k.x - t.x, k.y - t.y) < 130)) d *= m3('kolos', 0.65, 0.45);
   } else if (t.side === 'e'){
-    if (src && has('lowca') && !isSoldier(t.type)) d *= 1.6;
+    if (src && has('lowca') && !isSoldier(t.type)) d *= RB.LOWCA.k;
     if (t.boss && K.boss && K.boss.open > 0) d *= RB.CIOS.open;
     if (okopany(t) && !RB.WROG.przebija[src]) d *= t.zal ? RB.ZAL.tarcza : RB.TRZYMAJ.k;      // haubica i miotacz wybierają z okopu; wsparcie i ogień w ogóle tędy nie idą
     d *= stanK(t);
@@ -383,7 +383,7 @@ export function deploy(i){
   K.pod = K.hist[K.hist.length - 1] === c.type ? K.pod + 1 : 1; if (tr) K.hist = []; else { K.hist.push(c.type); if (K.hist.length > 2) K.hist.shift(); }
   // jedna karta to jedna jednostka; więcej dają tylko umiejętności, i to tyle, ile jest miejsca na polu
   let n = c.n + (M('n:' + cls(c.type)) > 1 && isSoldier(c.type) && c.used % 2 === 0 ? 1 : 0);
-  if (has('trzeci') && c.used % 4 === 0) n *= 2;
+  if (has('trzeci') && c.used % 5 === 0) n *= 2;
   n = Math.max(1, Math.min(n, capK() - supplyK('p')));
   const p = outAt('p');
   for (let j = 0; j < n; j++) K.q.push({ side:'p', type:c.type, t:j*0.13, vk:c.vk, x:p.x, y:p.y, j, n });
@@ -671,7 +671,7 @@ function wyjdzE(out, elite, szt){
    dopiero w ogniu. Kasa, która jeszcze wpłynie, jest wydana z góry. Premia szturmu powiększa RZUT, nie zapas:
    wcześniej mnożyła też to, co zostało, zapas rósł do 114 tysięcy i zabijanie wroga niczego nie zmieniało.  */
 function planuj(doch){
-  const K = S.kr, big = (K.eN + 1) % RB.E.elite === 0, t = Math.max(0, K.ePulse), wplynie = doch*t, ma = K.eBank + wplynie, bud = ma*(big ? RB.E.szturm*(has('zwiad') ? 0.8 : 1) : 1), { out, left } = skladE(bud);
+  const K = S.kr, big = (K.eN + 1) % RB.E.elite === 0, t = Math.max(0, K.ePulse), wplynie = doch*t, ma = K.eBank + wplynie, bud = ma*(big ? RB.E.szturm*(has('zwiad') ? 0.85 : 1) : 1), { out, left } = skladE(bud);
   const n = {}; for (const k of out) n[k] = (n[k] || 0) + 1;
   K.plan = { out, big, n:Object.entries(n).sort((a, b) => b[1]*VAL[b[0]] - a[1]*VAL[a[0]]) }; K.eBank = Math.min(ma, ma - (bud - left)*ma/Math.max(1, bud)) - wplynie;
 }
@@ -725,12 +725,13 @@ export function krDeath(u){
   // stany przechodzą dalej i oddają coś w zamian: to z tych kilku linijek rosną talie
   if (u.ogT > 0 && has('zarzewie')){ for (const o of obok(u.x, u.y, RB.ZARZ.r)) if (o !== u){ o.hp -= RB.ZARZ.k*Math.min(o.maxHp, u.maxHp)*(o.boss ? 0.2 : 1); podpal(o, u.ogS); } explode(u.x, u.y, 12, CO.warn); }
   if (u.nmT > 0 && has('odlamki')) for (const o of obok(u.x, u.y, RB.ODL.r).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y)).slice(0, RB.ODL.n)) namierz(o);
+  if (u.nmT > 0 && has('amunicja')) skroc(K.cards, RB.SMUGA);
   if (u.stunT > 0 && has('przewod')) skroc(K.sup, RB.PRZEWOD);
   if (u.od === 'snip' && spc('snip') === 2) skroc(K.sup, m3('snip', 4, 8));
   if (u.od === 'heli' && spc('heli') === 2) skroc(K.cards, m3('heli', 4, 8));
   // SZTURM ODPARTY: przeciwnik wydał wszystko naraz i nie ma czym się bronić. To chwila na kontratak.
   if (u.szt && K.szt && u.szt === K.szt.id && !K.endT && ++K.szt.dead >= K.szt.all*RB.ODWET.ile){ K.szt = null; rozkazE(1); K.odparte++; K.odwet = RB.ODWET.t*(has('rozpacz') ? 2 : 1); if (has('rozpacz')) S.money += 140; S.waveFlash = { title:'Szturm odparty', sub:'Kontratak: „Naprzód” bije teraz o 35% mocniej' }; sygnal('zdobyte'); }
-  const v = (VAL[u.type] || 8)*(u.elite ? 1.6 : 1), pay = Math.max(1, Math.round(v*RB.LOOT*M('loot')*(u.od === 'lazik' && spc('lazik') === 1 ? m3('lazik', 4, 7) : 1)));
+  const v = (VAL[u.type] || 8)*(u.elite ? 1.6 : 1), pay = Math.max(1, Math.round(v*RB.LOOT*M('loot')*(u.od === 'lazik' && spc('lazik') === 1 ? m3('lazik', 4, 7) : 1)) + (u.nmT > 0 && has('lowca') ? RB.LOWCA.kr : 0));
   S.money += pay; if (S.pops.length < 30) S.pops.push({ x:u.x, y:u.y, n:pay, t:0 });
   if (has('lancuch') && isSoldier(u.type) === false){ for (const o of S.units) if (o.side === 'e' && o !== u && o.hp > 0 && Math.hypot(o.x - u.x, o.y - u.y) < RB.LANC.r) o.hp -= RB.LANC.d*razyE(o)*stanK(o); explode(u.x, u.y, 30, CO.warn); }
   // najbliższy strzelający dostaje belkę: weterani rodzą się z walki, a nie z czasu

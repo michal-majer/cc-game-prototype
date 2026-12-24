@@ -512,10 +512,10 @@ Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
 
 | bot | piechota | pancerny | desant | co robi |
 |---|---|---|---|---|
-| `gracz` | 13/32 | 10/32 | 12/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
-| `gracz` z `WYBORY=los` | 3/32 | 2/16 | 1/16 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
+| `gracz` | 12/32 | 7/32 | 7/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 5/32 | 2/32 | 1/16 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
-Razem: przemyślany wybór 35 z 96 (36%), losowy 6 z 64 (9%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
+Razem: przemyślany wybór 26 z 96 (27%), losowy 8 z 80 (10%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
 porównuj sumy z co najmniej dwóch ziaren (`ZIARNO`). Pierwsza bitwa nowego gracza jest łatwa (16/16) i trwa ok. 2 minut.
 
 Co wyrównało korpusy: pancerny przegrywał przez wsparcie startowe, nie przez czołgi (z ostrzałem 20/60, z dawnym „Zrywem” 13/84),
@@ -538,7 +538,10 @@ stał zawsze pod limitem i zabijanie go niczego nie zmieniało: silna talia nie 
 rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
 
 **Zgranie talii** mierzy `tools/zgranie-test.mjs`: te same karty i poziomy, raz z pasującymi drogami i trofeami, raz z wylosowanymi.
-Trofea ogólne były lepsze od dopasowanych, więc „Worki z piaskiem”, „Radiostacja” i „Ekipa remontowa” są słabsze. Do zrobienia: talia „cel” nadal wypada w nim gorzej niż przypadkowy zestaw (od +14 do −138 zależnie od ziarna), „kasa” i „wsparcie” podobnie jak przypadkowy, a „ogien” i „stany” wyraźnie lepiej.
+Trofea ogólne (koszary, podwójny rozkaz, tryby, produkcja, bank, zwiad, worki, radiostacja, remont) były lepsze od dopasowanych, więc są słabsze.
+Talia „cel” zabijała dość szybko i więcej obrażeń nic jej nie dawało (nawet ×2,2 w namierzonych). Pomogła inna nagroda: „Łowca maszyn” płaci
+12 kredytów za zabitego namierzonego, a „Amunicja smugowa” skraca czekanie na karty. Wychodzi teraz ok. zera (było ok. −57). Do zrobienia:
+w tym pomiarze zgranie nadal pewnie nagradza tylko „ogien”, a reszta waha się między ziarnami od ok. −160 do +100.
 
 **Siła kart** (`tools/sila-test.mjs`, 440 bitew na głębokości 9): od −71 (haubica) do +90 (czołg) przy błędzie ±20. Po tym pomiarze
 czołg osłabiono, haubicę, śmigłowiec i „Zryw” wzmocniono, a „Desant” wraca wolniej; powtórki całej tabeli jeszcze nie było.
