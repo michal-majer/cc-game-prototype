@@ -503,15 +503,18 @@ i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 
 **„Trzymaj” odpowiada ogniem:** trafiony i jego sąsiedzi robią wypad do 170 px przed linię i wracają (`RB.TRZYMAJ`).
 
-**Balans (23.12.2026, wróg z rozkazami, boty z `tools/wyprawa-test.mjs`, po 6 wypraw na korpus):**
+**Balans (24.12.2026, boty z `tools/wyprawa-test.mjs`, po 32 wyprawy na korpus):**
 
 | bot | piechota | pancerny | desant | co robi |
 |---|---|---|---|---|
-| `gracz` | 4/6 | 1/6 | 2/6 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
-| `gracz` z `WYBORY=los` | 0/6 | 0/6 | 0/6 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
+| `gracz` | 13/32 | 10/32 | 12/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 3/32 | 2/16 | 1/16 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
-Razem: przemyślany wybór 7 z 18, losowy 0 z 18. Pojedyncza komórka mocno się waha, więc porównuj sumy. Pierwsza bitwa nowego
-gracza jest łatwa (16/16) i trwa ok. 2 minut. Korpus pancerny odstaje i czeka na poprawkę.
+Razem: przemyślany wybór 35 z 96 (36%), losowy 6 z 64 (9%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
+porównuj sumy z co najmniej dwóch ziaren (`ZIARNO`). Pierwsza bitwa nowego gracza jest łatwa (16/16) i trwa ok. 2 minut.
+
+Co wyrównało korpusy: pancerny przegrywał przez wsparcie startowe, nie przez czołgi (z ostrzałem 20/60, z dawnym „Zrywem” 13/84),
+więc „Zryw” na 12 s zdejmuje teraz 30% obrażeń (`RB.ZRYW`), a ostrzał bije słabiej (40 zamiast 46).
 
 **Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
 w namierzonych 9/16, wsparcie 12/16, kasa 11/16, polegli 9/16, jedna karta w kółko 9/12, okopywanie 8/12 z korpusem
@@ -530,7 +533,7 @@ stał zawsze pod limitem i zabijanie go niczego nie zmieniało: silna talia nie 
 rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
 
 **Zgranie talii** mierzy `tools/zgranie-test.mjs`: te same karty i poziomy, raz z pasującymi drogami i trofeami, raz z wylosowanymi.
-Do zrobienia: talia „cel” wypada w nim gorzej niż przypadkowy zestaw trofeów (−163 ± 99), „stany”, „wsparcie”, „ogien”, „polegli” i „okop” lepiej.
+Trofea ogólne były lepsze od dopasowanych, więc „Worki z piaskiem”, „Radiostacja” i „Ekipa remontowa” są słabsze. Do zrobienia: talia „cel” nadal wypada w nim gorzej niż przypadkowy zestaw (od +14 do −138 zależnie od ziarna), „kasa” i „wsparcie” podobnie jak przypadkowy, a „ogien” i „stany” wyraźnie lepiej.
 
 **Siła kart** (`tools/sila-test.mjs`, 440 bitew na głębokości 9): od −71 (haubica) do +90 (czołg) przy błędzie ±20. Po tym pomiarze
 czołg osłabiono, haubicę, śmigłowiec i „Zryw” wzmocniono, a „Desant” wraca wolniej; powtórki całej tabeli jeszcze nie było.
