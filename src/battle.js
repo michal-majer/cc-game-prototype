@@ -487,6 +487,7 @@ export function runTick(dt){
   for (const c of K.cards) if (c.cd > 0) c.cd = Math.max(0, c.cd - dt*cdSpd(c));
   for (const c of K.sup) if (c.cd > 0){ c.cd = Math.max(0, c.cd - dt*cdSpd(c)); if (!c.cd){ say('Gotowe: ' + c.n, 'good'); sygnal('gotowe'); } }
   if (K.shield > 0) K.shield -= dt;
+  if (S.bastion.shield > 0) S.bastion.shield = Math.max(0, S.bastion.shield - dt);      // bramy zamknięte na RB.MUR.oslona sekund; bez tego osłona z pierwszego progu trwała do końca bitwy
   if (K.odwet > 0) K.odwet -= dt;
   rozkazy(dt); stany(dt); cios(dt); celTick();
   if (has('naprawa')) S.hq.hp = Math.min(S.hq.maxHp, S.hq.hp + dt*0.5);
