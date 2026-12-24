@@ -36,6 +36,12 @@ function vnoise(x, y){
   const a = g(xi,yi), b = g(xi+1,yi), c = g(xi,yi+1), d = g(xi+1,yi+1);
   return (a*(1-u)+b*u)*(1-v) + (c*(1-u)+d*u)*v;
 }
+// Ten sam szum dla pętli po sąsiednich punktach: pamięta ostatnie oczko kraty, więc skrótów nie liczy co 4 px od nowa.
+// Wynik co do bitu ten sam co vnoise. Jedna sztuka na jedno wywołanie w pętli i na jedno ziarno mapy.
+const szum = () => { let X = NaN, Y = NaN, a = 0, b = 0, c = 0, d = 0; const g = (p, q) => (hash2(p, q) % 1024) / 1024;
+  return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x-xi, yf = y-yi, u = xf*xf*(3-2*xf), v = yf*yf*(3-2*yf);
+    if (xi !== X || yi !== Y){ X = xi; Y = yi; a = g(xi,yi); b = g(xi+1,yi); c = g(xi,yi+1); d = g(xi+1,yi+1); }
+    return (a*(1-u)+b*u)*(1-v) + (c*(1-u)+d*u)*v; }; };
 const smooth = t => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t*t*(3 - 2*t); };
 const big = (x, y) => vnoise(x/338, y/338)*0.82 + vnoise(x/135, y/135)*0.18 - 0.5;      // wielkie plamy: to one krzywią granice
 const inYard = (env, x, y, m) => x > env.yard.x - m && x < env.yard.x + env.yard.w + m && y > env.yard.y - m && y < env.yard.y + env.yard.h + m;
@@ -92,7 +98,7 @@ function rawHeight(env, x, y){
 export const HSTEP = 12;
 export function buildHeights(env){
   const M = env.margin, x = Math.floor(env.x - M), y = Math.floor(env.y - M), nx = Math.ceil((env.w + 2*M)/HSTEP) + 1, ny = Math.ceil((env.h + 2*M)/HSTEP) + 1, h = new Float32Array(nx*ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) h[j*nx + i] = rawHeight(env, x + i*HSTEP, y + j*HSTEP);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) h[j*nx + i] = rawHeight(env, x + i*HSTEP, y + j*HSTEP);
   return env.hg = { x, y, nx, ny, h };
 }
 // wysokość z siatki (dwuliniowo) — obiekty stoją dokładnie na tym, co widać
@@ -107,16 +113,17 @@ export function heightAt(env, x, y){
 const CSTEP = 4;
 export function controlMap(env){
   const M = env.margin, X = Math.floor(env.x - M), Y = Math.floor(env.y - M), w = Math.ceil((env.w + 2*M)/CSTEP), h = Math.ceil((env.h + 2*M)/CSTEP), d = new Uint8Array(w*h*4);
-  for (let j = 0; j < h; j++){
-    const y = Y + (j + 0.5)*CSTEP;
-    for (let i = 0; i < w; i++){
-      const x = X + (i + 0.5)*CSTEP, k = (j*w + i)*4, n = big(x, y), o = env.outerT(x, y), t0 = env.trackT(x, y), yard = inYard(env, x, y, 30);
-      const t = (yard ? Math.min(t0, 0.3) : t0) + n*0.85, v = o + n*0.8, p = vnoise(x/64 + 7, y/64 + 3), q = vnoise(x/23 + 31, y/23 + 17);
+  const n1 = szum(), n2 = szum(), n3 = szum(), n4 = szum(), n5 = szum();
+  for (let i = 0; i < w; i++){                    // kolumnami: oś i szerokość drogi zależą tylko od x, a render.trackT pamięta ostatni x
+    const x = X + (i + 0.5)*CSTEP;
+    for (let j = 0; j < h; j++){
+      const y = Y + (j + 0.5)*CSTEP, k = (j*w + i)*4, n = n1(x/338, y/338)*0.82 + n2(x/135, y/135)*0.18 - 0.5, o = env.outerT(x, y), t0 = env.trackT(x, y), yard = inYard(env, x, y, 30);
+      const t = (yard ? Math.min(t0, 0.3) : t0) + n*0.85, v = o + n*0.8, p = n3(x/64 + 7, y/64 + 3), q = n4(x/23 + 31, y/23 + 17);
       // trawa zaczyna się na poboczu, a kępami wchodzi też na sam trakt — tym rzadziej, im bliżej bastionu
       const far = Math.max(0, Math.min(1, (x - env.startX)/Math.max(1, env.endX - env.startX)));
       let gr = smooth((t - 0.78)/0.34)*(0.62 + 0.55*p); gr = Math.max(gr, smooth((p*0.62 + q*0.38 - 0.50 - far*0.12)/0.34)*0.95*smooth((t - 0.10)/0.3)*(yard ? 0 : 1));
       gr *= 1 - 0.55*smooth((far - 0.70)/0.3);
-      const outer = smooth((v - 0.84)/0.16), rk = vnoise(x/260 + 91, y/260 + 57), hh = heightAt(env, x, y);
+      const outer = smooth((v - 0.84)/0.16), rk = n5(x/260 + 91, y/260 + 57), hh = heightAt(env, x, y);
       let ro = outer*smooth((rk - 0.60)/0.16)*smooth((q - 0.30)/0.4)*0.75 + smooth((hh - 84 + (q - 0.5)*50)/50)*0.6; ro = Math.min(1, ro)*(0.45 + 0.6*q);
       let li = outer*(1 - Math.min(1, ro))*smooth((0.62 - rk)/0.12)*0.85;
       ro = Math.min(1, ro); li = Math.min(1 - ro, li); gr = Math.min(1 - ro - li, gr*(1 - li*0.8));
