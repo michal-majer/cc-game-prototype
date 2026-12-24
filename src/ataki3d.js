@@ -53,7 +53,7 @@ const SERIA = { inf:[4, 0.085], lazik:[8, 0.055], heli:[7, 0.07] };             
    prz — [od, do, jak nisko] po strzale przeładowuje · od — jak szybko broń wraca po odrzucie (na sekundę) · bryla — jak szybko wraca cała sylwetka */
 export const RYTM = {
   inf:  { pre:0.25, kl:0,    trz:0,   prz:[0.62, 1.05, 0.4], od:9,   bryla:7 },
-  rkt:  { pre:0.75, kl:1,    trz:0.7, prz:[0.8, 2.1, 1],     od:1.9, bryla:2.6 },
+  rkt:  { pre:0.75, kl:1,    trz:0.6, prz:[0.7, 1.65, 1],    od:1.9, bryla:2.6 },
   snip: { pre:1.4,  kl:1,    trz:0.9, prz:[0.45, 1.15, 0.45], od:2.6, bryla:4 },
   ogn:  { pre:0.2,  kl:0.18, trz:0.6, prz:null,              od:8,   bryla:7 },
   med:  { pre:0,    kl:0.3,  trz:0,   prz:null,              od:6,   bryla:7 },

@@ -748,7 +748,7 @@ export const U = {
        air    — śmigłowiec: leci nad wszystkim; trafi go tylko ten, kto ma `aa`    */
   snip: {name:'Snajper',     hp:44,  dmg:44, range:205, spd:23, rate:2.3,  sz:4,  strong:['inf','rkt','ogn','med'], ap:true, run:true},
   ogn:  {name:'Miotacz',     hp:125, dmg:7,  range:44,  spd:29, rate:0.30, sz:4,  strong:['inf','rkt','snip','med'], ap:true, flame:{ r:24, max:4 }, arm:1, run:true},
-  med:  {name:'Medyk',       hp:80,  dmg:0,  range:120, spd:27, rate:9,    sz:4,  strong:[], heal:{ r:88, v:12 }, run:true},
+  med:  {name:'Medyk',       hp:80,  dmg:0,  range:120, spd:27, rate:9,    sz:4,  strong:[], heal:{ r:88, v:14 }, run:true},
   heli: {name:'Śmigłowiec',  hp:170, dmg:15, range:125, spd:50, rate:0.55, sz:9,  strong:['tank','arty','kolos'], air:true, light:true, run:true},
   // ciężarówka konwoju (twists.js): bez broni, jedzie do celu; przechwycona płaci
   ciez: {name:'Ciężarówka',  hp:150, dmg:0,  range:0,   spd:19, rate:9,    sz:7,  strong:[], cargo:true},

@@ -37,8 +37,9 @@ import { explode } from './effects.js';
 import { boom, siren, strzal, sygnal, zRadia } from './audio.js';
 
 /* WARTOŚĆ jednostki w kredytach: tyle płaci za nią dowódca wroga i z tego liczy
-   się doświadczenie oraz łup. Koszty kart gracza są na tej samej skali.        */
-export const VAL = { inf:41, rkt:57, lazik:57, tank:64, arty:88, kolos:92, snip:64, ogn:73, med:50, heli:88 };
+   się doświadczenie oraz łup. To te same liczby, co ceny kart gracza (run.CARDS):
+   ta sama jednostka kosztuje i umie tyle samo po obu stronach.                 */
+export const VAL = { inf:47, rkt:78, lazik:66, ogn:70, snip:92, med:60, tank:76, arty:90, heli:100, kolos:98 };
 const BELKA = { inf:5.5, rkt:5, lazik:6, tank:6, arty:7, kolos:6.5, snip:5, ogn:8, med:5, heli:6 };      // ile trzeba nabić na belkę weterana: tym więcej, im mocniejsza jednostka
 /* MNIEJ, ALE MOCNIEJSZYCH. W wyprawie jeden żołnierz jest wart kilku z gry dowolnej (zdrowie, ogień,
    leczenie, po obu stronach), a oddziały są o tyle mniejsze. Drugi raz ścięte o połowę 23.12.2026
@@ -52,11 +53,11 @@ const BELKA = { inf:5.5, rkt:5, lazik:6, tank:6, arty:7, kolos:6.5, snip:5, ogn:
    ogień, miny, działa bastionu). One rosną tak samo, inaczej wsparcie straciłoby połowę siły.   */
 export const KREPA = { inf:4.5, rkt:4.7, lazik:2.9, tank:2.05, arty:2.9, kolos:1.1, snip:3.2, ogn:4.6, med:3.3, heli:2.1 };
 const RAZY = { inf:2.9, rkt:3, lazik:2.2, tank:2, arty:1.95, kolos:1.1, snip:2.3, ogn:2.9, med:2.1, heli:2.1 };
-const kr1 = t => KREPA[t] || 1;
+const kr1 = t => KREPA[t] || 1, bz = (k, t) => RB.BAZA[k + ':' + t] || 1;
 export const razy = u => u.boss ? 1 : RAZY[u.type] || 1;
 /* To samo dla głębokości. Wojsko wroga ma na trzecim froncie prawie trzy razy więcej życia (K.eHp), a bomby, ogień i wybuchy
    miały wszędzie tyle samo obrażeń: w pomiarze nalot, ostrzał i trofea od wybuchów były tam gorsze niż nic. */
-export const razyE = u => u.boss ? 1 + (S.kr.eHp - 1)*0.5 : razy(u)*S.kr.eHp;
+export const razyE = u => u.boss ? 1 + (S.kr.eHp - 1)*0.5 : razy(u)*bz('hp', u.type)*S.kr.eHp;
 
 /* TRZY GRUPY CELÓW. Uwaga gracza z 23.12.2026: „strategie nie mają dużego sensu, chyba nie widać, jak kontrować, bo jednostki
    dość zróżnicowane”. Każdy typ miał własną listę typów, które bije, więc trzeba było pamiętać dziesięć list. Teraz liczy
@@ -65,9 +66,17 @@ export const razyE = u => u.boss ? 1 + (S.kr.eHp - 1)*0.5 : razy(u)*S.kr.eHp;
    Źle dobrana broń bije o połowę słabiej: bez tego wybór karty był bez znaczenia.                                    */
 export const GRUPA = { z:{ n:'ludzie', b:'ludzi', ico:'wojsko' }, p:{ n:'pojazdy', b:'pojazdy', ico:'pancerz' }, l:{ n:'lotnictwo', b:'lotnictwo', ico:'nalot' } };
 export const grupa = t => U[t] && U[t].air ? 'l' : isSoldier(t) ? 'z' : 'p';
-export const BIJE = { inf:{ z:1, p:0.5, l:0.6 }, rkt:{ z:0.5, p:2.2, l:2.2 }, lazik:{ z:2, p:0.5, l:0.6 }, ogn:{ z:2, p:0.5 }, snip:{ z:2.2, p:0.4, l:1.5 },
-  tank:{ z:1.8, p:0.9 }, arty:{ z:1, p:1.9 }, kolos:{ z:1.8, p:1.1 }, heli:{ z:0.7, p:2.2, l:1.2 }, med:{ z:0, p:0, l:0 } };
+export const BIJE = { inf:{ z:1, p:0.5, l:0.6 }, rkt:{ z:0.45, p:3.6, l:2.9 }, lazik:{ z:1.6, p:0.6, l:0.6 }, ogn:{ z:1.8, p:0.4 }, snip:{ z:2.4, p:0.4, l:2.3 },
+  tank:{ z:1.6, p:0.85 }, arty:{ z:0.85, p:1.9 }, kolos:{ z:1.6, p:1 }, heli:{ z:0.6, p:1.9, l:1.2 }, med:{ z:0, p:0, l:0 } };
 export const bije = t => ['z', 'p', 'l'].filter(g => BIJE[t] && BIJE[t][g] >= 1.5);
+/* KTO KOGO KŁADZIE JEDEN NA JEDNEGO. Prośba gracza z 24.12.2026: „sprawdź każdą jednostkę ze sobą 1v1 i upewniaj się, że jest
+   uczciwy papier, kamień, nożyce”. Zasada: ludzie z bronią biją rakietowca, rakietowiec bije wszystko, co jeździ i lata, a maszyny
+   biją ludzi. Haubica bije z daleka to, co wolne, a z bliska jest bezbronna. Tabela nie jest życzeniem: tools/pojedynki-test.mjs
+   rozgrywa wszystkie 36 par po obu stronach pola i krzyczy, gdy któraś wychodzi inaczej. Z niej biorą się znak na karcie
+   (ocena) i to, czym odpowiada dowódca wroga (pickE). Zmieniasz BIJE, BAZA albo BRON: puść ten test.                            */
+export const KLADZIE = { inf:['rkt','arty'], rkt:['lazik','tank','arty','kolos','heli'], ogn:['inf','rkt','arty'], snip:['inf','rkt','ogn','heli'], lazik:['inf','ogn','snip','arty'],
+  tank:['inf','ogn','snip','lazik'], arty:['snip','tank','kolos'], kolos:['inf','ogn','snip','lazik','tank'], heli:['inf','ogn','lazik','tank','arty','kolos'], med:[] };
+export const ginieOd = t => Object.keys(KLADZIE).filter(k => KLADZIE[k].includes(t));
 
 export const RB = {
   /* TEMPO (uwaga gracza z 23.12.2026: „za szybko pojawia się duża armia”). Po 30 sekundach stało na polu
@@ -81,17 +90,17 @@ export const RB = {
      szybciej, więc łazik przelatywał pole. Szybcy trochę czekają na resztę, a wolni się nie wloką. */
   MARSZ:{ r:360, v:62, k:1.5 },
   CAP:10, E_CAP:6,            // najwyżej tyle jednostek na polu, po każdej stronie
-  /* POPRAWKI TYLKO DLA GRACZA I TYLKO W WYPRAWIE. Tabela U jest wspólna z grą dowolną i z wrogiem,
-     a pomiar (tools/sila-test.mjs) pokazał, że kart rzadkich nie warto było brać: haubice, kolos
-     i śmigłowce przegrywały z łazikiem. Klucze jak w trofeach.                                   */
-  BAZA:{ 'dmg:arty':2.9, 'hp:arty':1.6, 'spd:arty':1.5, 'hp:kolos':1.85, 'dmg:kolos':1.45, 'hp:tank':1.3, 'dmg:tank':1.2, 'hp:heli':1.65, 'dmg:heli':1.45, 'hp:med':1.2 },
+  /* POPRAWKI DO TABELI U, TYLKO W WYPRAWIE (U jest wspólna z grą dowolną). Liczą się po obu stronach. Do 24.12.2026 miał je
+     tylko gracz i nasz czołg bił taki sam czołg wroga w 100% pojedynków, więc żadna kontra nie była uczciwa.
+     Bossowie też je mają. Klucze jak w trofeach.                                                                        */
+  BAZA:{ 'hp:rkt':1.25, 'hp:ogn':0.9, 'hp:snip':1.4, 'hp:med':1.2, 'hp:lazik':0.9, 'hp:tank':1.15, 'dmg:tank':1.2, 'hp:arty':1.6, 'dmg:arty':2.9, 'spd:arty':1.5, 'hp:kolos':1.4, 'dmg:kolos':1.35, 'hp:heli':1.35, 'dmg:heli':1.45 },
   /* BROŃ: [zasięg, sekundy między strzałami, prędkość pocisku, jak długo stoi po strzale].
      Gracz 23.12.2026: „czołgi czy rakieterzy praktycznie 0 zasięgu, bardzo dziwnie to wygląda”. Pomiar: czołg
      strzelał średnio z 62 px, a sam ma 44 px długości, więc lufy prawie się stykały. Zasięgi są tu ok. dwa razy
      dłuższe, a ciężka broń strzela rzadziej i mocniej (obrażenia na sekundę zostają, patrz `uzbroj`), żeby
      każdy strzał miał czas na przygotowanie, lot i odrzut. Kto kogo sięga pierwszy, zostaje jak w tabeli U.  */
-  BRON:{ inf:[84, 1.35, 0, 0.7], lazik:[108, 1.0, 0, 0.6], ogn:[60, 0.48, 0, 0.5], rkt:[200, 3.0, 150, 1.0], tank:[158, 2.4, 620, 0.8], kolos:[165, 2.6, 560, 0.9],
-         snip:[285, 3.7, 0, 0.9], arty:[300, 4.8, 190, 0.9], heli:[158, 1.1, 0, 0.5], med:[125] },
+  BRON:{ inf:[84, 1.35, 0, 0.7], lazik:[108, 1.0, 0, 0.6], ogn:[60, 0.48, 0, 0.5], rkt:[200, 2.4, 150, 1.0], tank:[158, 2.4, 620, 0.8], kolos:[165, 2.6, 560, 0.9],
+         snip:[285, 3.3, 0, 0.9], arty:[300, 4.8, 240, 0.9], heli:[158, 1.1, 0, 0.5], med:[125] },
   CAP_RATE:12, CAP_N:[0.5, 0.2, 0.7, 2],      // przejmowanie z rąk wroga: 24 s w pojedynkę, 15 s w trzech, 10 s w sześciu (gracz 23.12.2026: „przejmowanie budynków jest za szybkie”; było 12, 9 i 6)
   XP:95, XP_K:2.3, XP_D:0.16, // próg pierwszego awansu · ile razy większy jest następny · o ile rośnie z głębokością (dalej wroga jest więcej)
   AW:3,                        // tyle awansów w bitwie i koniec: decyzja ma ważyć
@@ -198,11 +207,11 @@ function stany(dt){
 const supplyN = () => { let n = 0; for (const u of S.units) if (u.side === 'p' && u.hp > 0) n++; for (const q of S.kr.q) if (q.side === 'p') n++; return n; };
 
 // --- to, o co pyta sim.js ---
-export const krHp = (t, side) => kr1(t)*(side === 'p' ? MT('hp', t) : S.kr.eHp);
+export const krHp = (t, side) => kr1(t)*bz('hp', t)*(side === 'p' ? MT('hp', t) : S.kr.eHp);
 export const krHeal = u => kr1(u.type);
 export const krOut = u => {
-  if (u.side !== 'p') return kr1(u.type)*S.kr.eDmg*(u.vk || 1);
-  let k = kr1(u.type)*MT('dmg', u.type)*(u.vk || 1)*(1 + 0.12*(u.rank || 0))*S.kr.moc;
+  if (u.side !== 'p') return kr1(u.type)*bz('dmg', u.type)*S.kr.eDmg*(u.vk || 1);
+  let k = kr1(u.type)*bz('dmg', u.type)*MT('dmg', u.type)*(u.vk || 1)*(1 + 0.12*(u.rank || 0))*S.kr.moc;
   if (S.kr.stance === 2) k *= M('dmgN')*(has('szarza') ? 1.3 : 1)*(S.kr.odwet > 0 ? RB.ODWET.dmg : 1);
   return k;
 };
@@ -212,7 +221,7 @@ export const krRate = u => u.side !== 'p' ? 1 : MT('rate', u.type)*(S.kr.muszT >
    lepsze, to widać (uwaga gracza z 23.12.2026).                                          */
 export const krMoc = u => !S.kr ? (u.vk || 1)*(1 + 0.1*(u.rank || 0)) : u.side !== 'p' ? (u.boss ? 1.9 : u.elite ? 1.45 : 1) : u.type === 'med' ? u.vk || 1 : krOut(u)/kr1(u.type)/(RB.BAZA['dmg:' + u.type] || 1)*krRate(u);
 export const spcFx = t => S.kr ? spc(t) : 0;
-export const krSpd = u => RB.SPD*(u.side === 'p' ? MT('spd', u.type)*(S.kr.stance === 2 ? (has('szarza') ? 1.2 : 1)*(S.kr.odwet > 0 ? RB.ODWET.spd : 1) : S.kr.stance ? 1 : RB.COFNIJ.spd) : S.kr.eSpd)*(u.boss ? 0.62 : u.mf || 1);
+export const krSpd = u => RB.SPD*bz('spd', u.type)*(u.side === 'p' ? MT('spd', u.type)*(S.kr.stance === 2 ? (has('szarza') ? 1.2 : 1)*(S.kr.odwet > 0 ? RB.ODWET.spd : 1) : S.kr.stance ? 1 : RB.COFNIJ.spd) : S.kr.eSpd)*(u.boss ? 0.62 : u.mf || 1);
 /* ODWRÓT: kto jest przed linią, gdy pada „Cofnij”, przestaje strzelać i schodzi.
    Wcześniej jednostka z celem w zasięgu biła się dalej, więc rozkaz nic nie zmieniał
    dokładnie wtedy, kiedy był potrzebny: pod nalotem i pod ciosem bossa.          */
@@ -264,7 +273,7 @@ function trafiony(t, d, src){
 /* spec — bitwa z mapy wyprawy (run.js): { act, depth, kind, doc, affix, T };
    deck — karty z poziomami; mods/flags — suma trofeów.                         */
 /* Tabela U jest wspólna z budowaniem bazy; buildField przywraca ją z migawki przed każdą misją, więc tu wolno ją przestawić. */
-function uzbroj(){ for (const t in RB.BRON){ const [r, takt, lot, po] = RB.BRON[t], d = U[t]; d.range = r; if (takt){ const k = takt/(d.rate*TTK_MUL); d.rate *= k; d.dmg *= k; d.po = po; } if (lot) d.proj = lot; } U.arty.minR = 80; U.rkt.gaz = 330; }
+function uzbroj(){ for (const t in RB.BRON){ const [r, takt, lot, po] = RB.BRON[t], d = U[t]; d.range = r; if (takt){ const k = takt/(d.rate*TTK_MUL); d.rate *= k; d.dmg *= k; d.po = po; } if (lot) d.proj = lot; } U.arty.minR = 130; U.rkt.gaz = 330; }
 export function initBattle(spec, deck, mods, flags, over){
   uzbroj();
   S.kr = {
@@ -276,7 +285,7 @@ export function initBattle(spec, deck, mods, flags, over){
     moc:1, muszT:0, stT:0, echo:[], hist:[], pod:0, medN:0, strz:0, strzI:0, zdob:0, wetN:0, kontry:0, oparcie:null,
   };
   const K = S.kr, E = RB.E;
-  addMods(RB.BAZA); addMods(mods || {});
+  addMods(mods || {});
   K.cards = deck.u.map(c => ({ ...c, cd:0, used:0 }));
   K.sup = deck.s.map(c => ({ ...c, cd:c.cdMax*0.45*(has('gotowe') ? 0 : 1), used:0 }));
   /* ŁUK TRUDNOŚCI. Talia rośnie szybciej niż prosta: poziomy kart, trofea i specjalizacje się MNOŻĄ, więc przy
@@ -641,7 +650,7 @@ function batteries(dt){
 /* DOWÓDCA WROGA. Ma dochód (rośnie z głębokością wyprawy i z czasem bitwy),
    zbiera na RZUT i wydaje go naraz — pole oddycha: nacisk, przerwa na Twój ruch,
    nacisk. Co trzeci rzut jest wzmocniony i zapowiedziany z wyprzedzeniem.
-   Skład idzie za stylem, ale część jednostek odpowiada na grupę, której masz najwięcej, na dalszych
+   Skład idzie za stylem, ale część jednostek odpowiada na ten typ, którego masz najwięcej (KLADZIE), na dalszych
    frontach coraz większa (RB.E.odp): jedna wyuczona karta przestaje tam wystarczać.          */
 function pickE(bank, out){
   const K = S.kr, st = STYLE[K.spec.doc], d = K.spec.depth + K.t/90, mine = {}; let all = 70;
@@ -649,8 +658,8 @@ function pickE(bank, out){
   for (const t of out){ mine[t] = (mine[t] || 0) + VAL[t]; all += VAL[t]; }
   const dosc = t => t !== 'inf' && (mine[t] || 0) > all*(t === 'med' ? 0.12 : 0.42);      // żaden typ nie zalewa pola: skład ma być mieszany
   if (Math.random() < RB.E.odp + Math.min(0.35, d*RB.E.odpD)){
-    const n = {}; let best = null; for (const u of S.units) if (u.side === 'p' && u.hp > 0){ const g = grupa(u.type); n[g] = (n[g] || 0) + VAL[u.type]; if (!best || n[g] > n[best]) best = g; }
-    const C = best ? Object.keys(BIJE).filter(t => BIJE[t][best] >= 1.5 && d >= (FROM[t] || 0) && VAL[t] <= bank*1.6 && !dosc(t)) : []; if (C.length) return C[(Math.random()*C.length) | 0];
+    const n = {}; let best = null; for (const u of S.units) if (u.side === 'p' && u.hp > 0 && u.type !== 'med'){ const g = u.type; n[g] = (n[g] || 0) + VAL[g]; if (!best || n[g] > n[best]) best = g; }
+    const C = best ? ginieOd(best).filter(t => d >= (FROM[t] || 0) && VAL[t] <= bank*1.6 && !dosc(t)) : []; if (C.length) return C[(Math.random()*C.length) | 0];
   }
   let sum = 0; const L = []; for (const t in st.w) if (d >= (FROM[t] || 0) && VAL[t] <= bank*1.6 && !dosc(t)){ sum += st.w[t]; L.push([t, st.w[t]]); }
   let r = Math.random()*sum; for (const [t, w] of L){ r -= w; if (r <= 0) return t; } return 'inf';
@@ -679,19 +688,22 @@ function planuj(doch){
 /* CO STOI PO TAMTEJ STRONIE, w trzech grupach (GRUPA): ile sztuk i jaka część siły, razem z tym, co zaraz wyjdzie.
    Załogi dalekich punktów się nie liczą, bo jeszcze nikomu nie zagrażają.                                     */
 export function sklad(){
-  const K = S.kr, n = { z:0, p:0, l:0 }, w = { z:0, p:0, l:0 }; let all = 0;
-  const dod = (t, v, ile) => { const g = grupa(t); n[g] += ile; w[g] += v; all += v; };
+  const K = S.kr, n = { z:0, p:0, l:0 }, w = { z:0, p:0, l:0 }, typ = {}; let all = 0;
+  const dod = (t, v, ile) => { const g = grupa(t); n[g] += ile; w[g] += v; typ[t] = (typ[t] || 0) + v; all += v; };
   for (const u of S.units) if (u.side === 'e' && u.hp > 0 && !(u.zal && u.x > S.frontX + 330)) dod(u.type, u.boss ? 200 : VAL[u.type] || 0, 1);
   if (K.plan) for (const t of K.plan.out) dod(t, (VAL[t] || 0)*0.8, 0);
-  if (all < 20) return { n, w:{ z:0, p:0, l:0 }, top:'' };
+  if (all < 20) return { n, w:{ z:0, p:0, l:0 }, typ:{}, top:'' };
   let top = 'z'; for (const g in w){ w[g] /= all; if (w[g] > w[top]) top = g; }
-  return { n, w, top };
+  for (const t in typ) typ[t] /= all;
+  return { n, w, typ, top };
 }
-/* Jak karta wypada przeciw temu: ta sama tabela, co w walce. k: 1 dobra · 0 zwykła · −1 słaba. */
+/* Jak karta wypada przeciw temu: jaką część ich siły kładzie w pojedynku, minus jaka część kładzie ją (KLADZIE).
+   k: 1 dobra · 0 zwykła · −1 zginie. Wcześniej liczyło się samo „kogo rani mocno”, więc przy rakietowcach zielony był czołg, który od nich ginie. */
 export function ocena(typ, s = sklad()){
   if (!s.top || !BIJE[typ]) return { k:0 };
-  let v = 0; for (const g in s.w) v += s.w[g]*(BIJE[typ][g] || 0);
-  return { k:v >= 1.45 ? 1 : v <= 0.8 ? -1 : 0 };
+  if (typ === 'med') return { k:0 };
+  let v = 0; for (const t in s.typ) v += s.typ[t]*(KLADZIE[typ].includes(t) ? 1 : KLADZIE[t].includes(typ) ? -1 : 0);
+  return { k:v >= 0.4 ? 1 : v <= -0.4 ? -1 : 0 };
 }
 function director(dt){
   const K = S.kr, E = RB.E, sp = K.spec;
