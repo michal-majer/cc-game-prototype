@@ -31,6 +31,7 @@ import { rollRun, finishRun, newStat, getMeta, resetMeta } from './meta.js';
 import { update, waveInterval, setStance, spawn } from './sim.js';
 import { initSkin } from './skin.js';
 import { setQuality, info3d } from './scene3d.js';
+import { grzejTwierdze } from './mesh3d.js';
 import { initJezyk } from './i18n.js';
 import { initPixi, app, cam, WV, screenToWorld, clearViews, renderFrame, fitCam, setFollow, panTo, outroStep } from './render.js';
 import { buildBar, buildStanceSlider, syncOverlays, updateHUD, initMinimap, layoutSide } from './hud.js';
@@ -326,10 +327,10 @@ async function main(){
     const K=S.kr, b=S.bastion, final = K ? (K.boss && !K.boss.dead) || (b.target && b.hp < b.maxHp*0.66) || S.hq.hp < K.hq0*0.66 : b.target && b.hp < b.maxHp*0.5;
     muzyka(!S.ready ? 0 : final ? 3 : mHot > (S.kr ? 7 : 16) ? 2 : 1);
   };
-  let last=performance.now(), prevState=S.state;
+  let last=performance.now(), prevState=S.state, twGotowa=false;
   app.ticker.add(()=>{
     const nowT=performance.now(); nastroj(nowT);
-    if (onRunScreen()){ last=nowT; prevState=S.state; return; }            // mapa wyprawy zasłania pole w całości: scena stoi
+    if (onRunScreen()){ last=nowT; prevState=S.state; if (!twGotowa) twGotowa = grzejTwierdze(142, 5); return; }      // mapa wyprawy zasłania pole w całości: scena stoi, a my liczymy w tle twierdzę (we wszystkich terenach ma tę samą szerokość)
     const raw=Math.min(0.05,(nowT-last)/1000)*(S.slow||1)*(S.kr ? RB.TEMPO : 1); last=nowT;
     if (S.state==='menu' && S.demo) demoStep(raw);
     else for (let i=0;i<S.speed;i++) update(raw);

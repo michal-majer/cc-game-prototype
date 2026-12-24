@@ -412,11 +412,14 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   jak ślizganie: nogi nie nadążały przez 23% czasu, teraz przez 2%. Kamera trzyma się naszej czołówki (`render.krWidok`);
 - **budynki przy drodze** (`battle.PUNKT`, uwaga gracza: „nie bardzo wiadomo, co dają, muszą być bardziej strategiczne, a walka
   o nie bardziej zażarta”). Każdy robi jedną rzecz dla tego, kto go trzyma, i napis przy nim mówi jaką: kasa polowa płaci,
-  skład przyspiesza karty, łączność wsparcie, bateria strzela, przeprawa daje miejsca. Dopóki trzyma go wróg, to samo działa
+  skład obniża ceny kart, łączność przyspiesza wsparcie, bateria strzela, przeprawa daje miejsca. Dopóki trzyma go wróg, to samo działa
   przeciw Tobie. Punktów broni okopana załoga (`RB.ZAL`), a samo przejęcie trwa 24 s w pojedynkę i 15 s w trzech (`RB.CAP_N`). Po zdobyciu masz 11 s na decyzję (`RB.WYBOR`): działo za 45,
   które trzyma punkt, albo ogień, 80 kredytów od ręki i budynek stracony dla obu stron. Wróg wraca: odsieczą w trakcie
   zdobywania (`RB.ODSIECZ`), kontratakiem (`RB.KONTRA`) i desantem na zdobyte tyły, zapowiedzianym 4 s wcześniej (`RB.DYW`).
-  Bez działa i bez reakcji odbija co trzeci–czwarty punkt, przy dziale co dziesiąty;
+  Bez działa i bez reakcji odbija co trzeci–czwarty punkt, przy dziale co dziesiąty.
+  Skład obniża ceny o 15% (`RB.SKLAD`). Do 24.12.2026 skracał powrót kart, co nic nie dawało: sam cooldown blokuje kartę przez
+  ok. 5% czasu, resztę robią kredyty i limit wojska. Cooldown pilnuje różnorodności: bez niego ta sama karta szła drugi raz
+  z rzędu w 55% przypadków zamiast 19%;
 - **sztab ostrzeliwują działa przy punktach wroga** (`RB.DZIALA`, `battle.dziala`): przy każdym punkcie, który trzyma wróg,
   stoi czerwone działo z licznikiem „w sztab za N s”. Milknie, gdy tylko wejdziesz w strefę punktu, a wybucha, gdy go odbijesz.
   Wcześniej rakiety leciały w sztab znikąd i gracz pytał, „dlaczego bastion strzela do bazy”. Bastion strzela tylko do wojska
@@ -505,15 +508,23 @@ i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 
 **„Trzymaj” odpowiada ogniem:** trafiony i jego sąsiedzi robią wypad do 170 px przed linię i wracają (`RB.TRZYMAJ`).
 
-**Balans (23.12.2026, wróg z rozkazami, boty z `tools/wyprawa-test.mjs`, po 6 wypraw na korpus):**
+**Start bitwy** był najdłuższym zacięciem w grze (2,35 s przy procesorze zwolnionym 4×, teraz 1,13 s). Model twierdzy powstaje po
+kawałku, gdy na wierzchu jest mapa wyprawy (`mesh3d.grzejTwierdze`, wołane z `game.js`; we wszystkich terenach to ta sama twierdza).
+Teren liczy się kolumnami i pamięta oś drogi oraz oczko szumu (`render.kolumna`, `ground.szum`), z wynikiem co do bajtu jak przedtem.
+Reszta to pierwsze wgranie modeli i shaderów do karty graficznej.
+
+**Balans (24.12.2026, boty z `tools/wyprawa-test.mjs`, po 32 wyprawy na korpus):**
 
 | bot | piechota | pancerny | desant | co robi |
 |---|---|---|---|---|
-| `gracz` | 4/6 | 1/6 | 2/6 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
-| `gracz` z `WYBORY=los` | 0/6 | 0/6 | 0/6 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
+| `gracz` | 13/32 | 10/32 | 12/32 | czyta zapowiedź rzutu, trzyma rezerwę, używa rozkazów, podnosi poziomy swoich kart |
+| `gracz` z `WYBORY=los` | 3/32 | 2/16 | 1/16 | tak samo gra na polu, ale karty, trofea i skład bierze na chybił trafił |
 
-Razem: przemyślany wybór 7 z 18, losowy 0 z 18. Pojedyncza komórka mocno się waha, więc porównuj sumy. Pierwsza bitwa nowego
-gracza jest łatwa (16/16) i trwa ok. 2 minut. Nowszy pomiar, po wyrównaniu pojedynków, stoi niżej przy sile kart.
+Razem: przemyślany wybór 35 z 96 (36%), losowy 6 z 64 (9%). Przy 16 wyprawach ta sama komórka potrafi wyjść 5 albo 8, więc
+porównuj sumy z co najmniej dwóch ziaren (`ZIARNO`). Pierwsza bitwa nowego gracza jest łatwa (16/16) i trwa ok. 2 minut.
+
+Co wyrównało korpusy: pancerny przegrywał przez wsparcie startowe, nie przez czołgi (z ostrzałem 20/60, z dawnym „Zrywem” 13/84),
+więc „Zryw” na 12 s zdejmuje teraz 30% obrażeń (`RB.ZRYW`), a ostrzał bije słabiej (40 zamiast 46).
 
 **Czy da się złożyć różne talie** (`BOT=gracz PLAN=…`, 12–16 wypraw na plan, więc tylko orientacyjnie): ogień 12/16, trafiaj
 w namierzonych 9/16, wsparcie 12/16, kasa 11/16, polegli 9/16, jedna karta w kółko 9/12, okopywanie 8/12 z korpusem
@@ -532,7 +543,7 @@ stał zawsze pod limitem i zabijanie go niczego nie zmieniało: silna talia nie 
 rośnie wolno (`E.depth`), a trudność niesie mocniejszy żołnierz (`E.vk`).
 
 **Zgranie talii** mierzy `tools/zgranie-test.mjs`: te same karty i poziomy, raz z pasującymi drogami i trofeami, raz z wylosowanymi.
-Do zrobienia: talia „cel” wypada w nim gorzej niż przypadkowy zestaw trofeów (−163 ± 99), „stany”, „wsparcie”, „ogien”, „polegli” i „okop” lepiej.
+Trofea ogólne były lepsze od dopasowanych, więc „Worki z piaskiem”, „Radiostacja” i „Ekipa remontowa” są słabsze. Do zrobienia: talia „cel” nadal wypada w nim gorzej niż przypadkowy zestaw (od +14 do −138 zależnie od ziarna), „kasa” i „wsparcie” podobnie jak przypadkowy, a „ogien” i „stany” wyraźnie lepiej.
 
 **Pojedynki** (`tools/pojedynki-test.mjs`, 24.12.2026, 80 starć na parę, połowa z każdej strony pola). Gracz: „sprawdź każdą jednostkę
 ze sobą 1v1 i upewniaj się, że jest uczciwy papier, kamień, nożyce”. Wiersz ✅ wygrywa albo ❌ przegrywa z kolumną, liczba to
@@ -566,9 +577,10 @@ starć, trzech piechurów w 50%, a trzech snajperów z trzema miotaczami w 20%. 
 Gra dowolna ma własny układ i ta zmiana go nie rusza. Tam jednostki zajmują różnie dużo miejsca w armii,
 więc jeden na jednego wygrywa po prostu większa: `TRYB=wojna node tools/pojedynki-test.mjs`.
 
-**Siła kart** (`tools/sila-test.mjs`, 340 bitew na głębokości 9, 24.12.2026): od −48 (śmigłowiec) do +44 (snajper) przy błędzie ±29,
-czyli żadna karta nie odstaje. Kampania (`BOT=gracz SLAWA=700`, 48 wypraw): wygrane 19, przed zmianą 16 (błąd ±7 punktów procentowych).
-Korpusy: piechota 8/12, ogniowy 5/12, pancerny 3/12, desant 3/12.
+**Siła kart** (`tools/sila-test.mjs`, 340 bitew na głębokości 9, 24.12.2026, razem z #65–#67): od −41 (medyk) do +34 (snajper) przy
+błędzie ±32, czyli w granicach szumu. Odstaje tylko śmigłowiec (−73) i jest pierwszy do poprawki. Kampania (`BOT=gracz SLAWA=700`,
+48 wypraw): wygrane 16, bez zmiany pojedynków 13 (błąd ±7 punktów procentowych), więc trudność została ta sama.
+Korpusy: ogniowy 6/12, piechota 4/12, desant 4/12, pancerny 2/12; przy 12 wyprawach taka komórka waha się o kilka.
 
 **Paski życia** (`render.pasekKr`). Uwaga gracza z 23.12.2026: „o co chodzi z tym kółkiem pod jednostkami podczas ataku? jakieś
 fajne paski życia?”. Kółka ładowania, okopania i leczenia zniknęły. Każda jednostka ma stale pasek: niebieski nasz, czerwony wroga.

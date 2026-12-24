@@ -27,7 +27,7 @@ import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } fro
 import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
 import { tickOrders, tickAir, RALLY } from './orders.js';
-import { RB, BIJE, grupa, runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, krStoi, krLiniaE, razy, triumph } from './battle.js';
+import { RB, BIJE, grupa, runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, krStoi, krLiniaE, krWspol, razy, triumph } from './battle.js';
 import { autoFollowFront } from './render.js';
 
 // Odstęp do następnej fali. Wolniejszy początek: pierwsze fale rzadziej, żeby
@@ -582,6 +582,7 @@ export function update(dt){
       else if (prey){ t=prey; bd=hb; }                // droga wolna → trop arty
       else { t=near; bd=nb; }
     } else { t=near; bd=nb; }
+    if (S.kr && u.type==='arty' && u.side==='p'){ const c = krWspol(u, d.range); if (c){ t=c; bd=d.range; } }      // „Według współrzędnych”: namierzony ma pierwszeństwo i większy zasięg
     if (u.ab>0) u.ab-=dt;
     if (u.rapidT>0) u.rapidT-=dt;
     const odwrot = !!S.kr && krOdwrot(u);                 // wyprawa, rozkaz „Cofnij”: schodzi z ognia, nie ogląda się na cel
