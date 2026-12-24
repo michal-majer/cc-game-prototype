@@ -414,7 +414,10 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
   przeciw Tobie. Punktów broni okopana załoga (`RB.ZAL`), a samo przejęcie trwa 24 s w pojedynkę i 15 s w trzech (`RB.CAP_N`). Po zdobyciu masz 11 s na decyzję (`RB.WYBOR`): działo za 45,
   które trzyma punkt, albo ogień, 80 kredytów od ręki i budynek stracony dla obu stron. Wróg wraca: odsieczą w trakcie
   zdobywania (`RB.ODSIECZ`), kontratakiem (`RB.KONTRA`) i desantem na zdobyte tyły, zapowiedzianym 4 s wcześniej (`RB.DYW`).
-  Bez działa i bez reakcji odbija co trzeci–czwarty punkt, przy dziale co dziesiąty;
+  Bez działa i bez reakcji odbija co trzeci–czwarty punkt, przy dziale co dziesiąty.
+  Skład obniża ceny o 15% (`RB.SKLAD`). Do 24.12.2026 skracał powrót kart, co nic nie dawało: sam cooldown blokuje kartę przez
+  ok. 5% czasu, resztę robią kredyty i limit wojska. Cooldown pilnuje różnorodności: bez niego ta sama karta szła drugi raz
+  z rzędu w 55% przypadków zamiast 19%;
 - **sztab ostrzeliwują działa przy punktach wroga** (`RB.DZIALA`, `battle.dziala`): przy każdym punkcie, który trzyma wróg,
   stoi czerwone działo z licznikiem „w sztab za N s”. Milknie, gdy tylko wejdziesz w strefę punktu, a wybucha, gdy go odbijesz.
   Wcześniej rakiety leciały w sztab znikąd i gracz pytał, „dlaczego bastion strzela do bazy”. Bastion strzela tylko do wojska
