@@ -224,6 +224,7 @@ const NAUKA = [
   { el:() => H.w[0], gdy:K => K.sup[0] && K.sup[0].cd <= 0 && S.units.filter(u => u.side === 'e').length > 3, po:(K, s) => K.sup[0].used > 0 || s > 12, t:'Wsparcie gotowe. Wybierz je i wskaż wroga na polu' },
   { el:() => qs('krbar'), gdy:() => SECT.filter(q => q.own === 1).length > 1, po:(K, s) => s > 6, t:'Dotknij znaku punktu, a zobaczysz, co daje i komu' },
   { el:() => qs('krgr'), gdy:K => K.eSt === 1 && S.units.filter(u => krStoi(u) && okopany(u)).length > 1, po:(K, s) => K.eSt !== 1 || s > 8, t:'Wróg się okopał i dostaje mniej obrażeń. Haubica, miotacz i wsparcie biją go bez osłony' },
+  { el:() => qs('krwyw'), gdy:K => K.zb && K.zb.n > 2 && !K.plan, po:(K, s) => !K.zb || s > 8, t:'Wróg zbiera grupę do ataku. Uderz w nią wsparciem albo ustaw się na „Trzymaj”, zanim ruszy' },
   { el:() => H.s[1], gdy:K => K.warned, po:(K, s) => K.stance !== 2 || s > 6, t:'Idzie szturm. „Trzymaj” okopie wojsko i dostanie mniej obrażeń' },
   { el:() => H.s[2], gdy:K => K.odwet > 0 && K.stance !== 2, po:(K, s) => K.stance === 2 || s > 8, t:'Szturm odparty. „Naprzód” bije teraz dużo mocniej' },
   { el:() => qs('kh1').parentElement, gdy:() => S.hq.hp < S.hq.maxHp, po:(K, s) => s > 6, t:'Sztab obrywa od dział przy punktach wroga. Zajmij punkt, a działo zamilknie' },
@@ -320,7 +321,7 @@ function buildHud(){
   const K = S.kr, el = qs('krhud'), touch = matchMedia('(hover: none)').matches; el.classList.remove('hidden');
   el.dataset.biom = S.mission.biom || 'dolina';
   el.innerHTML = `<div id="krtop"><div class="kt-hq"><small>Sztab</small><b id="kh1"></b><i><u id="kh2"></u></i></div>
-      <div class="kt-mid"><button class="kt-bar" id="krbar" aria-label="Mapa frontu, przewija kamerę"><span class="tr"><u id="kf"></u></span>${SECT.map((q, i) => `<em id="kq${i}" style="left:${100*(q.x - BASE_R)/(BAS_X - BASE_R)}%">${ic(PUNKT[q.kind].ico)}</em>`).join('')}<s id="ks"></s></button>
+      <div class="kt-mid"><button class="kt-bar" id="krbar" aria-label="Mapa frontu, przewija kamerę"><span class="tr"><u id="kf"></u></span>${SECT.map((q, i) => `<em id="kq${i}" style="left:${100*(q.x - BASE_R)/(BAS_X - BASE_R)}%">${ic(PUNKT[q.kind].ico)}</em>`).join('')}<s id="ks"></s><q id="kzb"></q></button>
       <div class="kt2"><span class="kt-lv" id="kxp"><u></u><b></b></span><span id="kt"></span><button id="kspd" data-h="spd" aria-label="Tempo gry">${ic('szybko')}<b></b></button><button data-h="pau" aria-label="Pauza">${ic('pauza')}</button></div><div id="krgr" aria-label="Wojsko wroga w pobliżu">${Object.keys(GRUPA).map(g => `<span data-g="${g}" title="${GRUPA[g].n}">${ic(GRUPA[g].ico)}<b>0</b></span>`).join('')}</div><div id="krwyw"></div></div>
       <div class="kt-hq e"><small id="kb0"></small><b id="kb1"></b><i><u id="kb2"></u></i></div></div>
     <div id="krdym" class="hidden"><span></span></div>
@@ -348,7 +349,11 @@ function tickHud(){
   if (K.hqHit){ const e = qs('kh1').parentElement; e.dataset.hit = '−' + K.hqHit; e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); K.hqHit = 0; }
   // wywiad: co wyjdzie z ich strony i za ile sekund
   const pw = K.plan && K.plan.out.length && !K.endT ? K.plan : null, we = qs('krwyw');
-  if (we._p !== pw){ we._p = pw; we.className = pw ? pw.big ? 'on big' : 'on' : ''; if (pw) we.innerHTML = `<span>${pw.big ? 'Szturm' : 'Nadchodzi'}</span>${pw.n.slice(0, 5).map(([t, n]) => `<b>${ico(t, 'e')}${n}</b>`).join('')}<em></em>`; }
+  // gdy nic nie wychodzi z bastionu, ten sam pasek pokazuje grupę, która zbiera się do ataku, i jak blisko do rozkazu
+  const zb = K.endT ? null : K.zb, kl = pw || (zb ? zb.klucz : null), mz = qs('kzb');
+  if (we._p !== kl){ we._p = kl; we.className = pw ? pw.big ? 'on big' : 'on' : zb ? 'on zb' : ''; if (pw || zb) we.innerHTML = `<span>${pw ? pw.big ? 'Duży rzut' : 'Nadchodzi' : zb.mur ? 'Za murem' : 'Zbiórka'}</span>${(pw ? pw.n : zb.lista).slice(0, pw ? 5 : 4).map(([t, n]) => `<b>${ico(t, 'e')}${n}</b>`).join('')}<em></em>`; }
+  if (!pw && zb) put(we, '--p', (100*zb.k).toFixed(0) + '%');
+  put(mz, 't', zb ? String(zb.n) : ''); put(mz, 'c', zb ? zb.k > 0.75 ? 'on zaraz' : 'on' : ''); if (zb) put(mz, 'left', Math.min(97, 100*(zb.x - BASE_R)/(BAS_X - BASE_R)).toFixed(1) + '%');
   if (pw) put(we.lastElementChild, 't', Math.max(0, Math.ceil(K.ePulse)) + ' s');
   // kogo jest po tamtej stronie najwięcej, i te same ikony na kartach: zielona karta bije właśnie ich, przygaszona prawie im nie szkodzi
   if (--H.oc < 0){ H.oc = 12; const s = sklad(), G = qs('krgr'); [...G.children].forEach(e => { const g = e.dataset.g; put(e.lastElementChild, 't', String(s.n[g])); put(e, 'c', (s.n[g] || s.w[g] > 0.05 ? '' : 'zero ') + (s.top === g ? 'top' : '')); });

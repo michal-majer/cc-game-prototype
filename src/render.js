@@ -39,7 +39,7 @@ import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost 
 import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps, setZiarno } from './ground.js';
-import { kombo, PUNKT, crackK, CIOS, dzialoXY, krStoi, RB } from './battle.js';
+import { kombo, PUNKT, crackK, CIOS, dzialoXY, RB } from './battle.js';
 import { HELI_H, VS, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel } from './mesh3d.js';
 import { UNIT_DIM } from './units3d.js';
@@ -645,8 +645,13 @@ function drawKr(g, m){
   if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-MUR_X-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
     const Y0=AXIS(x); for (let y=Y0-h; y<Y0+h; y+=22) g.moveTo(x,y).lineTo(x,Math.min(Y0+h,y+11));
     g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, Y0+h, 8, '#ff9a83', {dy:8}); }
-  if (S.kr.eSt===1 && S.kr.eQ && !S.kr.endT && S.units.some(krStoi)){ const x=S.kr.eLine-14, h=corridorHalf(x), Y0=AXIS(x);      // tu stoją okopani
+  if (S.kr.eQ && !S.kr.endT && S.units.some(u => u.lin && u.hp>0)){ const x=S.kr.eLine-14, h=corridorHalf(x), Y0=AXIS(x);      // tu stoją okopani
     for (let y=Y0-h; y<Y0+h; y+=12) g.moveTo(x,y).lineTo(x,Math.min(Y0+h,y+6)); g.stroke({width:3, color:CO.red, alpha:0.75}); wt('Wróg trzyma linię', x, Y0+h, 9, '#ff9a83', {dy:8}); }
+  /* ZBIÓRKA (battle.dowodca): wróg zbiera się za linią albo za murem. Łuk dookoła znaku mówi, jak blisko do ataku. */
+  const zb=S.kr.zb; if (zb && !S.kr.endT && (zb.mur || !S.units.some(u => u.lin && u.hp>0))){ const x=zb.mur?BAS_X-6:zb.x, y=AXIS(x)-(zb.mur?0:corridorHalf(x)*0.45), P=project(x,y,MH-16), a0=-Math.PI/2, blisko=zb.k>0.75&&(t/220|0)%2;
+    if (!zb.mur) g.ellipse(x, AXIS(x), 96, corridorHalf(x)*0.72).stroke({width:2.5, color:CO.red, alpha:blisko?0.85:0.45});
+    plyta(m, P, 27, 27, 0, blisko?'#a02a1c':'#6b1c12', '#ff9a83'); m.moveTo(P.x, P.y-17.5*z).arc(P.x, P.y, 17.5*z, a0, a0+Math.max(0.02,zb.k)*Math.PI*2).stroke({width:3*z, color:'#ffd04a'});
+    wt(String(zb.n), x, y, 14, '#ffffff', {h:MH-16}); wt(zb.mur?'Czekają za murem':'Zbierają się do ataku', x, y, 9.5, blisko?'#ffffff':'#ffb4a2', {h:MH-16, dy:-23}); }
   if (S.kr.stance<2){ const x=lineX(), h=corridorHalf(x), c=S.kr.stance?CO.ok:CO.warn, d=(t/40)%12;
     const Y0=AXIS(x); for (let y=Y0-h-d; y<Y0+h; y+=12) g.moveTo(x,Math.max(Y0-h,y)).lineTo(x,Math.max(Y0-h,Math.min(Y0+h,y+6)));
     g.stroke({width:3, color:c, alpha:0.75}); wt(S.kr.stance?'Trzymamy tu linię':'Cofamy się tutaj', x, Y0+h, 9, c, {dy:8}); }
