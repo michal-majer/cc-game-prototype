@@ -28,6 +28,9 @@ function literaly(src){                                                         
   kod(); return out;
 }
 let braki = 0; const byly = new Set();
+// i18n wstawia liczby po kolei, więc ich kolejność w tłumaczeniu musi być ta sama („przez 8 s o 60%” wychodziło jako „8% for 60 s”)
+const miary = t => (t.match(/#( ?%| ?s(?![\p{L}]))?/gu) || []).map(x => x.replace(/[# ]/g, '') || '·').join(' ');
+for (const k of klucze) if (miary(k) !== miary(D[k]) && (k.match(/#/g) || []).length > 1){ braki++; console.log('kolejność liczb: ' + k + '  →  ' + D[k]); }
 function sprawdz(plik, src, s, od){
   const kaw = /</.test(s) ? [...s.matchAll(/(?:title|aria-label)="([^"]*)"/g)].map(m => m[1]).concat(s.replace(/<[^>]*(>|$)/g, '\u0002').split('\u0002')) : [s];
   for (const k of kaw) for (const x of k.split('\u0001')){ const n = norm(x), m = n.toLowerCase(); if (!/\p{L}{3}/u.test(n) || byly.has(n)) continue;
