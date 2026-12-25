@@ -415,6 +415,13 @@ function burst(x, z, n, c, kind){
     for (let i = 0; i < 12; i++){ const a = i*0.52, sp = R(40, 80); spark(x, 3, z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(4, 18), life: R(0.25, 0.45), s: 3, c: 0xbfe4ff, k: 4, g: 40 }); puff(x + Math.cos(a)*s*0.4, 3, z + Math.sin(a)*s*0.3, { s0: 8, s1: 26, life: R(0.5, 0.9), a: 0.3, tone: DUST, vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: 3, drag: 2 }); }
     return;
   }
+  if (kind === 'niebo'){                                   // STRĄCONY POCISK: błysk w powietrzu, dym i smuga od gniazda rakiet (c — skąd)
+    const h = s; flashes.push({ x, h, z, range: 190, color: 0xffd08a, k: 2, t: 0, dur: 0.25 }); spark(x, h, z, { life: 0.22, s: 130, c: 0xffffff, k: 1.6, f: 2 });
+    for (let i = 0; i < 9; i++) puff(x + R(-10, 10), h + R(-8, 8), z + R(-8, 8), { s0: 16, s1: 46, life: R(0.7, 1.4), a: 0.6, tone: 0.14, heat: 1.1, hl: 0.3, vx: R(-26, 26), vy: R(-10, 14), drag: 1.4 });
+    for (let i = 0; i < 14; i++){ const a = R(0, 6.28), sp = R(60, 150); spark(x, h, z, { vx: Math.cos(a)*sp, vz: Math.sin(a)*sp*0.7, vy: R(-30, 70), life: R(0.4, 0.8), s: 3, c: i % 3 ? 0xffb040 : 0xfff0c0, k: 4, g: 150 }); }
+    if (c && c.x != null) for (let i = 0; i < 16; i++){ const k = i/16; puff(c.x + (x - c.x)*k, 24 + (h - 24)*Math.pow(k, 0.7), c.y + (z - c.y)*k, { s0: 6, s1: 15, life: 0.5 + k*0.6, a: 0.5, tone: 0.5, vy: 4 }); }
+    return;
+  }
   if (kind === 'puff'){                                    // potwierdzenie akcji gracza: kurz, nie ogień
     for (let i = 0; i < 7; i++) puff(x + R(-14, 14), 3, z + R(-10, 10), { s0: 9, s1: 28, life: R(0.7, 1.3), a: 0.42, tone: DUST, vx: R(-16, 16), vy: R(6, 16) });
     flashes.push({ x, h: 14, z, range: 70 + s, color: typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16), k: 0.6, t: 0, dur: 0.25 });

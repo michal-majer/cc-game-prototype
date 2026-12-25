@@ -49,7 +49,7 @@ export function ensureIcons(){
   if (iconsReady) return; iconsReady = true;
   let css = '';
   for (const t of Object.keys(U).filter(k => !U[k].cargo)) for (const sd of ['p', 'e']){ const u = crop(unitThumb3d(t, sd, 72)); if (u) css += `.ui-${t}-${sd}{background-image:url(${u})}`; }
-  for (const t of BAR){ const u = thumb(t); if (u) css += `.bi-${t}{background-image:url(${u})}`; }
+  for (const t of [...BAR, 'lotnisko']){ const u = thumb(t); if (u) css += `.bi-${t}{background-image:url(${u})}`; }
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 }
 // duże portrety na karty wyprawy: po jednym na raz, żeby ekran nie czekał na wszystkie; do tego czasu karta pokazuje miniaturę

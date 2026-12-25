@@ -84,6 +84,7 @@ src/
   cards.js        talia (ulepszenia ze sztabu) + otwarcia
   doctrine.js     doktryna gracza (doktryny wroga są w config)
   twists.js       haczyki misji i zrzuty
+  baza.js         baza wyprawy: budynki nasze i wroga (dane)
   run.js          WYPRAWA: mapa, karty, trofea, sklepy, zdarzenia (zasady bez obrazu)
   battle.js       bitwa wyprawy: oddziały z kart, wsparcie, awanse, rozkazy, stany na polu
   kariera.js      KARIERA: stopnie, zadania na dziś i medale (to, co zostaje między wyprawami)
@@ -191,6 +192,9 @@ To sposób na pomiar, czy z mechanik da się złożyć różne talie. Gra tych n
 
 `KATALOG=ścieżka` ładuje `src/` z innego katalogu, na przykład
 z `git worktree` starszej wersji, i pozwala porównać dwie wersje gry tym samym botem.
+
+`BAZA=koszary,rafineria` mówi botowi, co ma stawiać najpierw, `BAZA=0` każe mu nie budować nic, a bez tej zmiennej kolejność jest losowa.
+Wiersze `baza, front N` pokazują liczbę budynków, ile z nich ginie w bitwie, limit pola i bazę wroga.
 
 Boty pokazują różnice między wersjami, nie trudność dla człowieka. Małe próby mocno się wahają:
 o balansie mów dopiero od kilkunastu wypraw, licząc je równolegle z różnym `ZIARNO`.
@@ -388,13 +392,14 @@ zostają w menu bez zmian. Oba tryby jadą na tym samym silniku i tej samej scen
 |---|---|
 | `src/battle.js` | bitwa: talia, dochód, punkty na drodze, awanse, dowódca wroga, bossowie. Stan w `S.kr` (`null` = to nie wyprawa) |
 | `src/run.js` | wyprawa: karty, trofea, mapa węzłów, zdarzenia, magazyn, sława i zapis (`front.wyprawa`, `front.wyprawa.meta`) |
+| `src/baza.js` | baza między bitwami: budynki, ceny, co otwierają, i to samo dla wroga (same dane) |
 | `src/kariera.js` | stopnie, trzy zadania na dziś i medale; wszystko płaci sławą (`front.kariera`) |
 | `src/runui.js`, `run.css` | ekrany między bitwami i pasek bitwy; klasyczny HUD schodzi wtedy z ekranu (`body.run`) |
 
 **Bitwa** trwa zwykle 2–3,5 minuty. Cała biegnie na 80% zegara (`RB.TEMPO`, uwaga gracza z 23.12.2026: „za szybkie to wszystko”). Zasady, które robią tempo:
 - **jedna karta = jedna jednostka** (uwagi gracza z 23.12.2026: „może mniej jednostek”, „nie wiem, czy nie zawsze powinno
   spawnować po 1, chyba że umiejętności to zwiększają”, „limit jednostek jest dziwny”). Więcej wystawiają tylko droga
-  „Pospolite ruszenie”, awans „Pełne drużyny” i trofea. Limit to zwykła liczba jednostek na polu (`RB.CAP`, 10), bez wag.
+  „Pospolite ruszenie”, awans „Pełne drużyny” i trofea. Limit to zwykła liczba jednostek na polu (`RB.CAP`, 12, było 10), bez wag.
   Żołnierz jest za to wart kilka razy tyle co w grze dowolnej (`battle.KREPA`, po obu stronach; obrażenia od min, ognia
   i wsparcia skaluje `razy`). Laboratorium wypisuje tempo w wierszu `tempo`;
 - **trzy grupy celów, trzy kontry** (`battle.GRUPA`, `BIJE`): ludzie, pojazdy, lotnictwo. Każda karta jedne bije mocno, inne słabo,
@@ -525,7 +530,7 @@ a wróg ginął w grupkach po dwóch, bo każdy rzut szedł prosto pod lufy. Ter
 - gracz widzi to z wyprzedzeniem: pasek pod mapą frontu ma skład grupy i postęp do rozkazu, na mapie stoi znacznik z liczbą, a na polu
   krąg w miejscu zbiórki. W stojącą grupę można uderzyć wsparciem albo wejść na nią, zanim urośnie. Wtedy bije się od razu, bez szturmu.
 
-Limit wroga (`E_CAP`) to 8 jednostek na początku i do 11 w głębi wyprawy (było 6). Liczy tylko tych w polu. Gdy liczył też załogi punktów, rozbicie załogi ostrzałem odblokowywało mu wojsko
+Limit wroga (`E_CAP`) to 9 jednostek na początku i do 16 w głębi wyprawy, a jego koszary dodają 3. Liczy tylko tych w polu. Gdy liczył też załogi punktów, rozbicie załogi ostrzałem odblokowywało mu wojsko
 i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 
 **Oblężenie** (`RB.OBL`, `RB.ODW`, `RB.KOF`, `battle.oblezenie`; gracz, 24.12.2026: „nadal za łatwo, jak dojdę do bastionu to już gg”).
@@ -541,6 +546,24 @@ ani kredytów, ani dział. Teraz, gdy padnie ostatni punkt i stoimy pod murami:
 - **kontrofensywa**, raz na bitwę: gdy pod murem nie został nikt z naszych, szturm idzie odbić punkty, a garnizon uzupełnia straty.
 
 W bitwach z bossem i w obronie tego nie ma. W pierwszej bitwie nowego gracza garnizon jest o ponad trzy czwarte mniejszy, a działo, salwy i kontrofensywa się nie włączają.
+
+**Baza między bitwami** (`baza.js`, `run.buduj`, `battle.RB.BUD`, `RB.WB`; gracz, 24.12.2026: „trochę łatwo - myślę czy wyprawa nie
+powinna mieć rozwoju bazy między misjami”, potem „zależy mi na zwiększeniu limitu jednostek i pogłębianie strategii - więc musi być
+trudniej”). Próba przed budową: baza, która tylko dodaje procenty, podnosiła wygrane z 48% do 75%, czyli ułatwiała. Dlatego:
+- **jedna budowa po każdej bitwie, za żołd**, z tej samej kasy co magazyn. Miejsc jest sześć, budynków osiem, każdy ma dwa poziomy;
+- budynek **otwiera** coś, czego bez niego nie ma: fabryka ciężki sprzęt, lotnisko lotnictwo, laboratorium poziom III kart, koszary
+  miejsca na polu (12, a z koszarami 15 albo 18). Karty z budynku, którego nie masz, nie wypadają. Nowy budynek daje od razu jedną ze swoich kart;
+- budynki **stoją na polu** obok sztabu. Co trzeci pocisk z dział przy punktach leci w budynek, a nad działem widać w który i za ile sekund.
+  Zniszczony nie działa i zabiera swoje karty, dopóki go nie naprawisz (za żołd, bez limitu napraw). Odpowiedzi: zdobyć punkt, gniazdo rakiet, warsztat;
+- **wróg też buduje**, po jednym po każdej bitwie, i widać to nad mapą razem z tym, co postawi następne. Każda elita to rajd na podany
+  z góry budynek: wygrana go burzy albo nie pozwala go postawić;
+- pierwszy front jest trudniejszy tylko dla kogoś, kto już wygrywał (`RB.WET.prog` 4, było 2,6). Pierwsza bitwa w życiu jest bez zmian, nikt nie strzela w niej w bazę.
+
+Pomiar (bot `gracz`, `SILNY=1.45`, 700 sławy, dwie wygrane wyprawy, po 48 wypraw, przed zmianą 64): było 48% wygranych, teraz 27%, gdy bot zaczyna od koszar
+i rafinerii, 21%, gdy od lotniska i gniazda, 17% przy budowie na ślepo. Bot, który nic nie buduje, wygrywał 14% na wcześniejszych, łatwiejszych
+liczbach. Pierwszy front przechodzi 71–88% wypraw (było 98%). Wróg niszczy średnio 0,8 budynku na bitwę. Nowy gracz: pierwsza bitwa 40 na 40, cała
+wyprawa 3 na 24 (przed zmianą 1 na 10). Zapis sprzed bazy dostaje budynki, bez których jego karty by nie działały (`run.dosyp`).
+W rozkazie dnia wróg zaczyna bez bazy, a gracz ma jedną budowę przed pierwszą bitwą; trudność jest podobna (bot `gracz` 6 na 28, było 4 na 14; `sredni` 6 na 28, było 1 na 14).
 
 **Doświadczenie konta** (`run.weteran`, `RB.WET`). Pierwszy front wygrywał każdy bot, także słaby, a mocniejszy wróg od razu odcinał
 nowych graczy. Siła wroga na początku wyprawy i siła oblężenia rosną więc z liczbą **wygranych wypraw**: 0,2 po kilku próbach, 0,55 po jednej

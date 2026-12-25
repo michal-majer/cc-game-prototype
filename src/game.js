@@ -40,6 +40,7 @@ import { MISSIONS, WORLDS, SKIRMISH, SKIRMISHES, worldOf } from './missions.js';
 import { applyMission, applyRoadObjectives, snapshot, restoreBase, replayCards,
          finishMission, isCampaign, MIS, loadProgress } from './campaign.js';
 import { initBattle, deploy, useSupport, setStanceK, RB } from './battle.js';
+import { BAZA } from './baza.js';
 import { initWyprawa, openWyprawa, runEnded, onRunScreen, debugRun } from './runui.js';
 import { initMenu, showMenu, showBrief, showMissionEnd, hideMenu } from './menu.js';
 
@@ -278,7 +279,8 @@ function startRunBattle(m, spec, deck, mods, flags, hp, max){
   S.hq.maxHp = max; S.hq.hp = hp;
   S.waveFlash = null;                                      // baner z pokazu pod menu nie należy do tej bitwy
   S.sky = m.niebo || 0;                                    // pora dnia krainy; skrajne wartości to noc i niski świt
-  const K = initBattle(spec, deck, mods, flags);
+  if (spec.baza) for (const id in spec.baza.stoi){ const q = BAZA[id], b = mkBuilding(q.b, q.c, q.r, true); b.baza = id; b.lvl = spec.baza.stoi[id]; b.maxHp = b.hp = RB.BUD.hp; }      // budynki z ekranu „Baza” stoją obok sztabu i można je stracić
+  const K = initBattle(spec, deck, mods, flags); recalcPower();
   if (spec.kind !== 'boss' && spec.kind !== 'obrona') S.bastion.target = true;
   else S.bastion.target = false;
   hideMenu(); S.ready = true; fitCam(false); syncOverlays();

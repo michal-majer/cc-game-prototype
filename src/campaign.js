@@ -108,7 +108,7 @@ export function applyMission(m, carry){
     gc = Math.max(gc, carry.base.cols || 0);
     gr = Math.max(gr, carry.base.rows || 0);
   }
-  setGrid(gc, gr);
+  setGrid(gc, gr, m.sztab);
   // KOLEJNOŚĆ MA ZNACZENIE: kształt → DROGI → długość pola. Wysokość świata
   // liczy się z drog (ich odstępu i łuków), a stanice i promień celów
   // z długości pola.

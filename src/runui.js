@@ -22,10 +22,10 @@ import { cam, setFollow, panTo } from './render.js';
 import { resumeAudio, zRadia, sygnal, klik, isMuted, setMuted, isMusic, setMusic } from './audio.js';
 
 const qs = id => document.getElementById(id);
-const { CARDS, TROF, NODE, AKT } = W;
+const { CARDS, TROF, NODE, AKT, BAZA, WROG } = W;
 const ADRES = 'https://michal-majer.github.io/cc-game-prototype/';      // dokąd prowadzi udostępniony wynik, gdy gra nie stoi na stronie (Electron, plik)
 const dataPl = d => d.split('-').reverse().join('.');
-let G = {}, scr = '', sel = null, note = '', swapId = null, over = null, seen = false;
+let G = {}, scr = '', sel = null, bsel = null, note = '', swapId = null, over = null, seen = false;
 const ico = (t, sd = 'p') => `<i class="ui ui-${t}-${sd}"></i>`;
 const art = t => `<i class="ui ua ui-${t}-p ua-${t}"></i>`;
 const mini = t => `<i class="ui ua ui-${t}-p um-${t}"></i>`;
@@ -77,10 +77,17 @@ function mapScreen(){
     const p = at(c, r), here = last && last[0] === c && last[1] === r, go = W.canGo(c, r), dn = done.has(c + ',' + r), on = sel && sel[0] === c && sel[1] === r;
     for (const t of n.to){ const q = at(c + 1, t), i = R.path.findIndex(x => x[0] === c && x[1] === r), was = i >= 0 && R.path[i + 1] && R.path[i + 1][1] === t, can = here && W.canGo(c + 1, t), d = `d="M${p[0]} ${p[1]} C${p[0] + 7} ${p[1]} ${q[0] - 7} ${q[1]} ${q[0]} ${q[1]}"`;
       e0 += `<path class="cas" ${d}/>`; e1 += `<path class="${was ? 'was' : can ? 'can' : ''}" ${d}/>`; }
-    nd += `<button class="kn k-${n.kind} ${go ? 'go' : dn ? 'dn' : 'no'} ${here ? 'here' : ''} ${on ? 'on' : ''}" style="left:${p[0]}%;top:${p[1]}%" data-k="wezel" data-a="${c},${r}" aria-label="${nazwa(n)}, ${NODE[n.kind].n.toLowerCase()}"><b>${ic(dn ? 'ok' : NODE[n.kind].ico)}</b>${dn ? '' : nagIko(n)}<span>${nazwa(n)}</span></button>`;
+    nd += `<button class="kn k-${n.kind} ${go ? 'go' : dn ? 'dn' : 'no'} ${here ? 'here' : ''} ${on ? 'on' : ''}" style="left:${p[0]}%;top:${p[1]}%" data-k="wezel" data-a="${c},${r}" aria-label="${nazwa(n)}, ${NODE[n.kind].n.toLowerCase()}"><b>${ic(dn ? 'ok' : NODE[n.kind].ico)}</b>${dn ? '' : nagIko(n) + rajdIko(n)}<span>${nazwa(n)}</span></button>`;
   }));
-  return head(A.n) + `<div class="kmap"><canvas id="krpap"></canvas><canvas id="krfront"></canvas><svg viewBox="0 0 100 100" preserveAspectRatio="none">${e0}${e1}</svg>${nd}</div><div class="kdown">${nodeInfo()}<div class="kside">${squadStrip()}${trofRow()}<button class="kres" data-k="reset">${ic('cofnij')}Zacznij wyprawę od nowa</button></div></div>`;
+  return head(A.n) + bazaWroga() + `<div class="kmap"><canvas id="krpap"></canvas><canvas id="krfront"></canvas><svg viewBox="0 0 100 100" preserveAspectRatio="none">${e0}${e1}</svg>${nd}</div>${bazaStrip()}<div class="kdown">${nodeInfo()}<div class="kside">${squadStrip()}${trofRow()}<button class="kres" data-k="reset">${ic('cofnij')}Zacznij wyprawę od nowa</button></div></div>`;
 }
+/* BAZA NA MAPIE. Nad mapą to, co postawił wróg (świeci) i co postawi po następnej bitwie (obwiedzione), pod mapą nasza. */
+const stanW = id => { const w = W.R.wrog; return w.spal.includes(id) ? 'spal' : w.stoi.includes(id) ? 'stoi' : id === W.nastepnyWroga() ? 'nast' : 'nie'; };
+function bazaWroga(){ const w = W.R.wrog, nast = W.nastepnyWroga(); return `<section class="kwb"><h4>Baza wroga</h4><div>${w.q.filter(id => stanW(id) !== 'nie').map(id => `<button class="${stanW(id)}" data-k="wrog" data-a="${id}" title="${WROG[id].n}. ${WROG[id].d}" aria-label="${WROG[id].n}">${ic(WROG[id].ico)}</button>`).join('')}</div><span>${nast ? `Następne: ${WROG[nast].n.toLowerCase()}` : 'Więcej nie zbudują'}</span></section>`; }
+const rajdIko = n => { const id = W.rajd(n); return id ? `<u class="raj">${ic(WROG[id].ico)}</u>` : ''; };
+const bi = id => `<i class="ui bi-${BAZA[id].b}"></i>`;
+function bazaStrip(){ const R = W.R, L = Object.keys(BAZA).filter(id => R.baza[id]), czeka = W.bazaCzeka();
+  return `<section class="kwb my ${czeka ? 'czeka' : ''}"><h4>Twoja baza</h4><div>${L.map(id => `<button class="${W.wGruzach(id) ? 'gruz' : 'stoi'}" data-k="baza" data-a="${id}" title="${BAZA[id].n}" aria-label="${BAZA[id].n}">${ic(BAZA[id].ico)}${!W.wGruzach(id) && R.baza[id].l > 1 ? '<u>II</u>' : ''}</button>`).join('')}${'<i></i>'.repeat(W.wolneMiejsca())}</div><button class="kwb-b" data-k="baza">${czeka ? L.some(W.wGruzach) && !R.bud ? 'Napraw' : 'Buduj' : 'Zobacz'}</button></section>`; }
 const nagIko = n => { const g = W.zapowiedz(n); return g ? `<u class="nag ${g.t ? 't' : ''}">${g.t ? ic(TROF[g.t].ico) : CARDS[g.c].kind === 'unit' ? ico(g.c) : ic(CARDS[g.c].ico)}</u>` : ''; };
 function nagTxt(n){ const g = W.zapowiedz(n); if (!g) return ''; const c = g.c && W.cardOf(g.c);
   return `<dt>Do zdobycia</dt><dd class="kng">${g.t ? ic(TROF[g.t].ico) : CARDS[g.c].kind === 'unit' ? ico(g.c) : ic(CARDS[g.c].ico)}<span><b>${g.t ? TROF[g.t].n : CARDS[g.c].name}</b> <small>${g.t ? TROF[g.t].d : c ? 'poziom ' + rom(c.lvl + 1) : CARDS[g.c].d}</small></span></dd>`; }
@@ -89,10 +96,10 @@ function nodeInfo(){
   const n = W.R.map[sel[0]][sel[1]], D = NODE[n.kind], go = W.canGo(...sel), f = W.isFight(n.kind), st = f && STYLE[n.doc], boss = n.kind === 'boss' && BOSS[W.bossNr()];
   return `<section class="kinfo"><header><b class="kn-m k-${n.kind}">${ic(D.ico)}</b><div><h3>${nazwa(n)}</h3><small>${boss ? 'Ostatnia bitwa na tym froncie' : D.n}</small></div>${go ? `<button class="kgo" data-k="idz">${f ? 'Do boju' : 'Jedź tam'}</button>` : ''}</header>
     <p>${go && W.R.at && sel.join() === W.R.at.join() ? '<span class="warn">Ta bitwa została przerwana i zaczyna się od nowa.</span> ' : ''}${boss ? boss.d : D.d}${go ? '' : W.R.path.some(p => p.join() === sel.join()) ? ' <span class="dim">Już za wami.</span>' : ' <span class="dim">Jeszcze poza zasięgiem.</span>'}</p>${f ? `
-    <dl>${go ? nagTxt(n) : ''}<dt>Teren</dt><dd><span><b>${W.teren(n).n}.</b> ${W.teren(n).d}</span></dd><dt>Przeciwnik</dt><dd>${st.ico.map(t => ico(t, 'e')).join('')}${st.d[0].toUpperCase() + st.d.slice(1)}</dd><dt>Bije ich</dt><dd class="kbi">${ic(GRUPA[st.g].ico)}<em>${GRUPA[st.g].n}:</em>${Object.keys(BIJE).filter(t => BIJE[t][st.g] >= 1.5).sort((a, b) => !!W.cardOf(b) - !!W.cardOf(a)).map(t => `<span class="${W.R.u.includes(t) ? 'mam' : ''}" title="${CARDS[t].name}">${ico(t)}</span>`).join('')}</dd>
+    <dl>${go ? nagTxt(n) : ''}${W.rajd(n) ? `<dt>Rajd</dt><dd class="kng">${ic(WROG[W.rajd(n)].ico)}<span><b>${WROG[W.rajd(n)].n}</b> <small>${W.R.wrog.stoi.includes(W.rajd(n)) ? 'Wygrana burzy ten budynek' : 'Wygrana nie pozwoli im tego postawić'}</small></span></dd>` : ''}<dt>Teren</dt><dd><span><b>${W.teren(n).n}.</b> ${W.teren(n).d}</span></dd><dt>Przeciwnik</dt><dd>${st.ico.map(t => ico(t, 'e')).join('')}${st.d[0].toUpperCase() + st.d.slice(1)}</dd><dt>Bije ich</dt><dd class="kbi">${ic(GRUPA[st.g].ico)}<em>${GRUPA[st.g].n}:</em>${Object.keys(BIJE).filter(t => BIJE[t][st.g] >= 1.5).sort((a, b) => !!W.cardOf(b) - !!W.cardOf(a)).map(t => `<span class="${W.R.u.includes(t) ? 'mam' : ''}" title="${CARDS[t].name}">${ico(t)}</span>`).join('')}</dd>
     ${n.affix ? `<dt>Uwaga</dt><dd><b class="warn">${AFFIX[n.affix].n}.</b> ${AFFIX[n.affix].d}</dd>` : ''}${n.cel ? `<dt>Cel dodatkowy</dt><dd class="kcel">${ic(CELE[n.cel.id].ico)}<span>${celTxt(n.cel)}</span><b>${ic('bank')}+${W.ZOLD_CEL}</b></dd>` : ''}<dt>Do zajęcia</dt><dd class="kpt">${W.punkty(n).map(k => `<span>${ic(PUNKT[k].ico)}<b>${PUNKT[k].n}</b><small>${PUNKT[k].ks}</small></span>`).join('')}</dd></dl>` : ''}</section>`;
 }
-const slot = (id, o = {}) => { const c = W.cardOf(id), D = CARDS[id]; return `<button class="ks p${c.lvl} ${D.kind === 'sup' ? 'sup' : ''} ${o.cls || ''}" data-k="${o.act || 'sklad'}" data-a="${id}" title="${D.name}. ${(W.droga(c) || D).d}">${D.kind === 'unit' ? mini(id) : ic(D.ico)}${pips(c.lvl)}${W.droga(c) ? `<u class="dro">${ic(W.droga(c).ico)}</u>` : ''}<span>${D.name}</span></button>`; };
+const slot = (id, o = {}) => { const c = W.cardOf(id), D = CARDS[id], bez = W.bezBud(id); return `<button class="ks p${c.lvl} ${bez ? 'gruz' : ''} ${D.kind === 'sup' ? 'sup' : ''} ${o.cls || ''}" data-k="${o.act || 'sklad'}" data-a="${id}" title="${D.name}. ${bez ? 'Zniszczone: ' + BAZA[bez].n : (W.droga(c) || D).d}">${D.kind === 'unit' ? mini(id) : ic(D.ico)}${pips(c.lvl)}${W.droga(c) ? `<u class="dro">${ic(W.droga(c).ico)}</u>` : ''}<span>${D.name}</span></button>`; };
 function squadStrip(){ const R = W.R, res = R.cards.length - R.u.length - R.s.length;
   return `<section class="ksq"><header><h4>Twój skład</h4><button data-k="sklad">${res ? 'Zmień, ' + res + ' w odwodzie' : 'Pokaż karty'}</button></header><div>${R.u.map(id => slot(id)).join('')}${Array.from({ length:R.slotU - R.u.length }, () => '<span class="ks nil">wolne</span>').join('')}${R.s.map(id => slot(id)).join('')}</div></section>`; }
 
@@ -121,6 +128,16 @@ const SCR = {
     const R = W.R, L = W.dobor(), n = R.u.length + 1;
     return head(n > 3 ? 'Czwarty oddział' : 'Trzeci oddział', 'Kogo zabieracie na front?') + `<div class="kbody mid"><div class="kslots">${R.u.map(id => slot(id, { act:'pokaz' })).join('')}<span class="ks nil pick">?</span><em></em>${R.s.map(id => slot(id, { act:'pokaz' })).join('')}</div>
       <div class="krow">${L.map(id => cardHtml(id, 0, { act:'dobierz' })).join('')}</div></div>`; },
+  /* BAZA: jedna budowa po bitwie, naprawy bez limitu. Wszystkie osiem budynków widać naraz, a opis i cena są przy wybranym. */
+  baza(){
+    const R = W.R, id = bsel, st = i => W.wGruzach(i) ? 'gruz' : R.baza[i] ? 'stoi' : W.wolneMiejsca() ? 'wolny' : 'zajete';
+    const kaf = i => { const s = st(i), l = R.baza[i] ? R.baza[i].l : 0, c = W.cenaBud(i), why = W.czemuNie(i); return `<button class="kbu ${s} ${i === id ? 'on' : ''} ${why ? '' : 'moge'}" data-k="budynek" data-a="${i}">${bi(i)}<b>${BAZA[i].n}</b><span class="pips">${[1, 2].map(k => `<i class="${k <= l ? 'on' : ''}"></i>`).join('')}</span><em>${s === 'gruz' ? ic('klucz') + c : c ? zolte(c) : 'poziom II'}</em></button>`; };
+    return naglowek(['bazaDalej', 'wstecz', 'Wróć na mapę'], 'Twoja baza', R.bud ? 'Jedna budowa po każdej bitwie' : 'Budowa po tej bitwie już wykorzystana', kasa()) + `<div class="kbody baz"><div class="kplac">${Object.keys(BAZA).map(kaf).join('')}</div>
+      <section class="kinfo kbi2">${id ? opisB(id) : `<h3>Miejsca: ${Object.keys(R.baza).length} z ${W.MIEJSC}</h3><p>Budynki stoją na polu obok sztabu, a wróg może je zniszczyć. Zniszczony nie działa, dopóki go nie naprawisz.</p><p>Dotknij budynku, żeby zobaczyć, co daje.</p>`}</section>
+      <div class="kact"><button class="kgo ${id && !W.czemuNie(id) ? 'alt' : ''}" data-k="bazaDalej">Ruszamy dalej</button></div></div>`; },
+  /* Z NOWEGO BUDYNKU od razu wychodzi jedna z kart, które otworzył. */
+  wydane(){
+    const w = W.R.wydane; return naglowek(['wyjdz', 'menu', 'Wyjdź do menu'], BAZA[w.b].n, 'Wybierz pierwszą kartę z tego budynku.', kasa()) + `<div class="kbody mid"><div class="kdro">${bi(w.b)}</div><div class="krow">${w.L.map(id => { const c = W.cardOf(id); return cardHtml(id, c ? c.lvl : 0, { act:'wydaj', up:!!c }); }).join('')}</div></div>`; },
   /* DROGA: karta weszła na poziom II i wybiera jedną z dwóch. Bez podpowiedzi, co z czym zagra. */
   droga(){
     const id = W.R.spec[0], S2 = W.SPEC[id];
@@ -139,16 +156,16 @@ const SCR = {
     const cel = r.cel ? `<span class="${r.cel.ok ? 'ok' : 'nie'}">${ic(r.cel.ok ? 'ok' : 'zamknij')}<em>${celTxt(r.cel)}</em>${r.cel.ok ? `<b>+${r.cel.g} żołdu</b>` : ''}</span>` : '';
     const oc = r.oc != null ? `<h3 class="koc s${r.oc}">${['', 'Obronieni ostatkiem sił', 'Zwycięstwo z ranami', 'Gładkie zwycięstwo'][r.oc]}</h3>` : '';
     const naj = r.naj && CARDS[r.naj.t] ? `<span class="naj">${ico(r.naj.t)}<em>Najlepsi: ${CARDS[r.naj.t].name.toLowerCase()}, ${Math.round(100*r.naj.k)}% obrażeń</em></span>` : '';
-    return head(t ? 'Wybierz trofeum' : 'Wybierz kartę', (r.kind === 'boss' ? 'Front przełamany: ' : 'Zdobyte: ') + (n ? nazwa(n) : '')) + `<div class="kbody mid">${oc}${wiesci(r.wie)}<p class="kline">${line.map(x => `<span>${x}</span>`).join('')}${cel}${naj}</p><div class="krow">${t ? r.trof.map(id => trofHtml(id, { act:'trofeum' })).join('') : r.cards.map(id => { const c = W.cardOf(id); return cardHtml(id, c ? c.lvl : 0, { act:'karta', up:!!c }); }).join('')}</div>${slownik(t ? r.trof.map(id => TROF[id].d) : r.cards.map(opisK))}${t ? `<div class="krek">${losB()}</div>` : `<div class="krek">${losB()}${jestReklama() && W.mozeKarty() ? rek('inne', '', 'Trzy inne karty') : ''}<button class="kskip" data-k="pomin">Nie biorę karty, wolę 12 żołdu</button></div>`}</div>`; },
+    return head(t ? 'Wybierz trofeum' : 'Wybierz kartę', (r.kind === 'boss' ? 'Front przełamany: ' : 'Zdobyte: ') + (n ? nazwa(n) : '')) + `<div class="kbody mid">${oc}${wiesci(r.wie)}<p class="kline">${line.map(x => `<span>${x}</span>`).join('')}${cel}${naj}</p>${poBazie(r.baza)}<div class="krow">${t ? r.trof.map(id => trofHtml(id, { act:'trofeum' })).join('') : r.cards.map(id => { const c = W.cardOf(id); return cardHtml(id, c ? c.lvl : 0, { act:'karta', up:!!c }); }).join('')}</div>${slownik(t ? r.trof.map(id => TROF[id].d) : r.cards.map(opisK))}${t ? `<div class="krek">${losB()}</div>` : `<div class="krek">${losB()}${jestReklama() && W.mozeKarty() ? rek('inne', '', 'Trzy inne karty') : ''}<button class="kskip" data-k="pomin">Nie biorę karty, wolę 12 żołdu</button></div>`}</div>`; },
   szansa(){
     return `<div class="kbody mid end lose"><h2>SZTAB PADŁ</h2><p class="lead">Możesz wrócić raz na wyprawę. Bitwa zacznie się od nowa, a sztab będzie miał co najmniej połowę wytrzymałości.</p><div class="kact">${rek('wroc', '', 'Druga szansa')}<button class="kgo alt" data-k="poddaj">Kończę wyprawę</button></div></div>`; },
   sklep(){
     const s = W.openShop(), R = W.R, pr = it => it.sold ? 'Kupione' : ic('bank') + it.p;
-    return head('Magazyn', 'Kupujesz za żołd. Towar jest jeden, drugiej dostawy nie będzie.') + `<div class="kbody mid"><div class="krow">${s.cards.map((it, i) => { const c = W.cardOf(it.id); return cardHtml(it.id, c ? c.lvl : 0, { act:'kup', arg:'cards,' + i, up:!!c && c.lvl < 3 && !it.sold, dis:it.sold || R.gold < it.p, price:pr(it) }); }).join('')}${s.trof.map((it, i) => trofHtml(it.id, { act:'kup', arg:'trof,' + i, dis:it.sold || R.gold < it.p, price:pr(it) })).join('')}</div>
+    return head('Magazyn', 'Kupujesz za żołd. Towar jest jeden, drugiej dostawy nie będzie.') + `<div class="kbody mid"><div class="krow">${s.cards.map((it, i) => { const c = W.cardOf(it.id); return cardHtml(it.id, c ? c.lvl : 0, { act:'kup', arg:'cards,' + i, up:!!c && c.lvl < W.maxPoz() && !it.sold, dis:it.sold || R.gold < it.p, price:pr(it) }); }).join('')}${s.trof.map((it, i) => trofHtml(it.id, { act:'kup', arg:'trof,' + i, dis:it.sold || R.gold < it.p, price:pr(it) })).join('')}</div>
       <div class="kact"><button class="kgo alt" data-k="kup" data-a="fix,0" ${R.gold < s.fix || R.hp >= R.max ? 'disabled' : ''}>${ic('klucz')}Napraw 20% sztabu za ${s.fix}</button><button class="kgo" data-k="dalej">Ruszamy dalej</button></div></div>`; },
   warsztat(){
-    const L = W.R.cards.filter(c => c.lvl < 3);
-    return head('Warsztat', 'Jest czas na jedną rzecz: naprawę sztabu albo lepszą kartę.') + `<div class="kbody mid"><button class="kgo alt big" data-k="napraw">${ic('klucz')}Napraw 35% sztabu</button><div class="krow sm">${L.map(c => cardHtml(c.id, c.lvl, { act:'podnies', up:true })).join('')}</div></div>`; },
+    const L = W.R.cards.filter(c => c.lvl < W.maxPoz()), lab = W.maxPoz() < 3 && W.R.cards.some(c => c.lvl === 2);
+    return head('Warsztat', 'Jest czas na jedną rzecz: naprawę sztabu albo lepszą kartę.') + `<div class="kbody mid"><button class="kgo alt big" data-k="napraw">${ic('klucz')}Napraw 35% sztabu</button><div class="krow sm">${L.map(c => cardHtml(c.id, c.lvl, { act:'podnies', up:true })).join('')}</div>${lab ? '<p class="klab">Poziom III otwiera laboratorium w bazie.</p>' : ''}</div>`; },
   los(){
     const l = W.losFor(W.node());
     return head(l.n, 'Po drodze') + `<div class="kbody mid"><div class="kscene"><p>${note || l.d}</p><div class="kopt">${note ? '<button class="kgo" data-k="dalej">Ruszamy dalej</button>' : l.o.map((o, i) => `<button class="kop" data-k="los" data-a="${i}" ${o.c && !o.c() ? 'disabled' : ''}><b>${o.n}</b><span>${o.d[0].toUpperCase() + o.d.slice(1)}</span></button>`).join('')}</div></div></div>`; },
@@ -173,6 +190,14 @@ const SCR = {
   /* RESET (gracz 23.12.2026: „pozwalaj zresetować wyprawę”). Jedno pytanie, bo talii nie da się odzyskać. Sława za wygrane bitwy zostaje, więc nikt nie musi dogrywać przegranej talii. */
   reset(){ const w = W.R.stat.won, d = W.R.daily && !W.R.tren; return `<div class="kbody mid end lose"><h2>OD NOWA?</h2><p class="lead">${w ? 'Talia, trofea i żołd z tej wyprawy przepadną. Sława za wygrane bitwy zostaje.' : 'Ta wyprawa zniknie. Nic nie tracisz, bo nie ma w niej jeszcze wygranej bitwy.'}${d ? ' Dzisiejszy rozkaz zapisze się z obecnym wynikiem, a kolejne podejścia będą treningiem.' : ''}</p><div class="kact"><button class="kgo" data-k="resetTak">Zacznij od nowa</button><button class="kgo alt" data-k="resetNie">Gram dalej</button></div></div>`; },
 };
+/* Opis wybranego budynku: co daje teraz, co da następny poziom i jeden przycisk. */
+function opisB(id){
+  const b = W.R.baza[id], D = BAZA[id], l = b ? b.l : 0, why = W.czemuNie(id), co = b && b.z ? 'Napraw' : b ? 'Ulepsz' : 'Zbuduj', koniec = b && !b.z && l > 1;
+  const w = (n, i) => `<dt>Poziom ${rom(i)}</dt><dd class="${n}">${D.d[i - 1]}</dd>`;
+  return `<header>${bi(id)}<div><h3>${D.n}</h3><small>${!b ? 'Jeszcze nie stoi' : b.z ? 'W gruzach, nie działa' : 'Stoi, poziom ' + rom(l)}</small></div></header><dl>${w(l > 0 && !b.z ? 'ma' : '', 1)}${w(l > 1 && !b.z ? 'ma' : '', 2)}</dl>${koniec ? '' : `<button class="kgo" data-k="buduj" data-a="${id}" ${why ? 'disabled' : ''}>${why && !why.startsWith('Brakuje') ? why : `<span>${co} za</span>${zolte(W.cenaBud(id))}`}${why.startsWith('Brakuje') ? `<small>${why}</small>` : ''}</button>`}`; }
+/* Co stało się z bazami w tej bitwie: straty, odbudowa, rajd i nowy budynek wroga. */
+const poBazie = z => { if (!z) return ''; const L = [...z.str.map(id => ['zle', BAZA[id].ico, 'Zniszczone: ' + BAZA[id].n]), ...z.odb.map(id => ['ok', 'klucz', 'Warsztat odbudował: ' + BAZA[id].n]), z.rajd ? ['ok', WROG[z.rajd].ico, (z.przed ? 'Tego już nie postawią: ' : 'Zburzone u wroga: ') + WROG[z.rajd].n] : null, z.wrog ? ['wr', WROG[z.wrog].ico, 'Wróg postawił: ' + WROG[z.wrog].n] : null].filter(Boolean);
+  return L.length ? `<p class="kline kpb">${L.map(([k, i, t]) => `<span class="${k}">${ic(i)}<em>${t}</em></span>`).join('')}</p>` : ''; };
 /* WIEŚCI: zadania, medale, awans i odblokowania, każda w jednej linijce (kariera.js). */
 const wiesci = L => L && L.length ? `<ul class="kwie">${L.map(w => `<li class="${w.st ? 'st' : w.od ? 'od' : w.m ? 'm' + w.m : ''}">${ic(w.ico)}<span>${w.t}</span>${w.g ? `<b>+${w.g}</b>` : ''}</li>`).join('')}</ul>` : '';
 const belki = i => { const b = Kar.insygnia(i); return `<span class="kbe ${b.ico}">${b.n ? ic(b.ico).repeat(b.n) : ic('punkt')}</span>`; };
@@ -180,7 +205,7 @@ const losB = () => { const c = W.cenaLosu(); return `<button class="kgo alt los"
 // świeżo odblokowany korpus dostaje własny przycisk: to po niego była ta wyprawa
 const nowyK = e => { const t = e.got.find(t => t.t === 'korpus'); return t ? `<button class="kgo alt" data-k="korpus" data-a="${t.id}">${ic('choragiew')}<span>Wypróbuj<small>${W.torName(t)}</small></span></button>` : ''; };
 function show(id){
-  if (id === 'mapa' && W.R) id = W.dobor() ? 'dobor' : W.R.spec.length ? 'droga' : id;          // zanim ruszy dalej, gracz kończy to, co ma do wybrania
+  if (id === 'mapa' && W.R) id = W.dobor() ? 'dobor' : W.R.wydane ? 'wydane' : W.R.spec.length ? 'droga' : !W.R.budW && W.bazaCzeka() ? 'baza' : id;          // zanim ruszy dalej, gracz kończy to, co ma do wybrania
   if (id === 'mapa' && W.R && !sel){ const L = W.reachable(); if (L.length === 1) sel = [...L[0]]; else if (!W.R.at) sel = [0, 1]; }      // jedyna droga jest już zaznaczona
   scr = id; const el = qs('kr'); el.dataset.scr = id; el.classList.toggle('hidden', !id); document.body.classList.toggle('krs', !!id && id !== 'pauza');
   if (!id){ el.innerHTML = ''; return; }
@@ -300,6 +325,12 @@ const DO = {
     sel = null; swapId = null; note = ''; over = null; if (bitwa){ closeWyprawa(); G.menu(); } openWyprawa(dz ? 'rozkaz' : 'nowa'); if (f) toast('Zostaje Ci sława: +' + f); },
   poddaj(){ const p = W.R.padl; W.przegrana(p); koniec(false, p.wie); },
   znow(id){ over = null; const k = W.KORPUS.find(x => x.id === id); W.newWyprawa(k && W.korpusOpen(k) ? id : 'piechota'); sel = null; show('mapa'); },
+  baza(id){ bsel = id || Object.keys(BAZA).find(W.wGruzach) || null; show('baza'); }, budynek(id){ bsel = id; show('baza'); },
+  bazaDalej(){ bsel = null; W.R.budW = 1; W.save(); show('mapa'); },
+  // nic więcej do zrobienia → od razu mapa: jedno dotknięcie mniej
+  buduj(id){ const z = W.wGruzach(id), nowy = !W.R.baza[id]; if (!W.buduj(id)) return; sygnal('gotowe'); toast((z ? 'Naprawione: ' : nowy ? 'Zbudowane: ' : 'Ulepszone: ') + BAZA[id].n); bsel = null; if (W.R.wydane || !W.bazaCzeka()) show('mapa'); else show('baza'); },
+  wydaj(id){ W.wezWydane(id); sygnal('gotowe'); show('mapa'); },
+  wrog(id){ const s = stanW(id), o = WROG[id].n + (s === 'spal' ? ': spalone' : s === 'nast' ? ': stanie po następnej bitwie' : '') + '. ' + WROG[id].d; toast(o); },
   dobierz(id){ W.wezDobor(id); sel = null; sygnal('gotowe'); show('mapa'); },
   droga(i){ W.wezDroge(+i); sygnal('awans'); show('mapa'); },
   losuj(){ if (W.przelosuj()) show('nagroda'); },
