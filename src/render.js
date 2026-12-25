@@ -39,7 +39,7 @@ import { radarLvl, canUp, maxLvl, oreBlocks, fits, canMove, fitsMoved, moveCost 
 import { eTerrCtrl, sectDesc } from './sectors.js';
 import { bEff, eHoldX, wavePlan } from './enemy.js';
 import { buildHeights, controlMap, paintPlaza, groundProps, setZiarno } from './ground.js';
-import { kombo, PUNKT, crackK, CIOS, dzialoXY, RB } from './battle.js';
+import { kombo, PUNKT, crackK, CIOS, dzialoXY, krCel, RB } from './battle.js';
 import { HELI_H, VS, init3d, frame3d, setGround, setPlaza, clear3d, objZ } from './scene3d.js';
 import { buildingModel } from './mesh3d.js';
 import { UNIT_DIM } from './units3d.js';
@@ -640,8 +640,9 @@ function drawKr(g, m){
     if (cam.zoom>=0.4) wt(q.own===-1?P0.ws:P0.ks, q.x, qy, 8, q.own===1?'#a9d8ff':q.own===-1?'#ffb4a2':'#dfe6e8', {h:MH, dy:20});      // co ten budynek robi i dla kogo
     if (q.des>0){ const n=S.kr.dy&&S.kr.dy.q===q?S.kr.dy.t:0, a=0.5+0.5*Math.sin(t/110); g.circle(q.x, roadY(0,q.x), 62+10*a).stroke({width:3, color:CO.red, alpha:0.45+0.45*a}); wt(I.desant+(n>0?' desant za '+Math.ceil(n)+' s':' odbij!'), q.x, qy, 10, a>0.5?'#ffffff':'#ff9a83', {h:MH, dy:-33}); }
     if (q.own===-1 && !S.kr.endT){ const d=dzialoXY(q), s=Math.ceil(S.kr.dz[q.x]||0), c=q.nasi>0;      // zegar działa: ile zostało do strzału w sztab
-      wt(c?'działo milczy':'w sztab za '+s+' s', d.x, d.y, 9, c?'#a8e6b4':s<=4&&(t/200|0)%2?'#ffffff':'#ff9a83', {h:46}); }
+      const co=krCel(q); wt(c?'działo milczy':'w '+co+' za '+s+' s', d.x, d.y, 9, c?'#a8e6b4':s<=4&&(t/200|0)%2?'#ffffff':co==='sztab'?'#ff9a83':'#ffd24a', {h:46}); }
   }
+  for (const b of S.buildings) if (b.baza && Object.values(S.kr.dzB).includes(b)) { const a=0.5+0.5*Math.sin(t/160); m.circle(b.x, b.y, 64).stroke({width:2.5, color:CO.warn, alpha:0.25+0.45*a}); }      // ten budynek jest na celowniku
   if (S.bastion.target && !S.bastion.dead){ const x=BAS_X-MUR_X-RB_BAS.range, h=corridorHalf(x);      // dotąd sięgają działa bastionu
     const Y0=AXIS(x); for (let y=Y0-h; y<Y0+h; y+=22) g.moveTo(x,y).lineTo(x,Math.min(Y0+h,y+11));
     g.stroke({width:2.5, color:CO.red, alpha:0.5}); wt('Zasięg bastionu', x, Y0+h, 8, '#ff9a83', {dy:8});
@@ -1003,7 +1004,7 @@ export function renderFrame(){
   if (!menu){
     wtBegin(); gBars.clear();
     drawWorld();
-    if (!S.kr) drawBuildingsUi(); else for (const b of S.buildings) if (b.flash>0) b.flash-=0.06;
+    if (!S.kr) drawBuildingsUi(); else for (const b of S.buildings){ if (b.flash>0) b.flash-=0.06; if (b.baza && b.hp<b.maxHp){ const P=project(b.x, b.y, (buildingModel(b.type)||{h:30}).h+9), w=52*cam.zoom, k=Math.max(0, b.hp/b.maxHp); gBars.rect(P.x-w/2-1.5, P.y-1.5, w+3, 8).fill({color:'#0b1215', alpha:0.85}).rect(P.x-w/2, P.y, w*k, 5).fill(k<0.4?CO.red:'#6fd0ff'); } }
     drawBastionUi();
     drawUnitsUi();
     drawTwistsUi();

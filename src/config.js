@@ -125,7 +125,9 @@ export function setField(len, halfH, kr){      // kr: bitwa wyprawy trzyma stref
   if (iMid > 0) STANCES[iMid].x = (STANCES[iMid-1].x + STANCES[iMid+1].x)/2;
 }
 
-export function setGrid(cols, rows){
+let HQ_TU = null;      // kratka sztabu podana w misji (wyprawa: baza.PLAC), gdy ma stać gdzie indziej niż zwykle
+export function setGrid(cols, rows, hq){
+  HQ_TU = hq || null;
   COLS = clamp(cols|0, 2, GRID_MAX_COLS);
   ROWS = clamp(rows|0, 2, GRID_MAX_ROWS);
   // Siatka dosuwa się do wylotu korytarza i siada na jego osi — patrz BASE_X.
@@ -135,7 +137,7 @@ export function setGrid(cols, rows){
 
 /* SZTAB. Na dużym placu stoi w środku, nie pod ścianą: jego działa (330 px) sięgają
    wtedy bramy, a za plecami zostają trzy kolumny bezpiecznego zaplecza.        */
-export const hqCell = () => COLS>=9 ? { c:3, r:Math.floor(ROWS/2)-1 } : { c:0, r:Math.min(2, ROWS-2) };
+export const hqCell = () => HQ_TU ? { ...HQ_TU } : COLS>=9 ? { c:3, r:Math.floor(ROWS/2)-1 } : { c:0, r:Math.min(2, ROWS-2) };
 // kratki, na których nie może leżeć ruda: sztab z obejściem (mały plac: całe dwie kolumny)
 export const hqZone = (c, r) => { const h = hqCell(); return COLS>=9 ? c>=h.c-1 && c<=h.c+2 && r>=h.r-1 && r<=h.r+2 : c<2; };
 
@@ -676,6 +678,8 @@ export const B = {
             unit:'lazik', count:1},
   factory: {name:'Fabryka',      short:'Fabr.', fp:[2,2], cost:400, hp:300,  col:'#4d9de0', drn:3, req:['radar'],
             unit:'tank', count:1},
+  lotnisko:{name:'Lotnisko',     short:'Lotn.', fp:[2,2], cost:450, hp:260,  col:'#5f9fd6', drn:3, req:['radar'],
+            desc:'Tylko w wyprawie (baza.js): otwiera lotnictwo.'},
   radar:   {name:'Radar',        short:'Radar', fp:[1,2], cost:350, hp:220,  col:'#4dd0d0', drn:3, req:['refinery'],
             desc:'Pokazuje, kto stoi za ich linią. Na poziomie II zdradza skład następnej fali. Gniazdom obok daje 30% zasięgu.'},
   reactor: {name:'Reaktor',      short:'Reakt.',fp:[2,2], cost:500, hp:260,  col:'#f2d24b', sup:36, boom:120,

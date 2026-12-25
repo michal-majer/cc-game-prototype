@@ -142,7 +142,7 @@ export function moveBuilding(b, c, r){
 export function clearCells(b){ for (const [cc,rr] of cellsOf(b.type,b.c,b.r)) S.grid[rr][cc].b=null; }
 
 export function killBuilding(b){
-  if (b.type!=='hq'){ say('Straciliśmy budynek: '+B[b.type].name,'bad'); if (S.stat) S.stat.lost++; }
+  if (b.type!=='hq' && !b.baza){ say('Straciliśmy budynek: '+B[b.type].name,'bad'); if (S.stat) S.stat.lost++; }
   clearCells(b);
   S.buildings.splice(S.buildings.indexOf(b),1);
   if (b._view){ b._view.destroy({children:true}); b._view=null; }
@@ -162,6 +162,7 @@ export function killBuilding(b){
 
 // Moc = czysty budżet. Brak → gasną obiekty najdalsze od sztabu.
 export function recalcPower(){
+  if (S.kr){ for (const b of S.buildings) b.powered = true; return; }      // wyprawa nie zna prądu: co stoi, to działa
   // budynki w budowie są poza siecią: nie dają mocy, nie ciągną, nie zapalają się
   S.supply=sectSupply();          // MOSTY na drogach wpinaja sie do sieci jak elektrownie
   for (const b of S.buildings) if (bReady(b)) S.supply += bSup(b);
