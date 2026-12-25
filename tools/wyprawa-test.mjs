@@ -30,6 +30,8 @@
      SILNY    mnożnik obrażeń i życia naszych (np. 1.45): bot gra gorzej od wprawnego człowieka i tak nadrabia różnicę
      POPRAWKI pokrętła battle.RB w locie: POPRAWKI="E.rate=6;DZIALA.dmg=20"
      ZIARNO   początek ciągu losowego (1); ten sam numer daje te same wyprawy
+     BAZA     co bot buduje między bitwami: nic (0) | lista po przecinku, w tej kolejności (BAZA=koszary,rafineria,laboratorium);
+              domyślnie losowa kolejność z ziarna, najpierw naprawy. Nazwy jak w src/baza.js.
      JEDNA    1 — tylko pierwsza bitwa każdej wyprawy
      NOWY     1 — pierwsza gra w życiu: dwa oddziały i żadnego doboru przed bitwą
      JSON     1 — na końcu wypisz surowe wyniki
@@ -149,7 +151,7 @@ export function bitwa(n){
     F.update(DT); t += DT; if (t > 900) break;
   }
   const uz = {}; for (const c of K.cards) uz[c.type] = c.used;
-  return { win:S.state === 'win', t:K.t, hp:Math.max(0, S.hq.hp), dhp:h0 - Math.max(0, S.hq.hp), K, aw:K.lvl, rozk, szczyt, uz, last:!!K.last, sent:K.sent, wyb:wyb/ile, pel:pel/ile, rez:rez/ile, ludzi:ludzi/ile, na30 };
+  return { win:S.state === 'win', t:K.t, hp:Math.max(0, S.hq.hp), dhp:h0 - Math.max(0, S.hq.hp), K, aw:K.lvl, rozk, szczyt, uz, last:!!K.last, sent:K.sent, wyb:wyb/ile, pel:pel/ile, rez:rez/ile, ludzi:ludzi/ile, na30, cap:B.capK() };
 }
 
 /* --------------------------------- WYPRAWA -------------------------------- */
@@ -185,12 +187,18 @@ function karta(L){ if (!L.length) return null; if (!MYSLI || BYLE) return RNG(L)
   const PANC = Object.keys(B.BIJE).filter(t => B.BIJE[t].p >= 1.5), goly = !W.R.u.some(id => PANC.includes(id));
   const v = id => { const c = W.cardOf(id), w = W.R.u.includes(id) || W.R.s.includes(id); return (goly && PANC.includes(id) ? id === 'rkt' ? 4 : 3 : 0) + 2.5*wPlanie(PL ? PL.k : [], id) + (c ? (w ? 3 : 1) : W.CARDS[id].kind === 'sup' && W.R.s.length < W.R.slotS ? 4 : W.R.u.length < W.R.slotU ? 3.5 : 1.4) + W.CARDS[id].rar*0.3; };
   return [...L].sort((a, b) => v(b) - v(a))[0]; }
+/* BAZA: naprawy, potem budowa z listy (nowy budynek, a gdy lista stoi, poziomy II w tej samej kolejności). */
+let lista = [];
+function buduj(){ if (!W.BAZA || E.BAZA === '0' || E.BAZA === 'nic') return;
+  for (const id of lista) if (W.wGruzach(id)) W.buduj(id);
+  for (const cel of [1, 2]) for (const id of lista) if (W.stoi(id) < cel && !W.wGruzach(id)){ const why = W.czemuNie(id); if (!why) W.buduj(id); else if (!why.startsWith('Brakuje')) continue; if (W.R.wydane) W.wezWydane(karta(W.R.wydane.L)); return; }
+}
 let dni = 0; const D0 = Date; if (E.ROZKAZ) globalThis.Date = class extends D0 { constructor(...a){ if (a.length) super(...a); else super(D0.now() + dni*864e5); } };
 export function wyprawa(seed, o = {}){
   zasiej(seed*7919); pamiec.clear(); if (+E.SLAWA) pamiec.set('front.wyprawa.meta', JSON.stringify({ fame:+E.SLAWA, runs:3, wins:+E.WYGRANE || 0, best:0 }));
   // konto bez sławy to nowy gracz: jego pierwsza wyprawa zaczyna się bez doboru, tak jak w grze
-  if (E.ROZKAZ){ dni = seed; W.newRozkaz(); } else W.newWyprawa(E.KORPUS || 'piechota', E.NOWY === '1'); const out = { seed, bitwy:[], win:false };
-  while (W.dobor()) W.wezDobor(karta(W.dobor())); drogi();
+  if (E.ROZKAZ){ dni = seed; W.newRozkaz(); } else W.newWyprawa(E.KORPUS || 'piechota', E.NOWY === '1'); const out = { seed, bitwy:[], win:false }; lista = W.BAZA ? E.BAZA && E.BAZA !== '0' ? [...E.BAZA.split(','), ...Object.keys(W.BAZA).filter(id => !E.BAZA.split(',').includes(id))] : W.shuffle(Object.keys(W.BAZA)) : [];
+  while (W.dobor()) W.wezDobor(karta(W.dobor())); drogi(); if (W.R.bud) buduj();
   for (let g = 0; g < 60; g++){
     const R = W.R, L = W.reachable(); if (!L.length) break;
     const kind = q => R.map[q[0]][q[1]].kind, k = R.hp/R.max;
@@ -198,22 +206,22 @@ export function wyprawa(seed, o = {}){
     const n = W.go(...q), act = R.act;
     if (W.isFight(n.kind)){
       sklad(); const b = bitwa(n);
-      out.bitwy.push({ act, c:n.c, kind:n.kind, doc:n.doc, affix:n.affix, win:b.win, t:b.t, hp:b.hp, dhp:b.dhp, aw:b.aw, rozk:b.rozk, szczyt:b.szczyt, uz:b.uz, kills:b.K.kills, last:b.last, sent:b.sent, wyb:b.wyb, pel:b.pel, cel:n.cel && n.cel.id, celOk:b.win && r0(b), odp:b.K.odparte, ods:b.K.boss ? b.K.boss.ile || 0 : 0, rez:b.rez, ludzi:b.ludzi, na30:b.na30 });
+      out.bitwy.push({ act, c:n.c, kind:n.kind, doc:n.doc, affix:n.affix, win:b.win, t:b.t, hp:b.hp, dhp:b.dhp, aw:b.aw, rozk:b.rozk, szczyt:b.szczyt, uz:b.uz, kills:b.K.kills, zb:(b.K.zburz || []).length, bud:W.R.baza ? Object.keys(W.R.baza).length : 0, pw:Object.values(W.R.baza || {}).reduce((a, x) => a + x.l, 0), wr:(b.K.wb || new Set()).size, cap:b.cap, zl:R.gold, last:b.last, sent:b.sent, wyb:b.wyb, pel:b.pel, cel:n.cel && n.cel.id, celOk:b.win && r0(b), odp:b.K.odparte, ods:b.K.boss ? b.K.boss.ile || 0 : 0, rez:b.rez, ludzi:b.ludzi, na30:b.na30 });
       if (!b.win) break;
       n.done = true; const r = W.winFight(n, b.hp, b.K);
       if (o.jedna || E.JEDNA) { out.win = true; break; }
       if (n.kind === 'boss' && W.ostatni()){ out.win = true; break; }
       if (r.trof && r.trof.length){ szukaj(r); W.gainTrof(trofeum(r.trof)); r.trof = null; } szukaj(r); const id = karta(r.cards); if (id) W.gainCard(id); drogi();
-      R.reward = null; if (n.kind === 'boss') W.nextAct();
+      R.reward = null; buduj(); drogi(); if (n.kind === 'boss') W.nextAct();
     } else {
       if (n.kind === 'sklep'){ const s = W.openShop(); if (MYSLI){ if (k < 0.5) W.buy('fix'); const po = (L, K) => L.map((it, i) => i).sort((a, b) => wPlanie(K, L[b].id) - wPlanie(K, L[a].id)); po(s.trof, PL ? PL.t : []).forEach(i => W.buy('trof', i)); po(s.cards, PL ? PL.k : []).forEach(i => W.buy('cards', i)); } else { W.buy(RNG(['cards', 'trof']), 0); } R.shop = null; }
-      else if (n.kind === 'warsztat'){ const c = R.cards.filter(c => c.lvl < 3 && R.u.includes(c.id)); if (k < 0.65 || !c.length) W.heal(0.35); else W.gainCard(RNG(c).id); }
+      else if (n.kind === 'warsztat'){ const c = R.cards.filter(c => c.lvl < (W.maxPoz ? W.maxPoz() : 3) && R.u.includes(c.id)); if (k < 0.65 || !c.length) W.heal(0.35); else W.gainCard(RNG(c).id); }
       else { const l = W.losFor(n), L = l.o.filter(o => !o.c || o.c()); L.length && W.losuj(l, l.o.indexOf(RNG(L))); }
       drogi(); n.done = true;
     }
     W.save();
   }
-  out.trof = [...W.R.trof]; out.cards = W.R.cards.map(c => c.id + c.lvl); return out;
+  out.trof = [...W.R.trof]; out.baza = W.R.baza; out.zloto = W.R.gold; out.cards = W.R.cards.map(c => c.id + c.lvl); return out;
 }
 
 /* --------------------------------- RAPORT --------------------------------- */
@@ -230,6 +238,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     log(`  ${a + 1}.${c === 5 ? 'BOSS' : c + 1 + '   '}         ${String(L.length).padStart(3)}    ${pr(sr(L.map(b => +b.win))).padStart(4)}   ${mm(sr(L.map(b => b.t)))}   ${String(Math.round(sr(L.map(b => b.dhp)))).padStart(4)}    ${sr(L.map(b => b.aw)).toFixed(1)}     ${sr(L.map(b => b.rozk)).toFixed(1)}`); }
   log(`rezerwa pełna średnio w ${pr(sr(bs.map(b => b.rez)))} · odparte szturmy ${sr(bs.map(b => b.odp)).toFixed(2)} na bitwę · boss odsłonięty ${sr(bs.filter(b => b.kind === 'boss').map(b => b.ods)).toFixed(1)}×`);
   { const G = {}; for (const b of bs) if (b.cel) (G[b.cel] ||= []).push(b.celOk); log('cele dodatkowe: ' + Object.entries(G).map(([k, L]) => `${k} ${pr(sr(L))} z ${L.length}`).join(' · ')); }
+  if (bs.some(b => b.cap)) for (let a = 0; a < 3; a++){ const L = bs.filter(b => b.act === a); if (L.length) log(`baza, front ${a + 1}: budynków ${sr(L.map(b => b.bud)).toFixed(1)} (poziomów ${sr(L.map(b => b.pw)).toFixed(1)}) · zburzonych na bitwę ${sr(L.map(b => b.zb)).toFixed(2)} · limit pola ${sr(L.map(b => b.cap)).toFixed(1)} · budynków wroga ${sr(L.map(b => b.wr)).toFixed(1)} · żołd przed bitwą ${sr(L.map(b => b.zl)).toFixed(0)} · tłok ${sr(L.map(b => b.ludzi)).toFixed(0)}`); }
   const gr = (tyt, k) => { const G = {}; for (const b of bs){ const x = k(b); (G[x] ||= []).push(b); } log(tyt + ': ' + Object.entries(G).map(([x, L]) => `${x} ${pr(sr(L.map(b => +b.win)))} z ${L.length} (−${Math.round(sr(L.map(b => b.dhp)))})`).join(' · ')); };
   gr('rodzaj', b => b.kind); gr('styl', b => b.doc);
   const uz = {}; for (const b of bs) for (const t in b.uz) uz[t] = (uz[t] || 0) + b.uz[t]; const s = Object.values(uz).reduce((a, b) => a + b, 0); log('użycie kart: ' + Object.entries(uz).sort((a, b) => b[1] - a[1]).map(([t, n]) => t + ' ' + pr(n/s)).join(' · '));

@@ -14,6 +14,7 @@
 
 import { maPakiet } from './zakup.js';
 import { RB, VAL, STYLE, AFFIX, BOSS, CELE, celTxt, celWynik, najlepszy } from './battle.js';
+import { BAZA, WROG, WROG_MAX, MIEJSC, PLAC, NA_START, zBudynku, naprawaCena } from './baza.js';
 import { feats } from './missions.js';
 
 const KEY = 'front.wyprawa', KEYD = 'front.rozkaz', META = 'front.wyprawa.meta', V = 1;
@@ -171,7 +172,7 @@ export const KORPUS = [
   { id:'piechota', n:'Korpus piechoty',  d:'Piechurzy od razu na poziomie II i w stalowych hełmach. Dobry na początek.', u:['inf','ogn'],   s:['ostrzal'], r:'helmy',   need:0, lvl:{ inf:2 } },
   { id:'pancerny', n:'Korpus pancerny',  d:'Czołgi i łaziki od razu na poziomie II, a czołgi także w lepszej blasze.', u:['tank','lazik'], s:['zryw'], r:'plyty', need:120, lvl:{ tank:2, lazik:2 } },
   { id:'desant',   n:'Korpus desantowy', d:'Snajperzy i łaziki od razu na poziomie II i niebo po Twojej stronie.', u:['lazik','snip'], s:['desant'], r:'silniki', need:300, lvl:{ snip:2, lazik:2 } },
-  { id:'ogniowy',  n:'Korpus ogniowy',   d:'Rakietowcy i haubice od razu na poziomie II. Biją z daleka, z bliska są bezbronni.', u:['rkt','arty'], s:['nalot'], r:'mapy', need:520, lvl:{ rkt:2, arty:2 } },
+  { id:'ogniowy',  n:'Korpus ogniowy',   d:'Rakietowcy i haubice od razu na poziomie II. Biją z daleka, z bliska są bezbronni.', u:['rkt','arty'], s:['ostrzal'], r:'mapy', need:520, lvl:{ rkt:2, arty:2 } },
   { id:'karny',    n:'Kompania karna',   d:'Nikt nie płaci im żołdu. Gdy brakuje kredytów, płaci sztab.', u:['inf','lazik'], s:['zryw'], r:'weksel', need:1000 },
 ];
 /* SŁAWA: każda wyprawa, także przegrana, przybliża następne odblokowanie. */
@@ -226,7 +227,7 @@ export const AKT = [
 ];
 export const NODE = {
   walka:   { n:'Bitwa',      ico:'walka', d:'Zdobądź bastion. Nagroda: karta i żołd.' },
-  elita:   { n:'Elita',      ico:'elita', d:'Silniejszy przeciwnik z cechą. Nagroda: trofeum, karta i większy żołd.' },
+  elita:   { n:'Elita',      ico:'elita', d:'Silniejszy przeciwnik z cechą. Nagroda: trofeum, karta i większy żołd, a wróg traci jeden budynek.' },
   obrona:  { n:'Obrona',     ico:'obrona', d:'Utrzymaj sztab do końca czasu. Nagroda: karta i żołd.' },
   sklep:   { n:'Magazyn',    ico:'magazyn', d:'Karty, trofea i naprawa za żołd.' },
   warsztat:{ n:'Warsztat',   ico:'warsztat', d:'Napraw sztab albo podnieś poziom karty.' },
@@ -283,12 +284,12 @@ export let R = null;
 export function newWyprawa(kid, bezDoboru){                              // bezDoboru: pierwsza gra w życiu idzie prosto do bitwy, trzeci oddział jest jej pierwszą nagrodą
   const k = KORPUS.find(x => x.id === kid) || KORPUS[0], card = id => ({ id, lvl:(k.lvl && k.lvl[id]) || 1 }), seed = Math.random().toString(36).slice(2, 10);
   R = { v:V, seed, slad:[], korpus:k.id, act:0, at:null, hp:1000, max:1000, gold:30, cards:[...k.u, ...k.s].map(card), u:[...k.u], s:[...k.s], slotU:4, slotS:1, dob:bezDoboru ? 0 : 1, spec:[],
-        trof:k.r ? [k.r] : [], map:zZiarna(seed + ':mapa0', () => mapAct(0)), path:[], stat:{ won:0, kills:0, t:0, boss:0 }, fight:null, reward:null, shop:null, tip:0, proba:korpusOpen(k) ? 0 : 1, nowy:bezDoboru ? 1 : 0 };
-  doWyboru(); rozpisz(); save(); return R;
+        trof:k.r ? [k.r] : [], baza:bazaNaStart(k), bud:0, map:zZiarna(seed + ':mapa0', () => mapAct(0)), path:[], stat:{ won:0, kills:0, t:0, boss:0 }, fight:null, reward:null, shop:null, tip:0, proba:korpusOpen(k) ? 0 : 1, nowy:bezDoboru ? 1 : 0 };
+  wrogFront(); doWyboru(); rozpisz(); save(); return R;
 }
 export function save(){ if (R) try { localStorage.setItem(R.daily ? KEYD : KEY, JSON.stringify(R)); } catch (e) {} }
 const czytaj = key => { try { const r = JSON.parse(localStorage.getItem(key)); return r && r.v === V && r.map ? { seed:'stara', slad:[], ...r } : null; } catch (e) { return null; } };
-export function load(){ R = czytaj(KEY); if (R) doWyboru(); return R; }
+export function load(){ R = czytaj(KEY); if (R) dosyp(); return R; }
 export function drop(){ const k = R && R.daily ? KEYD : KEY; R = null; try { localStorage.removeItem(k); } catch (e) {} }
 
 /* ------------------------------ ROZKAZ DNIA -------------------------------
@@ -302,10 +303,10 @@ export function rozkaz(d = dzis()){                                        // co
 export function newRozkaz(tren){
   const z = rozkaz(), k = z.k, seed = 'dzien-' + z.d;
   R = { v:V, seed, slad:[], daily:z.d, tren:tren ? 1 : 0, bi:z.boss, biom:z.biom, korpus:k.id, act:0, at:null, hp:1000, max:1000, gold:40, cards:[...k.u, ...k.s].map(id => ({ id, lvl:(k.lvl && k.lvl[id]) || 1 })), u:[...k.u], s:[...k.s], slotU:5, slotS:1, dob:2, spec:[],
-        trof:z.trof, map:zZiarna(seed + ':mapa', () => mapAct(0, z.boss, DZIEN_D)), path:[], stat:{ won:0, kills:0, t:0, boss:0 }, fight:null, reward:null, shop:null, tip:0 };
-  doWyboru(); rozpisz(); save(); return R;
+        trof:z.trof, baza:bazaNaStart(k), bud:1, map:zZiarna(seed + ':mapa', () => mapAct(0, z.boss, DZIEN_D)), path:[], stat:{ won:0, kills:0, t:0, boss:0 }, fight:null, reward:null, shop:null, tip:0 };
+  wrogFront(); doWyboru(); rozpisz(); save(); return R;
 }
-export function loadRozkaz(){ R = czytaj(KEYD); if (R && R.daily !== dzis()) drop(); if (R) doWyboru(); return R; }      // wczorajszy rozkaz przepadł
+export function loadRozkaz(){ R = czytaj(KEYD); if (R && R.daily !== dzis()) drop(); if (R) dosyp(); return R; }      // wczorajszy rozkaz przepadł
 export const hasNormal = () => !!czytaj(KEY);
 export const trwaRozkaz = () => { const r = czytaj(KEYD); return r && r.daily === dzis() ? r : null; };
 export const wynikDnia = (d = dzis()) => (loadMeta().dni || {})[d] || null;
@@ -321,10 +322,10 @@ export function reachable(){ if (!R.at) return R.map[0].map((_, r) => [0, r]); c
   return n.to.map(r => [R.at[0] + 1, r]); }
 export const canGo = (c, r) => reachable().some(q => q[0] === c && q[1] === r);
 export function go(c, r){ const again = R.at && R.at[0] === c && R.at[1] === r; R.at = [c, r]; if (!again) R.path.push([c, r]); R.tip = 0; save(); return node(); }
-export function nextAct(){ R.act++; R.at = null; R.path = []; R.map = zZiarna(R.seed + ':mapa' + R.act, () => mapAct(R.act)); rozpisz(); save(); }
+export function nextAct(){ R.act++; R.at = null; R.path = []; R.map = zZiarna(R.seed + ':mapa' + R.act, () => mapAct(R.act)); wrogFront(); rozpisz(); save(); }
 
 export const cardOf = id => R.cards.find(c => c.id === id);
-const podniesK = c => { c.lvl = Math.min(3, c.lvl + 1); doWyboru(); return c; };
+const podniesK = c => { c.lvl = Math.max(c.lvl, Math.min(maxPoz(), c.lvl + 1)); doWyboru(); return c; };
 export function gainCard(id){                     // nowa karta albo poziom wyżej; wolne miejsce w składzie zapełnia się samo
   const c = cardOf(id); if (c) return podniesK(c);
   const n = { id, lvl:1 }; R.cards.push(n); const L = CARDS[id].kind === 'unit' ? 'u' : 's'; if (R[L].length < R[L === 'u' ? 'slotU' : 'slotS']) R[L].push(id); return n;
@@ -346,7 +347,7 @@ export function swap(id, out){ const L = CARDS[id].kind === 'unit' ? 'u' : 's', 
      pewna — ta karta ma być wśród propozycji (zapowiedź z mapy) · bez — tych nie · nowe — same nowe oddziały */
 const PANC = ['rkt', 'heli', 'arty'];
 export function offerCards(n = 3, { pewna, bez = [], nowe } = {}){
-  const nowa = id => CARDS[id].kind === 'unit' && !cardOf(id), L = Object.keys(CARDS).filter(id => open(id) && !bez.includes(id) && !(cardOf(id) && cardOf(id).lvl >= 3) && (!nowe || nowa(id))), out = [];
+  const nowa = id => CARDS[id].kind === 'unit' && !cardOf(id), L = Object.keys(CARDS).filter(id => open(id) && dostepna(id) && !bez.includes(id) && !(cardOf(id) && cardOf(id).lvl >= maxPoz()) && (!nowe || nowa(id))), out = [];
   const w = id => (cardOf(id) ? 1.25 : 1)*[0, 1, 0.75, 0.35][CARDS[id].rar]*(1 + R.act*0.25*(CARDS[id].rar - 1))*(CARDS[id].kind === 'sup' ? 0.75 : 1);
   const bierz = f => { const P = f ? L.filter(f) : L; if (!P.length || out.length >= n) return; let s = 0; for (const id of P) s += w(id); let x = los()*s, i = 0; for (; i < P.length - 1; i++){ x -= w(P[i]); if (x <= 0) break; } out.push(P[i]); L.splice(L.indexOf(P[i]), 1); };
   if (pewna) bierz(id => id === pewna);
@@ -366,7 +367,55 @@ function rozpisz(){
     const K = offerCards(B.length), T = offerTrof(B.length); for (const n of B){ const id = n.kind === 'elita' ? T.pop() : K.pop(); if (id) n.nag = n.kind === 'elita' ? { t:id } : { c:id }; } } });
 }
 // zapowiedź z węzła, o ile gracz może ją jeszcze wziąć
-export const zapowiedz = n => { const g = n.nag; return !g ? null : g.t ? (TROF[g.t] && !R.trof.includes(g.t) ? g : null) : CARDS[g.c] && !(cardOf(g.c) && cardOf(g.c).lvl >= 3) ? g : null; };
+export const zapowiedz = n => { const g = n.nag; return !g ? null : g.t ? (TROF[g.t] && !R.trof.includes(g.t) ? g : null) : CARDS[g.c] && dostepna(g.c) && !(cardOf(g.c) && cardOf(g.c).lvl >= maxPoz()) ? g : null; };
+
+/* ---------------------------------- BAZA -----------------------------------
+   Dane i powody: baza.js. R.baza: id → { l:poziom, z:1 gdy w gruzach } · R.bud: jest jeszcze budowa po tej bitwie ·
+   R.wrog: { q:kolejka budów wroga, stoi:[...], spal:[...] } na bieżący front.                                       */
+const bazaNaStart = k => ({ [NA_START[k.id] || 'koszary']:{ l:1, z:0 } });
+export const stoi = id => R.baza[id] && !R.baza[id].z ? R.baza[id].l : 0;
+export const wGruzach = id => !!(R.baza[id] && R.baza[id].z);
+const dostepna = id => { const b = zBudynku(id); return !b || !!stoi(b); };                 // kart z budynku, którego nie masz albo który leży, nikt nie proponuje
+export const bezBud = id => { const b = zBudynku(id); return b && wGruzach(b) ? b : null; };      // budynek w gruzach, przez który karta milczy
+export const maxPoz = () => stoi('laboratorium') ? 3 : 2;
+export const wolneMiejsca = () => MIEJSC - Object.keys(R.baza).length;
+export const cenaBud = id => { const b = R.baza[id]; return !b ? BAZA[id].p[0] : b.z ? naprawaCena(id, b.l) : b.l < 2 ? BAZA[id].p[1] : 0; };
+export function czemuNie(id){ const b = R.baza[id];
+  if (b && !b.z && b.l > 1) return 'Najwyższy poziom';
+  if (!b && !wolneMiejsca()) return 'Plac jest pełny';
+  if (!(b && b.z) && !R.bud) return 'Następna budowa po bitwie';
+  return R.gold < cenaBud(id) ? 'Brakuje ' + (cenaBud(id) - R.gold) + ' żołdu' : ''; }
+export const bazaCzeka = () => !!R && Object.keys(BAZA).some(id => !czemuNie(id));
+/* Nowy budynek, wyższy poziom albo naprawa. Budynek, który otwiera karty, od razu daje jedną z nich do wyboru. */
+export function buduj(id){
+  if (!BAZA[id] || czemuNie(id)) return false; const b = R.baza[id]; R.gold -= cenaBud(id);
+  if (b && b.z) b.z = 0; else { R.bud = 0; if (b) b.l = 2; else { R.baza[id] = { l:1, z:0 }; const L = (BAZA[id].karty || []).filter(k => open(k) && !(cardOf(k) && cardOf(k).lvl >= maxPoz())); if (L.length) zZiarna(R.seed + ':bud' + id, () => { R.wydane = { b:id, L:shuffle(L).slice(0, 3) }; }); } }
+  save(); return true;
+}
+export function wezWydane(id){ if (!R.wydane || !R.wydane.L.includes(id)) return; gainCard(id); R.wydane = null; save(); }
+const bazaDoBitwy = () => { const s = {}, brak = []; for (const id in R.baza) R.baza[id].z ? brak.push(id) : s[id] = R.baza[id].l; return { stoi:s, brak }; };
+/* WRÓG BUDUJE. Kolejkę zna ziarno frontu; na dalszych frontach i dla kogoś, kto już wygrywał, coś stoi od początku.
+   Każda elita to rajd na jeden, z góry znany budynek: burzy go albo nie pozwala go postawić. */
+function wrogFront(){
+  zZiarna(R.seed + ':wrog' + R.act, () => { const q = shuffle(Object.keys(WROG)), ile = R.daily ? 0 : R.nowy && !R.act ? 0 : R.act + (weteran() >= 0.5 ? 1 : 0); R.wrog = { q, stoi:q.slice(0, ile), spal:[] };
+    R.map.forEach((kol, c) => { for (const n of kol) if (n.kind === 'elita') n.rajd = q[Math.min(q.length - 1, ile + (c < 3 ? 0 : 2) + rnd(2))]; }); });
+}
+export const nastepnyWroga = () => R.wrog.stoi.length >= WROG_MAX ? null : R.wrog.q.find(id => !R.wrog.stoi.includes(id) && !R.wrog.spal.includes(id)) || null;
+export const rajd = n => n.rajd && WROG[n.rajd] && !R.wrog.spal.includes(n.rajd) ? n.rajd : null;
+/* Po wygranej: co straciliśmy, co odbudował warsztat, co spalił rajd i co wróg w tym czasie postawił. */
+function bazaPoBitwie(n, kr){
+  const zm = { str:[], odb:[] }; for (const id of kr.zburz || []) if (R.baza[id]){ R.baza[id].z = 1; zm.str.push(id); }
+  const w = stoi('warsztat'); if (w){ zm.nap = w > 1 ? 0.1 : 0.05; for (const id of Object.keys(R.baza)) if (R.baza[id].z && (w > 1 || !zm.odb.length)){ R.baza[id].z = 0; zm.odb.push(id); } }
+  if (rajd(n)){ zm.rajd = n.rajd; zm.przed = R.wrog.stoi.includes(n.rajd) ? 0 : 1; R.wrog.spal.push(n.rajd); R.wrog.stoi = R.wrog.stoi.filter(id => id !== n.rajd); }
+  if (n.kind !== 'boss'){ const x = nastepnyWroga(); if (x){ R.wrog.stoi.push(x); zm.wrog = x; } }
+  R.bud = 1; R.budW = 0; return zm;
+}
+/* Zapis sprzed bazy (24.12.2026): każdy budynek, bez którego karty gracza by nie działały, już stoi. */
+function dosyp(){
+  if (!R.baza){ R.baza = bazaNaStart({ id:R.korpus }); for (const c of R.cards){ const b = zBudynku(c.id); if (b && !R.baza[b]) R.baza[b] = { l:1, z:0 }; if (c.lvl > 2) R.baza.laboratorium = { l:1, z:0 }; } R.bud = 1; }
+  if (!R.wrog) wrogFront();
+  doWyboru();
+}
 
 /* ------------------------------ BITWA Z WĘZŁA ----------------------------- */
 const NAZWY = ['Czarny Las','Stary Młyn','Wzgórze 41','Cegielnia','Zimny Bród','Rozjazd','Kamieniołom','Latarnia','Tartak','Stacja nr 6','Wapiennik','Dwie Wieże','Suchy Jar','Wysoki Brzeg','Stara Kopalnia','Młyńska Grobla','Pusta Karczma','Kolejowa'];
@@ -375,7 +424,7 @@ export function mission(n){
   const A = front(), boss = n.kind === 'boss', T = teren(n), L = punkty(n), k = L.length, len = Math.round(A.len*T.dl), p0 = 480/len, p1 = 0.965 - 330/len;      // od ostatniego punktu do muru jest 330 px przedpola: działa bastionu nie sięgają punktu
   const zi = kostka(R.seed + ':pole:' + R.act + '.' + n.c + '.' + n.r), pora = [0, 0.32, -0.34][(n.c + n.r*2 + R.act) % 3];                                                  // własny układ drzew, skał i wzgórz oraz własna pora dnia
   return { id:'wyprawa-' + R.act + '-' + n.c + '-' + n.r, wyprawa:true, n:'', code:boss ? BOSS[bossNr()].n : miejsce(n), gen:'', biom:A.biom, niebo:n.kind === 'elita' ? -0.85 : A.niebo + pora, ziarno:1 + (zi()*9000 | 0), char:T.char, teren:{ id:terenId(n), n:T.n, d:T.d }, zaloga:T.zal || 1, strefa:176, tempo:1650,
-    grid:[3, 6], shape:'1', len, halfH:142, feats:feats({ ore:false, stance:5 }), money:0,
+    grid:[PLAC.cols, PLAC.rows], sztab:PLAC.hq, shape:'1', len, halfH:142, feats:feats({ ore:false, stance:5 }), money:0,
     roads:[{ n:'Trakt', y:0, bow:0, os:T.os, zw:T.zw, sect:L.map((kind, i) => ({ kind, n:'', f:p0 + (p1 - p0)*(k > 1 ? i/(k - 1) : 0.5) })) }],
     enemy:{ base:[], bastion:Math.round(2520*(1 + n.depth*0.15)), doc:null, assault:true }, waves:null,
     goal:{ kind:n.kind === 'obrona' ? 'hold' : 'bastion', target:99 } };
@@ -383,21 +432,22 @@ export function mission(n){
 /* DOŚWIADCZENIE KONTA (battle RB.WET). Do 0,2 dochodzi się samym graniem, resztę dają wyłącznie WYGRANE wyprawy: sława rośnie też
    od przegranych, a trudniej ma mieć ten, kto wygrywa, nie ten, kto długo próbuje. Po jednej 0,55, po dwóch 0,9, od czterech 1,5. */
 export const weteran = () => { const m = loadMeta(); return Math.min(1.5, Math.min(0.2, m.fame/500) + (m.wins || 0)*0.35); };
-export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel, nowy:R.nowy && !R.stat.won ? 1 : 0, wet:R.daily ? 0.2 : weteran() });      // rozkaz dnia jest dla wszystkich ten sam
+export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel, nowy:R.nowy && !R.stat.won ? 1 : 0, wet:R.daily ? 0.2 : weteran(), baza:bazaDoBitwy(), wrog:R.wrog.stoi });      // rozkaz dnia jest dla wszystkich ten sam
 export const deck = () => ({ u:R.u.map(id => battleCard(cardOf(id))), s:R.s.map(id => battleCard(cardOf(id))) });
 export function trofMods(){ const m = {}, f = {}; for (const id of R.trof){ const T = TROF[id]; if (!T) continue; if (T.m) for (const k in T.m) m[k] = (m[k] || 1)*T.m[k]; if (T.f) f[id] = 1; }
   for (const c of R.cards){ const D = droga(c); if (!D) continue; f['s_' + c.id] = c.sp; if (c.lvl >= 3) f['m_' + c.id] = 1; if (D.m) for (const k in D.m) m[k] = (m[k] || 1)*D.m[k]; if (D.m3 && c.lvl >= 3) for (const k in D.m3) m[k] = (m[k] || 1)*D.m3[k]; }      // specjalizacje mówią tym samym językiem
   return { m, f }; }
 
+const ZOLD = { walka:28, obrona:28, elita:45, boss:70 };
 export const ZOLD_CEL = 16;                                                                // żołd za cel dodatkowy: pół karty w magazynie
 // po wygranej: żołd, propozycje kart i trofeów; zapis od razu, żeby odświeżenie strony niczego nie zgubiło
 export function winFight(n, hp, kr){
   const cel = celWynik(), zalicz = cel && cel.st > 0;                                       // S.kr jeszcze stoi: pole liczy cel i najlepszy oddział
   R.hp = Math.max(1, Math.round(hp)); R.stat.won++; R.stat.kills += kr.kills; R.stat.t += kr.t; R.fight = null; if (cel){ R.stat.cel = (R.stat.cel || 0) + (zalicz ? 1 : 0); } slad(n, kr, true, zalicz);
-  const g = n.kind === 'boss' ? 70 : n.kind === 'elita' ? 45 : 28; let gold;
-  zZiarna(tu('nagroda'), () => { gold = g + rnd(9); R.reward = { gold, kind:n.kind, cards:offerCards(3, { pewna:n.nag && n.nag.c }), trof:n.kind === 'elita' || n.kind === 'boss' ? offerTrof(3, { pewna:n.nag && n.nag.t }) : null, cel:cel ? { id:cel.id, p:cel.p, ok:zalicz ? 1 : 0, g:ZOLD_CEL } : null, naj:najlepszy() }; }); R.gold += gold + (zalicz ? ZOLD_CEL : 0);
+  const g = ZOLD[n.kind] || ZOLD.walka, zm = bazaPoBitwie(n, kr); let gold;
+  zZiarna(tu('nagroda'), () => { gold = g + rnd(9); R.reward = { gold, kind:n.kind, cards:offerCards(3, { pewna:n.nag && n.nag.c }), trof:n.kind === 'elita' || n.kind === 'boss' ? offerTrof(3, { pewna:n.nag && n.nag.t }) : null, cel:cel ? { id:cel.id, p:cel.p, ok:zalicz ? 1 : 0, g:ZOLD_CEL } : null, naj:najlepszy(), baza:zm }; }); R.gold += gold + (zalicz ? ZOLD_CEL : 0);
   if (n.kind === 'boss'){ R.stat.boss++; R.reward.heal = heal(0.45); if (R.act === 0) { R.slotU = 5; R.reward.slot = 'piąty oddział w składzie'; } if (R.act === 1){ R.slotS = 2; R.reward.slot = 'drugie wsparcie w składzie'; } }
-  else R.reward.heal = heal(0.04);
+  else R.reward.heal = heal(0.04 + (zm.nap || 0));
   save(); return R.reward;
 }
 /* ŚLAD bitwy do podsumowania i do wyniku, który gracz wysyła znajomym:
@@ -431,7 +481,7 @@ export function buy(kind, i){
 
 /* -------------------------------- ZDARZENIA -------------------------------
    Krótka scena i wybór, który coś kosztuje. `t` zwraca zdanie o skutku.       */
-const lvlUp = () => { const L = R.cards.filter(c => c.lvl < 3); if (!L.length) return null; return podniesK(pick(L)); };
+const lvlUp = () => { const L = R.cards.filter(c => c.lvl < maxPoz()); if (!L.length) return null; return podniesK(pick(L)); };
 export const LOS = [
   { id:'wrak', n:'Wrak konwoju', d:'W rowie leży przewrócona ciężarówka z plombami intendentury. Słychać silniki, ktoś wraca po ładunek.', o:[
     { n:'Bierz wszystko', d:'+45 żołdu, sztab −8%', f:() => { R.gold += 45; R.hp = Math.max(1, R.hp - 80); return 'Zdążyliście. Ostrzelali was na odchodnym.'; } },
@@ -454,4 +504,4 @@ export const LOS = [
 ];
 export const losFor = n => { if (!n.los) { n.los = zZiarna(tu('los'), () => pick(LOS)).id; save(); } return LOS.find(l => l.id === n.los); };
 export const losuj = (l, i) => zZiarna(tu('wybor' + i), () => l.o[i].f());
-export { VAL, STYLE, AFFIX, BOSS, CELE, celTxt };
+export { VAL, STYLE, AFFIX, BOSS, CELE, celTxt, BAZA, WROG, MIEJSC };

@@ -401,6 +401,22 @@ const BLD3 = {
     m.box(12, 1.8, 6, 22, 9, 13, S2, S1, 0.6); fan(m, 18, 10.8, 12.5, 4.6); fan(m, 28, 10.8, 12.5, 4.6); pipe(m, [[34, 7, 12], [44, 7, 12], [44, 7, 25]], 1.8); box3(m, 56, 1.8, 8, 10, 6, 7, 0x4d6482); box3(m, 68, 1.8, 9, 10, 6, 7); box3(m, 61, 7.8, 8.4, 9, 5, 6, 0x6b5a3a); m.mat('paint').box(44, t-2, 90.4, 16, 0.6, 3, BL);
     return { lights: [[52, 14, 106, 130, 0xffb86a, 1.1], [30, 40, 60, 90, 0xbfe0ff, 0.4]], smoke: [[89, 61, 36], [89, 53, 49]], h: 60 };
   },
+  /* LOTNISKO (baza wyprawy): pas z oznaczeniami, hangar łukowy, wieża i samolot przed startem */
+  lotnisko(m, e, W, D, A){
+    slab(m, W, D); const HD = 0x3d4143, bial = 0xd9dad2;
+    m.mat('conc').box(5, 1.8, 56, 94, 0.5, 40, HD, 0x45494b); m.mat('paint'); for (const z of [58.4, 92.6]) m.box(7, 2.3, z, 90, 0.15, 1, HZ); for (let i = 0; i < 6; i++) m.box(24 + i*12, 2.3, 75, 7, 0.15, 1.8, bial); for (let i = 0; i < 6; i++) m.box(9, 2.3, 62 + i*4.8, 10, 0.15, 2.4, bial);
+    for (let i = 0; i < 8; i++) for (const z of [55.6, 95.6]) e.box(8 + i*12.4, 2.2, z, 1.3, 1, 1.3, i % 7 ? 0xbfe6ff : 0x7dffb0);
+    // hangar: łuk z żebrami, w świetle bramy widać ciepłe wnętrze
+    const N = 12, P = i => { const a = Math.PI*i/N; return [32 - Math.cos(a)*25, 7 + Math.sin(a)*19]; };
+    m.mat('conc').box(5.4, 1.8, 7, 53.2, 2.4, 42, CD, CN, 0.4); m.mat('plate').box(7, 4.2, 9, 50, 3, 38, W1); for (let i = 0; i < N; i++){ const [x0, y0] = P(i), [x1, y1] = P(i+1); m.mat('metal').quad([x0, y0, 8], [x0, y0, 47], [x1, y1, 47], [x1, y1, 8], i % 3 === 1 ? S2 : 0x7f898f, [32, 0, 28]); for (const z of [9, 21.6, 34.2, 46.6]) m.beam([x0, y0+0.3, z], [x1, y1+0.3, z], 1.2, S1); m.mat('plate').tri([32, 7, 46.4], [x0, y0, 46.4], [x1, y1, 46.4], W0, [32, 8, 20]); m.tri([32, 7, 8.4], [x0, y0, 8.4], [x1, y1, 8.4], W0, [32, 8, 30]); }
+    gate(m, e, 16, 47, 32, 13); m.mat('paint').box(20, 26.2, 16, 24, 0.5, 9, BL); m.mat('plate');
+    // wieża kontroli z przeszkloną głowicą
+    m.loft([[72, 16], [84, 16], [84, 28], [72, 28]], 1.8, 27, 0.84, W1, W2, 78, 22); m.mat('paint').box(71.6, 14, 27.4, 12.8, 2, 1, A); m.mat('glass').loft([[71, 15], [85, 15], [88, 18], [88, 26], [85, 29], [71, 29], [68, 26], [68, 18]], 27, 34, 1.12, 0x16222c, S0, 78, 22); winS(m, e, 71.6, 28.6, 30.2, 4, 2.6, 3.4, 0.9, 0xaee0ff); m.mat('plate').loft([[69, 13], [87, 13], [90, 17], [90, 27], [87, 31], [69, 31], [66, 27], [66, 17]], 34.4, 37, 0.86, S2, S1, 78, 22); mast(m, e, 80, 37, 20, 18);
+    // samolot na pasie: kadłub, skośne skrzydła, statecznik
+    m.at(66, 6, 78, 0); m.mat('paint').tube([-17, 0, 0], [12, 0, 0], 2.5, 0x6f7d86, 12); m.tube([12, 0, 0], [21, -0.4, 0], 2.4, 0x59666f, 12, 0.4); for (const s of [-1, 1]){ m.quad([5, 0.2, s*2], [-5, 0.2, s*16], [-10, 0.2, s*16], [-8, 0.2, s*2], 0x7d8b94, [0, -9, 0]); m.quad([-12, 0.5, s*2], [-17, 0.5, s*8], [-19.5, 0.5, s*8], [-17, 0.5, s*2], 0x7d8b94, [-14, -9, 0]); m.quad([-10, 1.6, s*0.4], [-17, 9.4, s*0.4], [-19.4, 9.4, s*0.4], [-17, 1.6, s*0.4], BL, [-14, 4, -s*9]); } m.mat('glass').ball(6, 2.1, 0, 2, 0x1c4a5c, 12, 8); e.tube([-17.2, 0, 0], [-17.8, 0, 0], 1.7, 0xffa040, 10); m.end(); m.mat('plate');
+    box3(m, 88, 1.8, 40, 8, 5, 6); box3(m, 78, 1.8, 42, 7, 4, 5, 0x4d6482); barrels(m, [[66, 40], [66, 45.4], [71, 42]], BL);
+    return { lights: [[32, 10, 58, 90, 0xffc98a, 0.9], [78, 32, 34, 60, 0xaee0ff, 0.4]], h: 38 };
+  },
   radar(m, e, W, D, A){
     slab(m, W, D);
     const t = hall(m, 8, 62, 36, 32, 14, A); winS(m, e, 13, 8, 95.4, 4, 5, 4, 2.4, 0x8ff0ff); winW(m, e, 6.4, 8, 70, 2, 5, 4, 7, 0x8ff0ff); ac(m, 30, t, 66, 10, 8); ac(m, 30, t, 80, 10, 8); mast(m, e, 14, t, 68, 22); m.mat('paint').box(12, t, 76, 13, 0.4, 5, BL);

@@ -35,6 +35,7 @@ import { spawn, dmgTo, distTo, MUR_X, RB_BAS } from './sim.js';
 import { bombRun, cluster, enemyStrike, RALLY } from './orders.js';
 import { explode } from './effects.js';
 import { boom, siren, strzal, sygnal, zRadia } from './audio.js';
+import { BAZA, zBudynku } from './baza.js';
 
 /* WARTOŚĆ jednostki w kredytach: tyle płaci za nią dowódca wroga i z tego liczy
    się doświadczenie oraz łup. To te same liczby, co ceny kart gracza (run.CARDS):
@@ -89,7 +90,17 @@ export const RB = {
      od siebie. Gracz 23.12.2026: „jakieś za szybkie animacje, jednostki speedują do punktów”: wcześniej każdy szedł 2,4 raza
      szybciej, więc łazik przelatywał pole. Szybcy trochę czekają na resztę, a wolni się nie wloką. */
   MARSZ:{ r:360, v:62, k:1.5 },
-  CAP:10, E_CAP:[8, 0.2, 11], // najwyżej tyle jednostek na polu; u wroga: na początku · o ile więcej z każdą bitwą w głąb · najwyżej
+  /* LIMIT. Gracz 24.12.2026: „zależy mi na zwiększeniu limitu jednostek”. Sam wyższy limit byłby prezentem, więc rośnie z trzech
+     źródeł, z których dwa trzeba wybrać: 12 ma każdy (było 10), koszary w bazie dają 3 albo 6 (BUD.kosz), przeprawa 2. Wróg dostał to samo. */
+  CAP:12, E_CAP:[9, 0.4, 16], // najwyżej tyle jednostek na polu; u wroga: na początku · o ile więcej z każdą bitwą w głąb · najwyżej
+  /* BAZA NA POLU (baza.js). hp, take — życie budynku i jaką część obrażeń bierze (jak HQ_TAKE) · pocisk — ile budynku zabiera jeden
+     pocisk z działa przy punkcie · co — co który strzał idzie w budynek zamiast w sztab (drugi: gdy wróg ma ciężką baterię) · od — w której
+     sekundzie najwcześniej · kosz, raf, dz (co ile sekund strzela działobitnia), gn (co który pocisk strąca gniazdo) — poziom I i II. */
+  BUD:{ hp:320, take:0.42, pocisk:0.27, co:[3, 2], od:25, kosz:[0, 3, 6], raf:[0, 1, 2], dz:[0, 24, 13], dzN:5, dzD:130, gn:[0, 3, 2] },
+  /* BAZA WROGA: co daje mu każdy budynek. kosz: miejsca i dochód · fab: o ile głębiej liczy się próg ciężkiego sprzętu i ile razy
+     częściej go bierze · lot: co ile sekund nalot (co drugi na bazę) i ile bomb · bat: siła dział · rad: o ile częściej kontruje ·
+     um: siła załóg i mur.                                                                                                       */
+  WB:{ kosz:[3, 1.12], fab:[3, 2.6], lot:[36, 6], bat:1.5, rad:0.25, um:[1.4, 1.2] },
   /* POPRAWKI DO TABELI U, TYLKO W WYPRAWIE (U jest wspólna z grą dowolną). Liczą się po obu stronach. Do 24.12.2026 miał je
      tylko gracz i nasz czołg bił taki sam czołg wroga w 100% pojedynków, więc żadna kontra nie była uczciwa.
      Bossowie też je mają. Klucze jak w trofeach.                                                                        */
@@ -127,7 +138,7 @@ export const RB = {
   ZBIOR:{ r:330, za:300, przy:150, ile:0.6, atak:0.9, min:3, czekaj:50, obrona:20, zew:20, rew:14, szt:4, kol:220, brama:470, murT:26 },
   COFNIJ:{ spd:1.45, heal:0.045 }, // odwrót: tempo marszu · jaką część zdrowia na sekundę odzyskuje ten, kto już zszedł za linię
   ODWET:{ t:10, dmg:1.35, spd:1.3, ile:0.7 },     // odparty szturm (tyle z niego padło): przez t sekund „Naprzód” bije i idzie mocniej
-  E:{ boss:0.47, rate:6.3, depth:0.25, ramp:1.05, t:190, tired:150, drop:0.03, flag:0.65, vk:0.165, moc:0.15, luk:0.17, luk0:11, pulse:19, elite:3, szturm:1.6, wywiad:7, odp:0.35, odpD:0.03, zapas:[210, 12] },      // wywiad: ile sekund przed rzutem widać jego skład
+  E:{ boss:0.47, rate:6.3, depth:0.25, ramp:1.05, t:190, tired:150, drop:0.03, flag:0.65, vk:0.215, moc:0.15, luk:0.17, luk0:11, pulse:19, elite:3, szturm:1.6, wywiad:7, odp:0.35, odpD:0.03, zapas:[210, 12] },      // wywiad: ile sekund przed rzutem widać jego skład
   /* ZAŁOGI PUNKTÓW (uwaga gracza z 23.12.2026: „zdobycie punktów kontrolnych powinno być jakimś wyzwaniem, bardzo szybko
      można dojść do 3”; pomiar: pierwszy padał w 6. sekundzie, drugi w 12.–18.). bank + głębokość·vk: ile warta jest załoga,
      waga: pierwszy, środkowe i ostatni punkt, tarcza: tyle obrażeń bierze okopana, czuj/smycz: skąd widzi i jak daleko wychodzi. */
@@ -146,7 +157,7 @@ export const RB = {
   ODWODY:[0.66, 0.33], ODW:{ bank:70, vk:9, cz:0.28, ile:6 }, MUR:{ oslona:6, k:0.1 },
   /* DOŚWIADCZENIE KONTA (spec.wet z run.weteran: 0 nowy gracz, 0,2 po kilku wyprawach, 0,9 po dwóch wygranych, najwyżej 1,5). Pierwszy front wygrywał każdy, więc weteran zaczyna tak, jakby był
      `prog` głębiej (dodatek znika do bossa drugiego frontu), a obrońcy murów i działo bastionu rosną od `gar` do pełnej siły. */
-  WET:{ prog:2.6, gar:0.45 },
+  WET:{ prog:4, gar:0.45 },
   /* OBLĘŻENIE. Gracz 24.12.2026: „nadal za łatwo, jak dojdę do bastionu to już gg”. Pomiar: kto doszedł pod mury, wygrywał 98%
      bitew (na pierwszym froncie 100%), miał tam 11 razy więcej siły i nie tracił już nic ze sztabu, a mur padał po 32 s. Teraz, gdy
      ostatni punkt przepadł i stoimy pod murami, z bramy wychodzi GARNIZON: bank + głębokość·vk + `cz` naszej siły na polu, najwyżej
@@ -252,6 +263,7 @@ export function crackK(){ const C = RB.CRACK, t = S.kr.t; return t < C.from ? C.
 const wMur = d => { const b = S.bastion, P = RB.ODWODY, prog = S.kr.odw < P.length ? b.maxHp*P[S.kr.odw] : 0; return Math.min(d*(b.shield > 0 ? RB.MUR.k : 1), Math.max(0, b.hp - prog)); };
 export function krTake(t, d, src){
   const K = S.kr;
+  if (t.baza) return d*RB.BUD.take;                               // przed pytaniem o typ: bryła „arty” i haubica mają tę samą nazwę
   if (t === S.bastion){ d = wMur(d*crackK()*M('siege')*(K.boss && !K.boss.dead ? 0.1 : 1)); if (src) K.dmgBy[src] = (K.dmgBy[src] || 0) + d*0.35; return d; }
   if (t.type === 'hq' && t.c != null) return d*RB.HQ_TAKE*M('hqdef')*Math.max(1, crackK()*0.7);
   if (t.side === 'p' && U[t.type]){
@@ -305,7 +317,7 @@ export function initBattle(spec, deck, mods, flags, over){
     cards:[], sup:[], xp:0, lvl:0, need:Math.round(RB.XP*(1 + spec.depth*RB.XP_D)), kills:0, lost:0, sent:0,
     eHp:1, eDmg:1, eSpd:1, eBank:0, ePulse:9, eN:0, eStrike:26, next:null, batT:{},
     boss:null, won:false, endT:0, picks:0, waves:0, plan:null,
-    odwet:0, szt:null, odparte:0, dmgBy:{}, cel:null, cios:null,
+    nalN:0, odwet:0, szt:null, odparte:0, dmgBy:{}, cel:null, cios:null,
     moc:1, muszT:0, stT:0, echo:[], hist:[], pod:0, medN:0, strz:0, strzI:0, zdob:0, wetN:0, kontry:0, oparcie:null,
   };
   const K = S.kr, E = RB.E;
@@ -318,7 +330,9 @@ export function initBattle(spec, deck, mods, flags, over){
      wyższa) i z niej liczy się cała siła przeciwnika.                                            */
   const d = K.d = spec.depth*(1 + E.luk*spec.depth)/(1 + E.luk*E.luk0) + RB.WET.prog*wet(spec)*Math.max(0, 1 - spec.depth/E.luk0); const w = 1 + E.moc*Math.min(1, wprawa(spec)/2); K.eHp = (1 + d*E.vk)*w; K.eDmg = (1 + d*E.vk*0.62)*w;
   K.eInc = 1; K.eBank = 20 + d*4.5; K.dz = {}; K.shots = []; K.odw = 0;
+  K.bud = { ...(spec.baza ? spec.baza.stoi : {}) }; K.brak = new Set(spec.baza ? spec.baza.brak : []); K.wb = new Set(spec.wrog || []); K.zburz = []; K.salN = 0; K.gnN = 0; K.dzB = {}; K.celB = null; K.dzT = 9;
   const A = spec.affix && AFFIX[spec.affix]; if (A && A.f) A.f(K);
+  bazaWroga(K); if (mam('lotnisko') > 1) K.strikes = 0;
   if (spec.kind === 'obrona') K.eInc *= 1.22;
   K.hq0 = S.hq.hp;
   if (has('kronika')) K.picks = K.lvl = 1;                    // pierwszy awans od razu: wybór na wejściu, a nie czwarty, którego nikt nie dożył
@@ -329,7 +343,55 @@ export function initBattle(spec, deck, mods, flags, over){
   S.eStance = 'push'; S.speed = Math.max(1, S.speed);
   zalogi(spec);
   setLine();
+  if (mam('fabryka') > 1){ const c = K.cards.filter(c => !isSoldier(c.type)).sort((a, b) => b.vk*VAL[b.type] - a.vk*VAL[a.type])[0]; if (c){ const p = outAt('p'); K.q.push({ side:'p', type:c.type, t:0.4, vk:c.vk, x:p.x, y:p.y }); } }      // fabryka II: jeden wóz stoi już pod bramą
   return K;
+}
+
+/* ------------------------------ BAZA NA POLU ------------------------------
+   K.bud — co stoi (id → poziom), K.brak — co leży w gruzach od poprzedniej bitwy, K.wb — co postawił wróg. */
+export const mam = id => (S.kr && S.kr.bud && S.kr.bud[id]) || 0;
+const wbud = id => !!(S.kr && S.kr.wb && S.kr.wb.has(id));
+const bezBudynku = karta => { const b = zBudynku(karta); return !!b && !mam(b) && S.kr.brak.has(b); };      // karta z gruzów milczy; bez wpisu w `brak` (laboratorium, testy) działa
+function bazaWroga(K){
+  const W = RB.WB, b = S.bastion;
+  if (wbud('koszary')) K.eInc *= W.kosz[1];
+  if (wbud('lotnisko')) K.strikes = Math.min(K.strikes || 99, W.lot[0]);
+  if (wbud('umocnienia')) b.maxHp = b.hp = Math.round(b.maxHp*W.um[1]);
+}
+/* W CO BIJE DZIAŁO. Co trzeci strzał idzie w budynek, zawsze w ten sam, dopóki stoi: gracz widzi nad działem, co jest zagrożone i za ile
+   sekund, więc może wybrać, który punkt zdobyć najpierw. Odpowiedzi: wejść na punkt, zająć go albo mieć gniazdo rakiet. */
+const stoja = () => S.buildings.filter(b => b.baza && b.hp > 0);
+function celuj(q){
+  const K = S.kr, n = ++K.salN, co = RB.BUD.co[wbud('bateria') ? 1 : 0]; K.dzB[q.x] = null;
+  if (K.spec.nowy || K.t < RB.BUD.od - RB.DZIALA.first || n % co) return;
+  if (!K.celB || K.celB.hp <= 0){ const L = stoja(); if (!L.length) return; K.celB = L[(Math.random()*L.length) | 0]; }
+  K.dzB[q.x] = K.celB;
+}
+export const krCel = q => { const b = S.kr.dzB[q.x]; return b && b.hp > 0 ? BAZA[b.baza].kogo : 'sztab'; };
+export function krBudynek(b){                                      // sim: budynek padł
+  const K = S.kr, id = b.baza; delete K.bud[id]; K.brak.add(id); K.zburz.push(id); if (K.celB === b) K.celB = null;
+  explode(b.x, b.y, 44, CO.warn); S.shake = Math.max(S.shake, 14); sygnal('stracone'); say('Zniszczone: ' + BAZA[id].n, 'bad');
+  S.waveFlash = { title:'Zniszczone: ' + BAZA[id].n, sub:'Nie działa, dopóki go nie naprawisz po bitwie', zly:1 };
+}
+/* GNIAZDO RAKIET: co trzeci (na poziomie II co drugi) pocisk lecący do nas pęka w powietrzu. */
+function straci(){ const K = S.kr, g = RB.BUD.gn[mam('gniazdo')]; return !!g && ++K.gnN % g === 0; }
+function pociski(dt){
+  const K = S.kr;
+  for (let i = K.shots.length - 1; i >= 0; i--){ const s = K.shots[i]; s.t -= dt;
+    if (s.z && s.t < s.T*0.2){ K.shots.splice(i, 1); const j = S.projs.indexOf(s.p); if (j >= 0) S.projs.splice(j, 1); if (S.booms) { const g = stoja().find(o => o.baza === 'gniazdo'); S.booms.push({ x:s.p.x, y:s.p.y, n:90, c:g ? { x:g.x, y:g.y } : null, k:'niebo' }); } boom(0.2); continue; }
+    if (s.t > 0) continue; K.shots.splice(i, 1);
+    const b = s.b && s.b.hp > 0 ? s.b : null;
+    if (b){ b.hp -= b.maxHp*RB.BUD.pocisk*s.k; b.flash = 1; K.budHit = b.baza; explode(b.x, b.y, 26, CO.warn); boom(0.3); if (b.hp > 0) say('Trafione: ' + BAZA[b.baza].n, 'bad'); continue; }
+    const d = Math.round(s.d*M('hqdef')); S.hq.hp -= d; S.hq.flash = 1; K.hqHit = d; K.dzN = (K.dzN || 0) + d; explode(S.hq.x, S.hq.y, 26, CO.warn); boom(0.18); }
+}
+/* DZIAŁOBITNIA: nasze własne działa z bazy. Bije w największą grupę, jaka stoi na polu, także przy dalekim punkcie. */
+function dzialobitnia(dt){
+  const K = S.kr, B = RB.BUD, co = B.dz[mam('dzialobitnia')]; if (!co || (K.dzT -= dt) > 0) return;
+  const b = stoja().find(o => o.baza === 'dzialobitnia'), L = S.units.filter(u => u.side === 'e' && u.hp > 0 && !u.air); if (!b || !L.length){ K.dzT = 1; return; }
+  let best = null, bn = 0; for (const u of L){ let n = 0; for (const o of L) if (Math.hypot(o.x - u.x, o.y - u.y) < 90) n += VAL[o.type] || 0; if (n > bn){ bn = n; best = u; } }
+  K.dzT = co; b.ax = best.x; b.ay = best.y; b.cd = 1; const T = 1.9;
+  for (let i = 0; i < B.dzN; i++){ const tx = best.x + Math.random()*70 - 35, ty = best.y + Math.random()*50 - 25; S.projs.push({ x:b.x + 30, y:b.y - 10 + i*5, x0:b.x + 30, y0:b.y - 10 + i*5, tx, ty, tgt:null, spd:Math.hypot(tx - b.x, ty - b.y)/(T + i*0.12), side:'p', src:'arty', dmg:B.dzD*K.eHp, arc:1, mark:1, sztab:1, g:1 }); }
+  strzal('arty', b.x); explode(b.x + 40, b.y, 14, CO.warn); say('Działobitnia strzela', 'good');
 }
 
 /* KTO TRZYMA PUNKTY NA POCZĄTKU. W natarciu wszystkie są ich i przy każdym stoi okopana załoga, inna
@@ -344,7 +406,7 @@ export function skladZalogi(kind, i, n, d, k = 1){
 function zalogi(spec){
   const K = S.kr, L = SECT.slice().sort((a, b) => a.x - b.x), obr = spec.kind === 'obrona', T = (S.mission && S.mission.zaloga) || 1;
   L.forEach((q, i) => { q.own = obr && i < L.length - 1 ? 1 : -1; q.cap = q.own*100; if (obr) return;
-    skladZalogi(q.kind, i, L.length, K.d, T*(spec.kind === 'boss' ? RB.ZAL.boss : 1)).forEach((t, j, A) => { const s = A.length > 1 ? (j/(A.length - 1)*2 - 1)*0.8 : 0, x = q.x + (isSoldier(t) ? 6 : 44) + (j % 2)*22, u = spawn(t, 'e', x, roadY(0, x) + s*roadHalf(x)*LOOSE.E, 0, null, 1);
+    skladZalogi(q.kind, i, L.length, K.d, T*(spec.kind === 'boss' ? RB.ZAL.boss : 1)*(wbud('umocnienia') ? RB.WB.um[0] : 1)).forEach((t, j, A) => { const s = A.length > 1 ? (j/(A.length - 1)*2 - 1)*0.8 : 0, x = q.x + (isSoldier(t) ? 6 : 44) + (j % 2)*22, u = spawn(t, 'e', x, roadY(0, x) + s*roadHalf(x)*LOOSE.E, 0, null, 1);
       if (u){ u.slot = s; u.zal = q; u.zx = x; u.dug = 3; } }); });
 }
 
@@ -381,7 +443,7 @@ export const CIOS = {
 
 /* --------------------------------- GRACZ ---------------------------------- */
 export const supplyK = side => { let s = 0; for (const u of S.units) if (u.side === side && u.hp > 0 && !u.boss) s++; for (const q of S.kr.q) if (q.side === side && !q.boss) s++; return s; };
-export const capK = () => RB.CAP + (S.kr.m.cap || 0) + 2*owned('most');
+export const capK = () => RB.CAP + (S.kr.m.cap || 0) + 2*owned('most') + RB.BUD.kosz[mam('koszary')];
 /* CENA zależy też od tego, co poszło przed chwilą: „Taśma” nagradza powtarzanie, „Trójka” różnorodność. */
 const trojka = c => { const h = S.kr.hist, n = h.length; return has('mieszanka') && n >= 2 && h[n-1] !== h[n-2] && h[n-1] !== c.type && h[n-2] !== c.type; };
 export const costOf = c => Math.round(c.cost*MT('cost', c.type)*(has('tasma') && S.kr.hist[S.kr.hist.length - 1] === c.type ? 1 - RB.TASMA.k*Math.min(RB.TASMA.max, S.kr.pod) : 1)*(trojka(c) ? 0.5 : 1)*(owned('sklad') ? 1 - RB.SKLAD : 1));
@@ -390,11 +452,12 @@ export const weksel = c => { const br = costOf(c) - S.money; return br > 0 && ha
 const stacNaWeksel = c => { const w = weksel(c); return w > 0 && S.hq.hp - w > S.hq.maxHp*RB.WEKSEL.min; };
 export const rezMax = () => RB.REZ.max + (has('skarbiec') ? 2 : 0);
 export const rezK = () => Math.min(rezMax(), Math.floor(S.money/(has('skarbiec') ? RB.REZ.co1 : RB.REZ.co)));      // ile progów rezerwy jest teraz pełnych
-export const incomeK = () => (RB.INC + RB.REZ.inc*rezK() + RB.FLAG*SECT.filter(q => q.own === 1).length*M('flag') + 3*owned('sztab'))*M('inc');
+export const incomeK = () => (RB.INC + RB.REZ.inc*rezK() + RB.FLAG*SECT.filter(q => q.own === 1).length*M('flag') + 3*owned('sztab') + RB.BUD.raf[mam('rafineria')])*M('inc');
 export const cdSpd = c => c.kind === 'sup' ? M('cdS')*(1 + 0.8*owned('wieza')) : M('cdU')*M('cdU:' + c.type);
 
 export function cardBlock(c){
   if (S.state !== 'play' || !S.ready || S.kr.endT > 0) return 'Nie teraz';
+  if (bezBudynku(c.id)) return 'Zniszczone: ' + BAZA[zBudynku(c.id)].n;
   if (c.cd > 0) return 'Gotowe za ' + Math.ceil(c.cd/cdSpd(c)) + ' s';
   if (c.kind === 'sup') return '';
   if (S.money < costOf(c) && !stacNaWeksel(c)) return 'Za mało kredytów';
@@ -492,7 +555,7 @@ export function runTick(dt){
   rozkazy(dt); stany(dt); cios(dt); celTick();
   if (has('naprawa')) S.hq.hp = Math.min(S.hq.maxHp, S.hq.hp + dt*0.5);
   flags(dt); setLine(); batteries(dt); marsz(dt); dywersja(dt); umocnienia(dt);
-  if (!K.endT){ director(dt); dowodca(dt); dziala(dt); odwody(); oblezenie(dt); }
+  if (!K.endT){ director(dt); dowodca(dt); dziala(dt); dzialobitnia(dt); odwody(); oblezenie(dt); }
   /* OSTATNIA LINIA: gdy sztab straci w tej bitwie trzecią część siebie, raz strzela
      wszystkim, co ma. Przegrana ma boleć, ale jedno zachwianie nie kończy wyprawy. */
   if (!K.last && S.hq.hp > 0 && S.hq.hp < K.hq0*0.66){ K.last = true; S.money += 90; S.waveFlash = { title:'Ostatnia linia', sub:'Sztab odrzuca atak. +90 kredytów' }; siren(); boom(1); S.shake = 22;
@@ -518,7 +581,7 @@ export function runTick(dt){
 const wPolu = u => u.side === 'e' && u.hp > 0 && !u.boss && !u.zal && !u.tyl;
 export const krStoi = u => wPolu(u) && !u.nat;
 export const krLiniaE = u => (u.lin ? S.kr.eLine : S.kr.zbX) + (u.hD == null ? (u.hD = (U[u.type].range > 200 ? 70 : isSoldier(u.type) ? 24 : 0) + Math.random()*46) : u.hD);      // strzelcy z daleka stoją z tyłu
-const eCap = () => Math.min(RB.E_CAP[2], Math.floor(RB.E_CAP[0] + RB.E_CAP[1]*S.kr.spec.depth));
+const eCap = () => Math.min(RB.E_CAP[2], Math.floor(RB.E_CAP[0] + RB.E_CAP[1]*S.kr.spec.depth)) + (wbud('koszary') ? RB.WB.kosz[0] : 0);
 /* Co widać z tej grupy na pasku i na polu: skład, ile sztuk, jak blisko rozkazu do ataku (k: 0–1) i gdzie stoi (x; za murem: mur). */
 function pokazZbiorke(L, k, x, mur){ const K = S.kr; if (L.length < 2){ K.zb = null; return; } const n = {}; for (const t of L) n[t] = (n[t] || 0) + 1;
   const lista = Object.entries(n).sort((a, b) => b[1]*VAL[b[0]] - a[1]*VAL[a[0]]); K.zb = { lista, klucz:(mur ? 'm' : 'z') + lista.join(), n:L.length, k:clamp(k, 0, 1), x, mur }; }
@@ -608,12 +671,13 @@ function dziala(dt){
   const K = S.kr, A = RB.DZIALA;
   for (const q of SECT){
     if (q.own !== -1){ K.dz[q.x] = null; continue; }
-    if (K.dz[q.x] == null) K.dz[q.x] = A.first + Math.random()*4;
+    if (K.dz[q.x] == null){ K.dz[q.x] = A.first + Math.random()*4; celuj(q); }
     if (q.nasi > 0 || (K.dz[q.x] -= dt) > 0) continue;
-    K.dz[q.x] = A.every; K.shots.push({ t:A.fly, d:A.dmg + K.spec.depth*A.vk }); const { x, y } = dzialoXY(q); q.strz = 1;
-    S.projs.push({ x:x - 14, y, x0:x - 14, y0:y, tx:S.hq.x, ty:S.hq.y, tgt:null, spd:(x - S.hq.x)/A.fly, side:'e', src:'arty', dmg:0, arc:1, sztab:1, g:1.5 }); strzal('arty', x); boom(0.14, x);
+    const { x, y } = dzialoXY(q), b = K.dzB[q.x] && K.dzB[q.x].hp > 0 ? K.dzB[q.x] : null, C = b || S.hq, k = wbud('bateria') ? RB.WB.bat : 1; q.strz = 1;
+    K.dz[q.x] = A.every; const p = { x:x - 14, y, x0:x - 14, y0:y, tx:C.x, ty:C.y, tgt:null, spd:(x - C.x)/A.fly, side:'e', src:'arty', dmg:0, arc:1, sztab:1, g:b ? 2 : 1.5 };
+    K.shots.push({ t:A.fly, T:A.fly, d:(A.dmg + K.spec.depth*A.vk)*k, b, k:b && k > 1 ? 1.2 : 1, p, z:straci() }); S.projs.push(p); strzal('arty', x); boom(0.14, x); celuj(q);
   }
-  for (let i = K.shots.length - 1; i >= 0; i--) if ((K.shots[i].t -= dt) <= 0){ const d = Math.round(K.shots.splice(i, 1)[0].d*M('hqdef')); S.hq.hp -= d; S.hq.flash = 1; K.hqHit = d; K.dzN = (K.dzN || 0) + d; explode(S.hq.x, S.hq.y, 26, CO.warn); boom(0.18); }
+  pociski(dt);
 }
 /* Ile naszej siły stoi na polu: w kredytach, z poziomami kart i tym, co zostało z pasków życia. */
 const naszaSila = () => { let p = 0; for (const u of S.units) if (u.side === 'p' && u.hp > 0) p += (VAL[u.type] || 0)*(u.vk > 1 ? u.vk : 1)*u.hp/u.maxHp; return p; };
@@ -630,8 +694,8 @@ function dzialoMuru(dt){
   const K = S.kr, H = RB.OBL.hq, b = S.bastion; K.murN = 0; for (const u of S.units) if (u.side === 'p' && u.hp > 0 && !u.air && u.x > BAS_X - H.r) K.murN++;
   if (!wprawa(K.spec)) return; if (SECT.some(q => q.own === -1 && !q.spal)){ K.dzM = null; return; }      // odbity punkt ma swoje działo, mur wtedy nie strzela
   K.dzM ??= H.first; if (K.murN || (K.dzM -= dt) > 0) return;
-  K.dzM = H.every; const fly = RB.DZIALA.fly*1.15, x = b.x - MUR_X; K.shots.push({ t:fly, d:(H.dmg + K.spec.depth*H.vk)*garM(K.spec) });
-  S.projs.push({ x, y:b.y, x0:x, y0:b.y, tx:S.hq.x, ty:S.hq.y, tgt:null, spd:(x - S.hq.x)/fly, side:'e', src:'arty', dmg:0, arc:1, sztab:1, g:2 }); explode(x, b.y, 26, CO.warn); strzal('arty', x); boom(0.4, x); S.shake = Math.max(S.shake, 5);
+  K.dzM = H.every; const fly = RB.DZIALA.fly*1.15, x = b.x - MUR_X, p = { x, y:b.y, x0:x, y0:b.y, tx:S.hq.x, ty:S.hq.y, tgt:null, spd:(x - S.hq.x)/fly, side:'e', src:'arty', dmg:0, arc:1, sztab:1, g:2 };
+  K.shots.push({ t:fly, T:fly, d:(H.dmg + K.spec.depth*H.vk)*garM(K.spec), p, z:straci() }); S.projs.push(p); explode(x, b.y, 26, CO.warn); strzal('arty', x); boom(0.4, x); S.shake = Math.max(S.shake, 5);
 }
 /* OBLĘŻENIE: patrz RB.OBL. K.gar — punkt, którego pilnuje garnizon (taki sam jak punkt przy drodze, tylko nie do zdobycia). */
 function oblezenie(dt){
@@ -715,7 +779,7 @@ export function spal(){
   for (let i = 0; i < 5; i++) explode(q.x + Math.random()*60 - 30, q.y - roadHalf(q.x)*0.7 + Math.random()*30 - 15, 26 + Math.random()*14, CO.warn); boom(0.7, q.x); S.shake = Math.max(S.shake, 9); say('Spalone: ' + PUNKT[q.kind].n + '. Nikt z tego nie skorzysta', 'good'); return '';
 }
 function dywersja(dt){
-  const K = S.kr, D = RB.DYW, spok = K.endT || K.d < D.od || K.spec.kind === 'boss' || K.spec.kind === 'obrona';
+  const K = S.kr, D = RB.DYW, spok = K.endT || mam('lotnisko') > 1 || K.d < D.od || K.spec.kind === 'boss' || K.spec.kind === 'obrona';
   for (const q of SECT){ if (!q.des) continue; if (q.des > 2) q.des = Math.max(2, q.des - dt); else q.des = q.own === 1 && S.units.some(u => u.tyl === q && u.hp > 0) ? 2 : 0; }
   const n = K.dy; if (n){ if (spok || n.q.own !== 1){ K.dy = null; return; }
     if ((n.t -= dt) <= 0){ K.dy = null; n.L.forEach((t, i) => S.drops.push({ type:t, side:'e', q:n.q, x:n.q.x + 12 + i*17, y:roadY(0, n.q.x) + (i % 2 ? 24 : -20), road:0, t:-i*0.15 })); S.planes.push({ x:n.q.x + 820, y:n.q.y, v:-900, side:'e', t:0 }); }
@@ -750,19 +814,22 @@ function batteries(dt){
    nacisk. Co trzeci rzut jest wzmocniony i zapowiedziany z wyprzedzeniem.
    Skład idzie za stylem, ale część jednostek odpowiada na to, co masz na polu (KLADZIE), na dalszych
    frontach coraz większa (RB.E.odp): jedna wyuczona karta przestaje tam wystarczać.          */
+const CIEZKIE = { tank:1, arty:1, kolos:1 }, FROM_I = { inf:0, ...FROM };
 function pickE(bank, out, kontra){
+  const od = t => (FROM[t] || 0) - (CIEZKIE[t] && wbud('fabryka') ? RB.WB.fab[0] : 0) - (t === 'heli' && wbud('lotnisko') ? 3 : 0);
   const K = S.kr, st = STYLE[K.spec.doc], d = wprawa(K.spec) + K.t/90, mine = {}; let all = 70;
   for (const u of S.units) if (u.side === 'e' && !u.boss){ const v = VAL[u.type] || 0; mine[u.type] = (mine[u.type] || 0) + v; all += v; }
   for (const t of out){ mine[t] = (mine[t] || 0) + VAL[t]; all += VAL[t]; }
   const dosc = t => t !== 'inf' && (mine[t] || 0) > all*(t === 'med' ? 0.12 : 0.42);      // żaden typ nie zalewa pola: skład ma być mieszany
   /* KONTRA liczy cały nasz skład, a nie tylko typ, którego jest najwięcej: ile z niego ten rodzaj kładzie, minus ile z niego
      kładzie jego (KLADZIE). Mieszana armia jest więc trudna do skontrowania, a dziesięciu takich samych nie. */
-  if (Math.random() < (kontra || RB.E.odp + Math.min(0.4, d*RB.E.odpD))){
+  if (Math.random() < (kontra || RB.E.odp + Math.min(0.4, d*RB.E.odpD) + (wbud('radar') ? RB.WB.rad : 0))){
     const n = {}; let w = 0; for (const u of S.units) if (u.side === 'p' && u.hp > 0 && u.type !== 'med'){ const v = VAL[u.type]*(u.vk || 1); n[u.type] = (n[u.type] || 0) + v; w += v; }
-    const C = []; let sc = 0; if (w) for (const t in KLADZIE){ if (d < (FROM[t] || 0) || VAL[t] > bank*1.6 || dosc(t)) continue; let v = 0; for (const o in n) v += (KLADZIE[t].includes(o) ? 1 : KLADZIE[o].includes(t) ? -1 : 0)*n[o]/w; if (v > 0.15){ v *= v; C.push([t, v]); sc += v; } }
+    const C = []; let sc = 0; if (w) for (const t in KLADZIE){ if (d < od(t) || VAL[t] > bank*1.6 || dosc(t)) continue; let v = 0; for (const o in n) v += (KLADZIE[t].includes(o) ? 1 : KLADZIE[o].includes(t) ? -1 : 0)*n[o]/w; if (v > 0.15){ v *= v; C.push([t, v]); sc += v; } }
     let r = Math.random()*sc; for (const [t, v] of C){ r -= v; if (r <= 0) return t; }
   }
-  let sum = 0; const L = []; for (const t in st.w) if (d >= (FROM[t] || 0) && VAL[t] <= bank*1.6 && !dosc(t)){ sum += st.w[t]; L.push([t, st.w[t]]); }
+  let sum = 0; const L = [], waga = t => CIEZKIE[t] && wbud('fabryka') ? Math.max(3, st.w[t] || 0)*RB.WB.fab[1] : st.w[t] || 0;
+  for (const t in FROM_I) if (waga(t) && d >= od(t) && VAL[t] <= bank*1.6 && !dosc(t)){ sum += waga(t); L.push([t, waga(t)]); }
   let r = Math.random()*sum; for (const [t, w] of L){ r -= w; if (r <= 0) return t; } return 'inf';
 }
 /* Limit wroga liczy tych w polu, bez załóg przy punktach. Wcześniej załogi zajmowały mu miejsca: stał zablokowany z pełną
@@ -806,6 +873,12 @@ export function ocena(typ, s = sklad()){
   let v = 0; for (const t in s.typ) v += s.typ[t]*(KLADZIE[typ].includes(t) ? 1 : KLADZIE[t].includes(typ) ? -1 : 0);
   return { k:v >= 0.4 ? 1 : v <= -0.4 ? -1 : 0 };
 }
+/* NALOT NA BAZĘ: tylko z ich lotniska. Znacznik na ziemi stoi 4 s, a gniazdo rakiet strąca część bomb. */
+function nalotNaBaze(){
+  const L = stoja(); if (!L.length) return enemyStrike(2.6);
+  const b = L[(Math.random()*L.length) | 0], g = mam('gniazdo'); bombRun('e', b.x, b.y, 4); const k = S.strikes[S.strikes.length - 1]; k.base = true; k.max = Math.max(1, Math.round(RB.WB.lot[1]*(g ? 1 - 1/RB.BUD.gn[g] : 1)));
+  say('Nalot na bazę, cel: ' + BAZA[b.baza].n, 'bad'); siren(); return true;
+}
 function director(dt){
   const K = S.kr, E = RB.E, sp = K.spec;
   let ef = 0; for (const q of SECT) if (q.own === -1) ef++;
@@ -817,8 +890,8 @@ function director(dt){
   const big = (K.eN + 1) % E.elite === 0;
   if (!K.plan && K.ePulse < E.wywiad + (has('zwiad') ? 5 : 0)) planuj(doch);
   if (K.ePulse <= 0){ K.eN++; wyjdzE(K.plan.out, big, K.eN); if (big && K.plan.out.length){ K.zew = RB.ZBIOR.zew; say('Duży rzut dołącza do grupy', 'bad'); } K.plan = null; K.ePulse = E.pulse*(0.85 + Math.random()*0.3)*(big ? 1.35 : 1)*(1 - 0.02*Math.min(12, sp.depth)); }
-  const every = K.strikes || (sp.kind === 'boss' && sp.bi === 2 ? 24 : ich('wieza') && K.d >= 1 ? 34 : 0);
-  if (every){ K.eStrike -= dt; if (K.eStrike <= 0) K.eStrike = enemyStrike(2.6) ? every : 3; }
+  const every = mam('lotnisko') > 1 ? 0 : K.strikes || (sp.kind === 'boss' && sp.bi === 2 ? 24 : ich('wieza') && K.d >= 1 ? 34 : 0);
+  if (every){ K.eStrike -= dt; if (K.eStrike <= 0) K.eStrike = (wbud('lotnisko') && ++K.nalN % 2 === 0 ? nalotNaBaze() : enemyStrike(2.6)) ? every : 3; }
 }
 
 /* ------------------------- ZABICI, DOŚWIADCZENIE, AWANSE ------------------- */
@@ -853,7 +926,7 @@ export function krDeath(u){
   gainXp(v);
 }
 function belki(u, r){ if (!u.rank) S.kr.wetN++; const a = u.maxHp*0.12*(r - (u.rank || 0)); u.rank = r; u.maxHp += a; u.hp += a; u.flash = 1; }
-export const awMax = () => RB.AW + (has('kronika') ? 1 : 0);
+export const awMax = () => RB.AW + (has('kronika') ? 1 : 0) + (mam('laboratorium') > 1 ? 1 : 0);
 function gainXp(v){
   const K = S.kr; if (K.endT || K.lvl >= awMax()) return; K.xp += v*M('xp');
   if (K.xp < K.need) return;

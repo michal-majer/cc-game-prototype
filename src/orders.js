@@ -134,7 +134,7 @@ function hitBastion(side, x, y, r, dmg){
 function dropBomb(k){
   const dir = k.side === 'p' ? 1 : -1, bx = k.x + dir*(k.n - (BOMBS - 1)/2)*BOMB_DX, by = k.y + (k.n % 2 ? 17 : -17) + Math.random()*10 - 5;
   if (k.base){                                       // nalot na bazę: bomby biją w budynki (osłona z gniazda działa jak zawsze)
-    for (const b of S.buildings){ const hx = B[b.type].fp[0]*26, hy = B[b.type].fp[1]*26;
+    for (const b of S.buildings){ if (S.kr && !b.baza) continue; const hx = B[b.type].fp[0]*26, hy = B[b.type].fp[1]*26;
       if (Math.hypot(Math.max(0, Math.abs(b.x - bx) - hx), Math.max(0, Math.abs(b.y - by) - hy)) <= 24) dmgTo(b, b.type === 'hq' ? 60 : ORD.E_BASE_DMG, null, true); }
     explode(bx, by, 26, CO.warn); boom(0.4); S.shake = Math.max(S.shake, 7); return;
   }

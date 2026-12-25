@@ -27,7 +27,7 @@ import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } fro
 import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
 import { tickOrders, tickAir, RALLY } from './orders.js';
-import { RB, BIJE, grupa, runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, krStoi, krLiniaE, krWspol, razy, triumph } from './battle.js';
+import { RB, BIJE, grupa, runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, krStoi, krLiniaE, krWspol, krBudynek, razy, triumph } from './battle.js';
 import { autoFollowFront } from './render.js';
 
 // Odstęp do następnej fali. Wolniejszy początek: pierwsze fale rzadziej, żeby
@@ -517,7 +517,7 @@ export function update(dt){
     for (const u of eU){ const dist=Math.hypot(u.x-b.x,u.y-b.y); if (dist<bd){ bd=dist; tgt=u; } }
     // Działa bazy (sztab, bunkry) — JEDYNE miejsce, gdzie pBuff() jeszcze działa:
     // upgrade sztabu podbija ogień obrony bazy, nie polowej armii.
-    if (tgt){ dmgTo(tgt,bDmg(b)*pBuff()*(b.type==='hq' ? S.kr ? 1.4*razy(tgt) : isWar() ? fortGun() : 1 : 1),null,d.atk.ap); S.tracers.push({x1:b.x,y1:b.y,x2:tgt.x,y2:tgt.y,t:0.09,c:d.atk.ap?CO.warn:CO.blue}); b.ax=tgt.x; b.ay=tgt.y; b.cd=d.atk.rate*TTK_MUL; }
+    if (tgt){ dmgTo(tgt,bDmg(b)*pBuff()*(S.kr ? (b.type==='hq' ? 1.4 : 1)*razy(tgt) : b.type==='hq' && isWar() ? fortGun() : 1),null,d.atk.ap); S.tracers.push({x1:b.x,y1:b.y,x2:tgt.x,y2:tgt.y,t:0.09,c:d.atk.ap?CO.warn:CO.blue}); b.ax=tgt.x; b.ay=tgt.y; b.cd=d.atk.rate*TTK_MUL; }
   }
   if (!S.bastion.dead && S.bastion.target){
     S.bastion.cd -= dt;
@@ -833,7 +833,7 @@ export function update(dt){
   for (let i=S.buildings.length-1;i>=0;i--) if (S.buildings[i] && S.buildings[i].hp<=0){
     const b=S.buildings[i];
     if (b.type==='hq'){ S.state='over'; S.endReason='Straciliśmy sztab'; boom(0.8); sygnal('przegrana'); S.shake=24; }
-    killBuilding(b);
+    killBuilding(b); if (b.baza) krBudynek(b);
   }
   if (S.bastion.hp<=0 && !S.bastion.dead){
     S.bastion.dead=true;
