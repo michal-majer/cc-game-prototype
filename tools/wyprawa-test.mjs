@@ -79,7 +79,7 @@ console.log = log;
 const F = globalThis.__front, { S, SECT } = F;
 export const B = await import(path.join(SRC, 'battle.js')), W = await import(path.join(SRC, 'run.js')), C = await import(path.join(SRC, 'config.js')), BAZ = await import(path.join(SRC, 'baza.js'));
 const E = process.env, BOT = E.BOT || 'gracz', DT = 0.05, MYSLI = BOT === 'gracz' || BOT === 'sredni' || BOT === 'kolej';
-for (const p of (E.POPRAWKI || '').split(';').filter(Boolean)){ const [w, v] = p.split('='), k = w.split('.'); let o = B.RB; while (k.length > 1) o = o[k.shift()]; if (o[k[0]] == null) throw new Error('nie ma pokrętła ' + w); o[k[0]] = JSON.parse(v); }
+for (const p of (E.POPRAWKI || '').split(';').filter(Boolean)){ const [w, v] = p.split('='), k = w.split('.'); let o = k[0] in B.RB ? B.RB : { BIJE:B.BIJE, KREPA:B.KREPA, U:C.U }; while (k.length > 1) o = o[k.shift()]; if (o[k[0]] == null) throw new Error('nie ma pokrętła ' + w); o[k[0]] = JSON.parse(v); }
 
 const TYLKO = E.TYLKO ? E.TYLKO.split(',') : null;
 /* ---------------------------------- BOTY ---------------------------------- */

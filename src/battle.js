@@ -40,7 +40,7 @@ import { BAZA, zBudynku } from './baza.js';
 /* WARTOŚĆ jednostki w kredytach: tyle płaci za nią dowódca wroga i z tego liczy
    się doświadczenie oraz łup. To te same liczby, co ceny kart gracza (run.CARDS):
    ta sama jednostka kosztuje i umie tyle samo po obu stronach.                 */
-export const VAL = { inf:47, rkt:78, lazik:66, ogn:70, snip:102, med:60, tank:72, arty:90, heli:80, kolos:94 };
+export const VAL = { inf:42, rkt:90, lazik:60, ogn:68, snip:110, med:60, tank:68, arty:100, heli:80, kolos:90 };
 const BELKA = { inf:5.5, rkt:5, lazik:6, tank:6, arty:7, kolos:6.5, snip:5, ogn:8, med:5, heli:6 };      // ile trzeba nabić na belkę weterana: tym więcej, im mocniejsza jednostka
 /* MNIEJ, ALE MOCNIEJSZYCH. W wyprawie jeden żołnierz jest wart kilku z gry dowolnej (zdrowie, ogień,
    leczenie, po obu stronach), a oddziały są o tyle mniejsze. Drugi raz ścięte o połowę 23.12.2026
@@ -67,8 +67,16 @@ export const razyE = u => u.boss ? 1 + (S.kr.eHp - 1)*0.5 : razy(u)*bz('hp', u.t
    Źle dobrana broń bije o połowę słabiej: bez tego wybór karty był bez znaczenia.                                    */
 export const GRUPA = { z:{ n:'ludzie', b:'ludzi', ico:'wojsko' }, p:{ n:'pojazdy', b:'pojazdy', ico:'pancerz' }, l:{ n:'lotnictwo', b:'lotnictwo', ico:'nalot' } };
 export const grupa = t => U[t] && U[t].air ? 'l' : isSoldier(t) ? 'z' : 'p';
-export const BIJE = { inf:{ z:1, p:0.65, l:0.6 }, rkt:{ z:0.5, p:3.6, l:2.9 }, lazik:{ z:1.6, p:0.6, l:0.6 }, ogn:{ z:1.8, p:0.4 }, snip:{ z:2.6, p:0.55, l:2.3 },
-  tank:{ z:1.6, p:0.85 }, arty:{ z:0.6, p:1.9 }, kolos:{ z:1.6, p:1 }, heli:{ z:0.6, p:1.9, l:1.2 }, med:{ z:0, p:0, l:0 } };
+export const BIJE = { inf:{ z:1, p:0.65, l:0.6 }, rkt:{ z:0.45, p:2.4, l:2.3 }, lazik:{ z:1.9, p:0.6, l:0.6 }, ogn:{ z:1.8, p:0.4 }, snip:{ z:2.6, p:0.55, l:2.3 },
+  tank:{ z:1.9, p:0.85 }, arty:{ z:0.6, p:1.9 }, kolos:{ z:2.5, p:1 }, heli:{ z:0.6, p:2.3, l:1.2 }, med:{ z:0, p:0, l:0 } };
+/* Mnożnik jednego trafienia. Wyjątki od trzech grup są dwa (gracz 26.12.2026: „rakieterzy są mega skuteczni na opancerzone, a innych nie widać,
+   żeby tak wymiatały, nawet na bossa”):
+   KLEK — maszyny słabiej trafiają przyczajonego rakietowca, więc dalej z nim przegrywają, a całą resztę ludzi mogą kosić mocniej;
+   NAB  — na bossa przewaga i słabość broni liczą się tylko w części (`za`, `zla`), a blacha wcale: jego siłą jest zdrowie, i bije go całe wojsko. */
+export function krTraf(src, t){
+  const m = BIJE[src][grupa(t.type)] || 0.5, P = RB.NAB; if (t.boss) return m > 1 ? 1 + (m - 1)*P.za : 1 - (1 - m)*P.zla;
+  return t.type === 'rkt' && MASZ[src] ? m*RB.KLEK : m; }
+const MASZ = { lazik:1, tank:1, kolos:1, heli:1 };
 export const bije = t => ['z', 'p', 'l'].filter(g => BIJE[t] && BIJE[t][g] >= 1.5);
 /* KTO KOGO KŁADZIE JEDEN NA JEDNEGO. Prośba gracza z 24.12.2026: „sprawdź każdą jednostkę ze sobą 1v1 i upewniaj się, że jest
    uczciwy papier, kamień, nożyce”. Zasada: ludzie z bronią biją rakietowca, rakietowiec bije wszystko, co jeździ i lata, a maszyny
@@ -106,7 +114,7 @@ export const RB = {
      Bossowie też je mają. Klucze jak w trofeach. 25.12.2026 („balans 1v1 jest taki sobie”): układ był cały, ale wyniki skrajne. Snajper kładł
      piechura jednym strzałem, więc na pełnym zdrowiu, a w grupie trzech snajperów przegrywało z trzema miotaczami. Teraz strzela częściej
      i słabiej, miotacz ma mniej zdrowia, piechur trochę więcej i nie odbija się od pojazdów, a haubica słabiej bije ludzi z bliska.                                                                        */
-  BAZA:{ 'hp:inf':1.12, 'hp:rkt':1.25, 'hp:ogn':0.8, 'hp:snip':1.4, 'hp:med':1.2, 'hp:lazik':0.9, 'hp:tank':1.15, 'dmg:tank':1.2, 'hp:arty':1.6, 'dmg:arty':2.9, 'spd:arty':1.5, 'hp:kolos':1.4, 'dmg:kolos':1.35, 'hp:heli':1.35, 'dmg:heli':1.45 },
+  BAZA:{ 'hp:inf':1.12, 'hp:rkt':1.25, 'hp:ogn':0.8, 'hp:snip':1.4, 'hp:med':1.2, 'hp:lazik':0.9, 'dmg:lazik':1.1, 'dmg:ogn':1.12, 'hp:tank':1.15, 'dmg:tank':1.3, 'hp:arty':1.6, 'dmg:arty':2.9, 'spd:arty':1.5, 'hp:kolos':1.4, 'dmg:kolos':1.35, 'hp:heli':1.35, 'dmg:heli':1.45 },
   /* BROŃ: [zasięg, sekundy między strzałami, prędkość pocisku, jak długo stoi po strzale].
      Gracz 23.12.2026: „czołgi czy rakieterzy praktycznie 0 zasięgu, bardzo dziwnie to wygląda”. Pomiar: czołg
      strzelał średnio z 62 px, a sam ma 44 px długości, więc lufy prawie się stykały. Zasięgi są tu ok. dwa razy
@@ -146,7 +154,7 @@ export const RB = {
      (`kontra`) i ponad limit pola, zapowiedziane `tell` s wcześniej razem ze składem. od, co — najwcześniej w bitwie i przerwa między uderzeniami.
      ile — najwyżej tylu; na resztę idą lepsi (vk) · gas — o tyle wolniej zbierają każde następne, więc bitwa ma dwa, trzy przesilenia i koniec.
      ROZBITA GRUPA: z siły co najmniej `min` zostało `reszta`. Wróg nie ma wtedy odwodów, a my dostajemy `kr` kredytów i gotowe karty. */
-  KU:{ baza:6, zab:1.9, pkt:40, str:1.3, k:2.25, kd:-0.03, kw:0.2, od:35, co:50, tell:9, ile:14, kontra:0.75, min:300, reszta:0.22, kr:120, gas:0.5 },
+  KU:{ baza:6, zab:1.6, pkt:40, str:1.3, k:1.9, kd:-0.05, kw:0.2, od:35, co:50, tell:9, ile:14, kontra:0.75, min:300, reszta:0.22, kr:120, gas:0.5 },
   /* ROZPOZNANIE: dowódca pamięta, co wysyłaliśmy przez ostatnie pół minuty (`pam` — czas połowicznego zaniku), a na początku bitwy to, czym
      graliśmy w poprzednich (spec.znaja). `slabe` — o ile rzadziej bierze to, co od naszego wojska ginie · `tyl` — najwyżej taka część
      grupy to strzelcy z daleka: samych snajperów piechota po prostu zadeptywała. */
@@ -173,6 +181,7 @@ export const RB = {
   /* DOŚWIADCZENIE KONTA (spec.wet z run.weteran: 0 nowy gracz, 0,2 po kilku wyprawach, 0,9 po dwóch wygranych, najwyżej 1,5). Pierwszy front wygrywał każdy, więc weteran zaczyna tak, jakby był
      `prog` głębiej (dodatek znika do bossa drugiego frontu), a obrońcy murów i działo bastionu rosną od `gar` do pełnej siły. */
   WET:{ prog:2, gar:0.45 },
+  KLEK:0.4, NAB:{ za:0.4, zla:0.35 },      // patrz krTraf
   /* OBLĘŻENIE. Gracz 24.12.2026: „nadal za łatwo, jak dojdę do bastionu to już gg”. Pomiar: kto doszedł pod mury, wygrywał 98%
      bitew (na pierwszym froncie 100%), miał tam 11 razy więcej siły i nie tracił już nic ze sztabu, a mur padał po 32 s. Teraz, gdy
      ostatni punkt przepadł i stoimy pod murami, z bramy wychodzi GARNIZON: bank + głębokość·vk + `cz` naszej siły na polu, najwyżej
@@ -296,7 +305,8 @@ export function krTake(t, d, src){
     if (src === 'lazik' && spc('lazik') === 2 && (t.ogT > 0 || t.stunT > 0)) d *= m3('lazik', 2.4, 4);
     if (src === 'arty' && spc('arty') === 2 && t.nmT > 0) d *= m3('arty', 3, 5);
     t.od = src || null;                                        // kto uderzył ostatni: o to pyta krDeath
-    if (src){ K.dmgBy[src] = (K.dmgBy[src] || 0) + Math.min(d, Math.max(0, t.hp)); trafiony(t, d, src); }
+    // K.wart, K.wBoss: tylko do pomiaru (tools/wartosc-test.mjs)
+    if (src){ const z = Math.min(d, Math.max(0, t.hp)), w = t.boss ? K.wBoss : K.wart, g = grupa(t.type); K.dmgBy[src] = (K.dmgBy[src] || 0) + z; if (U[t.type]){ const v = z/t.maxHp*(t.boss ? 1 : VAL[t.type] || 0); w[src] = (w[src] || 0) + v; if (!t.boss) K.wart[src + g] = (K.wart[src + g] || 0) + v; } trafiony(t, d, src); }
   }
   return d;
 }
@@ -332,7 +342,7 @@ export function initBattle(spec, deck, mods, flags, over){
     cards:[], sup:[], xp:0, lvl:0, need:Math.round(RB.XP*(1 + spec.depth*RB.XP_D)), kills:0, lost:0, sent:0,
     eHp:1, eDmg:1, eSpd:1, eBank:0, ePulse:9, eN:0, eStrike:26, next:null, batT:{},
     boss:null, won:false, endT:0, picks:0, waves:0, plan:null,
-    nalN:0, odwet:0, szt:null, odparte:0, dmgBy:{}, cel:null, cios:null,
+    nalN:0, odwet:0, szt:null, odparte:0, dmgBy:{}, wart:{}, wBoss:{}, cel:null, cios:null,
     pula:0, ku:null, kuP:0, zna:{}, moc:1, muszT:0, stT:0, echo:[], hist:[], pod:0, medN:0, strz:0, strzI:0, zdob:0, wetN:0, kontry:0, oparcie:null,
   };
   const K = S.kr, E = RB.E;

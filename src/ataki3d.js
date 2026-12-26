@@ -176,6 +176,25 @@ export function atak(u, v, m, a, dt, shot, foot, t){
 // o ile strzał cofa całą bryłę (jednostki świata), wzdłuż lufy
 export const cofniecie = (u, v) => v.bk > 0 ? v.bk*v.bk*(ODRZUT[u.type] || 0) : 0;
 
+/* SKOSZONY. Kto ginie od swojej kontry (battle.KLADZIE albo mocne trafienie), ten ginie od tej właśnie broni, a nie byle jak.
+   Gracz 26.12.2026: „inne jednostki nie widać, żeby tak wymiatały”: do tej pory własny obraz zabicia miała tylko rakieta.
+   k — w którą stronę leciał pocisk (1 w prawo). Zwraca, jak rzuca ciałem: { w górę, w bok } albo wieżą pojazdu. */
+export function skosil(d, k, foot){
+  const x = d.x, z = d.y, isk = (n, c, a, b, s = 2.6) => { for (let i = 0; i < n; i++) F.spark(x, 8, z, { vx:k*R(a*0.3, a), vz:R(-a, a)*0.45, vy:R(b*0.4, b), g:170, life:R(0.3, 0.6), s, c, k:4 }); };
+  const kurz = (n, r, vy, s) => { for (let i = 0; i < n; i++){ const a = R(0, 6.28); F.puff(x + Math.cos(a)*r*0.4, 3, z + Math.sin(a)*r*0.3, { vx:Math.cos(a)*r*1.6, vz:Math.sin(a)*r, vy:R(vy*0.5, vy), s0:s, s1:s*2.6, life:R(0.6, 1.1), a:0.5, tone:F.KURZ, drag:1.8 }); } };
+  const fala = (r, c) => F.shock({ x, z, r, t:0, dur:0.34, c });
+  switch (d.kon){
+    case 'snip': F.spark(x, 13, z, { life:0.12, s:46, c:0xff6a50, k:2.8, f:1 }); isk(5, 0xffb0a0, 150, 60); return foot ? { up:34, bok:46*k } : null;
+    case 'lazik': for (let i = 0; i < 4; i++) F.puff(x + k*i*7, 2, z + R(-5, 5), { vx:k*30, vy:R(14, 30), s0:5, s1:15, life:R(0.4, 0.7), a:0.5, tone:F.KURZ, drag:1.6 }); isk(8, 0xffd070, 170, 80); return foot ? { up:44, bok:34*k } : null;
+    case 'tank': fala(38, [1.3, 0.8, 0.35]); kurz(6, 22, 60, 7); isk(9, 0xffb040, 130, 150, 3); return { up:92, bok:30*k };
+    case 'kolos': fala(56, [1.6, 0.9, 0.35]); kurz(9, 30, 80, 9); isk(12, 0xffa030, 160, 180, 3.4); return { up:120, bok:40*k };
+    case 'arty': fala(50, [1.3, 0.9, 0.45]); kurz(9, 24, 120, 9); isk(10, 0xffc060, 90, 210, 3.2); return { up:130, bok:14*k };
+    case 'ogn': F.burn({ x, z, t:2.6, size:2.6 }); for (let i = 0; i < 6; i++) F.puff(x + R(-6, 6), R(4, 12), z + R(-4, 4), { vy:R(30, 56), s0:8, s1:18, life:R(0.4, 0.8), a:0.8, heat:1.2, hl:0.8, tone:0.04 }); isk(6, 0xff8a30, 50, 110); return null;
+    case 'heli': for (let i = 0; i < 6; i++) F.puff(x + R(-5, 5), 6 + i*9, z + R(-4, 4), { vy:R(34, 60), s0:11, s1:24, life:R(0.5, 0.9), a:0.8, heat:1.25, hl:0.7, tone:0.05 }); fala(44, [1.5, 0.8, 0.3]); isk(10, 0xffb040, 120, 170, 3); return { up:100, bok:24*k };
+    case 'inf': isk(6, 0xffe08a, 120, 70); return foot ? { up:22, bok:18*k } : null;
+  }
+  return null; }
+
 /* CO JEST LEPSZE, TO WIDAĆ, zanim jeszcze strzeli: rozżarzony wylot u wzmocnionych,
    błysk i pierścień przy awansie na weterana, złote iskry u pobudzonych Zastrzykiem. */
 export function wyroznij(u, v, m, dt, t){

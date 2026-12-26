@@ -27,7 +27,7 @@ import { bDmg, bCount, pBuff, radarLvl, killBuilding, roomFor, recalcPower } fro
 import { formOf, linkOf } from './layout.js';
 import { openDraft } from './cards.js';
 import { tickOrders, tickAir, RALLY } from './orders.js';
-import { RB, BIJE, grupa, runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, krStoi, krLiniaE, krWspol, krBudynek, razy, triumph } from './battle.js';
+import { RB, BIJE, KLADZIE, krTraf, grupa, runTick, krHp, krOut, krRate, krSpd, krTake, krDeath, krHeal, krOdwrot, krLinia, krStoi, krLiniaE, krWspol, krBudynek, razy, triumph } from './battle.js';
 import { autoFollowFront } from './render.js';
 
 // Odstęp do następnej fali. Wolniejszy początek: pierwsze fale rzadziej, żeby
@@ -85,11 +85,11 @@ export function dmgTo(t, amount, srcType, ap){
   if (t.mur) t = t.mur;                                       // kawałek muru to dalej bastion (cast niżej)
   const src = srcType ? U[srcType] : null;
   let m=1;
-  if (S.kr){ if (src && U[t.type] && BIJE[srcType]){ m = BIJE[srcType][grupa(t.type)] || 0.5; if (m < 0.7) t.odb = 0.12; else if (m > 1.4) t.traf = 0.12; } }      // wyprawa: trzy grupy celów (battle.BIJE)
+  if (S.kr){ if (src && U[t.type] && BIJE[srcType]){ m = krTraf(srcType, t); if (m < 0.7) t.odb = 0.12; else if (m > 1.4) t.traf = 0.12; t.kon = m > 1.4 || KLADZIE[srcType].includes(t.type) ? srcType : null; } }      // wyprawa: trzy grupy celów (battle.BIJE)
   else if (src && src.strong && src.strong.includes(t.type)) m=COUNTER;
   let d = amount*m;
   const arm = (((U[t.type] && U[t.type].arm) || 0) + (t.side==='p' ? pArm(t.type) : 0))*(S.kr ? 1.7 : 1);      // w wyprawie jeden pocisk waży więcej, więc blacha też
-  if (arm && !ap && !(src && src.ap)) d = Math.max(1, d-arm);
+  if (arm && !ap && !(src && src.ap) && !(S.kr && t.boss)) d = Math.max(1, d-arm);
   if (S.kr) d = krTake(t, d, srcType);
   if (isWar()){ const k=crack(); if (t===S.bastion || t.type==='hq') d *= k; else if (k<1 && t.c!=null && B[t.type]) d *= k; }      // do fali CRACK.from twierdzą jest cała baza
   if (t.type==='hq' && isWar() && S.hqShield>0) d *= WAR.SHIELD_K;
@@ -819,7 +819,7 @@ export function update(dt){
     S.corpses.push({x:u.x,y:u.y,s:U[u.type].sz,c:u.side==='p'?CO.blueD:CO.redD});
     if (S.corpses.length>500) S.corpses.shift();
     // zgłoś zgon do animacji śmierci (render odegra klip „die" tam, gdzie istnieje)
-    S.deaths.push({type:u.type, x:u.x, y:u.y, p:u.side==='p', sc:u.sc, u});
+    S.deaths.push({type:u.type, x:u.x, y:u.y, p:u.side==='p', sc:u.sc, u, kon:S.kr && !u.boss ? u.kon : null});
     if (u.pay && u.side==='e'){                              // przechwycona ciężarówka konwoju
       S.money+=u.pay; if (S.stat) S.stat.inc.lupy+=u.pay;
       say('Ciężarówka zniszczona, +'+u.pay+' kr.','good');

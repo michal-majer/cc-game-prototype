@@ -18,7 +18,7 @@
 const E = process.env, log = console.log, WOJNA = E.TRYB === 'wojna', POPR = E.POPRAWKI || ''; delete process.env.POPRAWKI;
 const { zasiej, W, B, C } = await import('./wyprawa-test.mjs');
 const F = globalThis.__front, { S, SECT } = F, N = +(E.N || 40), DT = 0.05, MAX = 120, START = +(E.START || 420), POZ = +(E.POZIOM || 1);
-for (const p of POPR.split(';').filter(Boolean)){ const [w, v] = p.split('='), k = w.split('.'), R = { BIJE:B.BIJE, KREPA:B.KREPA, BAZA:B.RB.BAZA, BRON:B.RB.BRON, U:C.U }; let o = R; while (k.length > 1) o = o[k.shift()]; o[k[0]] = JSON.parse(v); }
+for (const p of POPR.split(';').filter(Boolean)){ const [w, v] = p.split('='), k = w.split('.'), R = { BIJE:B.BIJE, KREPA:B.KREPA, BAZA:B.RB.BAZA, BRON:B.RB.BRON, U:C.U }; let o = k[0] in R ? R : B.RB; while (k.length > 1) o = o[k.shift()]; o[k[0]] = JSON.parse(v); }
 
 export const WALCZY = WOJNA ? ['inf', 'rkt', 'lazik', 'tank', 'arty', 'kolos'] : ['inf', 'rkt', 'ogn', 'snip', 'lazik', 'tank', 'arty', 'kolos', 'heli'];
 export const CENA = WOJNA ? null : Object.fromEntries(WALCZY.map(t => [t, W.CARDS[t].cost]));

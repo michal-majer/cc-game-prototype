@@ -688,17 +688,17 @@ procent zdrowia, który średnio zostaje zwycięzcy:
 
 | | Piechur | Rakietowiec | Miotacz | Snajper | Łazik | Czołg | Haubica | Kolos | Śmigłowiec |
 |---|---|---|---|---|---|---|---|---|---|
-| **Piechur** | – | ✅ 40 | ❌ 76 | ❌ 99 | ❌ 78 | ❌ 84 | ✅ 97 | ❌ 88 | ❌ 64 |
-| **Rakietowiec** | ❌ 40 | – | ❌ 80 | ❌ 86 | ✅ 28 | ✅ 47 | ✅ 74 | ✅ 21 | ✅ 37 |
-| **Miotacz** | ✅ 76 | ✅ 80 | – | ❌ 90 | ❌ 59 | ❌ 64 | ✅ 99 | ❌ 72 | ❌ 100 |
-| **Snajper** | ✅ 99 | ✅ 86 | ✅ 90 | – | ❌ 64 | ❌ 74 | ❌ 47 | ❌ 78 | ✅ 54 |
-| **Łazik** | ✅ 78 | ❌ 28 | ✅ 59 | ✅ 64 | – | ❌ 41 | ✅ 93 | ❌ 69 | ❌ 83 |
-| **Czołg** | ✅ 84 | ❌ 47 | ✅ 64 | ✅ 74 | ✅ 41 | – | ❌ 38 | ❌ 42 | ❌ 100 |
-| **Haubica** | ❌ 97 | ❌ 74 | ❌ 99 | ✅ 47 | ❌ 93 | ✅ 38 | – | ✅ 23 | ❌ 100 |
-| **Kolos** | ✅ 88 | ❌ 21 | ✅ 72 | ✅ 78 | ✅ 69 | ✅ 42 | ❌ 23 | – | ❌ 100 |
-| **Śmigłowiec** | ✅ 64 | ❌ 37 | ✅ 100 | ❌ 54 | ✅ 83 | ✅ 100 | ✅ 100 | ✅ 100 | – |
+| **Piechur** | – | ✅ 46 | ❌ 80 | ❌ 99 | ❌ 85 | ❌ 92 | ✅ 97 | ❌ 95 | ❌ 63 |
+| **Rakietowiec** | ❌ 46 | – | ❌ 84 | ❌ 87 | ✅ 63 | ✅ 51 | ✅ 73 | ✅ 25 | ✅ 75 |
+| **Miotacz** | ✅ 80 | ✅ 84 | – | ❌ 88 | ❌ 64 | ❌ 67 | ✅ 99 | ❌ 81 | ❌ 100 |
+| **Snajper** | ✅ 99 | ✅ 87 | ✅ 88 | – | ❌ 73 | ❌ 74 | ❌ 47 | ❌ 78 | ✅ 55 |
+| **Łazik** | ✅ 85 | ❌ 63 | ✅ 64 | ✅ 73 | – | ❌ 43 | ✅ 93 | ❌ 64 | ❌ 89 |
+| **Czołg** | ✅ 92 | ❌ 51 | ✅ 67 | ✅ 74 | ✅ 43 | – | ❌ 33 | ❌ 36 | ❌ 100 |
+| **Haubica** | ❌ 97 | ❌ 73 | ❌ 99 | ✅ 47 | ❌ 93 | ✅ 33 | – | ✅ 23 | ❌ 100 |
+| **Kolos** | ✅ 95 | ❌ 25 | ✅ 81 | ✅ 78 | ✅ 64 | ✅ 36 | ❌ 23 | – | ❌ 100 |
+| **Śmigłowiec** | ✅ 63 | ❌ 75 | ✅ 100 | ❌ 55 | ✅ 89 | ✅ 100 | ✅ 100 | ✅ 100 | – |
 
-Najsłabsza kontra to rakietowiec na kolosa (86% wygranych), haubica na kolosa 93%, rakietowiec na łazik 94%, reszta 96–100%. Medyk
+Najsłabsza kontra to rakietowiec na kolosa (79% wygranych), haubica na kolosa 93%, reszta 96–100%. Medyk
 nie strzela, więc nie ma go w tabeli. Co było wcześniej i czego nie cofać:
 
 - rakietowiec („Bije pojazdy”) przegrywał z łazikiem w 99% i z czołgiem w 82% starć, a śmigłowca nie bił nikt;
@@ -711,17 +711,33 @@ nie strzela, więc nie ma go w tabeli. Co było wcześniej i czego nie cofać:
 piechur i rakietowiec na haubicę po 50%, snajper na miotacza 25%. Teraz nie zawodzi żadna. Snajper strzela częściej i słabiej (co 2,8 s
 zamiast 3,3), miotacz ma mniej zdrowia, piechur trochę więcej i mocniej bije pojazdy, haubica słabiej bije ludzi. Dwóch piechurów
 z medykiem wygrywa teraz z trzema piechurami w 90–100% starć (było 25%); rakietowcom i miotaczom medyk w tak małej grupie dalej nie pomaga.
-Śmigłowca nie osłabiaj na podstawie samych pojedynków: tam zarabia najwięcej, a w całych bitwach jest najsłabszą kartą (`sila-test.mjs`).
+Śmigłowca nie osłabiaj na podstawie samych pojedynków: tam zarabia najwięcej, a w całych bitwach był najsłabszą kartą, zanim potaniał (`sila-test.mjs`).
 Zmieniasz `BIJE`, `BAZA`, `BRON`, `KREPA` albo ceny:
 `SCISLE=1 node tools/pojedynki-test.mjs` kończy się kodem 1, gdy któraś para się odwróci.
+
+**Każda broń wymiata u siebie** (26.12.2026; gracz: „rakieterzy są mega skuteczni na opancerzone, a inne jednostki nie widać, żeby tak
+wymiatały, nawet na bossa”). Rakietowiec niszczył czołg dwoma trafieniami w ok. 5 s, a bossów bił z tym samym mnożnikiem ×3,6, więc był odpowiedzią na wszystko.
+
+- rakiety: pojazdy ×3,6 → ×2,4, lotnictwo ×2,9 → ×2,3, cena 78 → 90. Czołg pada od trzech trafień;
+- ludzi mocniej koszą czołg i łazik (×1,6 → ×1,9) oraz kolos (×2,5), a śmigłowiec pojazdy (×2,3). Piechur
+  pada teraz od dwóch pocisków czołgu albo kolosa (było trzy) i czterech serii łazika (było pięć), więc nie dokładaj mu zdrowia: przy `hp:inf` 1,2 czołg znów
+  potrzebuje trzech. Za to piechur potaniał (47 → 42);
+- `KLEK`: łazik, czołg, kolos i śmigłowiec trafiają rakietowca za 40%, bo klęczy i jest mały. Bez tego mocniejsze maszyny odwracały kontrę;
+- `NAB` (`battle.krTraf`): na bossa przewaga broni liczy się w 40%, słabość w 35%, a pancerz wcale. Rakiety mają na nim ×1,56 zamiast ×3,6,
+  a piechur ×0,88 zamiast ×0,65. Zdrowie zabrane pierwszemu bossowi na 100 kredytów: rakietowiec 33 → 16%, łazik 7 → 22%, czołg 4 → 11%,
+  piechur 4 → 13%, miotacz 2 → 9% (`tools/wartosc-test.mjs`). Bitwa z bossem trwa tyle samo co przedtem;
+- **widać, od czego zginął** (`ataki3d.skosil`): kto ginie od swojej kontry, tego czołg, haubica i kolos wyrzucają w powietrze, snajper zbija z nóg,
+  miotacz zostawia w ogniu, a śmigłowiec i działa zawsze zrywają pojazdowi wieżę. Dotąd własny obraz zabicia miała tylko rakieta.
+
+Czołg i łazik miały na ludzi ×2,2 i ×2,1, ale wróg też nimi jeździ: gracz bez doświadczenia przechodził wtedy pierwszy front w 63% wypraw zamiast w 83%.
+Przy ×1,9 ma 78%. Nie podnoś ich wyżej bez sprawdzenia `SLAWA=120 SILNY=1 FRONTY=1`.
 
 Gra dowolna ma własny układ i ta zmiana go nie rusza. Tam jednostki zajmują różnie dużo miejsca w armii,
 więc jeden na jednego wygrywa po prostu większa: `TRYB=wojna node tools/pojedynki-test.mjs`.
 
-**Siła kart** (`tools/sila-test.mjs`, 400 bitew na głębokości 9, 26.12.2026): haubica +81, snajper +80, rakietowiec +53, medyk +27,
-miotacz −12, piechur −13, śmigłowiec −35, czołg −39, łazik −71, kolos −71, błąd ±32. Odkąd wróg pamięta, czym gramy, i dobiera kontry, śmigłowiec
-spadł na −125, więc potaniał (95 → 80 kredytów, odnowienie 20 → 17 s). Szybszy snajper wyskoczył na +124, więc podrożał (92 → 102).
-Do zrobienia: łazik i kolos są na dole, a rakietowiec w czołówce każdego z pięciu ostatnich pomiarów.
+**Siła kart** (`tools/sila-test.mjs`, 400 bitew na głębokości 9, 26.12.2026): snajper +56, haubica +52, rakietowiec +23, śmigłowiec +18,
+miotacz +6, medyk −3, kolos −18, czołg −28, piechur −45, łazik −61, błąd ±31. Przed zmianą rakiet dół tabeli to był łazik i kolos (po −71), a haubica
+miała +81. Łazik dalej jest najsłabszy. Haubica skacze między pomiarami od −14 do +95, więc jej ceny nie ruszaj po jednym wyniku.
 
 **Śmigłowiec poluje** (`sim.js`). Był najsłabszą kartą (−73 i −40 w dwóch pomiarach), bo strzelał do najbliższego: połowa strzałów szła
 w piechotę, którą bije słabo, a co piąty w pojazdy. Teraz z celów w zasięgu wybiera maszynę, po obu stronach. Wrogie śmigłowce uderzyły
