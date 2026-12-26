@@ -86,8 +86,8 @@ const stanW = id => { const w = W.R.wrog; return w.spal.includes(id) ? 'spal' : 
 function bazaWroga(){ const w = W.R.wrog, nast = W.nastepnyWroga(); return `<section class="kwb"><h4>Baza wroga</h4><div>${w.q.filter(id => stanW(id) !== 'nie').map(id => `<button class="${stanW(id)}" data-k="wrog" data-a="${id}" title="${WROG[id].n}. ${WROG[id].d}" aria-label="${WROG[id].n}">${ic(WROG[id].ico)}</button>`).join('')}</div><span>${nast ? `Następne: ${WROG[nast].n.toLowerCase()}` : 'Więcej nie zbudują'}</span></section>`; }
 const rajdIko = n => { const id = W.rajd(n); return id ? `<u class="raj">${ic(WROG[id].ico)}</u>` : ''; };
 const bi = id => `<i class="ui bi-${BAZA[id].b}"></i>`;
-function bazaStrip(){ const R = W.R, L = Object.keys(BAZA).filter(id => R.baza[id]), czeka = W.bazaCzeka();
-  return `<section class="kwb my ${czeka ? 'czeka' : ''}"><h4>Twoja baza</h4><div>${L.map(id => `<button class="${W.wGruzach(id) ? 'gruz' : 'stoi'}" data-k="baza" data-a="${id}" title="${BAZA[id].n}" aria-label="${BAZA[id].n}">${ic(BAZA[id].ico)}${!W.wGruzach(id) && R.baza[id].l > 1 ? '<u>II</u>' : ''}</button>`).join('')}${'<i></i>'.repeat(W.wolneMiejsca())}</div><button class="kwb-b" data-k="baza">${czeka ? L.some(W.wGruzach) && !R.bud ? 'Napraw' : 'Buduj' : 'Zobacz'}</button></section>`; }
+const placB = (k, on) => { const R = W.R; return Object.keys(BAZA).filter(id => R.baza[id]).map(id => { const z = W.wGruzach(id); return `<button class="${z ? 'gruz' : 'stoi'} ${id === on ? 'on' : ''}" data-k="${k}" data-a="${id}" title="${BAZA[id].n}" aria-label="${BAZA[id].n}">${ic(BAZA[id].ico)}${!z && R.baza[id].l > 1 ? '<u>II</u>' : ''}</button>`; }).join('') + '<i></i>'.repeat(W.wolneMiejsca()); };
+const bazaStrip = () => { const czeka = W.bazaCzeka(); return `<section class="kwb my ${czeka ? 'czeka' : ''}"><h4>Twoja baza</h4><div>${placB('baza')}</div><button class="kwb-b" data-k="baza">${czeka ? W.mozeBudowac() ? 'Buduj' : 'Napraw' : 'Zobacz'}</button></section>`; };
 const nagIko = n => { const g = W.zapowiedz(n); return g ? `<u class="nag ${g.t ? 't' : ''}">${g.t ? ic(TROF[g.t].ico) : CARDS[g.c].kind === 'unit' ? ico(g.c) : ic(CARDS[g.c].ico)}</u>` : ''; };
 function nagTxt(n){ const g = W.zapowiedz(n); if (!g) return ''; const c = g.c && W.cardOf(g.c);
   return `<dt>Do zdobycia</dt><dd class="kng">${g.t ? ic(TROF[g.t].ico) : CARDS[g.c].kind === 'unit' ? ico(g.c) : ic(CARDS[g.c].ico)}<span><b>${g.t ? TROF[g.t].n : CARDS[g.c].name}</b> <small>${g.t ? TROF[g.t].d : c ? 'poziom ' + rom(c.lvl + 1) : CARDS[g.c].d}</small></span></dd>`; }
@@ -128,13 +128,13 @@ const SCR = {
     const R = W.R, L = W.dobor(), n = R.u.length + 1;
     return head(n > 3 ? 'Czwarty oddział' : 'Trzeci oddział', 'Kogo zabieracie na front?') + `<div class="kbody mid"><div class="kslots">${R.u.map(id => slot(id, { act:'pokaz' })).join('')}<span class="ks nil pick">?</span><em></em>${R.s.map(id => slot(id, { act:'pokaz' })).join('')}</div>
       <div class="krow">${L.map(id => cardHtml(id, 0, { act:'dobierz' })).join('')}</div></div>`; },
-  /* BAZA: jedna budowa po bitwie, naprawy bez limitu. Wszystkie osiem budynków widać naraz, a opis i cena są przy wybranym. */
+  /* BAZA: trzy propozycje na jedną budowę, jak karty po bitwie (gracz 26.12.2026: „dostajemy od razu wszystkie możliwości i w sumie nie
+     wiadomo co wybrać”). Nad nimi pasek z tym, co już stoi: dotknięcie mówi, co to daje, a gruzy mają obok przycisk naprawy. */
   baza(){
-    const R = W.R, id = bsel, st = i => W.wGruzach(i) ? 'gruz' : R.baza[i] ? 'stoi' : W.wolneMiejsca() ? 'wolny' : 'zajete';
-    const kaf = i => { const s = st(i), l = R.baza[i] ? R.baza[i].l : 0, c = W.cenaBud(i), why = W.czemuNie(i); return `<button class="kbu ${s} ${i === id ? 'on' : ''} ${why ? '' : 'moge'}" data-k="budynek" data-a="${i}">${bi(i)}<b>${BAZA[i].n}</b><span class="pips">${[1, 2].map(k => `<i class="${k <= l ? 'on' : ''}"></i>`).join('')}</span><em>${s === 'gruz' ? ic('klucz') + c : c ? zolte(c) : 'poziom II'}</em></button>`; };
-    return naglowek(['bazaDalej', 'wstecz', 'Wróć na mapę'], 'Twoja baza', R.bud ? 'Jedna budowa po każdej bitwie' : 'Budowa po tej bitwie już wykorzystana', kasa()) + `<div class="kbody baz"><div class="kplac">${Object.keys(BAZA).map(kaf).join('')}</div>
-      <section class="kinfo kbi2">${id ? opisB(id) : `<h3>Miejsca: ${Object.keys(R.baza).length} z ${W.MIEJSC}</h3><p>Budynki stoją na polu obok sztabu, a wróg może je zniszczyć. Zniszczony nie działa, dopóki go nie naprawisz.</p><p>Dotknij budynku, żeby zobaczyć, co daje.</p>`}</section>
-      <div class="kact"><button class="kgo ${id && !W.czemuNie(id) ? 'alt' : ''}" data-k="bazaDalej">Ruszamy dalej</button></div></div>`; },
+    const R = W.R, L = W.ofertaBud(), gr = Object.keys(R.baza).filter(W.wGruzach), id = R.baza[bsel] ? bsel : !L.length && !gr.length ? Object.keys(R.baza)[0] : null;
+    return naglowek(['bazaDalej', 'wstecz', 'Wróć na mapę'], 'Twoja baza', L.length ? 'Wybierz jedną budowę' : R.bud ? 'Wszystko już stoi' : 'Następna budowa po bitwie', kasa()) + `<div class="kbody mid baz">${plac(id)}
+      ${gr.length ? `<div class="kgr">${gr.map(i => { const c = W.cenaBud(i), why = W.czemuNie(i); return `<button class="kgo" data-k="buduj" data-a="${i}" ${why ? 'disabled' : ''}>${ic('klucz')}<span>Napraw: ${BAZA[i].n}</span>${zolte(c)}</button>`; }).join('')}</div>` : ''}${id ? opisB(id) : ''}
+      ${L.length ? `<div class="krow">${L.map(budHtml).join('')}</div>` : ''}<div class="krek">${L.length ? `<button class="kskip" data-k="bazaDalej">Nie buduję teraz, propozycje poczekają</button>` : `<button class="kgo alt" data-k="bazaDalej">Ruszamy dalej</button>`}</div></div>`; },
   /* Z NOWEGO BUDYNKU od razu wychodzi jedna z kart, które otworzył. */
   wydane(){
     const w = W.R.wydane; return naglowek(['wyjdz', 'menu', 'Wyjdź do menu'], BAZA[w.b].n, 'Wybierz pierwszą kartę z tego budynku.', kasa()) + `<div class="kbody mid"><div class="kdro">${bi(w.b)}</div><div class="krow">${w.L.map(id => { const c = W.cardOf(id); return cardHtml(id, c ? c.lvl : 0, { act:'wydaj', up:!!c }); }).join('')}</div></div>`; },
@@ -190,11 +190,24 @@ const SCR = {
   /* RESET (gracz 23.12.2026: „pozwalaj zresetować wyprawę”). Jedno pytanie, bo talii nie da się odzyskać. Sława za wygrane bitwy zostaje, więc nikt nie musi dogrywać przegranej talii. */
   reset(){ const w = W.R.stat.won, d = W.R.daily && !W.R.tren; return `<div class="kbody mid end lose"><h2>OD NOWA?</h2><p class="lead">${w ? 'Talia, trofea i żołd z tej wyprawy przepadną. Sława za wygrane bitwy zostaje.' : 'Ta wyprawa zniknie. Nic nie tracisz, bo nie ma w niej jeszcze wygranej bitwy.'}${d ? ' Dzisiejszy rozkaz zapisze się z obecnym wynikiem, a kolejne podejścia będą treningiem.' : ''}</p><div class="kact"><button class="kgo" data-k="resetTak">Zacznij od nowa</button><button class="kgo alt" data-k="resetNie">Gram dalej</button></div></div>`; },
 };
-/* Opis wybranego budynku: co daje teraz, co da następny poziom i jeden przycisk. */
+const plac = id => `<section class="kwb my"><h4>Miejsca: ${Object.keys(W.R.baza).length} z ${W.MIEJSC}</h4><div>${placB('budynek', id)}</div></section>`;
+/* Opis budynku, który już stoi. */
 function opisB(id){
-  const b = W.R.baza[id], D = BAZA[id], l = b ? b.l : 0, why = W.czemuNie(id), co = b && b.z ? 'Napraw' : b ? 'Ulepsz' : 'Zbuduj', koniec = b && !b.z && l > 1;
-  const w = (n, i) => `<dt>Poziom ${rom(i)}</dt><dd class="${n}">${D.d[i - 1]}</dd>`;
-  return `<header>${bi(id)}<div><h3>${D.n}</h3><small>${!b ? 'Jeszcze nie stoi' : b.z ? 'W gruzach, nie działa' : 'Stoi, poziom ' + rom(l)}</small></div></header><dl>${w(l > 0 && !b.z ? 'ma' : '', 1)}${w(l > 1 && !b.z ? 'ma' : '', 2)}</dl>${koniec ? '' : `<button class="kgo" data-k="buduj" data-a="${id}" ${why ? 'disabled' : ''}>${why && !why.startsWith('Brakuje') ? why : `<span>${co} za</span>${zolte(W.cenaBud(id))}`}${why.startsWith('Brakuje') ? `<small>${why}</small>` : ''}</button>`}`; }
+  const b = W.R.baza[id], D = BAZA[id], w = (n, i) => `<dt>Poziom ${rom(i)}</dt><dd class="${n}">${D.d[i - 1]}</dd>`;
+  return `<section class="kinfo kbi2"><header>${bi(id)}<div><h3>${D.n}</h3><small>${b.z ? 'W gruzach, nie działa' : 'Stoi, poziom ' + rom(b.l)}</small></div></header><dl>${w(b.z ? '' : 'ma', 1)}${w(b.l > 1 && !b.z ? 'ma' : '', 2)}</dl><p>Budynki stoją na polu obok sztabu, a wróg może je zniszczyć. Zniszczony nie działa, dopóki go nie naprawisz.</p></section>`; }
+/* CO SIĘ ZMIENI U CIEBIE: sama liczba przed i po, albo karty, które wejdą. Fakt, nie rada. */
+function zmianaB(id, l){
+  const R = W.R, m = W.trofMods().m, od = l - 1, para = (n, a, b) => `<span>${n}</span><b>${a}</b>${ic('dalej')}<b class="po">${b}</b>`;
+  if (id === 'koszary') return para('Limit wojska', ...[od, l].map(x => RB.CAP + (m.cap || 0) + RB.BUD.kosz[x]));
+  if (id === 'rafineria') return para('Kredyty na sekundę', ...[od, l].map(x => String(Math.round(10*(RB.INC + RB.BUD.raf[x])*(m.inc || 1))/10).replace('.', ',')));
+  if (BAZA[id].karty && l < 2) return `<span>Od razu jedna z kart</span><span class="kbk">${W.kartyBud(id).map(k => CARDS[k].kind === 'unit' ? ico(k) : ic(CARDS[k].ico)).join('')}</span>`;
+  if (id === 'laboratorium') return l < 2 ? `<span>Twoje karty na poziomie II</span><b class="po">${R.cards.filter(c => c.lvl === 2).length}</b>` : para('Awanse w bitwie', ...[0, 1].map(x => RB.AW + (R.trof.includes('kronika') ? 1 : 0) + x));
+  if (id === 'warsztat') return `<span>Zniszczone dotąd budynki</span><b class="po">${R.stat.zb || 0}</b>`;
+  if (id === 'dzialobitnia' && l > 1) return para('Strzał co', RB.BUD.dz[1] + ' s', RB.BUD.dz[2] + ' s');
+  return ''; }
+function budHtml(id){
+  const D = BAZA[id], l = W.R.baza[id] ? 2 : 1, c = W.cenaBud(id), z = zmianaB(id, l), brak = c - W.R.gold;
+  return `<button class="kc tr bd ${l > 1 ? 'r3' : ''}" data-k="buduj" data-a="${id}" ${brak > 0 ? 'disabled' : ''}><span class="kc-a">${bi(id)}</span>${l > 1 ? `<span class="kc-t up">${ic('wyzej')}poziom II</span>` : ''}<span class="kc-n"><b>${D.n}</b></span><span class="kc-c">${D.po}</span><span class="kc-d">${D.d[l - 1]}</span>${z ? `<span class="kc-u">${z}</span>` : ''}<span class="kc-p">${zolte(c)}${brak > 0 ? `<small>Brakuje ${brak} żołdu</small>` : ''}</span></button>`; }
 /* Co stało się z bazami w tej bitwie: straty, odbudowa, rajd i nowy budynek wroga. */
 const poBazie = z => { if (!z) return ''; const L = [...z.str.map(id => ['zle', BAZA[id].ico, 'Zniszczone: ' + BAZA[id].n]), ...z.odb.map(id => ['ok', 'klucz', 'Warsztat odbudował: ' + BAZA[id].n]), z.rajd ? ['ok', WROG[z.rajd].ico, (z.przed ? 'Tego już nie postawią: ' : 'Zburzone u wroga: ') + WROG[z.rajd].n] : null, z.wrog ? ['wr', WROG[z.wrog].ico, 'Wróg postawił: ' + WROG[z.wrog].n] : null].filter(Boolean);
   return L.length ? `<p class="kline kpb">${L.map(([k, i, t]) => `<span class="${k}">${ic(i)}<em>${t}</em></span>`).join('')}</p>` : ''; };
@@ -325,10 +338,10 @@ const DO = {
     sel = null; swapId = null; note = ''; over = null; if (bitwa){ closeWyprawa(); G.menu(); } openWyprawa(dz ? 'rozkaz' : 'nowa'); if (f) toast('Zostaje Ci sława: +' + f); },
   poddaj(){ const p = W.R.padl; W.przegrana(p); koniec(false, p.wie); },
   znow(id){ over = null; const k = W.KORPUS.find(x => x.id === id); W.newWyprawa(k && W.korpusOpen(k) ? id : 'piechota'); sel = null; show('mapa'); },
-  baza(id){ bsel = id || Object.keys(BAZA).find(W.wGruzach) || null; show('baza'); }, budynek(id){ bsel = id; show('baza'); },
+  baza(id){ bsel = id || null; show('baza'); }, budynek(id){ bsel = bsel === id ? null : id; show('baza'); },
   bazaDalej(){ bsel = null; W.R.budW = 1; W.save(); show('mapa'); },
   // nic więcej do zrobienia → od razu mapa: jedno dotknięcie mniej
-  buduj(id){ const z = W.wGruzach(id), nowy = !W.R.baza[id]; if (!W.buduj(id)) return; sygnal('gotowe'); toast((z ? 'Naprawione: ' : nowy ? 'Zbudowane: ' : 'Ulepszone: ') + BAZA[id].n); bsel = null; if (W.R.wydane || !W.bazaCzeka()) show('mapa'); else show('baza'); },
+  buduj(id){ const z = W.wGruzach(id), nowy = !W.R.baza[id]; if (!W.buduj(id)) return; sygnal('gotowe'); bsel = null; if (!W.R.wydane && W.bazaCzeka()) return show('baza'); show('mapa'); if (scr === 'mapa') toast((z ? 'Naprawione: ' : nowy ? 'Zbudowane: ' : 'Ulepszone: ') + BAZA[id].n); },      // dymek tylko na mapie: na kartach zasłaniałby wybór
   wydaj(id){ W.wezWydane(id); sygnal('gotowe'); show('mapa'); },
   wrog(id){ const s = stanW(id), o = WROG[id].n + (s === 'spal' ? ': spalone' : s === 'nast' ? ': stanie po następnej bitwie' : '') + '. ' + WROG[id].d; toast(o); },
   dobierz(id){ W.wezDobor(id); sel = null; sygnal('gotowe'); show('mapa'); },

@@ -34,6 +34,7 @@
      ZIARNO   początek ciągu losowego (1); ten sam numer daje te same wyprawy
      BAZA     co bot buduje między bitwami: nic (0) | lista po przecinku, w tej kolejności (BAZA=koszary,rafineria,laboratorium);
               domyślnie losowa kolejność z ziarna, najpierw naprawy. Nazwy jak w src/baza.js.
+              Wybiera tylko z trzech propozycji (run.ofertaBud), więc lista mówi, co woli, a nie co na pewno postawi.
      FRONTY   1 albo 2 — wyprawa kończy się po bossie tego frontu (szybszy pomiar)
      JEDNA    1 — tylko pierwsza bitwa każdej wyprawy
      NOWY     1 — pierwsza gra w życiu: dwa oddziały i żadnego doboru przed bitwą
