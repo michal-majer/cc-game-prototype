@@ -42,11 +42,11 @@ export const CARDS = {
   rkt:   { kind:'unit', cost:78, cd:10, name:'Rakietowiec',   d:'Z daleka rozbija pancerz i śmigłowce.', rar:1 },
   lazik: { kind:'unit', cost:66, cd:9, name:'Łazik',       d:'Szybki; kosi piechotę, poluje na artylerię.', rar:1 },
   ogn:   { kind:'unit', cost:70, cd:11, name:'Miotacz',     d:'Z bliska pali całe grupy piechoty.', rar:1 },
-  snip:  { kind:'unit', cost:92, cd:12, name:'Snajper',    d:'Jeden strzał, jeden żołnierz, ogromny zasięg.', rar:2 },
+  snip:  { kind:'unit', cost:102, cd:12, name:'Snajper',    d:'Bije ludzi i lotnictwo z ogromnej odległości.', rar:2 },
   med:   { kind:'unit', cost:60, cd:16, name:'Medyk',       d:'Idzie za strzelcami i stawia rannych na nogi.', rar:2 },
   tank:  { kind:'unit', cost:72, cd:13, name:'Czołg',       d:'Przyjmuje ogień, gniecie piechotę.', rar:1 },
   arty:  { kind:'unit', cost:90, cd:14, name:'Haubica',      d:'Bije przez pół pola, bastion też z daleka. Bezbronna z bliska.', rar:2 },
-  heli:  { kind:'unit', cost:95, cd:20, name:'Śmigłowiec',    d:'Leci nad frontem, poluje na czołgi i haubice.', rar:3 },
+  heli:  { kind:'unit', cost:80, cd:17, name:'Śmigłowiec',    d:'Leci nad frontem, poluje na czołgi i haubice.', rar:3 },
   kolos: { kind:'unit', cost:94, cd:22, name:'Kolos',        d:'Żelazna ściana z dwoma działami.', rar:3 },
   zryw:   { kind:'sup', cd:26, name:'Zryw',    ico:'zryw', d:'Leczy wojsko o 75%. Przez 12 s jest ono szybsze i dostaje o 30% mniej obrażeń.', rar:1 },
   ostrzal:{ kind:'sup', cd:36, name:'Ostrzał', ico:'ostrzal', aim:true, r:92,  d:'Szesnaście pocisków w okrąg.', rar:1 },
@@ -414,6 +414,7 @@ function bazaPoBitwie(n, kr){
 function dosyp(){
   if (!R.baza){ R.baza = bazaNaStart({ id:R.korpus }); for (const c of R.cards){ const b = zBudynku(c.id); if (b && !R.baza[b]) R.baza[b] = { l:1, z:0 }; if (c.lvl > 2) R.baza.laboratorium = { l:1, z:0 }; } R.bud = 1; }
   if (!R.wrog) wrogFront();
+  R.slotU = Math.max(R.slotU, R.act ? 6 : R.stat.won >= SLOT5 ? 5 : 4);
   doWyboru();
 }
 
@@ -432,13 +433,20 @@ export function mission(n){
 /* DOŚWIADCZENIE KONTA (battle RB.WET). Do 0,2 dochodzi się samym graniem, resztę dają wyłącznie WYGRANE wyprawy: sława rośnie też
    od przegranych, a trudniej ma mieć ten, kto wygrywa, nie ten, kto długo próbuje. Po jednej 0,55, po dwóch 0,9, od czterech 1,5. */
 export const weteran = () => { const m = loadMeta(); return Math.min(1.5, Math.min(0.2, m.fame/500) + (m.wins || 0)*0.35); };
-export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel, nowy:R.nowy && !R.stat.won ? 1 : 0, wet:R.daily ? 0.2 : weteran(), baza:bazaDoBitwy(), wrog:R.wrog.stoi });      // rozkaz dnia jest dla wszystkich ten sam
+export const spec = n => ({ act:R.act, bi:bossNr(), bk:R.daily ? DZIEN_BOSS[R.bi] : 1, depth:n.depth, kind:n.kind, doc:n.doc, affix:n.affix, T:n.T, cel:n.cel, nowy:R.nowy && !R.stat.won ? 1 : 0, wet:R.daily ? 0.2 : weteran(), baza:bazaDoBitwy(), wrog:R.wrog.stoi, znaja:R.znaja });      // rozkaz dnia jest dla wszystkich ten sam
 export const deck = () => ({ u:R.u.map(id => battleCard(cardOf(id))), s:R.s.map(id => battleCard(cardOf(id))) });
 export function trofMods(){ const m = {}, f = {}; for (const id of R.trof){ const T = TROF[id]; if (!T) continue; if (T.m) for (const k in T.m) m[k] = (m[k] || 1)*T.m[k]; if (T.f) f[id] = 1; }
   for (const c of R.cards){ const D = droga(c); if (!D) continue; f['s_' + c.id] = c.sp; if (c.lvl >= 3) f['m_' + c.id] = 1; if (D.m) for (const k in D.m) m[k] = (m[k] || 1)*D.m[k]; if (D.m3 && c.lvl >= 3) for (const k in D.m3) m[k] = (m[k] || 1)*D.m3[k]; }      // specjalizacje mówią tym samym językiem
   return { m, f }; }
 
 const ZOLD = { walka:28, obrona:28, elita:45, boss:70 };
+/* MIEJSCA W SKŁADZIE (gracz 25.12.2026: „limit 4 jednostek to za mało, przy drugiej części wyprawy jest dość nudno”). Były cztery przez cały
+   pierwszy front i pięć do końca. Teraz piąte otwiera trzecia wygrana, a szóste pierwszy boss: w połowie wyprawy jest z czego odpowiadać. */
+const SLOT5 = 3;
+/* ROZPOZNALI: wróg pamięta, czym graliśmy w poprzednich bitwach (udział w wydanych kredytach, ostatnia waży połowę), i pierwsze rzuty
+   dobiera pod to. Kto gra w kółko tym samym, ten dostaje kontrę od pierwszej minuty. */
+const rozpoznaja = (z, u) => { let w = 0; for (const t in u || {}) w += u[t]; if (!w) return z; const o = {}; for (const t of new Set([...Object.keys(z || {}), ...Object.keys(u)])){ const v = Math.round(100*((z ? 0.5*(z[t] || 0) : 0) + (z ? 0.5 : 1)*(u[t] || 0)/w))/100; if (v >= 0.05) o[t] = v; } return o; };
+export const rozpoznane = () => Object.entries(R.znaja || {}).filter(([, v]) => v >= 0.25).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([t]) => t);
 export const ZOLD_CEL = 16;                                                                // żołd za cel dodatkowy: pół karty w magazynie
 // po wygranej: żołd, propozycje kart i trofeów; zapis od razu, żeby odświeżenie strony niczego nie zgubiło
 export function winFight(n, hp, kr){
@@ -446,8 +454,9 @@ export function winFight(n, hp, kr){
   R.hp = Math.max(1, Math.round(hp)); R.stat.won++; R.stat.kills += kr.kills; R.stat.t += kr.t; R.fight = null; if (cel){ R.stat.cel = (R.stat.cel || 0) + (zalicz ? 1 : 0); } slad(n, kr, true, zalicz);
   const g = ZOLD[n.kind] || ZOLD.walka, zm = bazaPoBitwie(n, kr); let gold;
   zZiarna(tu('nagroda'), () => { gold = g + rnd(9); R.reward = { gold, kind:n.kind, cards:offerCards(3, { pewna:n.nag && n.nag.c }), trof:n.kind === 'elita' || n.kind === 'boss' ? offerTrof(3, { pewna:n.nag && n.nag.t }) : null, cel:cel ? { id:cel.id, p:cel.p, ok:zalicz ? 1 : 0, g:ZOLD_CEL } : null, naj:najlepszy(), baza:zm }; }); R.gold += gold + (zalicz ? ZOLD_CEL : 0);
-  if (n.kind === 'boss'){ R.stat.boss++; R.reward.heal = heal(0.45); if (R.act === 0) { R.slotU = 5; R.reward.slot = 'piąty oddział w składzie'; } if (R.act === 1){ R.slotS = 2; R.reward.slot = 'drugie wsparcie w składzie'; } }
-  else R.reward.heal = heal(0.04 + (zm.nap || 0));
+  if (n.kind === 'boss'){ R.stat.boss++; R.reward.heal = heal(0.45); if (R.act === 0){ R.slotU = 6; R.reward.slot = 'szósty oddział w składzie'; } if (R.act === 1){ R.slotS = 2; R.reward.slot = 'drugie wsparcie w składzie'; } }
+  else { R.reward.heal = heal(0.04 + (zm.nap || 0)); if (R.slotU < 5 && R.stat.won >= SLOT5){ R.slotU = 5; R.reward.slot = 'piąty oddział w składzie'; } }
+  R.znaja = rozpoznaja(R.znaja, kr.uzyte);
   save(); return R.reward;
 }
 /* ŚLAD bitwy do podsumowania i do wyniku, który gracz wysyła znajomym:

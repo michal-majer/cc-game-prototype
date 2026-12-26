@@ -11,12 +11,13 @@
      TRYB=wojna node tools/pojedynki-test.mjs      # gra dowolna: sześć jednostek bez mnożników wyprawy
      PARA="tank rkt" node tools/pojedynki-test.mjs # jedna para, z czasem i stratami
      SCISLE=1 …                                    # kod wyjścia 1, gdy zasady niżej są złamane
+     POZIOM=2.5 …                                  # obie strony tyle razy mocniejsze (karty na III, wróg w głębi): układ ma być ten sam, co na I
      POPRAWKI="BIJE.inf.p=0.6;BAZA.hp:tank=1.1"    # pokrętła w locie (BIJE, BAZA, BRON, KREPA)
 
    ========================================================================= */
 const E = process.env, log = console.log, WOJNA = E.TRYB === 'wojna', POPR = E.POPRAWKI || ''; delete process.env.POPRAWKI;
 const { zasiej, W, B, C } = await import('./wyprawa-test.mjs');
-const F = globalThis.__front, { S, SECT } = F, N = +(E.N || 40), DT = 0.05, MAX = 120, START = +(E.START || 420);
+const F = globalThis.__front, { S, SECT } = F, N = +(E.N || 40), DT = 0.05, MAX = 120, START = +(E.START || 420), POZ = +(E.POZIOM || 1);
 for (const p of POPR.split(';').filter(Boolean)){ const [w, v] = p.split('='), k = w.split('.'), R = { BIJE:B.BIJE, KREPA:B.KREPA, BAZA:B.RB.BAZA, BRON:B.RB.BRON, U:C.U }; let o = R; while (k.length > 1) o = o[k.shift()]; o[k[0]] = JSON.parse(v); }
 
 export const WALCZY = WOJNA ? ['inf', 'rkt', 'lazik', 'tank', 'arty', 'kolos'] : ['inf', 'rkt', 'ogn', 'snip', 'lazik', 'tank', 'arty', 'kolos', 'heli'];
@@ -33,8 +34,8 @@ function arena(){
 }
 /* nasi, ich — listy typów; zwraca { p, e, t }: ile zdrowia (0..1 na jednostkę) zostało każdej stronie */
 export function starcie(nasi, ich, ziarno, moc = 1){                               // moc: o ile silniejszy (zdrowie, a ogień trochę mniej) jest wróg
-  zasiej(ziarno); arena(); if (S.kr){ S.kr.eHp = moc; S.kr.eDmg = moc**0.62; } const x0 = C.BASE_R + (WOJNA ? 700 : 900), y = x => C.roadY(0, x);
-  const kol = (L, side) => L.map((t, i) => { const x = x0 + (side === 'p' ? -1 : 1)*(START/2 + ((i/3) | 0)*30), u = F.spawn(t, side, x, y(x) + ((i % 3) - (Math.min(L.length, 3) - 1)/2)*34, 0, null, 1); u.slot = 0; u.formD = 0; if (side === 'e') u.nat = 1; return u; });      // nat: wróg dostał rozkaz ataku, inaczej stałby na zbiórce (battle.dowodca)
+  zasiej(ziarno); arena(); if (S.kr){ S.kr.eHp = moc*POZ; S.kr.eDmg = moc**0.62*POZ; } const x0 = C.BASE_R + (WOJNA ? 700 : 900), y = x => C.roadY(0, x);
+  const kol = (L, side) => L.map((t, i) => { const x = x0 + (side === 'p' ? -1 : 1)*(START/2 + ((i/3) | 0)*30), u = F.spawn(t, side, x, y(x) + ((i % 3) - (Math.min(L.length, 3) - 1)/2)*34, 0, null, side === 'p' ? POZ : 1); u.slot = 0; u.formD = 0; if (side === 'e') u.nat = 1; return u; });      // nat: wróg dostał rozkaz ataku, inaczej stałby na zbiórce (battle.dowodca)
   const P = kol(nasi, 'p'), Q = kol(ich, 'e'); if (Math.random() < 0.5) S.units.reverse();      // kto pierwszy na liście, ten ma o jeden krok więcej; w grze kolejność jest przypadkowa
   const z = L => L.reduce((s, u) => s + Math.max(0, u.hp)/u.maxHp, 0); let t = 0;
   while (t < MAX && z(P) > 0 && z(Q) > 0){ F.update(DT); t += DT; if (S.state !== 'play') S.state = 'play'; }

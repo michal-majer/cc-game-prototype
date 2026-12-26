@@ -269,6 +269,10 @@ export const RB_BAS = { dmg:24, range:190, splR:30, splN:2 };      // zasięg li
    mur 14 px głębiej, a ścisk i pościg za wrogiem spod bramy dopychały czołg lufą w basztę.                    */
 export const MUR_X = 26; const MUR_H = 124, NOS = { inf:17, rkt:13, snip:24, ogn:18, med:13, lazik:15, tank:33, arty:33, kolos:44 };
 export const podMurem = t => S.bastion.x - MUR_X - 10 - (NOS[t] || 17);      // dalej nie wchodzi nikt z naszych
+/* OSTRZAŁ Z DALEKA. Snajper bije z 285, haubica z 300, a okopani wrogowie reagowali tylko na to, co podeszło: załoga do 60, a linia do 170 px
+   za swój zasięg. Stali więc i dawali się wystrzelać (jedna czwarta wszystkich obrażeń wroga trafiała w takich). Trafiony i jego sąsiedzi idą
+   teraz na strzelca tak daleko, jak on ma dłuższy zasięg. */
+const odlegly = (u, t, d) => u.bity>0 && t && U[t.type] ? Math.max(0, U[t.type].range - d.range) : 0;
 const mur = o => !!S.kr && o === S.bastion;
 const celY = (o, y) => mur(o) ? clamp(y, o.y - MUR_H, o.y + MUR_H) : o.y;
 // luźny szyk i obchodzenie kolegów: wojna mas i wyprawa
@@ -699,10 +703,10 @@ export function update(dt){
          wychodzi najwyżej o ZAL.smycz przed punkt. Bez tego biegła do sztabu i punkt zostawał pusty.     */
       if (u.zal){
         if (u.zal.own===1 && !u.tyl){ u.zal=null; u.dug=0; }
-        else { const dx=u.zx-u.x; if (!t || bd > d.range+RB.ZAL.czuj){ vx = Math.abs(dx)<6 ? 0 : Math.sign(dx); vy = 0; } else if (vx<0 && u.x < u.zal.x-RB.ZAL.smycz) vx = 0; }
+        else { const dx=u.zx-u.x, daleko=odlegly(u,t,d); if (!t || bd > d.range+RB.ZAL.czuj+daleko){ vx = Math.abs(dx)<6 ? 0 : Math.sign(dx); vy = 0; } else if (vx<0 && u.x < u.zal.x-RB.ZAL.smycz-daleko) vx = 0; }
       }
       // rozkaz „trzymaj” po ich stronie (battle.dowodca): wraca na linię, a za celem wychodzi najwyżej o smycz
-      else if (S.kr && krStoi(u)){ const hx=krLiniaE(u), dx=hx-u.x; if (!t || bd > d.range+(u.bity>0 ? RB.TRZYMAJ.wypad : RB.ZAL.czuj) || dx > (u.bity>0 ? RB.TRZYMAJ.wypad : RB.WROG.smycz)){ vx = Math.abs(dx)<8 ? 0 : Math.sign(dx); vy = 0; } }
+      else if (S.kr && krStoi(u)){ const hx=krLiniaE(u), dx=hx-u.x, daleko=odlegly(u,t,d); if (!t || bd > d.range+daleko+(u.bity>0 ? RB.TRZYMAJ.wypad : RB.ZAL.czuj) || dx > daleko+(u.bity>0 ? RB.TRZYMAJ.wypad : RB.WROG.smycz)){ vx = Math.abs(dx)<8 ? 0 : Math.sign(dx); vy = 0; } }
       // wyprawa: wróg nie mija punktu, który da się odbić, tylko staje przy nim, aż go przejmie
       if (S.kr && u.side==='e' && !t && !u.boss && !u.air && vx<0 && SECT.some(q=>q.own!==-1 && !q.spal && Math.abs(u.x-q.x)<24)) vx=0;
       const fwd = u.side==='p' ? 1 : -1;

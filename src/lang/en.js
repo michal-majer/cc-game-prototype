@@ -21,7 +21,7 @@ export default {
 'Rakietowcy':'Rocket Teams', 'Rakietowiec':'Rocket Trooper', 'Z daleka rozbijają pancerz i śmigłowce.':'Break armour and gunships from a distance.',
 'Łaziki':'Buggies', 'Łazik':'Buggy', 'Szybkie; kosza piechotę, polują na artylerię.':'Fast. Mow down infantry and hunt artillery.',
 'Miotacze':'Flamers', 'Miotacz':'Flamer', 'Z bliska palą całe grupy piechoty.':'Burn whole groups of infantry at close range.',
-'Snajperzy':'Snipers', 'Snajper':'Sniper', 'Jeden strzał, jeden żołnierz, ogromny zasięg.':'One shot, one soldier, huge range.',
+'Snajperzy':'Snipers', 'Snajper':'Sniper', 'Bije ludzi i lotnictwo z ogromnej odległości.':'Hits people and aircraft from a huge distance.', 'Rozpoznali':'They know', 'dobiorą pod to kontrę':'they will counter this', 'Kontruderzenie':'Counter-strike', 'Grupa rozbita':'Group broken', 'Ze sztabu: +# kredytów i gotowe karty':'From HQ: +# credits and all cards ready', 'Ściągnęli odwody: #. Wyjdą razem za # s':'They called up # reserves. All coming out in # s',
 'Medycy':'Medics', 'Medyk':'Medic', 'Idzie za strzelcami i stawia rannych na nogi.':'Follows the riflemen and puts the wounded back on their feet.',
 'Czołg':'Tank', 'Czołgi':'Tanks', 'Przyjmuje ogień, gniecie piechotę.':'Soaks up fire, crushes infantry.',
 'Haubice':'Howitzers', 'Haubica':'Howitzer', 'Artyleria':'Artillery', 'Bije przez pół pola, bastion też z daleka. Bezbronna z bliska.':'Hits across half the field, outranges the bastion. Helpless up close.',
@@ -68,7 +68,7 @@ export default {
 'Korpus piechoty':'Infantry Corps', 
 'Korpus pancerny':'Armoured Corps', 'Czołgi i łaziki od razu na poziomie II, a czołgi także w lepszej blasze.':'Tanks and buggies at level II from the start, tanks in better armour too.',
 'Korpus desantowy':'Airborne Corps', 'Snajperzy i łaziki od razu na poziomie II i niebo po Twojej stronie.':'Snipers and buggies at level II from the start, and the sky on your side.',
-'karta {}':'card {}', 'trofeum {}':'trophy {}', 'piąty oddział w składzie':'fifth squad slot', 'drugie wsparcie w składzie':'second support slot',
+'karta {}':'card {}', 'trofeum {}':'trophy {}', 'piąty oddział w składzie':'fifth squad slot', 'szósty oddział w składzie':'sixth squad slot', 'drugie wsparcie w składzie':'second support slot',
 'Przy # odblokujesz: {}':'At # you unlock: {}', 'Przy # odblokujesz: {}. Wyprawy: #, wygrane: #':'At # you unlock: {}. Expeditions: #, won: #', 'Wszystko odblokowane':'Everything unlocked', 'Wszystko odblokowane. Wyprawy: #, wygrane: #':'Everything unlocked. Expeditions: #, won: #',
 '# sławy':'# renown', '+# sławy':'+# renown', '# sławy, masz #':'# renown, you have #', 'Odblokowane: {}':'Unlocked: {}', 'Jeszcze # do odblokowania: {}':'# more to unlock: {}',
 
