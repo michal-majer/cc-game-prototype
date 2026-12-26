@@ -171,6 +171,7 @@ czegokolwiek: ładuje prawdziwe `src/`, a obraz i interfejs podmienia na atrapy.
 RUNS=8 BOT=sredni node tools/wyprawa-test.mjs                 # typowy gracz
 ROZKAZ=1 RUNS=6 BOT=sredni node tools/wyprawa-test.mjs        # sześć kolejnych rozkazów dnia
 POPRAWKI="E.rate=6;DZIALA.dmg=20" node tools/wyprawa-test.mjs  # próba innych liczb bez zmiany kodu
+TYLKO=inf FRONTY=2 node tools/wyprawa-test.mjs  # bot wysyła tylko te karty (po przecinku), wyprawa kończy się na drugim bossie
 ```
 
 `tools/sila-test.mjs` mierzy pojedyncze klocki: losuje talię, trofea i wsparcie, rozgrywa jedną bitwę
@@ -487,7 +488,8 @@ klęka, strzela raz na 2,4 s i przeładowuje, czołg bije co 2,4 s, piechota ser
 
 **Zalążek zamiast gotowej talii.** Uwaga gracza z 23.12.2026: „Może nie powinniśmy zaczynać z 4 jednostkami a 2-3?”.
 Korpus daje dwa oddziały, jedno wsparcie i jedno trofeum. Trzeci oddział wybierasz z trzech przed pierwszą bitwą,
-czwarty przychodzi z nagród, piąte miejsce otwiera pierwszy boss. Przy każdej bitwie na mapie stoi jedna pewna
+czwarty przychodzi z nagród, piąte miejsce otwiera trzecia wygrana bitwa, a szóste pierwszy boss (gracz, 25.12.2026: „limit 4 jednostek
+to za mało, przy drugiej części wyprawy jest dość nudno”; wcześniej było cztery przez cały front i pięć do końca). Przy każdej bitwie na mapie stoi jedna pewna
 nagroda (`run.rozpisz`), więc trasa jest wyborem talii, a „Losuj od nowa” wymienia propozycje za żołd.
 
 **Talie wynikają z mechanik.** Uwagi gracza z 23.12.2026: „brakuje mi różnych buildów, wygląda to dość losowo”
@@ -533,6 +535,37 @@ a wróg ginął w grupkach po dwóch, bo każdy rzut szedł prosto pod lufy. Ter
 Limit wroga (`E_CAP`) to 9 jednostek na początku i do 16 w głębi wyprawy, a jego koszary dodają 3. Liczy tylko tych w polu. Gdy liczył też załogi punktów, rozbicie załogi ostrzałem odblokowywało mu wojsko
 i gracz z ostrzałem wygrywał rzadziej niż bez niego.
 
+**Kontruderzenie** (`RB.KU`, `battle.kontruderzenie`, 26.12.2026; gracz: „powinno być bardziej przeciąganie liny”, „nigdy wróg nie pokonał
+całkowicie mojej grupy”, „brakuje takiego wygrania na żyletki”). Pomiar botem, który gra jak on, dał to samo: my rozbijaliśmy trzy grupy
+wroga na bitwę, on naszą w 1–8% bitew. Teraz:
+
+- wróg zbiera **odwody**: z czasem, za każdego swojego zabitego i za każdy stracony punkt. Każdy nasz poległy je zmniejsza, więc kto wygrywa
+  gładko, ten ściąga na siebie więcej, a kto przegrywa, dostaje chwilę oddechu;
+- gdy odwody i czekająca grupa mają ponad dwa razy tyle siły, co nasze wojsko, wychodzą wszystkie naraz, dobrane przeciw nam i ponad limit pola.
+  Pasek i baner pokazują skład i odliczanie 9 s wcześniej: czas na „Trzymaj”, „Cofnij”, wsparcie albo właściwą kartę;
+- każde następne zbiera się dwa razy wolniej (`gas`), więc bitwa ma jedno, dwa przesilenia i koniec. Odparte otwiera kontratak, jak każdy szturm;
+- **rozbita grupa**: gdy z naszego wojska zostanie 22%, odwody wroga są puste, a sztab daje 120 kredytów i gotowe karty;
+- siłę liczy się prawdziwą (`mocU`: poziom, trofea, belki), a nie ceną. Dowódca ruszał wcześniej na dwa razy silniejszych od siebie.
+
+W bitwach z bossem i w pierwszej bitwie nowego gracza kontruderzeń nie ma.
+
+**Wróg pamięta** (`RB.ZNA`, `run.rozpoznaja`): przez pół minuty to, co wysyłaliśmy w tej bitwie, a między bitwami udział każdej jednostki
+w wydanych kredytach. Pierwsze rzuty dobiera pod to, a mapa mówi, co „Rozpoznali”. Rzadziej wysyła też to, co od naszego wojska ginie,
+a strzelcy z daleka to najwyżej połowa jego składu, żeby mieli kogo mieć przed sobą. Okopani odpowiadają temu, kto bije ich spoza zasięgu
+(`sim.odlegly`): wcześniej snajper i haubica rozbijały załogi za darmo.
+
+| `BOT=gracz` | front 1 | front 2 | cała wyprawa | nasza grupa rozbita (front 1 / 2 / 3) |
+|---|---|---|---|---|
+| gracz, który to zgłosił: `SILNY=1.7 SLAWA=300 WYGRANE=0`, przed | 100% | 98% | 78% | w 1 / 5 / 8% bitew |
+| ten sam, po | 100% | 88% | 63% | w 12 / 27 / 18% bitew, wygrywa z nich 100 / 88 / 50% |
+| sama piechota (`TYLKO=inf`), przed | 83% | 50% | – | w 3 / 41% bitew |
+| sama piechota, po | 46% | 13% | – | w 69 / 80% bitew |
+| słabszy bot: `SILNY=1 SLAWA=120`, przed → po | 79% → 88% | – | – | w 11 → 42% bitew |
+| weteran: `SILNY=1.45 SLAWA=700 WYGRANE=2`, przed → po | 88% → 86% | 42% → 32% | 19% → 7% | – |
+
+Próby po 12–40 wypraw, błąd ±8–14 punktów. Koszt: bitwy są o ok. 30 s dłuższe (131 → 164 s na froncie 1, 157 → 201 s na froncie 2).
+Pierwsza bitwa nowego gracza: 40/40, bez zmian.
+
 **Oblężenie** (`RB.OBL`, `RB.ODW`, `RB.KOF`, `battle.oblezenie`; gracz, 24.12.2026: „nadal za łatwo, jak dojdę do bastionu to już gg”).
 Pomiar: kto doszedł pod mury, wygrywał 98% bitew, miał tam 11 razy więcej siły i nie tracił już nic ze sztabu, bo wróg bez punktów nie miał
 ani kredytów, ani dział. Teraz, gdy padnie ostatni punkt i stoimy pod murami:
@@ -557,7 +590,7 @@ trudniej”). Próba przed budową: baza, która tylko dodaje procenty, podnosi�
   Zniszczony nie działa i zabiera swoje karty, dopóki go nie naprawisz (za żołd, bez limitu napraw). Odpowiedzi: zdobyć punkt, gniazdo rakiet, warsztat;
 - **wróg też buduje**, po jednym po każdej bitwie, i widać to nad mapą razem z tym, co postawi następne. Każda elita to rajd na podany
   z góry budynek: wygrana go burzy albo nie pozwala go postawić;
-- pierwszy front jest trudniejszy tylko dla kogoś, kto już wygrywał (`RB.WET.prog` 4, było 2,6). Pierwsza bitwa w życiu jest bez zmian, nikt nie strzela w niej w bazę.
+- pierwszy front jest trudniejszy tylko dla kogoś, kto już wygrywał (`RB.WET.prog`, od kontruderzeń 2 zamiast 4). Pierwsza bitwa w życiu jest bez zmian, nikt nie strzela w niej w bazę.
 
 Pomiar (bot `gracz`, `SILNY=1.45`, 700 sławy, dwie wygrane wyprawy, po 48 wypraw, przed zmianą 64): było 48% wygranych, teraz 27%, gdy bot zaczyna od koszar
 i rafinerii, 21%, gdy od lotniska i gniazda, 17% przy budowie na ślepo. Bot, który nic nie buduje, wygrywał 14% na wcześniejszych, łatwiejszych
@@ -649,23 +682,23 @@ Talia „cel” zabijała dość szybko i więcej obrażeń nic jej nie dawało 
 12 kredytów za zabitego namierzonego, a „Amunicja smugowa” skraca czekanie na karty. Po połączeniu z #67 i #68: „cel” od −15 do +116
 zależnie od ziarna (było ok. −57), „ogien” i „stany” wyraźnie na plusie, reszta ok. zera lub trochę powyżej.
 
-**Pojedynki** (`tools/pojedynki-test.mjs`, 24.12.2026, 80 starć na parę, połowa z każdej strony pola). Gracz: „sprawdź każdą jednostkę
+**Pojedynki** (`tools/pojedynki-test.mjs`, 26.12.2026, 80 starć na parę, połowa z każdej strony pola). Gracz: „sprawdź każdą jednostkę
 ze sobą 1v1 i upewniaj się, że jest uczciwy papier, kamień, nożyce”. Wiersz ✅ wygrywa albo ❌ przegrywa z kolumną, liczba to
 procent zdrowia, który średnio zostaje zwycięzcy:
 
 | | Piechur | Rakietowiec | Miotacz | Snajper | Łazik | Czołg | Haubica | Kolos | Śmigłowiec |
 |---|---|---|---|---|---|---|---|---|---|
-| **Piechur** | – | ✅ 40 | ❌ 82 | ❌ 100 | ❌ 84 | ❌ 89 | ✅ 95 | ❌ 93 | ❌ 69 |
-| **Rakietowiec** | ❌ 40 | – | ❌ 84 | ❌ 100 | ✅ 28 | ✅ 47 | ✅ 63 | ✅ 21 | ✅ 39 |
-| **Miotacz** | ✅ 82 | ✅ 84 | – | ❌ 51 | ❌ 56 | ❌ 62 | ✅ 98 | ❌ 66 | ❌ 100 |
-| **Snajper** | ✅ 100 | ✅ 100 | ✅ 51 | – | ❌ 74 | ❌ 78 | ❌ 65 | ❌ 85 | ✅ 48 |
-| **Łazik** | ✅ 84 | ❌ 28 | ✅ 56 | ✅ 74 | – | ❌ 41 | ✅ 93 | ❌ 69 | ❌ 82 |
-| **Czołg** | ✅ 89 | ❌ 47 | ✅ 62 | ✅ 78 | ✅ 41 | – | ❌ 38 | ❌ 42 | ❌ 100 |
-| **Haubica** | ❌ 95 | ❌ 63 | ❌ 98 | ✅ 65 | ❌ 93 | ✅ 38 | – | ✅ 23 | ❌ 100 |
-| **Kolos** | ✅ 93 | ❌ 21 | ✅ 66 | ✅ 85 | ✅ 69 | ✅ 42 | ❌ 23 | – | ❌ 100 |
-| **Śmigłowiec** | ✅ 69 | ❌ 39 | ✅ 100 | ❌ 48 | ✅ 82 | ✅ 100 | ✅ 100 | ✅ 100 | – |
+| **Piechur** | – | ✅ 46 | ❌ 80 | ❌ 99 | ❌ 85 | ❌ 92 | ✅ 97 | ❌ 95 | ❌ 63 |
+| **Rakietowiec** | ❌ 46 | – | ❌ 84 | ❌ 87 | ✅ 63 | ✅ 51 | ✅ 73 | ✅ 25 | ✅ 75 |
+| **Miotacz** | ✅ 80 | ✅ 84 | – | ❌ 88 | ❌ 64 | ❌ 67 | ✅ 99 | ❌ 81 | ❌ 100 |
+| **Snajper** | ✅ 99 | ✅ 87 | ✅ 88 | – | ❌ 73 | ❌ 74 | ❌ 47 | ❌ 78 | ✅ 55 |
+| **Łazik** | ✅ 85 | ❌ 63 | ✅ 64 | ✅ 73 | – | ❌ 43 | ✅ 93 | ❌ 64 | ❌ 89 |
+| **Czołg** | ✅ 92 | ❌ 51 | ✅ 67 | ✅ 74 | ✅ 43 | – | ❌ 33 | ❌ 36 | ❌ 100 |
+| **Haubica** | ❌ 97 | ❌ 73 | ❌ 99 | ✅ 47 | ❌ 93 | ✅ 33 | – | ✅ 23 | ❌ 100 |
+| **Kolos** | ✅ 95 | ❌ 25 | ✅ 81 | ✅ 78 | ✅ 64 | ✅ 36 | ❌ 23 | – | ❌ 100 |
+| **Śmigłowiec** | ✅ 63 | ❌ 75 | ✅ 100 | ❌ 55 | ✅ 89 | ✅ 100 | ✅ 100 | ✅ 100 | – |
 
-Najsłabsza kontra to rakietowiec na kolosa (86% wygranych), haubica na kolosa 93%, rakietowiec na łazik 94%, reszta 96–100%. Medyk
+Najsłabsza kontra to rakietowiec na kolosa (79% wygranych), haubica na kolosa 93%, reszta 96–100%. Medyk
 nie strzela, więc nie ma go w tabeli. Co było wcześniej i czego nie cofać:
 
 - rakietowiec („Bije pojazdy”) przegrywał z łazikiem w 99% i z czołgiem w 82% starć, a śmigłowca nie bił nikt;
@@ -674,16 +707,37 @@ nie strzela, więc nie ma go w tabeli. Co było wcześniej i czego nie cofać:
 - haubica cofała się przed piechurem i co chwilę wychodziła mu o piksel z zasięgu, a to kasowało jego strzał (`sim.js`);
 - dowódca wroga i zielony znak na karcie patrzą na typ jednostki, nie na grupę: na rakietowców nie wysyła się już czołgu.
 
-W grupie kontry są mniej pewne i tak ma być: trzy haubice osłaniają się nawzajem i trzech rakietowców wygrywa z nimi tylko w 30%
-starć, trzech piechurów w 50%, a trzech snajperów z trzema miotaczami w 20%. Zmieniasz `BIJE`, `BAZA`, `BRON`, `KREPA` albo ceny:
+**Poprawka z 26.12.2026** (gracz: „balans 1v1 jest taki sobie”). Układ par był cały, ale w grupie trzy na trzy zawodziły trzy kontry:
+piechur i rakietowiec na haubicę po 50%, snajper na miotacza 25%. Teraz nie zawodzi żadna. Snajper strzela częściej i słabiej (co 2,8 s
+zamiast 3,3), miotacz ma mniej zdrowia, piechur trochę więcej i mocniej bije pojazdy, haubica słabiej bije ludzi. Dwóch piechurów
+z medykiem wygrywa teraz z trzema piechurami w 90–100% starć (było 25%); rakietowcom i miotaczom medyk w tak małej grupie dalej nie pomaga.
+Śmigłowca nie osłabiaj na podstawie samych pojedynków: tam zarabia najwięcej, a w całych bitwach był najsłabszą kartą, zanim potaniał (`sila-test.mjs`).
+Zmieniasz `BIJE`, `BAZA`, `BRON`, `KREPA` albo ceny:
 `SCISLE=1 node tools/pojedynki-test.mjs` kończy się kodem 1, gdy któraś para się odwróci.
+
+**Każda broń wymiata u siebie** (26.12.2026; gracz: „rakieterzy są mega skuteczni na opancerzone, a inne jednostki nie widać, żeby tak
+wymiatały, nawet na bossa”). Rakietowiec niszczył czołg dwoma trafieniami w ok. 5 s, a bossów bił z tym samym mnożnikiem ×3,6, więc był odpowiedzią na wszystko.
+
+- rakiety: pojazdy ×3,6 → ×2,4, lotnictwo ×2,9 → ×2,3, cena 78 → 90. Czołg pada od trzech trafień;
+- ludzi mocniej koszą czołg i łazik (×1,6 → ×1,9) oraz kolos (×2,5), a śmigłowiec pojazdy (×2,3). Piechur
+  pada teraz od dwóch pocisków czołgu albo kolosa (było trzy) i czterech serii łazika (było pięć), więc nie dokładaj mu zdrowia: przy `hp:inf` 1,2 czołg znów
+  potrzebuje trzech. Za to piechur potaniał (47 → 42);
+- `KLEK`: łazik, czołg, kolos i śmigłowiec trafiają rakietowca za 40%, bo klęczy i jest mały. Bez tego mocniejsze maszyny odwracały kontrę;
+- `NAB` (`battle.krTraf`): na bossa przewaga broni liczy się w 40%, słabość w 35%, a pancerz wcale. Rakiety mają na nim ×1,56 zamiast ×3,6,
+  a piechur ×0,88 zamiast ×0,65. Zdrowie zabrane pierwszemu bossowi na 100 kredytów: rakietowiec 33 → 16%, łazik 7 → 22%, czołg 4 → 11%,
+  piechur 4 → 13%, miotacz 2 → 9% (`tools/wartosc-test.mjs`). Bitwa z bossem trwa tyle samo co przedtem;
+- **widać, od czego zginął** (`ataki3d.skosil`): kto ginie od swojej kontry, tego czołg, haubica i kolos wyrzucają w powietrze, snajper zbija z nóg,
+  miotacz zostawia w ogniu, a śmigłowiec i działa zawsze zrywają pojazdowi wieżę. Dotąd własny obraz zabicia miała tylko rakieta.
+
+Czołg i łazik miały na ludzi ×2,2 i ×2,1, ale wróg też nimi jeździ: gracz bez doświadczenia przechodził wtedy pierwszy front w 63% wypraw zamiast w 83%.
+Przy ×1,9 ma 78%. Nie podnoś ich wyżej bez sprawdzenia `SLAWA=120 SILNY=1 FRONTY=1`.
 
 Gra dowolna ma własny układ i ta zmiana go nie rusza. Tam jednostki zajmują różnie dużo miejsca w armii,
 więc jeden na jednego wygrywa po prostu większa: `TRYB=wojna node tools/pojedynki-test.mjs`.
 
-**Siła kart** (`tools/sila-test.mjs`, 680 bitew na głębokości 9, 24.12.2026): rakietowiec +83, haubica +54, snajper +29, kolos −14,
-śmigłowiec −16, medyk −21, łazik −22, miotacz −26, piechur −29, czołg −37, błąd ±20. Do zrobienia: rakietowiec jest
-w czołówce każdego z czterech ostatnich pomiarów (od +36 do +83).
+**Siła kart** (`tools/sila-test.mjs`, 400 bitew na głębokości 9, 26.12.2026): snajper +56, haubica +52, rakietowiec +23, śmigłowiec +18,
+miotacz +6, medyk −3, kolos −18, czołg −28, piechur −45, łazik −61, błąd ±31. Przed zmianą rakiet dół tabeli to był łazik i kolos (po −71), a haubica
+miała +81. Łazik dalej jest najsłabszy. Haubica skacze między pomiarami od −14 do +95, więc jej ceny nie ruszaj po jednym wyniku.
 
 **Śmigłowiec poluje** (`sim.js`). Był najsłabszą kartą (−73 i −40 w dwóch pomiarach), bo strzelał do najbliższego: połowa strzałów szła
 w piechotę, którą bije słabo, a co piąty w pojazdy. Teraz z celów w zasięgu wybiera maszynę, po obu stronach. Wrogie śmigłowce uderzyły
