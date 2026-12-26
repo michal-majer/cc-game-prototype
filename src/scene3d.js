@@ -36,7 +36,7 @@ import { radarLvl, fits, fitsMoved } from './buildings.js';
 import { wavePlan } from './enemy.js';
 import { CRATE_FALL, barrPos } from './twists.js';
 import { DROP_FALL } from './orders.js';
-import { initAtaki, smugaBroni, atak, cofniecie, wyroznij, wzrost, ranga, stopien, rytm, RYTM } from './ataki3d.js';
+import { initAtaki, smugaBroni, atak, cofniecie, wyroznij, skosil, wzrost, ranga, stopien, rytm, RYTM } from './ataki3d.js';
 
 const Q = new URLSearchParams(location.search);
 const FX = Q.get('fx') !== '0', NOAUTO = Q.get('fx') === '2', SKYDEV = Q.get('sky');      // ?sky=-1..1 trzyma porę dnia (zrzuty)
@@ -738,6 +738,7 @@ function syncUnits(dt){
 /* POLEGLI. Symulacja zgłasza śmierć, tu zostaje ciało albo wrak: piechur pada,
    czołgowi wybuch zrywa wieżę (część spada obok, do góry dnem), a po chwili
    wszystko zapada się w ziemię.                                              */
+const GW = 260;      // ciążenie wyrzuconego ciała
 const TURH = { tank: 5, lazik: 4, arty: 6, kolos: 8.5 };
 function syncWrecks(dt, out){
   if (S.deaths && S.deaths.length){
@@ -746,6 +747,8 @@ function syncWrecks(dt, out){
       const w = { sc: d.u ? wzrost(d.u) : d.sc || 1, fall: d.type === 'heli' ? HELI_H : 0, up: 0, tilt: 0, spin: 0, key, type: d.type, x: d.x, z: d.y, t: 0, life: foot ? 5 : 16, foot, ry: ry + (foot ? R(-0.5, 0.5) : 0), g, rz: foot ? (Math.random() < 0.65 ? 1.5 : -1.5) : R(-0.05, 0.05), rx: foot ? R(-0.25, 0.25) : R(-0.07, 0.07), ta: d.u && d.u._ta != null ? d.u._ta - ry : R(-1, 1) };
       if (TURH[d.type]){ const off = Math.random() < (d.type === 'kolos' ? 0.3 : 0.45), a = R(0, 6.28), sp = R(14, 30);
         w.up = off ? R(105, 150) : R(26, 44); w.off = off; w.vx = off ? Math.cos(a)*sp : 0; w.vz = off ? Math.sin(a)*sp : 0; w.spin = R(-3, 3); w.tilt = off ? 3.14159*(Math.random() < 0.6 ? 1 : 0) + R(-0.3, 0.3) : R(-0.09, 0.09); w.flip = off ? (Math.random() < 0.5 ? 6.28319 : 0) : 0; }
+      const rzut = d.kon && !out(d.x, d.y) ? skosil(d, d.p ? -1 : 1, foot) : null;      // zginął od swojej kontry: ciało leci, pojazdowi zawsze zrywa wieżę
+      if (rzut && foot){ w.up = rzut.up; w.bok = rzut.bok; } else if (rzut && TURH[d.type] && !w.off){ w.up = 105 + rzut.up*0.4; w.off = true; w.vx = rzut.bok*0.8; w.vz = R(-14, 14); w.tilt = 3.14159; w.flip = 6.28319; }
       wrecks.push(w);
       if (!foot && d.type !== 'heli'){ burns.push({ x: d.x, z: d.y, t: R(5, 10), size: 2.4 + U[d.type].sz*0.34 }); mark({ c: 2 + (Math.random()*2 | 0), x: d.x, y: d.y, r: 14 + U[d.type].sz*1.6, a: 0.85, ang: R(0, 6.28), life: 70 }); }
       if (wrecks.length > 110) wrecks.shift();
@@ -760,8 +763,9 @@ function syncWrecks(dt, out){
     if (out(w.x, w.z)) continue;
     const vs = VS(w.type)*w.sc, g = w.g, sink = Math.max(0, (w.t - (w.life - 1.8))/1.8), f = w.t/w.life;
     if (w.foot){                                                              // kolana puszczają, ciało leci i raz odbija się od ziemi
+      const T = w.up*2/GW, tl = Math.min(w.t, T), lot = w.up ? Math.max(0, w.up*tl - GW*tl*tl/2) : 0; if (w.up && !w.pad && w.t >= T){ w.pad = 1; puff(w.x + w.bok*T, 2, w.z, { s0: 5, s1: 15, life: 0.6, a: 0.4, tone: DUST, vy: 6 }); }
       const q = Math.min(1, w.t*2.7), fall = q < 1 ? q*q : 1 - 0.05*Math.max(0, Math.sin((w.t - 0.37)*14))*Math.exp(-(w.t - 0.37)*7);
-      dummy.position.set(w.x - Math.cos(w.ry)*w.rz*3*q, 2.4*q - sink*6, w.z + Math.sin(w.ry)*w.rz*3*q); dummy.rotation.set(w.rx*q, w.ry, w.rz*fall, 'YXZ'); dummy.scale.set(vs, vs, vs); dummy.updateMatrix();
+      dummy.position.set(w.x + (w.bok || 0)*tl - Math.cos(w.ry)*w.rz*3*q, 2.4*q + lot - sink*6, w.z + Math.sin(w.ry)*w.rz*3*q); dummy.rotation.set(w.rx*q, w.ry, w.rz*fall, 'YXZ'); dummy.scale.set(vs, vs, vs); dummy.updateMatrix();
       put(w.key, dummy.matrix, g.ph, g.am*(1 - q), 0, 0, 0, 0, 0, g.seed, 1, 0.5, Math.min(1, w.t*3));
       continue; }
     const dead = w.fall > 0 ? 0.04 : 0.075 + 0.92*f, s = Math.min(1, w.t*5);
