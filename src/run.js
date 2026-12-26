@@ -371,6 +371,7 @@ export const zapowiedz = n => { const g = n.nag; return !g ? null : g.t ? (TROF[
 
 /* ---------------------------------- BAZA -----------------------------------
    Dane i powody: baza.js. R.baza: id → { l:poziom, z:1 gdy w gruzach } · R.bud: jest jeszcze budowa po tej bitwie ·
+   R.ofB: trzy propozycje na tę budowę · R.bylB: te, których gracz ostatnio nie wziął ·
    R.wrog: { q:kolejka budów wroga, stoi:[...], spal:[...] } na bieżący front.                                       */
 const bazaNaStart = k => ({ [NA_START[k.id] || 'koszary']:{ l:1, z:0 } });
 export const stoi = id => R.baza[id] && !R.baza[id].z ? R.baza[id].l : 0;
@@ -384,12 +385,32 @@ export function czemuNie(id){ const b = R.baza[id];
   if (b && !b.z && b.l > 1) return 'Najwyższy poziom';
   if (!b && !wolneMiejsca()) return 'Plac jest pełny';
   if (!(b && b.z) && !R.bud) return 'Następna budowa po bitwie';
+  if (!(b && b.z) && !ofertaBud().includes(id)) return 'Nie ma go w tych propozycjach';
   return R.gold < cenaBud(id) ? 'Brakuje ' + (cenaBud(id) - R.gold) + ' żołdu' : ''; }
+/* TRZY PROPOZYCJE na jedną budowę. Wchodzi tylko to, co coś u gracza zmieni, najwyżej jedno ulepszenie, dopóki są nowe budynki, i co
+   najmniej jedna rzecz, na którą go stać. Niewzięte trafiają na koniec kolejki, więc w dwóch budowach widać prawie wszystko. Gdy gracz nie buduje, te same
+   propozycje czekają do następnej bitwy: oszczędzanie na konkretny budynek ma sens, a pomijanie nie jest losowaniem od nowa. */
+const mozna = id => { const b = R.baza[id]; return b ? !b.z && b.l < 2 : wolneMiejsca() > 0; };
+const maSens = id => { const n = Object.keys(R.baza).length, b = R.baza[id]; if (R.stat.won < (BAZA[id].od || 0)) return false;
+  if (b) return n > 1 || R.stat.won > 1;                                                    // pierwsza budowa wybiera kierunek, a nie wzmacnia to, co już stoi
+  return id === 'laboratorium' ? R.cards.some(c => c.lvl > 1) : id === 'warsztat' ? !!R.stat.zb : true; };
+export function ofertaBud(){
+  if (!R.bud) return []; const stara = (R.ofB || []).filter(mozna); if (R.ofB && stara.length >= Math.min(3, Object.keys(BAZA).filter(mozna).length)) return stara;
+  zZiarna(R.seed + ':oferta' + R.stat.won, () => { const byl = R.bylB || [], q = shuffle(Object.keys(BAZA).filter(id => mozna(id) && !stara.includes(id))).sort((x, y) => maSens(y) - maSens(x) || byl.includes(x) - byl.includes(y));
+    const nowe = q.filter(id => !R.baza[id] && maSens(id)), up = q.filter(id => R.baza[id] && maSens(id)), L = [...stara];
+    const wez = (z, ile) => { for (const id of z){ if (ile < 1 || L.length > 2) return; if (!L.includes(id)){ L.push(id); ile--; } } };
+    if (!L.some(id => R.baza[id])) wez(up, 1); wez(nowe, 3); wez(up, 3); wez(q, 3);
+    if (!L.some(id => cenaBud(id) <= R.gold)){ const t = [...nowe, ...up].find(id => !L.includes(id) && cenaBud(id) <= R.gold); if (t) L[L.length - 1] = t; }
+    R.ofB = L.sort((x, y) => !!R.baza[x] - !!R.baza[y]); });
+  save(); return R.ofB;
+}
+export const mozeBudowac = () => ofertaBud().some(id => cenaBud(id) <= R.gold);
 export const bazaCzeka = () => !!R && Object.keys(BAZA).some(id => !czemuNie(id));
+export const kartyBud = id => (BAZA[id].karty || []).filter(k => open(k) && !(cardOf(k) && cardOf(k).lvl >= maxPoz()));      // co z niego może wyjść od razu
 /* Nowy budynek, wyższy poziom albo naprawa. Budynek, który otwiera karty, od razu daje jedną z nich do wyboru. */
 export function buduj(id){
   if (!BAZA[id] || czemuNie(id)) return false; const b = R.baza[id]; R.gold -= cenaBud(id);
-  if (b && b.z) b.z = 0; else { R.bud = 0; if (b) b.l = 2; else { R.baza[id] = { l:1, z:0 }; const L = (BAZA[id].karty || []).filter(k => open(k) && !(cardOf(k) && cardOf(k).lvl >= maxPoz())); if (L.length) zZiarna(R.seed + ':bud' + id, () => { R.wydane = { b:id, L:shuffle(L).slice(0, 3) }; }); } }
+  if (b && b.z) b.z = 0; else { R.bud = 0; R.bylB = R.ofB.filter(x => x !== id); R.ofB = null; if (b) b.l = 2; else { R.baza[id] = { l:1, z:0 }; const L = kartyBud(id); if (L.length) zZiarna(R.seed + ':bud' + id, () => { R.wydane = { b:id, L:shuffle(L).slice(0, 3) }; }); } }
   save(); return true;
 }
 export function wezWydane(id){ if (!R.wydane || !R.wydane.L.includes(id)) return; gainCard(id); R.wydane = null; save(); }
@@ -404,7 +425,7 @@ export const nastepnyWroga = () => R.wrog.stoi.length >= WROG_MAX ? null : R.wro
 export const rajd = n => n.rajd && WROG[n.rajd] && !R.wrog.spal.includes(n.rajd) ? n.rajd : null;
 /* Po wygranej: co straciliśmy, co odbudował warsztat, co spalił rajd i co wróg w tym czasie postawił. */
 function bazaPoBitwie(n, kr){
-  const zm = { str:[], odb:[] }; for (const id of kr.zburz || []) if (R.baza[id]){ R.baza[id].z = 1; zm.str.push(id); }
+  const zm = { str:[], odb:[] }; for (const id of kr.zburz || []) if (R.baza[id]){ R.baza[id].z = 1; zm.str.push(id); R.stat.zb = (R.stat.zb || 0) + 1; }
   const w = stoi('warsztat'); if (w){ zm.nap = w > 1 ? 0.1 : 0.05; for (const id of Object.keys(R.baza)) if (R.baza[id].z && (w > 1 || !zm.odb.length)){ R.baza[id].z = 0; zm.odb.push(id); } }
   if (rajd(n)){ zm.rajd = n.rajd; zm.przed = R.wrog.stoi.includes(n.rajd) ? 0 : 1; R.wrog.spal.push(n.rajd); R.wrog.stoi = R.wrog.stoi.filter(id => id !== n.rajd); }
   if (n.kind !== 'boss'){ const x = nastepnyWroga(); if (x){ R.wrog.stoi.push(x); zm.wrog = x; } }
