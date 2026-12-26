@@ -584,6 +584,12 @@ W bitwach z bossem i w obronie tego nie ma. W pierwszej bitwie nowego gracza gar
 powinna mieć rozwoju bazy między misjami”, potem „zależy mi na zwiększeniu limitu jednostek i pogłębianie strategii - więc musi być
 trudniej”). Próba przed budową: baza, która tylko dodaje procenty, podnosiła wygrane z 48% do 75%, czyli ułatwiała. Dlatego:
 - **jedna budowa po każdej bitwie, za żołd**, z tej samej kasy co magazyn. Miejsc jest sześć, budynków osiem, każdy ma dwa poziomy;
+- **wybierasz z trzech propozycji** (`run.ofertaBud`; gracz, 26.12.2026: „dostajemy od razu wszystkie możliwości i w sumie nie wiadomo co
+  wybrać”; wcześniej było widać wszystkie osiem kafli, a opis dopiero po dotknięciu). Karta mówi, po co to jest („Więcej wojska na polu”), co robi i co się
+  zmieni u Ciebie („Limit wojska 12 → 15”). To fakt, a nie rada. Pierwsza budowa to zawsze trzy nowe budynki. Działobitnia, gniazdo i laboratorium
+  dochodzą po dwóch wygranych (`od` w `baza.js`), laboratorium dopiero przy karcie na poziomie II, warsztat po pierwszej stracie. Jest wśród nich
+  najwyżej jedno ulepszenie, dopóki są nowe budynki, i coś, na co Cię stać, jeśli w ogóle na coś Cię stać. Niewzięte idą na koniec kolejki, a gdy nie budujesz, te same
+  propozycje czekają do następnej bitwy, więc na budynek można odłożyć;
 - budynek **otwiera** coś, czego bez niego nie ma: fabryka ciężki sprzęt, lotnisko lotnictwo, laboratorium poziom III kart, koszary
   miejsca na polu (12, a z koszarami 15 albo 18). Karty z budynku, którego nie masz, nie wypadają. Nowy budynek daje od razu jedną ze swoich kart;
 - budynki **stoją na polu** obok sztabu. Co trzeci pocisk z dział przy punktach leci w budynek, a nad działem widać w który i za ile sekund.
@@ -596,6 +602,8 @@ Pomiar (bot `gracz`, `SILNY=1.45`, 700 sławy, dwie wygrane wyprawy, po 48 wypra
 i rafinerii, 21%, gdy od lotniska i gniazda, 17% przy budowie na ślepo. Bot, który nic nie buduje, wygrywał 14% na wcześniejszych, łatwiejszych
 liczbach. Pierwszy front przechodzi 71–88% wypraw (było 98%). Wróg niszczy średnio 0,8 budynku na bitwę. Nowy gracz: pierwsza bitwa 40 na 40, cała
 wyprawa 3 na 24 (przed zmianą 1 na 10). Zapis sprzed bazy dostaje budynki, bez których jego karty by nie działały (`run.dosyp`).
+Trzy propozycje zamiast całej listy (26.12.2026, bot bierze z nich losowo) nie zmieniły trudności ponad błąd pomiaru: `SILNY=1.7 SLAWA=300` 13 → 17 na 30 wypraw,
+`SILNY=1.45 SLAWA=700 WYGRANE=2` 5 → 3 na 48, pierwszy front nowego gracza (`NOWY=1 SLAWA=0`) 30 → 33 na 42.
 W rozkazie dnia wróg zaczyna bez bazy, a gracz ma jedną budowę przed pierwszą bitwą; trudność jest podobna (bot `gracz` 6 na 28, było 4 na 14; `sredni` 6 na 28, było 1 na 14).
 
 **Doświadczenie konta** (`run.weteran`, `RB.WET`). Pierwszy front wygrywał każdy bot, także słaby, a mocniejszy wróg od razu odcinał

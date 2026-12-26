@@ -8,6 +8,8 @@
    miała. Dlatego:
      · budynek OTWIERA rzecz, której bez niego nie ma (karty, poziom III, miejsca na polu), a nie dodaje procentów,
      · po bitwie jest JEDNA budowa i tylko za żołd, miejsc jest sześć, a rodzajów osiem: wybierasz kierunek,
+     · wybierasz z TRZECH propozycji, nie z całej listy (gracz 26.12.2026: „dostajemy od razu wszystkie możliwości i w sumie
+       nie wiadomo co wybrać”). Budynek wchodzi do losowania dopiero, gdy ma u gracza co robić (run.maSens),
      · budynki stoją na polu obok sztabu i wróg w nie bije. Zniszczony nie działa, dopóki go nie naprawisz,
      · WRÓG BUDUJE TAK SAMO, po jednym po każdej bitwie. Widać to na mapie, a wygrana elita to rajd, który burzy.
 
@@ -16,16 +18,17 @@
 
 /* b — bryła (config.B i mesh3d.BLD3) · c, r — kratka na placu 5×6, sztab stoi na (2,2), wyjście dla wojska to kolumna 4,
    rzędy 2 i 3 · p — cena poziomu I i II w żołdzie · karty — bez tego budynku nie wypadają i nie działają · kogo — biernik do
-   napisu przy dziale („w fabrykę za 5 s”) · d — co robi poziom I i II.                                                 */
+   napisu przy dziale („w fabrykę za 5 s”) · po — po co to jest, w dwóch słowach · od — po ilu wygranych bitwach wchodzi do
+   propozycji (domyślnie od razu) · d — co robi poziom I i II.                                                          */
 export const BAZA = {
-  koszary:   { n:'Koszary',      b:'barracks', c:4, r:0, ico:'koszary',  p:[35, 55], kogo:'koszary',     d:['Na polu mieszczą się 3 jednostki więcej.', 'Na polu mieści się 6 jednostek więcej.'] },
-  rafineria: { n:'Rafineria',    b:'refinery', c:0, r:0, ico:'kredyty',  p:[40, 60], kogo:'rafinerię',   d:['W bitwie dostajesz o 1 kredyt na sekundę więcej.', 'W bitwie dostajesz o 2 kredyty na sekundę więcej.'] },
-  fabryka:   { n:'Fabryka',      b:'factory',  c:2, r:0, ico:'tryby',    p:[40, 55], kogo:'fabrykę',     karty:['tank', 'arty', 'kolos'], d:['Otwiera ciężki sprzęt: czołg, haubicę i kolosa.', 'Każdą bitwę zaczynasz z jednym pojazdem na polu, za darmo.'] },
-  lotnisko:  { n:'Lotnisko',     b:'lotnisko', c:0, r:4, ico:'nalot',    p:[35, 50], kogo:'lotnisko',    karty:['heli', 'nalot', 'desant', 'napalm', 'zrzut'], d:['Otwiera lotnictwo: śmigłowiec, nalot, desant, napalm i zrzut.', 'Wróg nie robi już nalotów ani desantów.'] },
-  dzialobitnia:{ n:'Działobitnia', b:'arty',   c:0, r:2, ico:'bateria',  p:[45, 60], kogo:'działobitnię', d:['Co 24 s ostrzeliwuje największą grupę wroga, gdziekolwiek stoi.', 'Strzela co 13 s.'] },
-  laboratorium:{ n:'Laboratorium', b:'lab',    c:2, r:4, ico:'wyzej',    p:[50, 60], kogo:'laboratorium', d:['Karty mogą wejść na poziom III.', 'W każdej bitwie masz o jeden awans więcej.'] },
-  warsztat:  { n:'Warsztat',     b:'workshop', c:3, r:4, ico:'klucz',    p:[35, 45], kogo:'warsztat',    d:['Po bitwie za darmo odbudowuje jeden zniszczony budynek, a sztab odzyskuje 5%.', 'Po bitwie odbudowuje wszystko, a sztab odzyskuje 10%.'] },
-  gniazdo:   { n:'Gniazdo rakiet', b:'rnest',  c:4, r:1, ico:'oslona',   p:[30, 45], kogo:'gniazdo rakiet',    d:['Zestrzeliwuje co trzeci pocisk, który leci w sztab albo w bazę, i strzela do każdego, kto podejdzie.', 'Zestrzeliwuje co drugi pocisk.'] },
+  koszary:   { n:'Koszary', po:'Więcej wojska na polu',      b:'barracks', c:4, r:0, ico:'koszary',  p:[35, 55], kogo:'koszary',     d:['Na polu mieszczą się 3 jednostki więcej.', 'Na polu mieszczą się kolejne 3 jednostki.'] },
+  rafineria: { n:'Rafineria', po:'Więcej kredytów',    b:'refinery', c:0, r:0, ico:'kredyty',  p:[40, 60], kogo:'rafinerię',   d:['W bitwie dostajesz o 1 kredyt na sekundę więcej.', 'W bitwie dostajesz jeszcze 1 kredyt na sekundę.'] },
+  fabryka:   { n:'Fabryka', po:'Ciężki sprzęt',      b:'factory',  c:2, r:0, ico:'tryby',    p:[40, 55], kogo:'fabrykę',     karty:['tank', 'arty', 'kolos'], d:['Otwiera ciężki sprzęt: czołg, haubicę i kolosa.', 'Każdą bitwę zaczynasz z jednym pojazdem na polu, za darmo.'] },
+  lotnisko:  { n:'Lotnisko', po:'Lotnictwo',     b:'lotnisko', c:0, r:4, ico:'nalot',    p:[35, 50], kogo:'lotnisko',    karty:['heli', 'nalot', 'desant', 'napalm', 'zrzut'], d:['Otwiera lotnictwo: śmigłowiec, nalot, desant, napalm i zrzut.', 'Wróg nie robi już nalotów ani desantów.'] },
+  dzialobitnia:{ n:'Działobitnia', po:'Stały ostrzał', od:2, b:'arty',   c:0, r:2, ico:'bateria',  p:[45, 60], kogo:'działobitnię', d:['Co 24 s ostrzeliwuje największą grupę wroga, gdziekolwiek stoi.', 'Strzela co 13 s.'] },
+  laboratorium:{ n:'Laboratorium', po:'Mocniejsze karty', od:2, b:'lab',    c:2, r:4, ico:'wyzej',    p:[50, 60], kogo:'laboratorium', d:['Karty mogą wejść na poziom III.', 'W każdej bitwie masz o jeden awans więcej.'] },
+  warsztat:  { n:'Warsztat', po:'Darmowe naprawy',     b:'workshop', c:3, r:4, ico:'klucz',    p:[35, 45], kogo:'warsztat',    d:['Po bitwie za darmo odbudowuje jeden zniszczony budynek, a sztab odzyskuje 5%.', 'Po bitwie odbudowuje wszystko, a sztab odzyskuje 10%.'] },
+  gniazdo:   { n:'Gniazdo rakiet', po:'Osłona bazy', od:2, b:'rnest',  c:4, r:1, ico:'oslona',   p:[30, 45], kogo:'gniazdo rakiet',    d:['Zestrzeliwuje co trzeci pocisk, który leci w sztab albo w bazę, i strzela do każdego, kto podejdzie.', 'Zestrzeliwuje co drugi pocisk.'] },
 };
 export const MIEJSC = 6;                                                                  // tyle budynków mieści plac
 export const PLAC = { cols:5, rows:6, hq:{ c:2, r:2 } };
